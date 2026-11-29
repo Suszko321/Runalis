@@ -891,3 +891,5 @@ memory, security or gameplay readiness claim follows solely from a green build.
 
 - Mobile dialogue now uses a 76×88 portrait with a closer face crop, 20px body text, 18px choices and tighter spacing with 44px touch targets. History controls are removed and choice views reclaim the footer space.
 - The isolated mobile layout browser test passed landscape and portrait checks with production styles, real dialogue choices, long scrolling, disabled choices and Leave. The older full-launch mobile dialogue test timed out waiting for the profile menu before reaching dialogue. Build and engineering 13/13 passed.
+
+- Removed the available skill-point count from the player HUD and reduced panel padding, level-row spacing and portrait height. Skills-menu point displays remain available. Isolated production-markup/style browser checks passed at 1280x720, 844x390 and 390x844, retaining all three resource bars with a shorter panel. Engineering 13/13 and build passed.

@@ -2632,7 +2632,6 @@ function playerUnitFrame(player,notice) {
   const bloodline = getPlayerBloodline(player);
   const progression = getProgressionSummary(player);
   const combatLevel = progression.combatLevel || player.combatLevel || 1;
-  const points = getAvailableSkillTreePoints(player);
 
   return `
     <div class="unit-frame player-unit-frame ${notice ? 'level-glow' : ''}">
@@ -2648,7 +2647,6 @@ function playerUnitFrame(player,notice) {
 
         <div class="unit-level-row">
           <span>Level ${combatLevel}</span>
-          ${points ? `<span class="skill-points-ready">${points} skill point${points === 1 ? '' : 's'} available</span>` : ''}
           ${progression.weaponSkill === 'warding' ? '' : `<b>${escapeHtml(progression.weaponSkillName || 'Weapon')} Lv ${progression.weaponSkillLevel || 1}</b>`}
         </div>
 
