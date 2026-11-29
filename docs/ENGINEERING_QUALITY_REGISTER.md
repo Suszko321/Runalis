@@ -11,6 +11,11 @@ meaningful duplication or coverage/coupling risks; LOW = cleanup with limited im
 An investigation is not a demonstrated defect. File length and dependency cycles
 do not establish severity by themselves.
 
+## Exploration and pursuit music
+
+- The original exploration score opens with plucked lute and low bowed strings in 6/8. Flute, answering strings and a walking drum enter across the phrase. Capital, road and dungeon settings vary pacing and orchestration. Dungeon phrases also use the parallel minor. Enemy engagement interrupts with a drum and horn downbeat and a 3+3+2 pursuit rhythm. Clearing danger resumes the interrupted area's phrase. Boss music retains priority.
+- The music browser suite renders a 48-second stereo passage through the game scheduler and mixer. It checks the quiet opening, fuller middle, enemy detection, prompt percussion on entering combat, phrase recovery and silence after pause. It also rejects friendly actors, training dummies, dormant enemies and returning enemies as threats. The fixture measures synthesized output; physical-device playback latency is unmeasured.
+
 ## Active skill feedback
 
 - Successful releases carry the resolved skill motion, material and morph palette into the front-layer renderer. Small deterministic bursts use the world effect clock. Held Block emits its cue on entering guard. Casts and direct hits use short synthesized accents through the existing sound mixer.

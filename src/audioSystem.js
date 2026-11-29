@@ -1,3 +1,5 @@
+import { JOURNEY_MUSIC, SCORE_VOICES, scheduleJourneyStep } from './journeyMusic.js';
+
 // audioSystem.js
 // Code-generated SFX and adaptive retro dark-fantasy music.
 
@@ -54,7 +56,7 @@ export function classifyAdaptiveMusicThreats(enemies = [], party = [], now = per
   const actors = collectMusicActors(party);
 
   for (const enemy of enemies || []) {
-    if (!enemy || enemy.dead || enemy.remove || (enemy.hp || 0) <= 0) continue;
+    if (!enemy || enemy.dead || enemy.remove || enemy.friendly || enemy.trainingDummy || enemy.dormant || enemy.returningHome || (enemy.hp || 0) <= 0) continue;
 
     const nearestDistance = getNearestActorDistance(enemy, actors);
     if (!Number.isFinite(nearestDistance)) continue;
@@ -70,6 +72,8 @@ export function classifyAdaptiveMusicThreats(enemies = [], party = [], now = per
       !!enemy.combatTargetId ||
       (enemy.aggro || 0) > 0 ||
       !!enemy.alerted ||
+      !!enemy.hasDetectedPlayer ||
+      !!enemy.isInCombat ||
       !!enemy.lastDamagedByPlayer ||
       !!enemy.awakened ||
       recentlyHit;
@@ -110,7 +114,11 @@ class RunalisAudioSystem {
     this.unlocked = false;
     this.nextMusicAt = 0;
     this.musicStep = 0;
-    this.musicMode = 'explore';
+    this.musicMode = null;
+    this.interruptedMusic = null;
+    this.scoreBus = null;
+    this.scoreWaves = new Map();
+    this.scoreOutputs = new Map();
     this.musicGainTarget = null;
     this.lastSfx = new Map();
     this.noiseBuffer = null;
@@ -383,9 +391,22 @@ class RunalisAudioSystem {
     if (state.paused) return;
 
     if (mode !== this.musicMode) {
+      const danger = mode==='combat'||mode==='boss';
+      const leavingDanger = this.musicMode==='combat'||this.musicMode==='boss';
+      if (danger && this.musicMode && !leavingDanger) {
+        this.interruptedMusic = {mode:this.musicMode,step:6*Math.floor(this.musicStep/6)};
+      }
+      this.fadeScore(danger ? .14 : .48);
+      this.scoreBus = this.ctx.createGain();
+      this.scoreBus.connect(this.musicGain);
+      if (leavingDanger && !danger) {
+        this.scoreBus.gain.setValueAtTime(.001,this.ctx.currentTime);
+        this.scoreBus.gain.linearRampToValueAtTime(1,this.ctx.currentTime+.72);
+      }
       this.musicMode = mode;
-      this.musicStep = 0;
-      this.nextMusicAt = this.ctx.currentTime + 0.12;
+      this.musicStep = this.interruptedMusic?.mode===mode ? this.interruptedMusic.step : 0;
+      if (!danger) this.interruptedMusic = null;
+      this.nextMusicAt = this.ctx.currentTime + .025;
     }
 
     const lookahead = 0.55;
@@ -401,16 +422,23 @@ class RunalisAudioSystem {
   }
 
   stop() {
-    if (!this.ctx || !this.musicGain || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.musicGain) return;
 
     const now = this.ctx.currentTime;
     this.setMusicGainTarget(0, 0.06);
+    this.fadeScore(.12);
+    this.musicMode = null;
+    this.interruptedMusic = null;
     this.nextMusicAt = now + 1;
     this.musicStep = 0;
   }
 
   scheduleMusicStep(time, mode, step) {
     const data = getMusicData(mode);
+    if (mode !== 'boss') {
+      scheduleJourneyStep(this,time,mode,step);
+      return;
+    }
     const root = data.roots[Math.floor(step / data.beatGroup) % data.roots.length];
     const melodyStep = data.melody[step % data.melody.length];
     const note = melodyStep === null ? null : melodyStep + root;
@@ -514,6 +542,59 @@ class RunalisAudioSystem {
     osc.stop(start + duration + 0.02);
   }
 
+  fadeScore(duration) {
+    if (!this.scoreBus) return;
+    const now = this.ctx.currentTime;
+    // Already scheduled notes belong to this bus too. Their natural end
+    // releases the old graph after the short crossfade.
+    const gain = this.scoreBus.gain;
+    const level = gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(level,now);
+    gain.linearRampToValueAtTime(0,now+duration);
+    this.scoreBus = null;
+    this.scoreOutputs.clear();
+  }
+
+  scoreNote(instrument,note,when,duration,volume) {
+    const ctx = this.ctx, voice = SCORE_VOICES[instrument];
+    let wave = this.scoreWaves.get(instrument);
+    if (!wave) {
+      const harmonics = Float32Array.from([0,...voice.partials]);
+      wave = ctx.createPeriodicWave(new Float32Array(harmonics.length),harmonics);
+      this.scoreWaves.set(instrument,wave);
+    }
+    let output = this.scoreOutputs.get(instrument);
+    if (!output) {
+      output = ctx.createStereoPanner();
+      output.pan.value = voice.pan;
+      output.connect(this.scoreBus);
+      this.scoreOutputs.set(instrument,output);
+    }
+    const osc = ctx.createOscillator(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    const pitch = midiToHz(note), end = when+duration;
+    const attack = Math.min(voice.attack,duration*.32);
+    osc.setPeriodicWave(wave);
+    osc.frequency.setValueAtTime(instrument==='drum' ? pitch*1.75 : pitch,when);
+    if (instrument==='drum') osc.frequency.exponentialRampToValueAtTime(pitch*.84,when+duration*.68);
+    if (instrument==='flute' && duration>.47) {
+      // A little breath vibrato develops after the attack.
+      for(let offset=.19;offset<duration;offset+=.095){
+        osc.detune.linearRampToValueAtTime(4*Math.sin((offset-.14)*32),when+offset);
+      }
+    }
+    filter.type = 'lowpass';
+    filter.Q.value = .65;
+    filter.frequency.setValueAtTime(voice.cutoff,when);
+    filter.frequency.exponentialRampToValueAtTime(voice.endCutoff,end);
+    gain.gain.setValueAtTime(.0001,when);
+    gain.gain.exponentialRampToValueAtTime(volume,when+attack);
+    gain.gain.exponentialRampToValueAtTime(volume*voice.sustain,when+duration*.71);
+    gain.gain.exponentialRampToValueAtTime(.0001,end);
+    osc.connect(filter);filter.connect(gain);gain.connect(output);
+    osc.start(when);osc.stop(end+.015);
+  }
+
   musicTone(freq, when, duration, type, volume) {
     const ctx = this.ctx;
     const osc = ctx.createOscillator();
@@ -531,7 +612,7 @@ class RunalisAudioSystem {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.musicGain);
+    gain.connect(this.scoreBus);
     osc.start(when);
     osc.stop(when + duration + 0.03);
   }
@@ -554,7 +635,7 @@ class RunalisAudioSystem {
 
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(this.musicGain);
+    gain.connect(this.scoreBus);
     source.start(when);
     source.stop(when + duration + 0.02);
   }
@@ -647,127 +728,7 @@ function getMusicData(mode) {
     };
   }
 
-  if (mode === 'combat') {
-    return {
-      gain: 0.68,
-      stepDuration: 0.34,
-      roots: [40, 43, 38, 35],
-      beatGroup: 4,
-      melody: [12, null, 7, 10, 12, null, 14, 10, 7, null, 12, 15],
-      counterMelody: [0, null, 5, null, 3, null, 7, null],
-      bassPattern: [0, 2],
-      bassWave: 'triangle',
-      bassAccentVolume: 0.09,
-      bassVolume: 0.058,
-      leadWave: 'square',
-      leadVolume: 0.062,
-      leadHold: 0.64,
-      counterVolume: 0.034,
-      chord: [0, 7],
-      chordWave: 'triangle',
-      chordVolume: 0.024,
-      chordHold: 1.25,
-      percussion: { low: 0.052, high: 0.028, highSteps: [2] }
-    };
-  }
-
-  if (mode === 'hub') {
-    return {
-      gain: 0.43,
-      stepDuration: 0.72,
-      roots: [45, 48, 43, 45],
-      beatGroup: 8,
-      melody: [12, null, null, 16, null, 19, null, null, 14, null, 12, null, 16, null, null, null],
-      counterMelody: [0, null, null, null, 7, null, null, null],
-      bassPattern: [0, 4],
-      bassWave: 'sine',
-      bassAccentVolume: 0.062,
-      bassVolume: 0.036,
-      leadWave: 'triangle',
-      leadVolume: 0.042,
-      leadHold: 1.25,
-      counterVolume: 0.021,
-      chord: [0, 7, 12],
-      chordWave: 'sine',
-      chordVolume: 0.017,
-      chordHold: 3.2,
-      chimeSteps: [5, 12],
-      chimeVolume: 0.014
-    };
-  }
-
-  if (mode === 'dungeon') {
-    return {
-      gain: 0.47,
-      stepDuration: 0.7,
-      roots: [38, 36, 33, 35],
-      beatGroup: 8,
-      melody: [12, null, null, null, 10, null, null, 7, null, null, 15, null, null, null, 10, null],
-      counterMelody: [0, null, null, null, -2, null, null, null],
-      bassPattern: [0, 4],
-      bassWave: 'sine',
-      bassAccentVolume: 0.066,
-      bassVolume: 0.034,
-      leadWave: 'triangle',
-      leadVolume: 0.038,
-      leadHold: 1.5,
-      counterVolume: 0.018,
-      chord: [0, 5, 12],
-      chordWave: 'sine',
-      chordVolume: 0.014,
-      chordHold: 4.4,
-      drone: true,
-      droneVolume: 0.026
-    };
-  }
-
-  if (mode === 'travel') {
-    return {
-      gain: 0.5,
-      stepDuration: 0.52,
-      roots: [40, 43, 45, 38],
-      beatGroup: 8,
-      melody: [12, null, 15, null, null, 19, null, 17, 14, null, null, 12, null, 10, null, null],
-      counterMelody: [0, null, null, 7, null, null, 5, null],
-      bassPattern: [0, 4],
-      bassWave: 'triangle',
-      bassAccentVolume: 0.072,
-      bassVolume: 0.04,
-      leadWave: 'triangle',
-      leadVolume: 0.046,
-      leadHold: 1.05,
-      counterVolume: 0.023,
-      chord: [0, 7],
-      chordWave: 'sine',
-      chordVolume: 0.018,
-      chordHold: 2.8,
-      chimeSteps: [5],
-      chimeVolume: 0.014
-    };
-  }
-
-  return {
-    gain: 0.48,
-    stepDuration: 0.64,
-    roots: [45, 43, 40, 45, 48, 43, 45, 40],
-    beatGroup: 8,
-    melody: [12, null, null, 19, null, 16, null, null, 14, null, 12, null, null, 19, null, 16],
-    counterMelody: [0, null, null, null, 7, null, null, null],
-    bassPattern: [0, 4],
-    bassWave: 'sine',
-    bassAccentVolume: 0.068,
-    bassVolume: 0.038,
-    leadWave: 'triangle',
-    leadVolume: 0.044,
-    leadHold: 1.15,
-    counterVolume: 0.022,
-    chord: [0, 7, 12],
-    chordWave: 'sine',
-    chordVolume: 0.016,
-    chordHold: 3.6,
-    chimeSteps: [3, 13],
-    chimeVolume: 0.015
-  };
+  return JOURNEY_MUSIC[mode] || JOURNEY_MUSIC.explore;
 }
 
 function collectMusicActors(party) {
