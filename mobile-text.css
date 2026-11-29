@@ -1,10 +1,10 @@
 /* Readability changes stay out of hotbar, inventory and skill-tree geometry.
    A named layer keeps these targeted overrides above late desktop styles. */
 @layer mobileReadability {
- body.mobile-input #mobileDialogue .mobile-dialogue-text {font-size:var(--mobile-dialogue-size,28px)!important;line-height:1.45!important}
- body.mobile-input #mobileDialogue .mobile-dialogue-choices button {font-size:26px!important;line-height:1.3!important}
- body.mobile-input #mobileDialogue header strong {font-size:26px!important;line-height:1.15!important}
- body.mobile-input #mobileDialogue :is(header,footer) button {font-size:22px!important;line-height:1.2!important}
+ body.mobile-input #mobileDialogue .mobile-dialogue-text {font-size:var(--mobile-dialogue-size,20px)!important;line-height:1.35!important}
+ body.mobile-input #mobileDialogue .mobile-dialogue-choices button {font-size:18px!important;line-height:1.25!important}
+ body.mobile-input #mobileDialogue header strong {font-size:20px!important;line-height:1.15!important}
+ body.mobile-input #mobileDialogue :is(header,footer) button {font-size:17px!important;line-height:1.2!important}
  body.mobile-input :is(.mobile-skills-tip,.mobile-tree-tip,.ability-description,.quest-description,.quest-stage-description,.market-shop-description,.workshop-item-description) {font-size:17px!important;line-height:1.5!important}
  body.mobile-input #skills [data-skill-tree-detail] p {font-size:17px!important;line-height:1.5!important}
  body.mobile-input :is(.quest-detail-pane,.ability-detail-pane,.inventory-detail-pane) p {font-size:17px!important;line-height:1.5!important}
@@ -20,11 +20,11 @@ body.mobile-input #mobileDialogue {display:flex;flex-direction:column;position:f
 #mobileDialogue header {display:flex;align-items:center;gap:12px;flex:none;border-bottom:1px solid #776342;padding-bottom:8px}
 #mobileDialogue header strong {flex:1;min-width:0;overflow-wrap:anywhere;color:#e3c381}
 #mobileDialogue header button {flex:none}
-#mobileDialogue .mobile-dialogue-portrait {width:52px;height:60px;flex:none;image-rendering:pixelated}
-#mobileDialogue .mobile-dialogue-scroll {flex:1;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;overflow-anchor:none;padding:12px 0;-webkit-overflow-scrolling:touch}
-#mobileDialogue .mobile-dialogue-text {white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px}
-#mobileDialogue .mobile-dialogue-choices {display:grid;gap:14px}
-#mobileDialogue button {color:#f3e6c7;background:#29352f;border:1px solid #aa9366;border-radius:6px;min-height:48px;padding:10px 16px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#mobileDialogue .mobile-dialogue-portrait {width:76px;height:88px;flex:none;image-rendering:pixelated}
+#mobileDialogue .mobile-dialogue-scroll {flex:1;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;overflow-anchor:none;padding:8px 0;-webkit-overflow-scrolling:touch}
+#mobileDialogue .mobile-dialogue-text {white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}
+#mobileDialogue .mobile-dialogue-choices {display:grid;gap:6px}
+#mobileDialogue button {color:#f3e6c7;background:#29352f;border:1px solid #aa9366;border-radius:6px;min-height:44px;padding:7px 12px;text-align:left;white-space:normal;overflow-wrap:anywhere}
 #mobileDialogue button:disabled {opacity:.5}
 #mobileDialogue button.selected {outline:2px solid #e6c786;background:#3d4834}
 #mobileDialogue footer {flex:none;display:flex;flex-wrap:wrap;gap:12px;padding-top:8px;border-top:1px solid #776342}

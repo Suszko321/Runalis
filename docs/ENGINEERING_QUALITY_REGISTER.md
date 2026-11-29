@@ -888,3 +888,6 @@ memory, security or gameplay readiness claim follows solely from a green build.
 
 - Lowered the five compact crown fittings (Blackbriar, Crown of the Endless, Drowned Convergence, Beast Sovereign and Blighted Star) by six native pixels to seat their bands into the hairline. Reviewed both bodies in all directions against the existing hood, helmet and halo fittings.
 - Crown verification passed 48 head/torso fit cases and the registered wearable matrix (41 helms, 54 chests, 47 charms). The unfiltered catalogue gate stops on missing pre-existing trinket registrations for ochreTine, lastTollLink, spanTooth and stillPitch. Engineering 13/13 and build passed.
+
+- Mobile dialogue now uses a 76×88 portrait with a closer face crop, 20px body text, 18px choices and tighter spacing with 44px touch targets. History controls are removed and choice views reclaim the footer space.
+- The isolated mobile layout browser test passed landscape and portrait checks with production styles, real dialogue choices, long scrolling, disabled choices and Leave. The older full-launch mobile dialogue test timed out waiting for the profile menu before reaching dialogue. Build and engineering 13/13 passed.
