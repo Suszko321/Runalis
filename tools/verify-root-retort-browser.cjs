@@ -6,10 +6,10 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=requ
   await page.route('**/src/main.js*',route=>route.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/main.js','utf8')+'\nwindow.rootRetortGame=()=>currentGame;'}));
   await page.goto(base+'/');
   await page.evaluate(async()=>{
-   const {writeProfiles}=await import('/src/gameSave.js'),{createPlayer,chooseClass}=await import('/src/player.js');const p=createPlayer('Root & Retort review');chooseClass(p,'oathkeeper');p.characterCreationComplete=true;p.act1OpeningPending=true;
+   const {writeProfiles}=await import('/src/gameSave.js'),{createPlayer,chooseClass}=await import('/src/player.js');const p=createPlayer('Root & Retort review');chooseClass(p,'oathkeeper');p.characterCreationComplete=true;p.act1OpeningPending=true;p.story.flags.opening={caravanStage:'rescued'};
    writeProfiles({rootRetortReview:{id:'rootRetortReview',name:p.name,updated:1,state:{version:18,player:p,worldMode:'act1Opening',worldName:'The Zarynth Road'}}});
   });await page.reload();await page.locator('[data-load="rootRetortReview"]').click();await page.waitForFunction(()=>window.rootRetortGame?.()?.world?.mode==='act1Opening',null,{timeout:60000});
-  await page.evaluate(async()=>{const {requestAct1OpeningSkip}=await import('/src/act1OpeningSystem.js');requestAct1OpeningSkip(rootRetortGame());});await page.waitForFunction(()=>rootRetortGame().world.mode==='maraHouse',null,{timeout:15000});
+  await page.waitForFunction(()=>rootRetortGame().world.mode==='maraHouse',null,{timeout:15000});
   await page.waitForFunction(()=>rootRetortGame().dialogue.active,null,{timeout:10000});
   const opening=await page.evaluate(async()=>{
    const g=rootRetortGame(),{getDialogue}=await import('/src/worldContent.js'),{updateDialogue,chooseDialogueOption,updateDialogueInput}=await import('/src/dialogueSystem.js');
@@ -18,7 +18,7 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=requ
     if(index>=0){if(!chooseDialogueOption(g.dialogue,g.player,g.world,index))throw Error('Opening choice failed');pending.shift();}else updateDialogueInput(g.dialogue,{confirmPressed:true,confirmHeld:false},g.player,g.world);
    }
    if(pending.length||g.dialogue.active)throw Error('Opening failed to conclude');return {name:g.world.name,stage:g.player.quests.active.mercy_in_orrakai.currentStageId,role:getDialogue('maraMercyOpening').options.find(o=>o.id==='who').response,down:g.world.objects.find(o=>o.id==='maraHouseDoor').name};
-  });assert.match(opening.name,/Root & Retort/);assert.match(opening.role,/apothecary’s daughter/);assert.equal(opening.stage,'findWardenMael');checks.push('Actual ambush recovery and all opening questions');
+  });assert.match(opening.name,/Root & Retort/);assert.match(opening.role,/apothecary’s daughter/);assert.equal(opening.stage,'findWardenMael');checks.push('Saved ambush victory resumes recovery and all opening questions');
   await page.waitForTimeout(400);await page.locator('#game').screenshot({path:out+'/upstairs.png'});
   const downstairs=await page.evaluate(async()=>{
    const g=rootRetortGame(),{interact,nearestObject}=await import('/src/gameInteraction.js'),{inBuilding,migrateOrrakaiPosition}=await import('/src/orrakaiLayout.js');

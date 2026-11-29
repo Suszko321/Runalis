@@ -1030,7 +1030,7 @@ function drawAbilityChargeVisual(ctx, player, x, y) {
 
   const progress = Math.max(0, Math.min(1, Number(charge.progress || 0)));
   const level = Math.max(0, Number(charge.level || 0));
-  const color = getChargeColor(player.classId);
+  const color = SUBCLASSES[charge.subclassId]?.colors[1] || getChargeColor(player.classId);
   const radius = 24 + level * 3;
   const aim = getChargeAim(player);
   if(['thornbinderThornLash','thornbinderLivingBriar'].includes(charge.abilityId)&&charge.subclassId==='petalknight'){
@@ -1118,7 +1118,7 @@ function drawCastBuildupVisual(ctx, player, x, y) {
   if (!charge?.active && !showActionCast) return;
 
   const classId = player.classId || 'default';
-  const sub=SUBCLASSES[charge?.active?getSelectedAbilityMorph(player,charge.abilityId):action?.subclassId]||getPlayerSubclass(player);
+  const sub=SUBCLASSES[charge?.active?charge.subclassId:action?.subclassId]||getPlayerSubclass(player);
   const style = sub?{base:sub.colors[0],light:sub.colors[1],dark:sub.colors[2]}:getClassEffectStyle(classId);
   const aim = charge?.active ? getChargeAim(player) : null;
   const dirX = Number(aim?.x ?? player.dirX ?? 0);
@@ -1251,6 +1251,11 @@ function isDirectionalChargePreview(charge) {
 // -----------------------------------------------------------------------------
 
 function drawEffect(ctx, fx, camera) {
+  if(fx.kind==='abilityPresentation' && fx.particleShape){
+    drawSkillPresentation(ctx,fx,camera);
+    if(!fx.subclassId && fx.phase!=='impact')drawOathkeeperEffect(ctx,fx,camera);
+    return;
+  }
   if(drawVampireEffect(ctx,fx,camera))return;
   if(fx.kind==='workshopStrike'){drawWorkshopStrike(ctx,fx,camera);return;}
   if(fx.kind==='classMovement'){drawClassMovement(ctx,fx,camera);return;}

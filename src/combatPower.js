@@ -41,3 +41,10 @@ export function equipmentDamageMultiplier(player,enemy,element,...hitBonuses){
   const elemental=({necrotic:'necroticDamage',nature:'natureDamage',holy:'holyDamage'})[element];
   return offensiveBonusMultiplier(...hitBonuses,Number(bonuses[elemental]||0),Number((enemy?.isBoss||enemy?.worldBoss||enemy?.bossId||enemy?.bossType)?bonuses.bossDamage||0:0));
 }
+
+/** Deal health damage and return the effective amount for contribution and healing. */
+export function applyEnemyHealthDamage(enemy, damage) {
+  const previous = enemy.hp;
+  enemy.hp = Math.max(enemy.caravanEcho ? 1 : 0, previous - damage);
+  return previous - enemy.hp;
+}

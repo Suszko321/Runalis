@@ -1,7 +1,5 @@
-// act1OpeningSystem.js
-// Canonical Act I prologue: a short, non-interactive caravan sequence followed
-// by the player's recovery above the Root & Retort apothecary in Orrakai.
-
+// The caravan fight leads into the existing recovery and Mercy in Orrakai quest.
+import { createCaravanWave, updateCaravanAssault } from './caravanAssault.js';
 import { TILE } from './data.js';
 import { createWorld } from './world.js';
 import { createCapitalHubWorld, clearPartyTravelCombatState, placePartyNearHost } from './hubSystem.js';
@@ -15,23 +13,15 @@ const PLAYER_SPAWN = { x: 16, y: 15 };
 const ARTIFACT_TILE = { x: 36, y: 14 };
 const MARA_HOUSE_SPAWN = { x: 7, y: 8 };
 
-const OPENING_BEATS = [
-  [0.5, 'THE ZARYNTH ROAD', 'Although your life has not been easy, fortune has favored you recently. A merchant has hired you to escort his caravan through the Echoryn Forests.'],
-  [7.5, 'HIRED STEEL', 'The contract promises generous coin and a place in Zarynth, a city brimming with wealth and opportunity. For now, you are one hired guard among many.'],
-  [15.5, 'THE QUIET', 'The old guard notices first: no birds, no insects, no wind in the grass.'],
-  [23.5, 'THE AMBUSH', 'Cultists descend in a storm of fire and violence. Your band of hired escorts is caught off guard. The routine journey shatters beneath an overwhelming assault.'],
-  [31.5, 'THE RELIQUARY', 'They ignore the coin. They ignore the wounded. They came for what the Covenant sealed.'],
-  [39.5, 'HOLD THE ROAD', 'Steel rings through smoke. You buy the survivors seconds, and spend everything you have.'],
-  [47.5, 'THE ROAD ENDS', 'An explosion hurls you into the woods. Your body strikes a boulder. Through blurring vision, an imposing cultist strides toward you. Then nothing.']
-];
-
-export function createCaravanOpeningWorld() {
+export function createCaravanOpeningWorld(player) {
+  const stage = player?.story?.flags?.opening?.caravanStage || 'weapon';
   const tiles = [];
   for (let y = 0; y < OPENING_H; y++) {
     const row = [];
     for (let x = 0; x < OPENING_W; x++) {
       const boundary = x < 2 || y < 2 || x >= OPENING_W - 2 || y >= OPENING_H - 2;
-      const road = y >= 12 && y <= 17;
+      const verge = Math.round(Math.sin(x*.17)*1.25);
+      const road = y >= 12+verge && y <= 17+verge;
       row.push({ biome: boundary ? 'wall' : road ? 'path' : 'grass', passable: !boundary });
     }
     tiles.push(row);
@@ -39,10 +29,11 @@ export function createCaravanOpeningWorld() {
 
   return {
     mode: 'act1Opening', name: 'The Zarynth Road', regionId: 'echoryn', actId: 'act1',
-    safeZone: true, width: OPENING_W, height: OPENING_H, tileSize: TILE, tiles,
-    objects: createOpeningObjects(), enemies: [], drops: [], effects: [], combatEffects: [],
+    safeZone: false, width: OPENING_W, height: OPENING_H, tileSize: TILE, tiles,
+    objects: createOpeningObjects().filter(object => !(object.id === 'pilgrimMother' && player?.story?.flags?.opening?.caravanPilgrimsSafe)),
+    enemies: createCaravanWave(stage, player?.story?.flags?.opening), drops: [], effects: [], combatEffects: [],
     spawn: { x: PLAYER_SPAWN.x * TILE + TILE / 2, y: PLAYER_SPAWN.y * TILE + TILE / 2 },
-    opening: { elapsed: 0, nextBeat: 0, finishing: false, fadeElapsed: 0, skipRequested: false }
+    opening: { elapsed: 0, stageTime: 0, stage }
   };
 }
 
@@ -111,13 +102,6 @@ export function useGuildStairs(game,upstairs) {
   return true;
 }
 
-export function requestAct1OpeningSkip(game) {
-  if (game?.world?.mode !== 'act1Opening') return false;
-  game.world.opening = game.world.opening || {};
-  game.world.opening.skipRequested = true;
-  return true;
-}
-
 export function updateAct1Opening(game, dt) {
   const world = game?.world;
   if (!game?.player) return false;
@@ -132,32 +116,16 @@ export function updateAct1Opening(game, dt) {
     return true;
   }
   if (world?.mode !== 'act1Opening') return false;
-  if (document.getElementById('characterCreatorOverlay')?.classList.contains('active')) return true;
-
-  const state = world.opening || (world.opening = { elapsed: 0, nextBeat: 0, fadeElapsed: 0 });
-  state.elapsed = Number(state.elapsed || 0) + dt;
-  if(state.elapsed>=23.5&&!state.ambushersShown){
-    state.ambushersShown=true;
-    for(let i=0;i<5;i++)world.objects.push({...npc(`openingAmbusher${i}`,'Masked Attacker',20+i*5,i%2?19:10,'#702b2c'),factionId:'lastDawn',equipment:{weapon:'blackIronSword',helm:'clothHood',chest:'patchedTunic',legs:null,trinket:null}});
-    world.objects.push(prop('openingFireA','campfire',22,14),prop('openingFireB','campfire',29,16));
-  }
-  if(state.elapsed>=23.5&&state.elapsed<39.5)for(const o of world.objects.filter(o=>o.id.startsWith('openingAmbusher'))){o.y+=(15*TILE-o.y)*Math.min(dt*.3,1);}
-  if(state.elapsed>=39.5){const wagon=world.objects.find(o=>o.id==='artifactWagon');if(wagon)wagon.accent='#493e36';}
-  if(state.elapsed>=47.5&&!state.wounded){state.wounded=true;game.player.x=12*TILE;game.player.y=20*TILE;game.player.hp=1;}
-
-  while (!state.finishing && state.nextBeat < OPENING_BEATS.length && state.elapsed >= OPENING_BEATS[state.nextBeat][0]) {
-    const [, title, line] = OPENING_BEATS[state.nextBeat++];
-    showOpeningCard(title, line, state.nextBeat === OPENING_BEATS.length ? 5000 : 5600);
-  }
-
-  if (!state.finishing && (state.skipRequested || state.elapsed >= 53.5)) {
-    state.finishing = true;
-    state.fadeElapsed = 0;
-    fadeToBlack();
-  }
-  if (state.finishing) {
-    state.fadeElapsed += dt;
-    if (state.fadeElapsed >= (state.skipRequested ? 0.35 : 2.8)) recoverInOrrakai(game);
+  updateCaravanAssault(game, dt);
+  if (world.opening.stage === 'rescued' && world.opening.stageTime >= 1.6) {
+    game.clearDefeatCombatState?.(game.player);
+    for (const ally of game.player.coop?.players || []) {
+      if (!ally || ally.active === false) continue;
+      game.clearDefeatCombatState?.(ally);
+      if (ally.hp <= 0) ally.hp = Math.max(1,Math.floor(ally.maxHp*.68));
+    }
+    recoverInOrrakai(game);
+    game.save?.(false);
   }
   return true;
 }
@@ -194,7 +162,8 @@ export function recoverInOrrakai(game) {
   game.camera.x = game.player.x - game.canvas.width / 2;
   game.camera.y = game.player.y - game.canvas.height / 2;
   game.logLines = ['You wake in Mara’s recovery room above the Root & Retort in Orrakai.', 'Main Quest: Mercy in Orrakai has begun.'];
-  hideOpeningOverlay();
+  clearPartyTravelCombatState(game);
+  placePartyNearHost(game);
   return true;
 }
 
@@ -306,38 +275,25 @@ function prepareMercyWarden(game) {
 
 function createOpeningObjects() {
   return [
+    prop('rearWagon','supplyWagon',12,16,{scale:.94}),
+    prop('rearGuardTent','quarantineTent',13,11,{scale:.84}),
+    prop('abandonedFire','campfire',15,12),prop('rearGuardRoll','bedroll',14,12),
+    prop('spilledBarrels','barrels',19,18),prop('rearCrates','crateStack',11,17),
     prop('merchantWagon', 'supplyWagon', 22, 14), prop('pilgrimWagon', 'supplyWagon', 29, 16),
     prop('artifactWagon', 'supplyWagon', ARTIFACT_TILE.x, ARTIFACT_TILE.y, { scale: 1.15, accent: '#d9ad4f' }),
     prop('roadCampfire', 'lantern', 18, 13, { glow: '#ef6f2f' }),
+    prop('baggageCrates', 'crateStack', 27, 12), prop('baggageBell', 'lantern', 27, 11, {glow:'#89d9ef'}),
+    prop('healersCart', 'medicineCrates', 25, 19),prop('pilgrimCamp','quarantineTent',24,20,{scale:.82}),
+    prop('evacuationCot','bedroll',26,19),prop('fallenBaggage','barrels',33,15),
+    prop('ordersBivouac','weaponRack',42,12),prop('ordersStores','crateStack',42,13),
+    prop('brokenDefenses','barricade',34,11,{scale:.72}),prop('campWood','woodPile',20,11),
+    prop('dawnCampBrazier', 'lantern', 40, 16, {glow:'#ff8c4e'}),
     npc('caravanMaster', 'Caravan Master Hedd', 18, 16, '#7c6548'),
-    npc('pilgrimMother', 'Pilgrim Sava', 30, 13, '#9b8b72'),
+    npc('pilgrimMother', 'Pilgrim Sava', 25, 18, '#9b8b72'),
     npc('oldVeteran', 'Old Guard Verran', 25, 16, '#6f7680'),
     npc('artifactCustodian', 'Covenant Custodian Ilye', 35, 12, '#eee6cf')
   ];
 }
 
-function showOpeningCard(title, subtitle, duration = 5000) {
-  const overlay = ensureOpeningOverlay();
-  overlay.innerHTML = `<strong>${title}</strong><span>${subtitle}</span><small>Press any key to skip · Controller: A / B</small>`;
-  overlay.classList.remove('blackout'); overlay.classList.add('visible');
-  clearTimeout(overlay.hideTimer);
-  overlay.hideTimer = window.setTimeout(() => overlay.classList.remove('visible'), duration);
-}
-function fadeToBlack() {
-  const overlay = ensureOpeningOverlay();
-  overlay.innerHTML = '<strong>THE ROAD ENDS</strong><span>Smoke. Bells. Nothing.</span>';
-  overlay.classList.add('visible', 'blackout');
-}
-function hideOpeningOverlay() {
-  const overlay = document.getElementById('act1NarrativeOverlay');
-  if (overlay) { clearTimeout(overlay.hideTimer); overlay.classList.remove('visible', 'blackout'); }
-}
-function ensureOpeningOverlay() {
-  let overlay = document.getElementById('act1NarrativeOverlay');
-  if (overlay) return overlay;
-  const style = document.createElement('style'); style.id = 'act1NarrativeOverlayStyles';
-  style.textContent = `#act1NarrativeOverlay{position:fixed;inset:0;z-index:1800;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;color:#eee6cf;background:rgba(3,5,7,.18);transition:opacity .65s ease,background 1.2s ease;text-align:center;padding:12vw;box-sizing:border-box}#act1NarrativeOverlay.visible{opacity:1}#act1NarrativeOverlay.blackout{background:#030405}#act1NarrativeOverlay strong{font:700 26px/1.2 Georgia,serif;letter-spacing:.25em;text-shadow:0 3px 12px #000}#act1NarrativeOverlay span{margin-top:12px;color:#d9ad4f;font:16px/1.55 Georgia,serif;letter-spacing:.04em;max-width:760px}#act1NarrativeOverlay small{position:absolute;bottom:28px;color:#9ca3ad;font:12px sans-serif;letter-spacing:.08em}`;
-  document.head.appendChild(style); overlay = document.createElement('div'); overlay.id = 'act1NarrativeOverlay'; document.body.appendChild(overlay); return overlay;
-}
 function prop(id, propType, tileX, tileY, extra = {}) { return { kind:propType==='campfire'?'campfire':'townProp', id, name:propType, x:tileX*TILE+TILE/2, y:tileY*TILE+TILE/2, r:0, propType, decorative:true, interactable:false, hideLabel:true, drawRadius:180, ...extra }; }
 function npc(id, name, tileX, tileY, shirt) { return { kind:'npc', id, npcId:id, name, x:tileX*TILE+TILE/2, y:tileY*TILE+TILE/2, r:14, radius:14, disposition:'friendly', factionId:'caravan', dirX:0, dirY:1, shirt, pants:'#3b352f', boots:'#251d18', interactable:false, hideLabel:true }; }

@@ -1445,6 +1445,7 @@ function migrateKnownAbilityUnlockNodes(player, state) {
 
   for (const rawAbilityId of known) {
     const abilityId = normalizeAbilityId(rawAbilityId);
+    if (player.independentAbilityUnlocks?.includes(abilityId)) continue;
     const ability = getAbilityById(abilityId);
     if (!ability) continue;
 

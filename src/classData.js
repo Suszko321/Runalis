@@ -26,6 +26,21 @@ export function isGravecallerClassId(classId) {
   return normalizeClassId(classId) === 'gravecaller';
 }
 
+// Combat levels 2–5 grant these original forms in order. Slot five starts with Block.
+const levelingSkills = {
+  oathkeeper: ['oathkeeperDivineLeap', 'oathkeeperOathStrike', 'oathkeeperLastRite', 'oathkeeperJudgmentSmite'],
+  fellhunter: ['fellhunterBombToss', 'fellhunterGrapplingHook', 'fellhunterFieldDressing', 'fellhunterThrowingDaggers'],
+  gravecaller: ['summonLich', 'gravecallerGhostwalk', 'graveSpark', 'gravecallerFuneralUrn'],
+  thornbinder: ['thornbinderRosebiteBurst', 'thornbinderBriarstride', 'thornbinderLivingBriar', 'thornbinderThornLash'],
+  waverider: ['hydromancerWaterTorrent', 'hydromancerRiptideStep', 'hydromancerMendingCurrent', 'hydromancerBubbleWard'],
+  lightbringer: ['lightbringerDawncarver', 'lightbringerDawnstep', 'wayfarerAid', 'lightbringerGleamBolt'],
+  eldritch: ['voidstepBurst', 'eldritchCrimsonConduit', 'wayfarerAid', 'summonEldritchHorror']
+};
+
+export function getLevelingSkills(classId) {
+  return levelingSkills[normalizeClassId(classId)] || [];
+}
+
 export const RUNALIS_CLASSES = {
   classless: {
     id: 'classless',

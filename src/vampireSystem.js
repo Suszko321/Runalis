@@ -39,7 +39,7 @@ function addBleed(p,w,e,power,now){
 }
 function deliver(p,w,a,e,power,h,cast){
  if(!alive(e))return;const bleeding=isBleeding(e,h.now),before=e.hp;
- h.damage(e,power*(vampirePerk(p,'bloodletting')&&bleeding?1.08:1),a.skill,{sourceAbilityId:a.id,sourceName:a.name,element:'necrotic',magic:true,vampire:true,now:h.now,channelTick:a.vampireMode==='beam',quiet:a.vampireMode==='beam',aoe:['wave','communion','step'].includes(a.vampireMode)});
+ h.damage(e,power*(vampirePerk(p,'bloodletting')&&bleeding?1.08:1),a.skill,{sourceAbilityId:a.id,sourceMorph:a.vampireMorph||'base',sourceName:a.name,element:'necrotic',magic:true,vampire:true,now:h.now,channelTick:a.vampireMode==='beam',quiet:a.vampireMode==='beam',aoe:['wave','communion','step'].includes(a.vampireMode)});
  const dealt=Math.max(0,before-e.hp);if(!dealt||e.trainingDummy)return;
  const rate=a.recovery*(royalActive(p)?1.15:1),room=Math.max(0,(a.recoveryCap||Infinity)*p.maxHp-cast.healed);
  cast.healed+=recoverVampire(p,dealt*rate,{cap:room,now:h.now,world:w});

@@ -5,7 +5,7 @@ import { recordAbilityDamage, recordEnemyAbilityStatistics, grantAbilityMasteryX
 import { onTechniqueDamage, notifyTechniqueDeath } from './combatExpansion.js';
 import { ITEMS, getAbilityById } from './data.js';
 import { addFloatingText } from './floatingText.js';
-import { gainXp, getWeaponSkill } from './player.js';
+import { gainXp, getWeaponSkill, refreshClassUnlocks } from './player.js';
 import { addCombatXP, syncLegacySkills, COMBAT_SKILL_IDS } from './skills.js';
 import { affinityMultiplier } from './progressionProfiles.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
@@ -147,6 +147,13 @@ export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
       syncLegacySkills(actor);
       continue;
     }
+    if (combat.leveledUp) {
+      log?.(`Level increased to ${combat.newLevel}.`);
+      refreshClassUnlocks(actor, log);
+      addFloatingText(actor, `Level ${combat.newLevel} · Skill point available`, {
+        color:'#ffda88', glow:true, size:16, ttl:2, offsetY:-86
+      });
+    }
     const awards = allocateEncounterXP(actor, contribution, budget);
     // These proficiency shares distribute the victory XP already awarded above.
     // They must not award the same mastery XP a second time.
@@ -155,7 +162,6 @@ export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
     syncLegacySkills(actor);
     const rate=playerPartyXpRate(actor);
     actor.lastCombatReward = { combatXP:combat.xpAdded, allocationBudget:budget*rate, awards:awards.map(award=>({...award,amount:award.amount*rate})), enemyName:enemy.name || enemy.kind || 'Enemy' };
-    if (combat.leveledUp) log?.(`Level increased to ${combat.newLevel}.`);
     addFloatingText(actor, `+${Math.round(combat.xpAdded*10)/10} Combat XP`, { preset:'status', color:'#e7cd91', ttl:.9, size:12, offsetY:-68 });
   }
 }

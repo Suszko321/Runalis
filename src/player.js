@@ -7,7 +7,7 @@ import {normalizeEquipmentProgression,createGearEntry,isTieredEquipment,getEquip
 import {synchronizeEquipmentBoundSkills} from './equipmentBoundSkills.js';
 import {migrateLichSummons} from './lichSummonSystem.js';
 import {normalizeSubclassState} from './subclassSystem.js';
-import {isClassAvailable} from './classData.js';
+import {getLevelingSkills,isClassAvailable} from './classData.js';
 import { migrateLegendarySummonAccess } from './skillScrollSystem.js';
 import { affinityMultiplier, getClassAffinities, weaponProficiency } from './progressionProfiles.js';
 import { safeXP, levelStat, levelPower } from './progressionMath.js';
@@ -1095,7 +1095,7 @@ export function chooseClass(player, classId, log) {
 
   // Gravecallers begin with their basic spell and one bound skeleton. Other
   // classes retain their existing single starter ability.
-  const starterAbilities = getStarterClassAbilityIds(classData);
+  const starterAbilities = player.caravanTraining ? [] : getStarterClassAbilityIds(classData);
   for (let index = 0; index < starterAbilities.length; index++) {
     const abilityId = starterAbilities[index];
     unlockActiveAbility(player, abilityId, { autoAssignEmpty: false });
@@ -1137,7 +1137,7 @@ export function refreshClassUnlocks(player, log) {
 
   if (!classData) return false;
 
-  const starterAbilities = getStarterClassAbilityIds(classData);
+  const starterAbilities = player.caravanTraining ? [] : getStarterClassAbilityIds(classData);
   let changed = false;
 
   for (let index = 0; index < starterAbilities.length; index++) {
@@ -1156,6 +1156,20 @@ export function refreshClassUnlocks(player, log) {
     if (preferredSlot >= 0) assignAbilityToSlot(player, preferredSlot, abilityId);
   }
 
+  const level = getCombatLevel(player.skillState);
+  const opening = player.story?.flags?.opening;
+  const clearedFirstRaider = opening?.caravanStage && opening.caravanStage !== 'weapon' && opening.caravanFellAt !== 'weapon';
+  for (const [index, id] of getLevelingSkills(player.classId).entries()) {
+    // The shared rescue also teaches the host when a co-op partner lands the killing blow.
+    const learnedAtCaravan = index === 0 && player.caravanTraining && clearedFirstRaider;
+    if (level < index + 2 && !learnedAtCaravan) break;
+    if (player.independentAbilityUnlocks?.includes(id)) continue;
+    player.independentAbilityUnlocks = [...(player.independentAbilityUnlocks || []), id];
+    if (unlockActiveAbility(player, id)) {
+      changed = true;
+      log?.(`${getAbilityById(id).name} learned.`);
+    }
+  }
   return changed;
 }
 

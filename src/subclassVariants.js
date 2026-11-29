@@ -53,6 +53,7 @@ export const SUBCLASS_SKILL_PLANS=Object.freeze({
   oathkeeperLastRite:["heal","heal"],
   oathkeeperHeavenbreakerJudgment:["burst","burst"],
   fellhunterPracticalStrike:["melee:hunt","melee:ignite"],
+  fellhunterFieldDressing:["heal:haste","heal:burn"],
   fellhunterThrowingDaggers:["pierce:hunt","pierce:ignite"],
   fellhunterBearTrap:["trap:bind","trap:bind"],
   fellhunterCaltrops:["field:slow","field:slow"],
@@ -249,6 +250,7 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   delete ability.fellToolkit;
   if(sub.id==='hellstalker')applyHellstalkerTuning(ability,base);
   if(sub.id==='bloodhound')applyFellhunterTuning(ability,base);
+  if(base.id==='fellhunterFieldDressing')ability.name=sub.id==='bloodhound'?'Trail Tonic':'Cauterize';
   if(normalizeSubclassClassId(base.classId)==='gravecaller'&&!ability.summonType){
     const rate=gravecallerSkillLifesteal(ability);
     if(rate&&!ability.gardenGraveMorph)ability.desc=ability.desc.replace('Recover life from effective damage.','').trim()+' Direct hits steal life from damage actually dealt; secondary effects do not heal.';

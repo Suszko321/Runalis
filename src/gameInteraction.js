@@ -1099,7 +1099,7 @@ export function chooseClass(game, classId) {
     player.spiritAwakened = true;
   }
 
-  const qAbility = CLASS_Q_ABILITIES[classId];
+  const qAbility = !player.caravanTraining && CLASS_Q_ABILITIES[classId];
 
   if (qAbility) {
     player.loadout.abilitySlots = [null, null, null, null];
@@ -1150,7 +1150,7 @@ export function chooseClass(game, classId) {
     game.log(`${abilityName(qAbility)} unlocked.`);
   }
 
-  if (classId === 'gravecaller') {
+  if (qAbility && classId === 'gravecaller') {
     game.log('Raise the Bound Dead unlocked. It raises one skeletal henchman. Mastery unlocks specter and lesser knight forms; Commander of the Dead raises three.');
   }
 
@@ -1187,7 +1187,7 @@ export function refreshClassAbilityUnlocks(game) {
 
   migratePlayer(player);
 
-  if (!player.classId || !player.classSkill) {
+  if (player.caravanTraining || !player.classId || !player.classSkill) {
     return;
   }
 

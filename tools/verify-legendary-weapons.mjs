@@ -3,7 +3,7 @@ import {ITEMS} from '../src/data.js';
 import {LEGENDARY_WEAPON_ITEMS,LEGENDARY_WEAPON_FAMILIES} from '../src/legendaryWeaponData.js';
 import {endgameLootPool,ENDGAME_LOOT_SHARE} from '../src/endgameEquipmentData.js';
 import {rollUniversalGear,gearEquipReason} from '../src/gearItemization.js';
-import {createPlayer,chooseClass,addItem} from '../src/player.js';
+import {createPlayer,chooseClass,addItem,refreshClassUnlocks} from '../src/player.js';
 import {equipGearEntry,makeUpgradeQuote,commitGearUpgrade} from '../src/equipmentProgressionSystem.js';
 import {calculateWeaponDamage,requestBasicAttack,requestHeavyAttack,updateWeaponCombat,getProjectiles,getWeaponTypeFromPlayer} from '../src/combatMoves.js';
 import {applyLegendaryOutgoingDamage,applyLegendaryIncomingDamage,onLegendaryEnemyKilled,getLegendaryEffectDetails} from '../src/legendarySystem.js';
@@ -13,7 +13,15 @@ import {createEnemyLootDrops,updateWorldLootPickups} from '../src/lootSystem.js'
 import {workshopFixture} from './workshop-fixtures.mjs';
 const entries=Object.values(LEGENDARY_WEAPON_ITEMS),now=performance.now()/1000+30,aim={combatAimX:1,combatAimY:0,hasAim:true};
 assert.equal(entries.length,20);for(const ids of Object.values(LEGENDARY_WEAPON_FAMILIES))assert.equal(ids.length,4);
-const actor=(slot=1,classId='classless',level=100)=>{const p=createPlayer('Legendary P'+slot);chooseClass(p,classId);p.skillState.combat.level=level;Object.assign(p,{id:'legendary-'+slot,slot,combatLevel:level,x:260,y:320,dirX:1,dirY:0,inventory:[],hp:500,maxHp:500,stamina:1000,maxStamina:1000,spirit:1000,maxSpirit:1000});return p;};
+const actor=(slot=1,classId='classless',level=100)=>{
+ const p=createPlayer('Legendary P'+slot);
+ chooseClass(p,classId);
+ p.skillState.combat.level=level;
+ Object.assign(p,{id:'legendary-'+slot,slot,combatLevel:level,x:260,y:320,dirX:1,dirY:0,inventory:[],hp:500,maxHp:500,stamina:1000,maxStamina:1000,spirit:1000,maxSpirit:1000});
+ // Complete the simulated level-up before taking the pre-equip skill snapshot.
+ refreshClassUnlocks(p);
+ return p;
+};
 const world=()=>({mode:'tower',width:30,height:22,tiles:Array.from({length:22},()=>Array.from({length:30},()=>({passable:true,biome:'grass'}))),enemies:[],objects:[],effects:[],drops:[]});
 const equip=(p,id)=>{assert(addItem(p,id,1,{gearRarity:'legendary',rarityRollVersion:1,itemLevel:100}));assert(equipGearEntry(p,p.inventory.findLastIndex(e=>e.id===id)));};
 for(const item of entries){

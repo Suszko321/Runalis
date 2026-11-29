@@ -354,6 +354,7 @@ function hit(p,w,a,e,power,h,extra={}){
     entry.stacks=0;entry.dot=false;h.damage(e,power*.5,a.skill,{sourceAbilityId:a.id,sourceName:a.baseName,element:a.element,magic:true,quiet:true,subclassApplied:true,proc:true});
   }
   if((!a.spectralHost||extra.hostImpact)&&(!a.petalStorm||extra.stormImpact))emit(h,p,a,a.spectralUrn?'urnSpiritHit':a.soulSiphonField?'soulBurnImpact':a.spectralHost?'spectralHostImpact':extra.flowerField?'faerieFire':'impact',{x:e.x,y:e.y-7,radius:extra.flowerField?8:20,ttl:.22});
+  if(!a.oathMorph&&!a.spectralUrn&&!a.cryoSkill&&!a.gardenGraveMorph&&!a.hellSkill&&!a.hunterMorph&&!extra.dot&&!extra.channelTick)h.audio?.('impact',a);
   if(a.spectralUrn&&now>=(s.nextUrnImpact||0)){s.nextUrnImpact=now+.16;h.audio?.('impact',a);}
   if(a.cryoSkill&&now>=(s.nextCryoImpact||0)){s.nextCryoImpact=now+.18;h.audio?.('impact',a);}
   if(a.gardenGraveMorph&&now>=(s.nextGardenImpact||0)){s.nextGardenImpact=now+.18;h.audio?.('impact',a);}

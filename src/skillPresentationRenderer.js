@@ -42,14 +42,140 @@ function water(ctx,r,t,kind){
  else if(kind==='delugeCrown'){for(let i=-3;i<=3;i++){stroke(ctx,[[i*9,-45],[i*9-5,-12],[i*9-9,10]]);shard(ctx,i*9-9,10,2,5);}stroke(ctx,[[-27,-34],[-17,-26],[0,-40],[17,-26],[27,-34]]);}
  else {for(let j=0;j<3;j++){ctx.lineWidth=3-j*.7;ctx.beginPath();ctx.moveTo(-15,-3+j*9);ctx.bezierCurveTo(4,-r*.55+j*9,r*.6,r*.3+j*8,r*(.65+t*.25),j*8);ctx.stroke();}spray(ctx,r,t,7,-.5);}
 }
+// A quick contact mark reads on the first frame, before the debris separates.
+// Keep it inside the target silhouette so a contact never suggests an area hit.
+function drawContact(ctx,fx,r,t,turn,color,light,dark){
+ const snap=Math.max(0,1-t/.58);
+ if(!snap)return;
+ const reach=r*(.38+.24*(1-snap));
+ ctx.save();
+ ctx.globalAlpha*=snap;
+ ctx.strokeStyle=color;ctx.fillStyle=dark;
+ if(fx.motion==='shot'||fx.motion==='strike'||fx.motion==='stride'){
+   ctx.rotate(turn);
+   ctx.beginPath();
+   ctx.moveTo(-reach*.8,0);ctx.lineTo(-2,-3);ctx.lineTo(reach,-1);
+   ctx.lineTo(reach*.4,1);ctx.lineTo(-2,3);ctx.closePath();ctx.fill();
+   ctx.strokeStyle=light;ctx.lineWidth=1.8;
+   stroke(ctx,[[-reach*.68,0],[0,-1],[reach*.85,-1]]);
+ }else if(fx.particleShape==='drop'||fx.motion==='ground'||fx.motion==='burst'){
+   ctx.lineWidth=2.4*snap+.6;
+   ctx.beginPath();ctx.ellipse(0,3,reach,reach*.4,0,.12,Math.PI*.93);ctx.stroke();
+   ctx.strokeStyle=light;
+   ctx.beginPath();ctx.ellipse(0,3,reach*.78,reach*.32,0,Math.PI*1.08,Math.PI*1.87);ctx.stroke();
+ }else{
+   ctx.fillStyle=color;shard(ctx,0,0,3+2*snap,reach*.78,turn+.5);
+   ctx.fillStyle=light;shard(ctx,0,0,1.5,reach*.55,turn+.5);
+ }
+ ctx.restore();
+}
+
+// Compute a small burst from the effect clock so split views see the same particles.
+function drawReleaseParticles(ctx,fx,r,t,turn,color,light) {
+ const motion=fx.motion,shape=fx.particleShape;
+ const impact=fx.phase==='impact';
+ const through=impact&&(motion==='shot'||motion==='strike'||motion==='stride');
+ const radial=!through&&(impact||['burst','ground','rise','pull'].includes(motion));
+ const count=impact?6:motion==='burst'?10:motion==='shot'?5:7;
+ ctx.save();
+ for(let i=0;i<count;i++){
+   const u=i/(count-1), offset=i*2.39996;
+   // Let the fine debris follow the core. Pulls gather rapidly at the end.
+   const age=Math.max(0,(t-(i%3)*.045)/(1-(i%3)*.045));
+   const travel=1-Math.pow(1-age,2.6);
+   const drift=motion==='pull'&&!impact?1-age*age:travel;
+   let angle=radial?i*TAU/count:turn+(u-.5)*(motion==='shot'?.6:2.35);
+   if(through)angle=turn+(u-.5)*1.25+(i===0?Math.PI:0);
+   else if(motion==='stride')angle+=Math.PI;
+   else if(motion==='strike')angle+=(travel-.5)*.9;
+   if(fx.vampireMorph==='scarletTempest')angle+=travel*1.7;
+   const distance=r*(.14+drift*(.56+.26*Math.sin(offset)));
+   let x=Math.cos(angle)*distance, y=Math.sin(angle)*distance*(radial?.52:1);
+   if(motion==='rise')y-=travel*r*.72;
+   if(motion==='ground')y-=Math.sin(t*Math.PI)*r*.28;
+   if(motion==='guard'&&!impact){
+     x=Math.cos(angle)*r*(.88-travel*.38);
+     y=Math.sin(angle)*r*(.88-travel*.38);
+   }
+   if(fx.vampireMorph==='sovereignBlood')y-=Math.abs(Math.cos(angle*3))*r*.26;
+   if(shape==='drop'||shape==='splinter')y+=age*age*r*.38;
+   if(shape==='leaf'||shape==='wisp'){x+=Math.sin(offset+t*5)*t*7;y-=travel*6;}
+   if(shape==='ember')y-=age*age*r*.55;
+   if(fx.subclassId==='petalknight')y+=age*age*r*.46;
+   ctx.fillStyle=i%3===0?light:color;
+   ctx.strokeStyle=ctx.fillStyle;
+   const size=(1-t*.72)*(i%3===0?1.25:1);
+   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+   if(through&&i%2===1&&age<.7){
+     ctx.lineWidth=1;ctx.globalAlpha*=.85;
+     stroke(ctx,[[-r*.31*(1-age),0],[-2,0]]);
+   }
+   if(shape==='smoke'){
+     ctx.globalAlpha*=.35;ctx.fillStyle=i%2?'#787d76':'#4f5755';
+     ctx.beginPath();ctx.ellipse(0,-travel*6,2+travel*4,2+travel*3,0,0,TAU);ctx.fill();
+   }else if(shape==='ribbon'){
+     ctx.lineWidth=2*size;ctx.strokeStyle='#dfd2b2';ctx.beginPath();
+     ctx.moveTo(-4,0);ctx.quadraticCurveTo(0,-4*Math.sin(t*6+i),4,0);ctx.stroke();
+   }else if(fx.subclassId==='fae'){
+     // Two beating wings and a steady bright centre keep faerie fire legible.
+     const wing=(.45+.55*Math.abs(Math.cos(age*13+i)))*3.5*size;
+     ctx.fillRect(-wing,-2*size,wing,2*size);
+     ctx.fillRect(0,-3*size,wing,2*size);
+     ctx.fillStyle=light;ctx.fillRect(-size,0,size*2,size);
+   }else if(shape==='leaf'){
+     ctx.rotate(t*3+i);ctx.scale(size,size);
+     ctx.beginPath();ctx.moveTo(-4,0);
+     if(fx.subclassId==='petalknight'){
+       ctx.bezierCurveTo(1,-5,5,-3,3,0);ctx.bezierCurveTo(5,4,0,4,-4,0);
+     }else{
+       ctx.quadraticCurveTo(0,-4,4,.5);ctx.quadraticCurveTo(0,3,-4,0);
+     }
+     ctx.fill();
+   }else if(shape==='drop'){
+     ctx.beginPath();ctx.ellipse(0,0,(4.6-2*travel)*size,1.65*size,0,0,TAU);ctx.fill();
+   }else if(fx.subclassId==='cryomancer'){
+     ctx.fillStyle=color;shard(ctx,0,0,2.1*size,5.5*size,Math.PI/2);
+     ctx.strokeStyle=light;ctx.lineWidth=size;stroke(ctx,[[-4*size,0],[0,-size],[3*size,0]]);
+   }else if(shape==='wisp'){
+     ctx.lineWidth=1.7*size;ctx.beginPath();ctx.moveTo(-6*size,2);ctx.quadraticCurveTo(-2,-2,2*size,0);ctx.stroke();
+   }else if(shape==='ember'||shape==='spark'){
+     ctx.fillRect(-3*size,-size,6*size,2*size);
+     if(shape==='spark')ctx.fillRect(-size,-2*size,2*size,4*size);
+   }else{
+     shard(ctx,0,0,shape==='shard'?2.2*size:size,5*size,Math.PI/2);
+   }
+   ctx.restore();
+ }
+ ctx.restore();
+}
+
 export function drawSkillPresentation(ctx,fx,camera) {
  const profile=profiles.get(fx.abilityId);if(!profile)return false;
  const x=fx.x-camera.x,y=fx.y-camera.y;if(x< -160||y< -180||x>ctx.canvas.width+160||y>ctx.canvas.height+180)return true;
  const t=Math.max(0,Math.min(1,(fx.age||0)/(fx.ttl||.65))),fade=Math.pow(1-t,.65),impact=fx.phase==='impact';
- const [color,light,dark]=profile.palette,e=profile.effect;
+ const [color,light,dark]=fx.colors||profile.palette,e=profile.effect;
  const tier=Math.min(5,Math.max(0,fx.masteryTier||0)),charge=Math.min(3,fx.chargeLevel||0);
  const r=Math.min(72,(fx.radius||34)*(1+charge*.08)),turn=Math.atan2(fx.dirY??0,fx.dirX??1);
  ctx.save();ctx.translate(x,y);ctx.globalAlpha=fade*.82;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=color;ctx.fillStyle=light;ctx.lineWidth=2;
+ if(fx.particleShape){
+   if(impact)drawContact(ctx,fx,r,t,turn,color,light,dark);
+   drawReleaseParticles(ctx,fx,r,t,turn,color,light);
+   if(impact){ctx.restore();return true;}
+ }
+ if(e==='fieldDressing'&&!impact&&!fx.subclassId){
+   // Two turns of linen tighten around the braced forearm and tuck inward.
+   ctx.rotate(-.36);
+   const span=10-3*t;
+   const end=TAU*Math.min(1,t*2+.12);
+   for(let i=0;i<2;i++){
+     ctx.beginPath();ctx.ellipse(1,i*4-4,span,3,0,-Math.PI,-Math.PI+end);
+     ctx.strokeStyle=dark;ctx.lineWidth=3.7;ctx.stroke();
+     ctx.strokeStyle='#e4d8b4';ctx.lineWidth=2;ctx.stroke();
+   }
+   ctx.restore();return true;
+ }
+ // Specialized morph renderers already draw the main spell silhouette.
+ if(fx.subclassId||fx.vampireMorph||fx.particleShape&&['fellhunter','oathkeeper'].includes(profile.ability.classId)){ctx.restore();return true;}
  // A narrow dark underlay gives bright silhouettes contrast on snow and spell crowds.
  const mechanical=profile.ability.classId==='fellhunter';
  if(impact){

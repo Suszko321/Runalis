@@ -3657,6 +3657,9 @@ export const ABILITIES = [
     effectProfile:'wayfarerRay',disciplines:['channeling'],noUseCharges:true,
     channelProfile:{mode:'hold',duration:4,tickInterval:.4,movementMode:'slowed',costPerSecond:14},
     progressionCategories:['spirit','focus'],desc:'Hold to sustain a short ray on the first enemy in its path. Any class can learn it.'},
+  {id:'fellhunterFieldDressing',name:'Field Dressing',classId:'fellhunter',skill:'archery',unlockLevel:1,role:'recovery',
+    costType:'stamina',cost:16,cd:12,damage:0,range:80,effectProfile:'wayfarerAid',healMissingFraction:.32,
+    progressionCategories:['stamina','warding'],desc:'Bind wounds for yourself and nearby allies, restoring 32% of missing health.'},
   {id:'wayfarerAid',name:'Wayfarer Aid',skill:'warding',unlockLevel:1,role:'support',
     costType:'spirit',cost:14,cd:10,damage:0,range:120,effectProfile:'wayfarerAid',
     progressionCategories:['warding','spirit'],desc:'Restore a small share of missing health to nearby party members. Any class can learn it.'},
@@ -3798,7 +3801,7 @@ export const ABILITIES = [
     unlockLevel: 12,
     cd: 24.0,
     costType: 'spirit',
-    cost: 42,
+    cost: 32,
     damage: 0,
     range: 0,
     desc: 'Spend a large amount of Spirit to restore yourself with holy light. Powerful, expensive, and not spammable.'

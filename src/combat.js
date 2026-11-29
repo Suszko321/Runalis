@@ -1,3 +1,4 @@
+import {recordCaravanKill} from './caravanAssault.js';
 import {synchronizeBatBeastEvolution} from './batBeastEvolution.js';
 import {synchronizeSummonEvolution} from './summonEvolution.js';
 import {instanceGearItem} from './gearRarity.js';
@@ -31,7 +32,7 @@ import {getTierStatBonus} from './equipmentProgressionSystem.js';
 import {applyMythicalAbilityModifiers,applyMythicalWolf,getMythicalSetCounts} from './mythicalEquipmentSystem.js';
 import {synchronizeEquipmentBoundSkills} from './equipmentBoundSkills.js';
 import { recordSupportContribution } from './encounterLedger.js';
-import { progressionPower, equipmentCombatPower, summonEquipmentPower, equipmentDamageMultiplier, offensiveBonusMultiplier } from './combatPower.js';
+import { applyEnemyHealthDamage, progressionPower, equipmentCombatPower, summonEquipmentPower, equipmentDamageMultiplier, offensiveBonusMultiplier } from './combatPower.js';
 import {abilityDisciplines, armourHandling} from './trainingProfiles.js';
 import {defensiveProtection,calculateBubbleWardDuration,calculateBubbleWardFlatAbsorb} from './protectionStats.js';
 import { getEquipmentStatBonuses } from './setBonusSystem.js';
@@ -42,6 +43,7 @@ import { HOTBAR_SLOT_COUNT } from './abilityLoadoutSystem.js';
 import { applyAbilityMastery, recordAbilitySuccessfulUse, rewardMobilityMastery, rewardCombatPurpose, registerAbilitySupport, rewardAbilitySupport, getHostileCombatEnemies } from './abilityMasterySystem.js';
 import { startAbilityChannel, stopAbilityChannel, updateAbilityChannel, getChannelMovementMultiplier } from './abilityChannelSystem.js';
 import { executeCombatTechnique, updateCombatTechniques, mitigateTechniqueDamage, consumeOrbitalHalo, clearCombatTechniqueState } from './combatExpansion.js';
+import { skillFeedback } from './skillFeedback.js';
 import { playAbilityAudioEvent } from './abilityAudio.js';
 import { getBalancedAbility } from './abilityCombatProfiles.js';
 import {applyCombatTempo,directHitMultiplier,attackRecoveryMultiplier,attackProjectileSpeed} from './combatTempo.js';
@@ -345,7 +347,13 @@ export function updateCombat(player, world, input, dt, now, log) {
   updateVampire(player,world,safeInput,dt,now,combatTechniqueHooks(player,world,log,now,safeInput));
   updateOutOfCombatRecovery(player,world,safeInput,dt,now);
   updateUniversalPlayerHeal(player, dt);
+  const wasBlocking = player.actionState?.blocking;
   updateStaminaActions(player, safeInput, dt, now, log);
+  if (!wasBlocking && player.actionState?.blocking) {
+    const block = getAbilityById('block');
+    emitSkillPresentation(world,block,{x:player.x,y:player.y-9,dirX:player.dirX,dirY:player.dirY,radius:23,ttl:.32});
+    playAbilityAudioEvent('cast',block);
+  }
   updateClassMovement(player,world,dt,now);
 
   const abilityInput = player.activeChannel || vampireActionCommitted(player) ? {...safeInput,attackPressed:false,attackHeld:false} : safeInput;
@@ -581,8 +589,7 @@ function applyVerdantWound(player, enemy, world, now, stacks = 1, options = {}) 
 function applyThornbinderDotDamage(player, enemy, world, amount, sourceName, now, sourceAbilityId = null) {
   if (!enemy || enemy.dead || enemy.hp <= 0 || enemy.remove || enemy.arenaDormant) return false;
 
-  const damage = Math.min(enemy.hp, Math.max(1, Math.floor(Number(amount || 1))));
-  enemy.hp = Math.max(0, (enemy.hp || 0) - damage);
+  const damage = applyEnemyHealthDamage(enemy, Math.max(1, Math.floor(Number(amount || 1))));
   enemy.hitFlash = Math.max(enemy.hitFlash || 0, 0.05);
   recordEnemyCombatContribution(enemy, player, 'warding', damage, {
     source: 'thornbinderDot',
@@ -940,7 +947,7 @@ function isNearElderThornbeast(player) {
 }
 
 export function updateAbilityInput(player, world, input, dt, now, log) {
-  if (!player || !input) return false;
+  if (!player || !input || world?.opening?.stage === 'weapon') return false;
 
   if (player.hp <= 0 || isActorControlLockedByRevive(player)) return false;
   const slots=Array.from({length:HOTBAR_SLOT_COUNT},(_,i)=>i);
@@ -974,10 +981,8 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
     const previousLevel = Number(activeCharge.level || 0);
     const updatedCharge = updateAbilityCharge(player, dt);
     if (updatedCharge && updatedCharge.level > previousLevel) {
-      playSfx('ability', {
-        volume: updatedCharge.level >= 2 ? 0.82 : 0.48,
-        throttle: 0.08
-      });
+      const chargingAbility = resolveAbilityMorph(player,updatedCharge.abilityId,updatedCharge.subclassId);
+      playAbilityAudioEvent('chargeTier',chargingAbility,{level:updatedCharge.level});
     }
 
     if (released || !held) {
@@ -1009,7 +1014,7 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
       const began = beginAbilityCharge(player, slot, ability, now);
       if (began) {
         updateActiveChargeAim(player, input);
-        playSfx(SOUND_EVENT_KEYS.SPELL_BUILDUP, { volume: 0.42, throttle: 0.12 });
+        playAbilityAudioEvent('chargeStart',ability);
       }
       return began;
     }
@@ -1144,6 +1149,7 @@ const assistedAbilityAim = Symbol('assistedAbilityAim');
 
 export function useAbility(index, player, world, log, now = performance.now() / 1000, input = null, charge = null) {
   if (!player || player.hp <= 0 || isActorControlLockedByRevive(player)) return false;
+  if (world?.opening?.stage === 'weapon') return false;
   ensureCombatPlayer(player);
   ensureActionState(player);
   ensureCombatState(player);
@@ -1250,10 +1256,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
     if (ability.id === 'lightbringerDawncarver' && ability.channelProfile) {
       visualKind = 'channel';
     }
-    startVisualAbilityAction(player, world, ability, visualKind, now);
-    if (visualKind === 'cast' || visualKind === 'summon' || visualKind === 'channel') {
-      playSfx(SOUND_EVENT_KEYS.SPELL_RELEASE, { volume: visualKind === 'summon' ? 0.72 : 0.54, throttle: 0.06 });
-    }
+    startVisualAbilityAction(player, world, ability, visualKind, now, input?.[assistedAbilityAim]);
     if(!ability.vampire&&!ability.subclassId)applyChargedClassPayoff(player, ability, now);
     if (ability._charge?.level > 0) {
       spawnWorldEffect(world, {
@@ -1501,10 +1504,18 @@ function startAbilityCooldown(player, ability, now) {
   player.cooldowns[ability.id] = now;
 }
 
-function startVisualAbilityAction(player, world, ability, kind, now) {
+function emitSkillPresentation(world,ability,details) {
+  const {motion,material} = skillFeedback(ability);
+  spawnWorldEffect(world,{kind:'abilityPresentation',layer:'front',abilityId:ability.id,
+    subclassId:ability.subclassId,vampireMorph:ability.vampireMorph,colors:ability.colors,
+    motion,particleShape:material.shape,...details});
+}
+
+function startVisualAbilityAction(player, world, ability, kind, now, releaseAim) {
   if (!player || !ability) return;
 
-  const signature = ability.classId==='fellhunter'||ability.subclassId&&!ability.sunkenBase?null:getSignatureAbilityProfile(ability.id);
+  const toolkitPose = ability.classId==='fellhunter' && ability.id!=='fellhunterFieldDressing';
+  const signature = toolkitPose||ability.subclassId&&!ability.sunkenBase?null:getSignatureAbilityProfile(ability.id);
   const chargeLevel = Math.max(0, Number(ability?._charge?.level || 0));
   const channel = player.activeChannel?.abilityId === ability.id ? player.activeChannel : null;
   const baseDuration = channel
@@ -1527,7 +1538,7 @@ function startVisualAbilityAction(player, world, ability, kind, now) {
     abilityId: ability.id,
     subclassId: ability.subclassId,
     signatureProfileId: signature?.id || null,
-    toolkitPose:ability.classId==='fellhunter',
+    toolkitPose,
     animationFamily: ability.classId==='fellhunter'?(fellhunterToolAnimation(player,ability)||inferAbilityAnimationFamily(player,ability,kind)):(signature?.animationFamily||ability.animationFamily||inferAbilityAnimationFamily(player,ability,kind)),
     startedAt: channel ? now : now - duration * (releasePoint + visualLead),
     duration,
@@ -1537,9 +1548,8 @@ function startVisualAbilityAction(player, world, ability, kind, now) {
     classId: player.classId || null
   };
 
-  if(!ability.subclassId)spawnWorldEffect(world, {
-    kind:'abilityPresentation',abilityId:ability.id,layer:'front',
-    x:player.x,y:player.y-9,dirX:facingX,dirY:facingY,
+  emitSkillPresentation(world,ability,{
+    x:player.x,y:player.y-9,dirX:releaseAim?.x??facingX,dirY:releaseAim?.y??facingY,
     ttl:Math.min(.95,Math.max(.5,duration*.85)),radius:28+chargeLevel*5,
     chargeLevel,masteryTier:ability._mastery?.tier||0
   });
@@ -5698,6 +5708,7 @@ function enemyAttackSummon(enemy, summon, player, log,world) {
 // -----------------------------------------------------------------------------
 
 function handleEnemyDeath(enemy, player, world, log) {
+  if (enemy.caravanEcho) { enemy.hp = 1; enemy.dead = false; return; }
   if (enemy.deathHandled) {
     enemy.removeTimer = (enemy.removeTimer ?? 0.35) - 0.016;
 
@@ -5770,6 +5781,9 @@ function handleEnemyDeath(enemy, player, world, log) {
   const xp = enemy.rewardSuppressed||enemy.summonedBy||enemy.summonedByBoss ? 0 : enemy.xp ?? defaultEnemyXp(enemy);
   gainXp(player, 'renown', xp, log);
   grantSharedCombatKillXp(player, enemy, xp, log);
+  if (world.mode === 'act1Opening' && enemy.caravanStage) {
+    recordCaravanKill(questPlayer, enemy, world, log);
+  }
 
   const drops = createEnemyLootDrops(enemy, player, world, log);
   playSfx(enemy.isBoss ? 'boss' : 'enemyDeath', {
@@ -6469,8 +6483,7 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
   damage=mitigateEliteHit(target,summon,damage);
   const summonSkill = 'summoning';
 
-  const actualDamage = Math.min(target.hp,damage);
-  target.hp = Math.max(0, target.hp - damage);
+  const actualDamage = applyEnemyHealthDamage(target,damage);
   if(summon.kind==='vampireBat')onVampireBatHit(player,world,summon,target,actualDamage,now);
   else if(isGravecallerSustain(player)){
     const rate=summon.summonMorph==='acolyte'?GRAVECALLER_SUSTAIN.specter:GRAVECALLER_SUSTAIN.summon;
@@ -6819,8 +6832,7 @@ function damageEnemyDirect(player, world, enemy, damage, skill, log, options = {
   }
   finalDamage=mitigateEliteHit(enemy,player,finalDamage,options);
   if(finalDamage<=0)return 0;
-  const actualDamage = Math.min(enemy.hp,finalDamage);
-  enemy.hp = Math.max(0, enemy.hp - finalDamage);
+  const actualDamage = applyEnemyHealthDamage(enemy,finalDamage);
   if(sunken&&actualDamage>0)applySunkenPressure(player,world,enemy,sunkenPower,skill,options,sunkenNow);
   recordEnemyCombatContribution(enemy, player, skill || 'blade', actualDamage, {
     sourceAbilityId: options.sourceAbilityId,
@@ -6830,11 +6842,11 @@ function damageEnemyDirect(player, world, enemy, damage, skill, log, options = {
     projectile: options.projectile,
     aoe: options.aoe
   });
-  if(options.sourceAbilityId && !options.subclassApplied && !options.channelTick && !options.quiet) {
-    const source=getAbilityById(options.sourceAbilityId);
-    spawnWorldEffect(world,{kind:'abilityPresentation',abilityId:source?.id,phase:'impact',
-      x:enemy.x,y:enemy.y-5,dirX:enemy.x-player.x,dirY:enemy.y-player.y,radius:22,ttl:.24});
-    playAbilityAudioEvent('impact',source);
+  if(options.sourceAbilityId && !options.channelTick && !options.quiet && (!options.subclassApplied || options.subclassId)) {
+    const source=resolveAbilityMorph(player,vampireSource,options.subclassId||options.sourceMorph||getSelectedAbilityMorph(player,options.sourceAbilityId));
+    if(source)emitSkillPresentation(world,source,{phase:'impact',
+      x:enemy.x,y:enemy.y-5,dirX:options.dirX??enemy.x-player.x,dirY:options.dirY??enemy.y-player.y,radius:22,ttl:.28});
+    if(!options.subclassApplied)playAbilityAudioEvent('impact',source);
   }
   enemy.hitFlash = 0.16;
   enemy.hitStopTimer = Math.max(enemy.hitStopTimer || 0, options.channelTick ? 0 : options.crit ? 0.06 : 0.025);
@@ -7268,8 +7280,8 @@ function combatTechniqueHooks(player,world,log,now,input=null,ability=null) {
       const recipients = getLivingPartyMembers(player).filter(member =>
         member.hp < member.maxHp && Math.hypot(member.x-player.x,member.y-player.y) <= a.range);
       for (const member of recipients) {
-        member.hp = Math.min(member.maxHp, member.hp + Math.ceil((member.maxHp - member.hp) * .12));
-        addFloatingText(member,'Wayfarer Aid',{color:'#a4d5a6',ttl:.7});
+        member.hp = Math.min(member.maxHp, member.hp + Math.ceil((member.maxHp - member.hp) * (a.healMissingFraction || .12)));
+        addFloatingText(member,a.name,{color:'#a4d5a6',ttl:.7});
       }
       if (recipients.length) spawnWorldEffect(world,{kind:'slash',x:player.x,y:player.y,radius:a.range,color:'#a4d5a6',ttl:.35});
       return recipients.length > 0;

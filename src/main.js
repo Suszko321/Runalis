@@ -1,3 +1,5 @@
+import {fallAtCaravan} from './caravanAssault.js';
+import { getLevelingSkills } from './classData.js';
 import {endVampireForm} from './vampireSystem.js';
 import {frameVeyreignCamera} from './veyreignTransformation.js';
 import {updateMalakarEncounter,handleMalakarInput,handleMalakarKeyboard} from './malakarEncounter.js';
@@ -112,7 +114,6 @@ import { createDeveloperWorld, DEVELOPER_MAP_OPTIONS } from './developerWorldFac
 import {
   addFloatingText,
   updateFloatingTexts,
-  addQuestText,
   addStatusText,
   addSpiritText
 } from './floatingText.js';
@@ -253,7 +254,6 @@ import {
 import {
   createCaravanOpeningWorld,
   createMaraHouseWorld,createAdventurersLounge,
-  requestAct1OpeningSkip,
   updateAct1Opening
 } from './act1OpeningSystem.js';
 import { updateOldWellQuest } from './oldWellSystem.js';
@@ -492,12 +492,11 @@ class RunalisGame {
       cancelCharge: () => { this.onlineSession?.cancelCharges();cancelActiveAbilityCharge(this.player); cancelActiveHeavyAttackCharge(this.player, this.world); },
       menu: () => {
         if(this.trading?.isBusy(this.player)||this.banking?.isBusy(this.player))return;
-        if (this.dialogue?.active&&!this.dialogue.actor?.networkRemote || isBlockingDomOverlayActive() || this.world?.mode === 'act1Opening') return;
+        if (this.dialogue?.active&&!this.dialogue.actor?.networkRemote || isBlockingDomOverlayActive()) return;
         if (this.paused) this.togglePause(false);
         toggleGameMenuChooser(this.setUiOwner(this.player));
       },
-      pause: () => this.togglePause(),
-      skip: () => requestAct1OpeningSkip(this)
+      pause: () => this.togglePause()
     });
     this.onlineSession = createOnlineSession(this);
 
@@ -514,6 +513,7 @@ class RunalisGame {
     } else {
       this.giveStartingItems();
       this.player.act1OpeningPending = true;
+      this.player.caravanTraining = true;
       this.finalizeLoadedState('new');
       this.placeNewProfileAtCaravan();
     }
@@ -561,7 +561,7 @@ class RunalisGame {
     addItem(this.player, 'fieldRations', 2);
 
     this.log('You have a guard wage, two field rations, and a place beside the caravan fire.');
-    this.log('Zarynth lies east. Tonight, the road is quiet.');
+    this.log('The wagons are burning. A masked raider is coming down the road.');
   }
 
   placeNewProfileAtCaravan() {
@@ -633,7 +633,6 @@ class RunalisGame {
   }
 
   bind() {
-    this.openingSkipKeys=new Set();
     this.keydown = event => {
       unlockAudio();
       if(this.banking?.handleKeyboard(event)||this.trading?.handleKeyboard(event))return;
@@ -641,16 +640,6 @@ class RunalisGame {
       if(handleMalakarKeyboard(this,event))return;
       if (this.developerEditor?.handleKeyDown(event)) return;
       const key = event.key.toLowerCase();
-      const physicalKey=event.code||key;
-      if(this.openingSkipKeys.has(physicalKey)){event.preventDefault();return;}
-
-      if (this.world?.mode === 'act1Opening' && !isBlockingDomOverlayActive() && !isEditableTextTarget(event.target)) {
-        event.preventDefault();
-        this.openingSkipKeys.add(physicalKey);
-        requestAct1OpeningSkip(this);
-        return;
-      }
-
       if (this.getPrimaryControllerInput()?.connected && !isEditableTextTarget(event.target)) {
         return;
       }
@@ -783,7 +772,6 @@ class RunalisGame {
     this.keyup = event => {
       if (this.developerEditor?.handleKeyUp(event)) return;
       const key = event.key.toLowerCase();
-      if(this.openingSkipKeys.delete(event.code||key)){event.preventDefault();return;}
 
       this.keys.delete(key);
 
@@ -910,7 +898,6 @@ class RunalisGame {
       this.mouseAimPosition = null;
       this.input.mouseAimActive = false;
       this.keys.clear();
-      this.openingSkipKeys.clear();
 
       this.input.attackHeld = false;
       this.input.attackPressed = false;
@@ -1168,11 +1155,6 @@ class RunalisGame {
     if(this.deathScreen?.active&&this.deathScreen.handleController(this.getAllControllerInputsForUi()))return true;
     if(handleMalakarInput(this))return true;
     const controllerInputs = this.getAllControllerInputsForUi().filter(input=>!this.banking?.handleInput(input,this.getActorForControllerInput(input))&&!this.trading?.handleInput(input,this.getActorForControllerInput(input))&&!this.localMenus?.handleInput(input,this.getActorForControllerInput(input)));
-
-    if (this.world?.mode === 'act1Opening' && !isBlockingDomOverlayActive() && controllerInputs.some(input => input?.confirmPressed || input?.cancelPressed || input?.backPressed)) {
-      requestAct1OpeningSkip(this);
-      return true;
-    }
 
     for (const input of controllerInputs) {
       if(this.onlineSession?.handleMenuInput(input))return true;
@@ -1613,13 +1595,7 @@ class RunalisGame {
       updateAct2Campaign(this, dt);
       this.applyPendingQuestRewards();
     }
-    if (this.world?.mode === 'act1Opening') {
-      this.input.moveX = 0; this.input.moveY = 0; this.input.attackHeld = false;
-      this.input.attackPressed = false; this.input.attackReleased = false; this.input.dashPressed = false;
-      this.camera.x = this.player.x - this.canvas.width / 2;
-      this.camera.y = this.player.y - this.canvas.height / 2;
-      return;
-    }
+    if (this.world.mode === 'act1Opening' && (this.world.opening.stage === 'rescued' || document.querySelector('#characterCreatorOverlay.active'))) return;
     if(document.getElementById('yourOrderLedger')){
       this.input.moveX=0;this.input.moveY=0;this.input.attackHeld=false;
       this.input.attackPressed=false;this.input.attackReleased=false;this.input.dashPressed=false;
@@ -1706,7 +1682,7 @@ class RunalisGame {
     const hostPvpActionLocked = !canPvpActorAct(this.player, this.world);
 
     if (this.player.hp <= 0 && this.world?.mode !== 'pvpArena' && !hostPvpEliminated) {
-      if (!handleActorZeroHpForCoop(this, this.player, now)) {
+      if (this.world.mode === 'act1Opening' || !handleActorZeroHpForCoop(this, this.player, now)) {
         this.handlePlayerDefeated();
       }
     }
@@ -1823,7 +1799,7 @@ class RunalisGame {
     if (!this.developerEditor || this.developerEditor.lightingEnabled) this.updateWorldEffects(dt);
 
     if (this.player.hp <= 0) {
-      if (!handleActorZeroHpForCoop(this, this.player, now)) {
+      if (this.world.mode === 'act1Opening' || !handleActorZeroHpForCoop(this, this.player, now)) {
         this.handlePlayerDefeated();
       }
     }
@@ -2226,11 +2202,12 @@ class RunalisGame {
   resolveCombatDefeat(now) {
     if(this.world?.mode==='pvpArena')return false;
     updateCoopReviveTimers(this,0,now);
-    if(this.player.hp<=0&&!handleActorZeroHpForCoop(this,this.player,now))this.handlePlayerDefeated();
+    if(this.player.hp<=0 && (this.world.mode==='act1Opening' || !handleActorZeroHpForCoop(this,this.player,now)))this.handlePlayerDefeated();
     return !!this.deathScreen?.active;
   }
 
   handlePlayerDefeated() {
+    if (this.world.mode === 'act1Opening') { fallAtCaravan(this); return; }
     endVampireForm(this.player,performance.now()/1000);this.player.vampireFrenzyUntil=0;
     if(this.deathScreen?.active)return;
     cancelPartyEntry(this,'',false);
@@ -3018,7 +2995,7 @@ class RunalisGame {
     const freshWorld = (this.world.continentRuntime || this.world.mode === 'capital') && hasActiveTiles
       ? this.world
       : this.world.mode === 'act1Opening'
-      ? createCaravanOpeningWorld()
+      ? createCaravanOpeningWorld(this.player)
       : this.world.mode === 'adventurersLounge'
       ? createAdventurersLounge()
       : this.world.mode === 'maraHouse'
@@ -3148,10 +3125,12 @@ class RunalisGame {
   // ---------------------------------------------------------------------------
 
   captureProgressionWatch() {
+    this.levelNotice = null;
     migratePlayer(this.player);
 
     this.progressionWatch = {
       combatLevel: Number(this.player.combatLevel || 1),
+      learned: [...this.player.knownAbilities],
       hp: Number(this.player.hp || 0),
       stamina: Number(this.player.stamina || 0),
       spirit: Number(this.player.spirit || 0)
@@ -3172,22 +3151,18 @@ class RunalisGame {
     const combatLevel = Number(this.player.combatLevel || 1);
 
     if (combatLevel > previous.combatLevel) {
-      this.log(`Level increased to ${combatLevel}.`);
+      const learned = getLevelingSkills(this.player.classId).filter(id =>
+        this.player.knownAbilities.includes(id) && !previous.learned?.includes(id));
+      this.levelNotice = { learned, until: performance.now() + 6500 };
       this.shake(8, 0.18);
       playSfx('levelUp');
-
-      addQuestText(this.player, `Level ${combatLevel}`, {
-        color: '#ffcc66',
-        ttl: 1.45,
-        size: 17,
-        offsetY: -68
-      });
 
       this.spawnBurstEffect(this.player.x, this.player.y, '#ffcc66', 34);
     }
 
     this.progressionWatch = {
       combatLevel,
+      learned: [...this.player.knownAbilities],
       hp: Number(this.player.hp || 0),
       stamina: Number(this.player.stamina || 0),
       spirit: Number(this.player.spirit || 0)

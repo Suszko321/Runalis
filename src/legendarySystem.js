@@ -1,3 +1,4 @@
+import {applyEnemyHealthDamage} from './combatPower.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {equippedGearItem} from './gearItemization.js';
 import {GEAR_RARITIES,canonicalGearRarity} from './gearRarity.js';
@@ -481,7 +482,7 @@ function damageEnemiesNear(world, target, radius, damage, player, label) {
     const distance = Math.hypot((enemy.x || 0) - (target.x || 0), (enemy.y || 0) - (target.y || 0));
     if (distance > radius) continue;
 
-    enemy.hp = Math.max(0, enemy.hp - damage);
+    applyEnemyHealthDamage(enemy,damage);
     enemy.hitFlash = 0.16;
     enemy.lastDamagedByPlayer = true;
 

@@ -41,7 +41,7 @@ export function createMobileControls(game, actions) {
     <div class="mobile-gameplay"><div id="mobileStick" role="group" aria-label="Movement thumbstick"><span></span></div>
     <div class="mobile-actions">${Array.from({length:HOTBAR_SLOT_COUNT}, (_, i) => `<button data-hold="ability${i}" aria-label="Skill slot ${i+1}"><span>Skill ${i+1}</span><small></small></button>`).join('')}
     <button data-hold="attack" class="mobile-attack">Attack<small>Hold: heavy</small></button><button data-hold="sprint">Sprint</button><button data-hold="dash">Dodge</button><button data-hold="interact">Interact</button></div></div>
-    <div class="mobile-story"><button data-action="skip">Skip opening</button></div><div class="mobile-aim-reticle" hidden aria-hidden="true"></div>`;
+    <div class="mobile-aim-reticle" hidden aria-hidden="true"></div>`;
   document.body.append(root);
   const input = {connected:true, mobile:true, slotIndex:-2, moveX:0, moveY:0};
   const pointers = new Map();
@@ -72,7 +72,7 @@ export function createMobileControls(game, actions) {
   }
   function blocked() {
     return game.paused || game.dialogue?.active&&!game.dialogue.actor?.networkRemote || game.isActorInterfaceBusy(game.player) ||
-      game.couchCoopJoinMenu?.active || game.world?.mode === 'act1Opening' ||
+      game.couchCoopJoinMenu?.active ||
       !!document.querySelector('#yourOrderLedger,#characterCreatorOverlay.active,#pvpArenaOverlay.active');
   }
   function move(event) {
@@ -189,7 +189,6 @@ export function createMobileControls(game, actions) {
         reticle.style.top = `${aimPoint.y}px`;
       }
       root.classList.toggle('gameplay-hidden', locked);
-      root.classList.toggle('opening', game.world?.mode === 'act1Opening');
       root.classList.toggle('hardware-controller', game.primaryControllerActive);
       if (now < uiAt) return;
       uiAt = now + .2;
@@ -197,6 +196,7 @@ export function createMobileControls(game, actions) {
       root.querySelectorAll('[data-hold^="ability"]').forEach((button, index) => {
         const id = game.player.loadout?.abilitySlots?.[index];
         const slot = [...document.querySelectorAll('#combatSkillHud .combat-hud-slot')].find(el => el.dataset.abilityId === id);
+        button.classList.toggle('new-hotbar-skill', !!id && game.levelNotice?.until > performance.now() && game.levelNotice.learned.includes(id));
         const name = slot?.querySelector('.combat-hud-body b')?.textContent || actions.abilityName(id) || `Empty ${index+1}`;
         button.querySelector('span').textContent = name;
         button.setAttribute('aria-label', `Skill ${index+1}: ${name}`);

@@ -11,6 +11,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
    const {createWorld}=await import('/src/world.js');
    const game={player:p.createPlayer('Morph review'),world:createWorld(),camera:{x:0,y:0},logLines:[],log(t){this.logLines.push(t);},save(){},keys:{},input:{},canvas:document.querySelector('#game')};
    p.chooseClass(game.player,'waverider');game.player.gold=20;game.player.skillTree.bloodlineBonusPoints=100;
+   // This isolated UI fixture replaces the production boot module.
+   document.querySelector('#startupStatus')?.remove();
    document.querySelector('#mainMenu').classList.remove('active');document.querySelector('#app').classList.add('active');
    ui.initUI(game);game.renderOwnedUI=()=>ui.renderUI(game.player,game.logLines,game);window.morphReview={game,ui,p,tree,morph};game.renderOwnedUI();
   });

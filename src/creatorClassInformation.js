@@ -1,4 +1,4 @@
-import {getClassDefinition,getClassAbilitySlots} from './classData.js';
+import {getClassDefinition,getLevelingSkills} from './classData.js';
 import {getClassAffinities} from './progressionProfiles.js';
 import {ITEMS,getAbilityById} from './data.js';
 import {informationLabel} from './uiInformation.js';
@@ -69,7 +69,7 @@ export function creatorClassInformationHtml(option,gear={}){
   if(!option)return '';
   const definition=getClassDefinition(option.id);
   const kit=Object.values(gear).map(id=>ITEMS[id]?.name||id).join(' / ');
-  const abilities=getClassAbilitySlots(option.id).filter(Boolean).map(id=>getAbilityById(id)?.name||id);
+  const signature=getAbilityById(getLevelingSkills(option.id)[0]);
   const affinities=getClassAffinities({classId:option.id}).map(informationLabel).join(' / ');
   const morphs=CLASS_SUBCLASSES[option.id]||[];
   const health=option.id==='gravecaller'?'Health -12% vs base':option.id==='oathkeeper'?'Health +16% vs base':null;
@@ -84,7 +84,7 @@ export function creatorClassInformationHtml(option,gear={}){
       <section class="creator-core-info">
         <p class="creator-class-identity">${html(STYLE[option.id])}</p>
         <div class="creator-facts-grid">
-          <section class="creator-fact creator-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p><p>${html(abilities.join(' / ')||'No starting active skill')}</p></section>
+          <section class="creator-fact creator-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p>${signature ? `<p>First level-up · ${html(signature.name)}</p>` : ''}</section>
           <section class="creator-fact creator-passive-card"><h3>${passive?html(passive.name):'Classless'}</h3><p>${html(PASSIVES[option.id]||'No class passive. Train ordinary disciplines and learn scroll skills freely.')}</p></section>
           <section class="creator-fact creator-training"><h3>+25% XP</h3><p>${html(affinities)}</p><small>Training bonus only.</small>${health?`<p class="creator-health-note">${html(health)}</p>`:''}</section>
         </div>

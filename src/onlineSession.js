@@ -52,7 +52,7 @@ class OnlineSession {
   this.lastSaveSucceeded=null;
   if(!getClassDefinition(this.game.player?.classId)?.id)throw Error('Choose your character’s class before opening or joining a world.');
   if(!usableCharacter(this.game.player))throw Error('Your character inventory could not be prepared for online play. Save and reload your character, then try again.');
-  if(this.game.world.mode==='act1Opening')throw Error('Finish or skip the opening cinematic first.');
+  if(this.game.world.mode==='act1Opening')throw Error('Defend the caravan before starting an online session.');
   if(this.game.player.coop?.players?.some(p=>p.active!==false))throw Error('Leave the local co-op session before using online multiplayer.');
   this.connecting=true;this.menu.render();this.setStatus(kind==='host'?'Opening your world…':'Finding the host’s world…');
   try{

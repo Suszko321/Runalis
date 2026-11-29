@@ -1,24 +1,112 @@
-const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=require('node:fs'),assert=require('node:assert/strict'),launch=require('./browser-game-smoke.cjs');
-(async()=>{const browser=await chromium.launch({channel:'msedge',headless:true}),base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/menu-opening',errors=[],failed=[],cases=[];fs.mkdirSync(out,{recursive:true});
- try{
-  const page=await browser.newPage({viewport:{width:1280,height:800}});page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)failed.push(r.url());});
-  await page.route('**/src/main.js*',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/main.js','utf8')+'\nwindow.menuOpeningGame=()=>currentGame;'}));
-  await page.goto(base+'/');await page.waitForSelector('#mainMenu.active');assert.equal(await page.locator('#developerModeBtn').count(),0);assert(!(await page.locator('#mainMenu').innerText()).includes('Developer Mode'));await page.screenshot({path:out+'/main-menu.png'});
-  await launch(page,base,'act1Opening');await page.waitForFunction(()=>window.menuOpeningGame?.()?.started);await page.waitForFunction(()=>!document.querySelector('#loadingScreen')?.classList.contains('active'));
-  const reset=()=>page.evaluate(async()=>{
-   const g=menuOpeningGame(),{createCaravanOpeningWorld}=await import('/src/act1OpeningSystem.js'),{closeDialogue}=await import('/src/dialogueSystem.js');closeDialogue(g.dialogue,{immediate:true});g.world=createCaravanOpeningWorld();Object.assign(g.player,g.world.spawn);g.player.moveTarget=null;g.keys.clear();g.clearAbilityInputEdges(true);g.paused=false;
-  });
-  await reset();await page.waitForFunction(()=>document.querySelector('#act1NarrativeOverlay small')?.textContent.includes('Press any key'));
-  for(const key of ['z','w','q','Space','ArrowLeft','Tab','F2','Shift','Escape','Enter']){
-   await reset();await page.keyboard.down(key);await page.waitForFunction(()=>menuOpeningGame().world.mode==='maraHouse',null,{timeout:15000});
-   // Repeated held input after the transition must remain consumed until keyup.
-   await page.keyboard.down(key);const state=await page.evaluate(()=>{const g=menuOpeningGame();return {mode:g.world.mode,keys:g.keys.size,charge:!!g.player.abilityCharge,attack:!!g.player.combatState?.attacking,paused:g.paused};});
-   assert.equal(state.keys,0,key+' leaked into movement');assert(!state.charge&&!state.attack&&!state.paused,key+' triggered gameplay');await page.keyboard.up(key);assert.equal(await page.evaluate(()=>menuOpeningGame().openingSkipKeys.size),0);cases.push({key,mode:state.mode,heldInputConsumed:true});
-  }
-  await reset();await page.evaluate(()=>{const field=document.createElement('input');field.id='openingTypingReview';field.style='position:fixed;top:0;left:0;z-index:9999';document.body.append(field);field.focus();});await page.keyboard.type('hello');assert.equal(await page.evaluate(()=>menuOpeningGame().world.opening.skipRequested),false);await page.evaluate(()=>document.querySelector('#openingTypingReview').remove());
-  await page.evaluate(()=>{const overlay=document.createElement('div');overlay.id='characterCreatorOverlay';overlay.className='active';overlay.dataset.review='true';document.body.append(overlay);});await page.keyboard.press('z');assert.equal(await page.evaluate(()=>menuOpeningGame().world.opening.skipRequested),false);await page.evaluate(()=>document.querySelector('[data-review="true"]').remove());
-  const controller=await page.evaluate(()=>{const g=menuOpeningGame(),original=g.getAllControllerInputsForUi;g.getAllControllerInputsForUi=()=>[{confirmPressed:true}];try{g.handleControllerGlobalInput(performance.now()/1000);return g.world.opening.skipRequested;}finally{g.getAllControllerInputsForUi=original;}});assert(controller);await page.waitForFunction(()=>menuOpeningGame().world.mode==='maraHouse');
-  await page.waitForFunction(()=>menuOpeningGame().dialogue.active,null,{timeout:10000});await page.keyboard.press('z');assert.equal(await page.evaluate(()=>menuOpeningGame().world.mode),'maraHouse');assert(await page.evaluate(()=>menuOpeningGame().dialogue.active&&!menuOpeningGame().player.story.flags.opening.maraConversationComplete));
-  assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);const report={mainMenuDeveloperEntry:false,cases,typingProtected:true,creatorProtected:true,controllerConfirm:true,recoveryDialoguePreserved:true,errors,failed};fs.writeFileSync(out+'/verification.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report));
- }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+(async () => {
+  const browser = await chromium.launch({channel:'msedge', headless:true});
+  const page = await browser.newPage({viewport:{width:1280,height:800}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.route('**/src/main.js*', route => route.fulfill({
+      contentType:'text/javascript',
+      body:fs.readFileSync('src/main.js','utf8') + '\nwindow.openingGame=()=>currentGame;'
+    }));
+    await page.goto(process.env.RUNALIS_URL || 'http://127.0.0.1:8774');
+    await page.locator('#newGameBtn').click();
+    await page.locator('[data-creator-class="oathkeeper"]').click();
+    await page.locator('[data-creator-proceed]').click();
+    await page.locator('[data-creator-start]').click();
+    await page.waitForSelector('#trackedQuestHud.caravan-objective');
+    assert.equal(await page.evaluate(()=>openingGame().player.loadout.abilitySlots[0]),null);
+    const startX = await page.evaluate(()=>openingGame().player.x);
+    await page.keyboard.down('d');
+    await page.waitForFunction(x=>openingGame().player.x > x+10,startX);
+    await page.keyboard.up('d');
+    await page.keyboard.press('q');
+    assert.equal(await page.evaluate(()=>openingGame().world.opening.stage),'weapon');
+    for(let i=0;i<25 && await page.evaluate(()=>openingGame().world.opening.stage==='weapon');i++){
+      await page.keyboard.press('Space',{delay:120});
+      await page.waitForTimeout(220);
+    }
+    await page.waitForFunction(()=>openingGame().world.opening.stage==='signature',null,{timeout:8000});
+    assert.deepEqual(await page.evaluate(()=>{
+      const p=openingGame().player;
+      return [p.combatLevel,p.loadout.abilitySlots[0],p.story.flags.opening.caravanStage];
+    }),[2,'oathkeeperDivineLeap','signature']);
+    await page.locator('.level-glow').waitFor();
+    assert.match(await page.locator('#unitFramesHud').innerText(),/skill point available/);
+    await page.locator('[data-ability-id="oathkeeperDivineLeap"].new-hotbar-skill').waitFor();
+    await page.evaluate(()=>openingGame().save(false));
+    await page.reload();
+    await page.locator('#continueGameBtn').click();
+    await page.waitForFunction(()=>window.openingGame?.()?.world.opening?.stage==='signature');
+    assert.equal(await page.evaluate(()=>openingGame().player.combatLevel),2);
+    assert.equal(await page.evaluate(()=>openingGame().world.enemies.some(e=>e.caravanStage==='weapon')),false);
+    // Wait until the target approaches, then release the learned move through its real input.
+    await page.waitForFunction(()=>{const g=openingGame(),e=g.world.enemies.find(e=>e.caravanStage==='signature');return e && Math.hypot(e.x-g.player.x,e.y-g.player.y)<115;});
+    await page.keyboard.press('q',{delay:250});
+    await page.waitForFunction(()=>openingGame().player.abilityMastery.oathkeeperDivineLeap?.lifetimeSuccessfulUses>0);
+    for(let i=0;i<35 && await page.evaluate(()=>openingGame().world.opening.stage==='signature');i++){
+      await page.keyboard.press('Space',{delay:100});await page.waitForTimeout(200);
+    }
+    await page.waitForFunction(()=>openingGame().world.opening.stage==='crossing');
+    async function walk(key,condition) {
+      await page.keyboard.down(key);
+      try { await page.waitForFunction(condition,null,{timeout:10000}); }
+      finally { await page.keyboard.up(key); }
+    }
+    await walk('s',()=>openingGame().player.y>=18*32);
+    await walk('d',()=>openingGame().player.story.flags.opening.caravanPilgrimsSafe);
+    await walk('w',()=>openingGame().player.y<=12.7*32);
+    await walk('d',()=>openingGame().world.opening.stage==='shieldLine');
+    // Resolve the two larger battles through the normal death/reward loop. The
+    // checkpoint and finale tests do not depend on bot aim or character balance.
+    await page.evaluate(()=>{for(const e of openingGame().world.enemies)e.hp=0;});
+    await page.waitForFunction(()=>openingGame().world.opening.stage==='reliquary');
+    await walk('s',()=>openingGame().player.y>=14.5*32);
+    await walk('d',()=>openingGame().world.opening.stage==='sealGuard');
+    await page.evaluate(()=>{openingGame().world.enemies.find(e=>e.id==='caravanCantor').hp=0;});
+    await page.waitForFunction(()=>openingGame().world.enemies.some(e=>e.id==='caravanCaptain' && e.hp>0));
+    await page.evaluate(()=>{for(const e of openingGame().world.enemies)e.hp=0;});
+    await page.waitForFunction(()=>openingGame().world.opening.stage==='breach');
+    await page.waitForFunction(()=>openingGame().world.opening.stage==='apparition');
+    await page.locator('#trackedQuestHud').filter({hasText:'Echo of Seraphel'}).waitFor();
+    await page.evaluate(()=>{const g=openingGame();g.world.enemies.find(e=>e.caravanEcho).hp=1;});
+    await page.waitForFunction(()=>openingGame().world.opening.stage==='lastToll');
+    await page.waitForFunction(()=>openingGame().world.mode==='maraHouse' && openingGame().dialogue.active);
+    assert.equal(await page.evaluate(()=>openingGame().player.story.flags.opening.caravanFellAt),'lastToll');
+    assert(!await page.locator('#deathScreenOverlay.active').count());
+    assert(await page.evaluate(()=>openingGame().player.quests.active.mercy_in_orrakai));
+    await page.evaluate(async()=>{
+      const g=openingGame(),{closeDialogue}=await import('/src/dialogueSystem.js');
+      closeDialogue(g.dialogue,{immediate:true});g.player.story.flags.opening.maraConversationComplete=true;
+    });
+    await page.keyboard.press('Tab');
+    await page.locator('[data-tab="skills"]').click();
+    await page.locator('[data-skill-tree-select="blade"]').click();
+    await page.locator('.guide-tree .available[data-select-skill-tree-node="blade_root"]').click();
+    await page.locator('[data-skill-tree-node="blade_root"]').click();
+    assert(await page.evaluate(()=>openingGame().player.skillGuide.purchased));
+    // Supply just the points and mastery needed to exercise the later tutorial steps.
+    await page.evaluate(()=>{openingGame().player.skillTree.bloodlineBonusPoints=3;openingGame().renderOwnedUI();});
+    await page.locator('[data-select-skill-tree-node="blade_oathguard"]').click();
+    await page.locator('[data-skill-tree-node="blade_oathguard"]').click();
+    await page.locator('[data-place-tree-skill="oathkeeperBastionBash"]').click();
+    await page.locator('.guide-hotbar [data-assign-selected-slot="2"]').click();
+    assert.equal(await page.evaluate(()=>openingGame().player.loadout.abilitySlots[2]),'oathkeeperBastionBash');
+    await page.evaluate(async()=>{
+      const g=openingGame(),{getAbilityMastery}=await import('/src/abilityMasterySystem.js');
+      getAbilityMastery(g.player,'oathkeeperBastionBash',true).level=5;g.renderOwnedUI();
+    });
+    await page.locator('[data-select-ability-id="oathkeeperBastionBash"]').click();
+    await page.locator('.guide-morph [data-ability-morph="holyknight"]:enabled').click();
+    assert.deepEqual(await page.evaluate(()=>openingGame().player.skillGuide),{purchased:true,assigned:true,morphed:true});
+    assert.equal(await page.locator('.guide-morph').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS New Game, class creator, weapon kill, first level and point, glowing signature slot, live cast, pilgrim rescue, both rallies, Seraphel’s last toll, Mara recovery, guided purchase, assignment and morph.');
+  } catch(error) {
+    console.error(errors,await page.evaluate(()=>{const g=window.openingGame?.();return g && {mode:g.world.mode,stage:g.world.opening,player:[g.player.classId,g.player.hp,g.player.x,g.player.y,g.player.dirX,g.player.dirY,g.player.loadout,g.player.knownAbilities],enemies:g.world.enemies.map(e=>[e.id,e.x,e.y,e.hp]),log:g.logLines?.slice(0,8)};}));
+    throw error;
+  } finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

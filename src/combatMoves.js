@@ -10,7 +10,7 @@ import {getBloodlineCombatModifiers} from './bloodlineSystem.js';
 import {getEquipmentStatBonuses} from './setBonusSystem.js';
 import {applyMythicalMeleeModifiers} from './mythicalEquipmentSystem.js';
 import {getEquipmentTierBonus} from './equipmentProgressionSystem.js';
-import { progressionPower, attributeHandling, equipmentDamageMultiplier } from './combatPower.js';
+import { applyEnemyHealthDamage, progressionPower, attributeHandling, equipmentDamageMultiplier } from './combatPower.js';
 import {armourHandling} from './trainingProfiles.js';
 import { weaponProficiency } from './progressionProfiles.js';
 import {FOCUS_PROJECTILE_STYLES} from './focusProjectileData.js';
@@ -1704,16 +1704,15 @@ function applyEnemyDamage(player, world, enemy, damagePacket, move, state, log) 
     state.mythicalAshAttackId=state.attackId;
     spawnWorldEffect(world,{kind:'slash',x:enemy.x,y:enemy.y-6,radius:72,ttl:.35,color:'#f49b58',dirX:state.attackDirX,dirY:state.attackDirY});
     for(const foe of (world.enemies||[]).filter(e=>e.hp>0&&!e.dead&&!e.friendly&&Math.hypot(e.x-enemy.x,e.y-enemy.y)<72&&hasLineOfSight(world,enemy.x,enemy.y,e.x,e.y)).slice(0,8)){
-      if(foe.arenaDormant)continue;const aftershock=Math.min(foe.hp,Math.ceil(damage*.25));foe.hp-=aftershock;
+      if(foe.arenaDormant)continue;const aftershock=applyEnemyHealthDamage(foe,Math.ceil(damage*.25));
       recordEnemyCombatContribution(foe,player,damagePacket.skillId,aftershock,{source:'weapon',comboType:'heavy',weaponType:damagePacket.weaponType});
       if(foe.hp<=0)foe.dead=true;foe.hitFlash=.12;
     }
   }
   player.lastTargetHpPct = enemy.maxHp ? enemy.hp / enemy.maxHp : 1;
 
-  const contributionDamage = Math.min(enemy.hp,damage);
   enemy.wasWoundedOnLastHit = enemy.hp / Math.max(1,enemy.maxHp) < .35;
-  enemy.hp = Math.max(0, enemy.hp - damage);
+  const contributionDamage = applyEnemyHealthDamage(enemy,damage);
   // Both melee swings and weapon projectiles reach this once per target hit.
   // Ability, summon and damage-over-time hits use separate damage paths.
   if (contributionDamage > 0) {

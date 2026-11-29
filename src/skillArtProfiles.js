@@ -2,6 +2,7 @@
 // No names, random hashes or recolored shared icons stand in for a skill's shape.
 const art=(path,poseType,effect,duration=.66,releasePoint=.36,gesture={})=>Object.freeze({path,poseType,effect,duration,releasePoint,gesture});
 export const LEGACY_SKILL_ART=Object.freeze({
+ fellhunterFieldDressing:art('M7 15L25 7Q34 4 39 13Q43 21 35 25L20 32Q12 35 8 28Q4 21 7 15ZM9 15Q19 11 23 20Q27 29 19 32M12 19Q17 16 19 22Q21 27 16 28Q12 28 12 23M23 29L34 38L42 35L32 24M29 30L35 28','guardCounter','fieldDressing',.69,.39),
  oathkeeperHallowedBlades:art('M21 4H27V27H33V31H27V42H21V31H15V27H21ZM7 12H11V30H15V34H11V43H7V34H3V30H7ZM37 12H41V30H45V34H41V43H37V34H33V30H37','ritualRise','hallowedBlades',.76,.35),
  block:art('M8 6L24 3L40 6L38 27L31 36L24 43L17 36L10 27ZM15 12L24 9L33 12L31 25L24 34L17 25ZM21 15H27V25H21ZM3 15V29M45 15V29','guardCounter','plainGuard',.48,.25),
  summonWolf:art('M7 7L18 16L24 13L30 16L41 7L38 30L29 38L24 43L19 38L10 30ZM13 23L19 25M35 23L29 25M19 32L29 32L24 36Z','bloomRise','wolfPact',.55,.28),

@@ -669,7 +669,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   const freshWorld = worldMode === 'capital'
     ? createCapitalHubWorld()
     : worldMode === 'act1Opening'
-    ? createCaravanOpeningWorld()
+    ? createCaravanOpeningWorld(player)
     : worldMode === 'adventurersLounge'
     ? createAdventurersLounge()
     : worldMode === 'maraHouse'

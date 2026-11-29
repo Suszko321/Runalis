@@ -28,4 +28,18 @@ for (const [id, poseType, animationFamily] of [
   profiles[id] = Object.freeze({id:id+'_motion',poseType,animationFamily,duration:.5,releasePoint:.32,
     colors:['#c0ccb4','#f4efca','#687e71'],productionTechnique:true});
 }
+// Bloodline skills use these gestures with any player class or weapon.
+for (const [id,poseType,animationFamily,duration,releasePoint] of [
+  ['sanguineLance','heldConduit','channel',.78,.12],
+  ['crimsonTide','waterSweep','cast',.65,.34],
+  ['bloodCommunion','harvestPull','ritual',.76,.42],
+  ['callBatBeast','horrorRitual','ritual',.8,.45],
+  ['nightwingStep','fracturedStride','mobility',.48,.26],
+  ['royalBatBeast','ritualRise','ritual',.82,.42],
+  ['bloodFrenzy','curseGrasp','cast',.53,.3],
+  ['crimsonExecution','holyStrike','melee',.68,.39]
+]) {
+  profiles[id]=Object.freeze({id:id+'_motion',poseType,animationFamily,duration,releasePoint,
+    colors:['#c74c6b','#f6c1c7','#32182c'],productionTechnique:true});
+}
 export function getCombatTechniqueMotionProfile(id){return profiles[id]||null;}

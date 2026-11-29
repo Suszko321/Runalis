@@ -49,6 +49,8 @@ for(const [classId,families] of Object.entries(CLASS_SUBCLASSES))for(const famil
     const hp=p.hp,resource=p.spirit+p.stamina,a=resolveSubclassAbility(p,base);
     assert.equal(a.id,base.id);assert.equal(a.subclassId,family);assert.equal(resolveSubclassAbility(p,a),a);
     const logs=[];assert(useAbility(0,p,w,m=>logs.push(m),t,aim),`${family}/${base.id}/${rank}: ${logs.join('; ')}`);
+    const release=w.effects.find(f=>f.kind==='abilityPresentation'&&f.phase!=='impact'&&f.abilityId===base.id);
+    assert(release?.subclassId===family&&release.motion&&release.particleShape,`Missing release particles for ${family}/${base.id}`);
     const paid=resource-p.spirit-p.stamina;assert(paid>0);
     for(let step=1;step<=45;step++){updateCombat(p,w,aim,.05,t+step*.05,()=>{});if(a.summonType)updateSummons(.05,p,w,()=>{},t+step*.05);}
     const damage=w.enemies.reduce((sum,e)=>sum+e.maxHp-e.hp,0);

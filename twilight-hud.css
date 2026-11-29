@@ -51,3 +51,19 @@ html body #trackedQuestHud .tracked-quest-objectives span::before{content:'□'!
 @media(max-width:760px){html body #unitFramesHud{left:10px!important;top:10px!important;width:260px!important}html body #unitFramesHud .unit-frame.player-unit-frame{grid-template-columns:48px minmax(0,1fr)!important;gap:7px!important;padding:7px!important}html body #unitFramesHud .unit-frame.player-unit-frame .unit-portrait{width:48px!important;height:68px!important}html body #unitFramesHud .unit-title-row b{font-size:12px!important}html body #unitFramesHud .unit-bar-row{grid-template-columns:21px minmax(25px,1fr) 48px!important;gap:3px!important}html body #unitFramesHud .unit-bar-row>b{font-size:9px!important}html body #combatSkillHud .twilight-actionbar{padding:5px 6px 12px}html body #combatSkillHud .combat-hud-slots{grid-template-columns:repeat(6,48px)!important;gap:5px!important}html body #combatSkillHud .combat-hud-slot{width:48px!important;height:48px!important;min-height:48px!important}html body #combatSkillHud .combat-hud-icon{inset:4px!important;width:38px!important;height:38px!important}html body #runalisMinimapHud{right:10px!important;top:10px!important}html body #trackedQuestHud{top:calc(10px + var(--runalis-minimap-size,124px) + 35px)!important;right:10px!important;width:225px!important}}
 @media(max-width:540px){html body #unitFramesHud{width:236px!important}html body #unitFramesHud .unit-level-row b{display:none!important}html body #runalisMinimapHud{top:12px!important;right:8px!important;width:104px!important}html body #runalisMinimapHud #runalisMinimapCanvas{width:104px!important;height:104px!important}html body #runalisMinimapHud .runalis-minimap-title b{max-width:85px!important;font-size:9px!important}html body #runalisMinimapHud .runalis-minimap-title span{display:none!important}html body #trackedQuestHud{top:143px!important;width:192px!important;font-size:10px!important}html body #combatSkillHud .twilight-actionbar{padding:4px 5px 11px}html body #combatSkillHud .combat-hud-slots{grid-template-columns:repeat(6,44px)!important;gap:4px!important}html body #combatSkillHud .combat-hud-slot{width:44px!important;height:44px!important;min-height:44px!important}html body #combatSkillHud .combat-hud-icon{inset:3px!important;width:36px!important;height:36px!important}html body #combatSkillHud .combat-hud-key{font-size:8px!important}}
 @media(max-width:370px){html body #unitFramesHud{width:222px!important}html body #runalisMinimapHud{width:88px!important}html body #runalisMinimapHud #runalisMinimapCanvas{width:88px!important;height:88px!important}}
+
+html body #unitFramesHud .player-unit-frame.level-glow {
+  border-color:#ffe39a!important;
+  box-shadow:inset 0 0 16px #dca84a55,0 0 20px #edbd5577!important;
+}
+.skill-points-ready,.skill-guide-copy {color:#ffe0a0;font-weight:600}
+.skill-guide-copy {display:block;font-size:12px;line-height:1.3}
+html body.mobile-input #mobileControls button.new-hotbar-skill,
+html body #app .skill-guide-tab,
+html body #combatSkillHud .new-hotbar-skill,
+html body #skills :is(.guide-tree .available.active,.guide-tree .tree-learn-button:enabled,.guide-library .ability-pool-button.active:not(.unavailable),.guide-hotbar .guide-option,.guide-morph [data-ability-morph]:enabled:not(.active):not([data-ability-morph="base"])) {
+  outline:2px solid #f1ce80!important;
+  outline-offset:-2px;
+  box-shadow:inset 0 0 9px #e7b85255,0 0 7px #dca94f66!important;
+}
+html body.mobile-input #trackedQuestHud.caravan-objective {display:block!important;max-height:none;pointer-events:none}

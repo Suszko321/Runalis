@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict';
+import {getSelectableClassDefinitions,getLevelingSkills} from '../src/classData.js';
+import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
+import {getAbilityById} from '../src/data.js';
+import {grantSharedCombatKillXp,recordEnemyCombatContribution} from '../src/combatProgression.js';
+import {getCombatLevelProgress} from '../src/skills.js';
+import {clearAbilitySlot,assignAbilityToSlot,unlockActiveAbility} from '../src/abilityLoadoutSystem.js';
+import {canUseAbility,useAbility,updateEnemies} from '../src/combat.js';
+import {applyEnemyHealthDamage} from '../src/combatPower.js';
+import {subscribeAbilityAudio} from '../src/abilityAudio.js';
+import {getAvailableSkillTreePoints,getSpentSkillTreePoints,respecSkillTree,spendSkillTreeNode} from '../src/skillTreeSystem.js';
+import {createCaravanOpeningWorld,updateAct1Opening} from '../src/act1OpeningSystem.js';
+import {caravanRallies,fallAtCaravan} from '../src/caravanAssault.js';
+import {createSaveState,migrateSaveState} from '../src/gameSave.js';
+
+function victory(actor, enemy, xp) {
+  recordEnemyCombatContribution(enemy,actor,'blade',enemy.hp,{source:'weapon'});
+  grantSharedCombatKillXp(actor,enemy,xp);
+}
+for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
+  const player=createPlayer(cls.name);
+  player.caravanTraining=true;
+  chooseClass(player,cls.id);
+  const world=createCaravanOpeningWorld(player);
+  Object.assign(player,world.spawn,{dirX:1,dirY:0});
+  const kit=getLevelingSkills(cls.id);
+  assert.equal(kit.length,4);
+  assert.deepEqual(player.loadout.abilitySlots,[null,null,null,null,'block']);
+  for (let level=2;level<=5;level++) {
+    const reward=getCombatLevelProgress(player.skillState).next;
+    const enemy={...world.enemies[0],id:'fixture'+level,baseCombatXp:reward};
+    victory(player,enemy,reward);
+    assert.equal(player.combatLevel,level);
+    assert.equal(player.loadout.abilitySlots[level-2],kit[level-2]);
+    assert.equal(getSpentSkillTreePoints(player),0);
+    assert(getAvailableSkillTreePoints(player)>=level-1);
+    if(level===2){
+      world.opening.stage='signature';
+      const audio=[];
+      const stop=subscribeAbilityAudio(event=>audio.push(event));
+      try {
+        // The basic attack supplies normal resources. No boosted stats or mastery.
+        const aim={combatAimX:1,combatAimY:0,hasAim:true,ability0Held:true};
+        assert(useAbility(0,player,world,console.error,30,aim),cls.id+' signature');
+        assert(audio.some(e=>e.stage==='cast'&&e.abilityId===kit[0]));
+        assert(world.effects.length||player.combatEffects?.length||player.summons?.length||player.activeChannel);
+      } finally {stop();}
+    }
+  }
+  assert.deepEqual(player.loadout.abilitySlots,[...kit,'block']);
+  assert.deepEqual(player.abilityMorphs,{});
+  player.activeChannel=null;
+  player.hp=player.maxHp*.6;
+  player.stamina=player.maxStamina;
+  player.spirit=player.maxSpirit;
+  assert(canUseAbility(player,getAbilityById(kit[2]),console.error,75),cls.id+' recovery at level 5');
+  clearAbilitySlot(player,0);
+  assert(assignAbilityToSlot(player,0,kit[1]).ok);
+  const customized=[...player.loadout.abilitySlots];
+  player.story.flags.opening={caravanStage:'signature'};
+  const loaded=migrateSaveState(createSaveState({player,world}));
+  assert.deepEqual(loaded.player.loadout.abilitySlots,customized);
+  assert.equal(loaded.worldRuntime.opening.stage,'signature');
+  assert.deepEqual(loaded.enemies.map(e=>e.caravanStage),['signature']);
+  assert.equal(getSpentSkillTreePoints(loaded.player),0);
+  assert.equal(loaded.player.combatLevel,5);
+  if(cls.id==='oathkeeper'){
+    player.gold=5;
+    assert(spendSkillTreeNode(player,'blade_root').ok);
+    assert(spendSkillTreeNode(player,'blade_divine_leap').ok);
+    assert(respecSkillTree(player).ok);
+    migratePlayer(player);
+    assert(player.knownAbilities.includes(kit[0]));
+    assert.deepEqual(player.loadout.abilitySlots,customized);
+    assert.equal(getSpentSkillTreePoints(player),0);
+  }
+  console.log('PASS',cls.name,kit.map(id=>getAbilityById(id).name).join(' / '));
+}
+
+const veteran=createPlayer('Returning Fellhunter');
+chooseClass(veteran,'mercenary');
+for (const [slot,id] of ['fellhunterThrowingDaggers','fellhunterSmokeBomb','fellhunterCaltrops','fellhunterMarkedShot'].entries()) {
+  unlockActiveAbility(veteran,id,{autoAssignEmpty:false});
+  assert(assignAbilityToSlot(veteran,slot,id).ok);
+}
+const existing=[...veteran.loadout.abilitySlots];
+victory(veteran,{id:'veteran-reward',x:veteran.x,y:veteran.y,hp:10,baseCombatXp:1800},1800);
+assert(veteran.combatLevel>=5);
+assert.deepEqual(veteran.loadout.abilitySlots,existing);
+assert(getLevelingSkills('mercenary').every(id=>veteran.knownAbilities.includes(id)));
+console.log('PASS multi-level award with a full custom hotbar and a legacy class alias.');
+
+function journey() {
+  const player=createPlayer('The road to Orrakai');
+  player.caravanTraining=true;
+  chooseClass(player,'oathkeeper');
+  const world=createCaravanOpeningWorld(player);
+  Object.assign(player,world.spawn);
+  return {player,world,camera:{x:0,y:0},canvas:{width:900,height:600}};
+}
+function clearRaiders(game,all=true) {
+  const victims=game.world.enemies.filter(e=>!e.dead && e.hp>0);
+  for (const e of all?victims:victims.slice(0,1)) {
+    recordEnemyCombatContribution(e,game.player,'blade',e.hp,{source:'weapon'});
+    e.hp=0;
+  }
+  updateEnemies(.016,game.player,game.world,()=>{},30);
+  updateAct1Opening(game,.016);
+}
+for (const stage of ['weapon','signature','crossing','shieldLine','reliquary','sealGuard','breach','apparition','lastToll']) {
+  const game=journey();
+  game.player.story.flags.opening={caravanStage:stage};
+  game.world=createCaravanOpeningWorld(game.player);
+  const gold=game.player.gold;
+  game.player.hp=0;
+  updateAct1Opening(game,.02);
+  assert.equal(game.world.opening.stage,'rescued');
+  assert.equal(game.player.story.flags.opening.caravanFellAt,stage);
+  const save=migrateSaveState(createSaveState(game));
+  assert.equal(save.worldRuntime.opening.stage,'rescued');
+  assert.equal(save.enemies.length,0);
+  fallAtCaravan(game);
+  updateAct1Opening(game,1.7);
+  assert.equal(game.world.mode,'maraHouse');
+  assert(game.player.hp>0 && game.player.quests.active.mercy_in_orrakai);
+  assert.equal(game.player.gold,gold);
+  if(stage==='weapon'){
+    migratePlayer(game.player);
+    assert.equal(game.player.combatLevel,1);
+    assert(!game.player.knownAbilities.includes('oathkeeperDivineLeap'));
+  }
+}
+const assault=journey();
+clearRaiders(assault);
+clearRaiders(assault);
+assert.equal(assault.world.opening.stage,'crossing');
+updateAct1Opening(assault,60);
+assert.equal(assault.world.opening.stage,'crossing');
+const pilgrim=assault.world.objects.find(o=>o.id==='pilgrimMother');
+Object.assign(assault.player,{x:pilgrim.x,y:pilgrim.y,hp:5});
+updateAct1Opening(assault,.04);
+const healed=assault.player.hp;
+assert(healed>5);
+updateAct1Opening(assault,.04);
+assert.equal(assault.player.hp,healed);
+function reachRally(game) {
+  const {x,y}=caravanRallies[game.world.opening.stage];
+  Object.assign(game.player,{x,y});
+  updateAct1Opening(game,.02);
+}
+reachRally(assault);
+clearRaiders(assault,false);
+const checkpoint=migrateSaveState(createSaveState(assault));
+assert.equal(checkpoint.worldRuntime.opening.stage,'shieldLine');
+assert.deepEqual(checkpoint.enemies.map(e=>e.id),['caravanBow']);
+assert(!checkpoint.worldObjects.some(o=>o.id==='pilgrimMother'));
+assault.world=checkpoint.worldRuntime;
+assault.player=checkpoint.player;
+clearRaiders(assault);
+reachRally(assault);
+assert.equal(assault.world.enemies.filter(e=>e.caravanStage==='sealGuard').length,2);
+clearRaiders(assault,false);
+assert(assault.world.enemies.some(e=>e.id==='caravanCaptain' && e.hp>0));
+const captainCheckpoint=migrateSaveState(createSaveState(assault));
+assert.deepEqual(captainCheckpoint.enemies.map(e=>e.id),['caravanLancer','caravanCaptain']);
+clearRaiders(assault);
+assert.equal(assault.world.opening.stage,'breach');
+updateAct1Opening(assault,4.1);
+const echo=assault.world.enemies.find(e=>e.caravanEcho);
+assert(echo?.isBoss);
+assert.equal(applyEnemyHealthDamage(echo,echo.maxHp*10),echo.maxHp-1);
+assert.equal(echo.hp,1);
+updateEnemies(.016,assault.player,assault.world,()=>{},31);
+assert(!echo.dead && !echo.bossRewardClaimed);
+updateAct1Opening(assault,5.1);
+assert.equal(assault.world.opening.stage,'lastToll');
+updateAct1Opening(assault,3.6);
+updateAct1Opening(assault,1.7);
+assert.equal(assault.world.mode,'maraHouse');
+assert(!assault.player.bossKills?.caravanReliquaryEcho);
+assert(!assault.player.completedDungeons?.['The Zarynth Road']);
+const distant=journey();
+distant.player.story.flags.opening={caravanStage:'apparition'};
+distant.world=createCaravanOpeningWorld(distant.player);
+updateAct1Opening(distant,22.1);
+assert.equal(distant.world.opening.stage,'lastToll');
+console.log('PASS nine defeat routes, early level preservation, both exploration rallies, one-time aid, surviving enemies after reload, apparition health floor and guaranteed last toll.');

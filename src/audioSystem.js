@@ -250,6 +250,7 @@ class RunalisAudioSystem {
         this.tone(shatter?710:1320,.16,'triangle',.04*volume,now+.035,-90);
         return this.noise(shatter?.09:impact?.055:.035,(shatter?.1:impact?.055:.035)*volume,shatter?4800:3200,.003);
       }
+      case 'skillAccent':
       case 'eliteHazard': {
         const recipe=options.recipe;
         for(const note of (recipe?.tones||[]).slice(0,4))this.tone(note.frequency,note.duration,note.wave,note.gain*volume,now+(note.delay||0),note.bend||0);
@@ -347,6 +348,16 @@ class RunalisAudioSystem {
         return this.sweep(98, 49, 0.45, 'sawtooth', 0.14 * volume);
       case 'bossWindup':
         return this.sweep(74, 190, 0.28, 'sawtooth', 0.09 * volume);
+      case 'caravanBell':
+        for (const delay of [0,.36]) {
+          this.tone(523,.62,'sine',.12*volume,now+delay,-6);
+          this.tone(1322,.22,'triangle',.045*volume,now+delay,-18);
+        }
+        return;
+      case 'reliquaryToll':
+        this.tone(98,2.3,'sine',.2*volume,now,-7);
+        this.tone(251,1.5,'triangle',.095*volume,now,-8);
+        return this.tone(593,.95,'sine',.065*volume,now+.055,-20);
       case 'bossImpact':
         this.noise(0.16, 0.16 * volume, 420, 0.004);
         return this.sweep(128, 42, 0.22, 'square', 0.12 * volume);

@@ -34,9 +34,13 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/mobile-con
   await touch('touchEnd',[]);await page.waitForFunction(()=>!mobileGame().input.ability0Held);checks.push('Skill press/hold/release reaches gameplay');
   const block=await point('[data-hold="ability4"]',4);await touch('touchStart',[block]);await page.waitForFunction(()=>mobileGame().player.actionState?.blocking);
   await touch('touchCancel',[]);await page.waitForFunction(()=>!mobileGame().input.ability4Held);checks.push('Equipped Block and touch cancellation');
-  const slots=await page.evaluate(()=>{const g=mobileGame(),slots=[...g.player.loadout.abilitySlots];g.player.loadout.abilitySlots=Array(5).fill('block');return slots;});
-  await page.waitForFunction(()=>[...document.querySelectorAll('#mobileControls [data-hold^="ability"]')].every(b=>!b.disabled));
+  const slots=await page.evaluate(()=>[...mobileGame().player.loadout.abilitySlots]);
   for(let i=0;i<5;i++){
+   await page.evaluate(async slot=>{
+     const {assignAbilityToSlot}=await import('/src/abilityLoadoutSystem.js');
+     if(!assignAbilityToSlot(mobileGame().player,slot,'block').ok)throw Error('Could not move Block');
+   },i);
+   await page.waitForFunction(slot=>!document.querySelector(`#mobileControls [data-hold="ability${slot}"]`).disabled,i);
    await touch('touchStart',[await point(`[data-hold="ability${i}"]`,10+i)]);
    await page.waitForFunction(i=>mobileGame().input[`ability${i}Held`]&&mobileGame().player.actionState?.blocking,i);
    await touch('touchEnd',[]);await page.waitForFunction(()=>!mobileGame().player.actionState?.blocking);
@@ -47,6 +51,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/mobile-con
   assert(await page.locator('[data-online-host]').isVisible());assert(await page.locator('[data-online-join]').isVisible());
   await page.locator('[data-online-close]').tap();await page.locator('[data-action="menu"]').tap();checks.push('Mobile Menus exposes Multiplayer with Open World and Join World');
   for(const tab of ['inventory','skills','quests','map','log','character']){
+   if(!await page.locator(`.tab[data-tab="${tab}"]`).isVisible())await page.locator('[data-action="menu"]').tap();
    await page.locator(`.tab[data-tab="${tab}"]`).tap();await page.waitForFunction(tab=>document.querySelector('#'+tab)?.classList.contains('active'),tab);
    assert(await page.locator('#'+tab).isVisible());
   }
@@ -66,8 +71,11 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/mobile-con
   assert(await page.locator('#mobileStick').isVisible());await page.screenshot({path:out+'/portrait.png'});checks.push('Portrait prompt and playable fallback');
   await page.setViewportSize({width:844,height:390});
   // Real opening and dialogue use a fresh isolated profile.
-  await launch(page,base,'act1Opening');await page.waitForSelector('#mobileControls.opening');await page.locator('[data-action="skip"]').tap();await page.waitForFunction(()=>mobileGame().world.mode==='maraHouse');await page.waitForFunction(()=>mobileGame().dialogue.active);
-  await page.locator('#mobileStick').waitFor({state:'hidden'});checks.push('Touch opening skip preserves recovery dialogue');
+  await launch(page,base,'act1Opening');await page.waitForSelector('#trackedQuestHud.caravan-objective');
+  // Stand still and let the first enemy strike. No respawn input is required.
+  await page.waitForFunction(()=>mobileGame().world.mode==='maraHouse' && mobileGame().dialogue.active,null,{timeout:90000});
+  assert.equal(await page.evaluate(()=>mobileGame().player.story.flags.opening.caravanFellAt),'weapon');
+  await page.locator('#mobileStick').waitFor({state:'hidden'});checks.push('Falling to the first raider on touch starts recovery dialogue automatically');
   await page.waitForFunction(()=>mobileGame().dialogue.phase==='TYPING'&&mobileGame().dialogue.transitionLock<=0);
   const dialoguePoint=await page.evaluate(async()=>{
    const g=mobileGame(),{getDialoguePointerTarget}=await import('/src/dialogueUi.js'),rect=g.canvas.getBoundingClientRect();
@@ -78,6 +86,8 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/mobile-con
   });assert(dialoguePoint);await page.touchscreen.tap(dialoguePoint.x,dialoguePoint.y);
   await page.waitForFunction(()=>mobileGame().dialogue.lineComplete);assert(await page.evaluate(()=>mobileGame().dialogue.revealedTokenCount===mobileGame().dialogue.tokens.length));checks.push('Native canvas touch reveals dialogue');
   await page.screenshot({path:out+'/dialogue.png'});
+  await page.locator('#mobileDialogue header button').tap();
+  await page.waitForFunction(()=>!mobileGame().dialogue.active);
   await page.locator('[data-action="pause"]').tap();await page.locator('#saveQuitBtn').tap();await page.waitForSelector('#mainMenu.active');assert.equal(await page.locator('#mobileControls').count(),0);checks.push('Save & Quit removes touch controls');
   await page.locator('#createProfileBtn').tap();await page.waitForSelector('#characterCreatorOverlay.active');
   await page.locator('[data-creator-class="oathkeeper"]').tap();await page.locator('[data-creator-proceed]').tap();
