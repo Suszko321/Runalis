@@ -8,7 +8,7 @@ import {makeGearSaleQuote,commitGearSale,isItemLocked} from './gearServices.js';
 import {GEAR_RARITIES} from './gearRarity.js';
 import {calculateDisplayWeaponDamage} from './panelInventory.js';
 import {MYTHICAL_SETS} from './mythicalEquipmentData.js';
-import { SKILL_SCROLL_OFFERS, purchaseSkillScroll } from './skillScrollSystem.js';
+import { SKILL_SCROLL_OFFERS, ORVANE_CANTICLES, purchaseSkillScroll } from './skillScrollSystem.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
 import { handleMenuSheetInput, menuSheetItemVisible, prepareMenuSheets,captureTouchMenuScroll,isTouchMenuInteraction } from './menuSheets.js';
 // shopSystem.js
@@ -118,7 +118,7 @@ export function openMarketShop(game, merchant = null) {
     selectedIndex: 0,
     categoryId: merchant?.skillMerchant ? 'skills' : 'all',
     merchantName: merchant?.skillMerchant ? 'Ilyra, Pact Scribe' : null,
-    stockId: practiceMerchantKind(merchant),
+    stockId: merchant?.orvaneStock || practiceMerchantKind(merchant),
     lastPurchaseAt: 0
   };
   game.marketShop = hostGame.marketShop;
@@ -258,7 +258,7 @@ function createMarketShopHtml(player, state = null) {
     <div class="market-shop-panel" role="dialog" aria-modal="true" aria-label="Market shop">
       <div class="market-shop-header">
         <div>
-          <span>${safeState.stockId?'Orrakai · Common Beginner Gear':safeState.merchantName ? 'Orrakai · Skill Merchant' : 'Capital Market'}</span>
+          <span>${safeState.stockId?.startsWith('orvane')?'Saint Orvane':safeState.stockId?'Orrakai · Common Beginner Gear':safeState.merchantName ? 'Orrakai · Skill Merchant' : 'Capital Market'}</span>
           <h2>${safeState.merchantName || 'Survival Goods'}</h2>
         </div>
         <p>Gold <b>${Math.max(0, Number(player.gold || 0))}</b></p>
@@ -445,7 +445,7 @@ export function buyMarketOffer(game, itemId) {
   }
 
   if (item.type === 'scroll') {
-    const result = purchaseSkillScroll(player,itemId);
+    const result = purchaseSkillScroll(player,itemId,state.stockId);
     game.log?.(result.ok ? `Purchased ${offer.label}. Read it in your inventory.` : result.reason);
     if (result.ok) { state.lastPurchaseAt=now; playSfx('loot',{volume:.7}); }
     return result.ok;
@@ -519,6 +519,11 @@ function changeMarketCategory(game, overlay, direction) {
 }
 
 export function marketOffersForStock(stockId){
+  if(stockId==='orvaneCanticles')return ORVANE_CANTICLES;
+  if(stockId==='orvaneExchange'||stockId==='orvaneApothecary'){
+    const stock=stockId==='orvaneExchange'?[['orvaneBellblade',220],['orvaneMantle',170],['fieldRations',5]]:[['orvaneSalve',44],['shrineTonic',24]];
+    return stock.map(([id,price])=>({id,price,qty:1,label:ITEMS[id].name,detail:ITEMS[id].desc}));
+  }
   if(!Object.hasOwn(ORRAKAI_PRACTICE_OFFERS,stockId))return MARKET_OFFERS;
   const armour = ORRAKAI_BEGINNER_ARMOUR_STOCK[stockId].map(([id,price]) => ({
     id,price,qty:1,label:ITEMS[id].name,detail:ITEMS[id].desc,gearRarity:'common'

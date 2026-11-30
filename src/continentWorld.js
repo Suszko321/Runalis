@@ -1,3 +1,4 @@
+import {orvaneResidents} from './saintOrvane.js';
 import {configureEncounterEnemy,geographicEncounterProfile} from './encounterData.js';
 import {TILE} from './data.js';
 import {createOverworldMap} from './overworldMap.js';
@@ -21,7 +22,7 @@ function buildBlueprint(){
  for(const regionId of ['aureateMarches','ascensionWastes','pilgrimRoad','severedCauseway']){
   const route=['pilgrimRoad','severedCauseway'].includes(regionId),old=route?createLegacyTravelRouteWorld(regionId):createLegacyRegionWorld(regionId),sourceRegionId=route?regionId+'Route':regionId;
   const move=o=>({...o,...migrateContinentalPosition(regionId,o.x,o.y),sourceRegionId,sourceWorldMode:route?'travelRoute':'overworld',...(route?{sourceRouteId:regionId}:{}),forceLabel:false});
-  objects.push(...old.objects.map(move));enemies.push(...old.enemies.map(move));locations.push(...(old.authoredLocations||[]).map(move));
+  objects.push(...old.objects.filter(o=>!orvaneResidents.includes(o.id)).map(move));enemies.push(...old.enemies.map(move));locations.push(...(old.authoredLocations||[]).map(move));
  }
  const scene=createContinentalScenes(),orrakai=createOrrakaiExterior();
  for(const o of orrakai.objects){if(o.w&&!o.artWidth)o.artWidth=o.w;if(o.h&&!o.artHeight)o.artHeight=o.h;if(o.theme)o.style=o.theme;}

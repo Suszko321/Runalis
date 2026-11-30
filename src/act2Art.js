@@ -11,6 +11,7 @@ const look = {
 };
 
 export function drawAct2Ground(ctx,world,camera) {
+  if(world.continentId==='runalis' && world.mode==='overworld')drawSeraphRoads(ctx,camera);
   if(!isAct2Instance(world.dungeonId))return;
   const [shadow,floor,accent]=look[SERAPH_DOMAINS[world.dungeonId]?.id||(world.floor===1?'capital':'aqueduct')];
   const left=Math.max(0,Math.floor(camera.x/TILE)),top=Math.max(0,Math.floor(camera.y/TILE));
@@ -26,12 +27,37 @@ export function drawAct2Ground(ctx,world,camera) {
       if(world.dungeonId==='unfinishedHour'&&(tx*13+ty*17)%29===0){
         ctx.fillStyle=accent;ctx.globalAlpha=.55;ctx.fillRect(x+9,y+8,2,2);
       }
+      if(SERAPH_DOMAINS[world.dungeonId] && world.tiles[ty+1]?.[tx]?.passable){
+        ctx.globalAlpha=.95;
+        if(world.dungeonId==='lastStandBastion'){
+          ctx.fillStyle='#4a352d';ctx.fillRect(x,y+11,TILE,21);
+          ctx.fillStyle='#98724e';ctx.fillRect(x,y+10,TILE,4);ctx.fillRect(x+4,y+3,10,9);
+          ctx.fillStyle='#322a29';ctx.fillRect(x+16,y+15,2,15);
+        }else if(world.dungeonId==='forgottenOssuary'){
+          ctx.fillStyle='#425859';ctx.fillRect(x,y+7,TILE,25);
+          ctx.fillStyle='#15272d';ctx.beginPath();ctx.arc(x+16,y+19,8,Math.PI,2*Math.PI);ctx.fill();ctx.fillRect(x+8,y+18,16,11);
+          ctx.fillStyle='#a1b4a8';ctx.fillRect(x+12,y+24,8,3);
+        }else{
+          ctx.fillStyle='#402f62';ctx.beginPath();ctx.moveTo(x,y+32);ctx.lineTo(x+13,y+8+(tx%3)*4);ctx.lineTo(x+32,y+32);ctx.fill();
+          ctx.fillStyle='#ac8dd3';ctx.fillRect(x,y+30,TILE,2);
+        }
+      }
       continue;
     }
     const v=(tx*13+ty*7)%11;
     ctx.fillStyle=floor;ctx.globalAlpha=.30+v*.023;ctx.fillRect(x,y,TILE,TILE);
     ctx.fillStyle=shadow;ctx.globalAlpha=.36;ctx.fillRect(x,y+30,TILE,2);
     ctx.fillRect(x+((ty%2)*16),y,1,30);
+    if(world.dungeonId==='lastStandBastion' && Math.abs(tx-39)<=1){
+      ctx.globalAlpha=.63;ctx.fillStyle='#792f30';ctx.fillRect(x,y,TILE,TILE);
+      ctx.fillStyle='#c99b58';if(tx!==39)ctx.fillRect(x+(tx===38?2:28),y,2,TILE);
+    }else if(world.dungeonId==='forgottenOssuary' && (tx%7===0 || tile.seraphSurface==='waterline')){
+      ctx.globalAlpha=.37;ctx.fillStyle='#325c67';ctx.fillRect(x,y,TILE,TILE);
+      ctx.fillStyle='#86aeb0';ctx.fillRect(x+v,y+9+v,13,1);
+    }else if(world.dungeonId==='unfinishedHour'){
+      ctx.strokeStyle='#ab92d2';ctx.globalAlpha=.28;ctx.beginPath();ctx.moveTo(x,y+(ty%2)*TILE);
+      ctx.lineTo(x+TILE,y+((ty+1)%2)*TILE);ctx.stroke();
+    }
     if(tile.seraphSurface)drawSurfaceTile(ctx,tile.seraphSurface,x,y,v);
     if(v===0){
       ctx.fillStyle=accent;ctx.globalAlpha=.55;ctx.fillRect(x+13,y+14,6,2);ctx.fillRect(x+15,y+12,2,6);
@@ -42,12 +68,72 @@ export function drawAct2Ground(ctx,world,camera) {
     const x=(room.cx+.5)*TILE-camera.x,y=(room.cy+.5)*TILE-camera.y;
     const size=(room.role==='boss'?4.5:2.15)*TILE;
     if(x+size<0||x-size>ctx.canvas.width||y+size<0||y-size>ctx.canvas.height)continue;
+    if(SERAPH_DOMAINS[world.dungeonId]){
+      drawRealmSeal(ctx,world.dungeonId,x,y,size,accent);
+      continue;
+    }
     ctx.beginPath();ctx.moveTo(x,y-size);
     ctx.lineTo(x+size,y);ctx.lineTo(x,y+size);ctx.lineTo(x-size,y);ctx.closePath();
     ctx.globalAlpha=.36;ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.stroke();
     if(room.role==='boss'){
       ctx.beginPath();ctx.arc(x,y,size*.69,0,Math.PI*2);ctx.lineWidth=2;ctx.stroke();
     }
+  }
+  ctx.restore();
+}
+
+// Follow the authored road centerlines, including the bend around Amberfield.
+// Marks are fixed in world space so the same route leads back to the highway.
+function drawSeraphRoads(ctx,camera){
+  ctx.save();
+  for(const domain of Object.values(SERAPH_DOMAINS)){
+    for(let i=1;i<domain.road.length;i++){
+      const [ax,ay]=domain.road[i-1],[bx,by]=domain.road[i];
+      const dx=bx-ax,dy=by-ay,length=Math.hypot(dx,dy);
+      const steps=Math.ceil(length/1.7);
+      for(let j=0;j<steps;j++){
+        const x=(ax+.5+dx*j/steps)*TILE-camera.x,y=(ay+.5+dy*j/steps)*TILE-camera.y;
+        if(x < -75 || y < -75 || x>ctx.canvas.width+75 || y>ctx.canvas.height+75)continue;
+        ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
+        for(const side of [-1,1]){
+          const edge=side*39;
+          if(domain.id==='lastStandBastion'){
+            ctx.fillStyle='#523b2c';ctx.fillRect(-22,edge-3,44,7);
+            ctx.fillStyle='#c28a57';ctx.fillRect(-20,edge-3,40,2);
+            ctx.fillStyle='#39363a';ctx.fillRect(9,edge-4,5,9);
+          }else if(domain.id==='forgottenOssuary'){
+            ctx.fillStyle='#39494c';ctx.fillRect(-13,edge-7,26,14);
+            ctx.fillStyle='#849e96';ctx.fillRect(-12,edge-6,24,2);
+            ctx.fillStyle='#617d79';for(let k=0;k<4;k++)ctx.fillRect(-8+k*4,edge-2,2,4);
+          }else{
+            ctx.strokeStyle='#887aa4';ctx.beginPath();ctx.moveTo(-26,edge);ctx.lineTo(0,edge+side*7);ctx.lineTo(26,edge);ctx.stroke();
+            ctx.fillStyle='#e3cef7';ctx.fillRect(-2,edge+side*7-2,4,4);
+          }
+        }
+        ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawRealmSeal(ctx,id,x,y,r,color){
+  ctx.save();ctx.translate(x,y);ctx.strokeStyle=color;ctx.fillStyle=color;ctx.globalAlpha=.45;ctx.lineWidth=2;
+  if(id==='lastStandBastion'){
+    // A riveted Varkan shield inset into the parade floor.
+    ctx.beginPath();ctx.moveTo(-r*.72,-r*.74);ctx.lineTo(r*.72,-r*.74);
+    ctx.lineTo(r*.6,r*.22);ctx.lineTo(0,r*.84);ctx.lineTo(-r*.6,r*.22);ctx.closePath();ctx.stroke();
+    for(const side of [-1,1])for(let i=0;i<5;i++)ctx.fillRect(side*(r*.59-i*1.5),-r*.61+i*r*.17,3,3);
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-r*.34,-r*.42+i*r*.22);ctx.lineTo(0,-r*.22+i*r*.22);ctx.lineTo(r*.34,-r*.42+i*r*.22);ctx.stroke();}
+  }else if(id==='forgottenOssuary'){
+    // Concentric waterlines surround a row of inscribed funerary tablets.
+    for(let i=1;i<=3;i++){ctx.beginPath();ctx.ellipse(0,0,r*i/3,r*i*.18,0,0,Math.PI*2);ctx.stroke();}
+    for(let i=-2;i<=2;i++){const px=i*r*.29;ctx.fillStyle='#253c42';ctx.fillRect(px-6,-12,12,25);ctx.strokeRect(px-6,-12,12,25);ctx.fillStyle=color;ctx.fillRect(px-3,-6,6,2);ctx.fillRect(px-2,-1,4,2);}
+  }else{
+    // Intersecting elliptical orbits and stars form a floor-sized astrolabe.
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(0,0,r,r*.39,i*Math.PI/3,0,Math.PI*2);ctx.stroke();}
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;ctx.fillRect(Math.cos(a)*r-2,Math.sin(a)*r-2,4,4);}
+    ctx.beginPath();ctx.arc(0,0,r*.17,0,Math.PI*2);ctx.stroke();
   }
   ctx.restore();
 }

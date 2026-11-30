@@ -305,6 +305,11 @@ export const WEAPON_XP_PROFILES = {
 // -----------------------------------------------------------------------------
 
 export const ITEMS = {
+  orvaneSalve:{id:'orvaneSalve',name:'Saffron Cloister Salve',type:'food',stack:true,rarity:'uncommon',value:22,heal:36,stamina:12,desc:'A saffron and beeswax dressing from the canal dispensary.'},
+  orvaneBellblade:{id:'orvaneBellblade',name:'Bellfounder’s Falchion',type:'weapon',slot:'weapon',weaponType:'sword',skill:'blade',primarySkill:'blade',primaryMultiplier:1.8,baseDamage:13,power:4,rarity:'rare',stack:false,value:110,desc:'An Orvane guard blade forged with bronze from the old south bell.'},
+  orvaneMantle:{id:'orvaneMantle',name:'Mantle of the Nine Bells',type:'armour',armourWeight:'light',slot:'chest',armour:7,spirit:5,rarity:'rare',stack:false,value:85,desc:'Gold-threaded vestments of the procession ward.'},
+  orvanePealScroll:{id:'orvanePealScroll',name:'Canticle of the Bronze Peal',type:'scroll',learnsAbility:'orvanePeal',rarity:'rare',stack:false,value:75},
+  orvaneVigilScroll:{id:'orvaneVigilScroll',name:'Canticle of the Vigil',type:'scroll',learnsAbility:'orvaneVigil',rarity:'rare',stack:false,value:90},
   ...BEGINNER_ARMOUR_ITEMS,
   ...BOSS_ARMORY_ITEMS,
   ...ENDGAME_ITEMS,
@@ -3648,6 +3653,8 @@ Object.assign(ITEMS, {
 });
 
 export const ABILITIES = [
+  {id:'orvanePeal',name:'Bronze Peal',skill:'closeCombat',unlockLevel:1,role:'melee area',costType:'stamina',cost:22,cd:8,damage:14,damageMultiplier:1.4,range:80,radius:80,effectProfile:'wayfarerSweep',disciplines:['closeCombat','areaControl'],desc:'Strike a broad circle around you with the force of the south bell.'},
+  {id:'orvaneVigil',name:'Procession Vigil',skill:'warding',unlockLevel:1,role:'support',costType:'spirit',cost:22,cd:14,damage:0,range:150,effectProfile:'wayfarerAid',healMissingFraction:.36,disciplines:['warding'],desc:'Restore 36% of missing health to yourself and nearby allies.'},
   {id:'wayfarerSweep',name:'Wayfarer Sweep',skill:'closeCombat',unlockLevel:1,role:'melee area',
     costType:'stamina',cost:12,cd:5,damage:7,damageMultiplier:.95,range:56,radius:56,
     effectProfile:'wayfarerSweep',disciplines:['closeCombat','areaControl'],

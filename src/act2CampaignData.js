@@ -68,7 +68,7 @@ function quest(id, title, level, summary, objectives, xp = 160) {
 const domains = Object.values(SERAPH_DOMAINS);
 const q = [
   quest('act2AshesAfterDawn','Ashes After Dawn',20,'Return to Warden Mael at Orrakai’s Covenant infirmary.',[[ACT2_FLAGS.commission,'Accept Mael’s commission']]),
-  quest('act2ThreeWitnesses','The Road of Three Witnesses',21,'Find Examiner Sera at the Saint Orvane checkpoint on the Pilgrim Road, or before Zarynth’s Concordant Gate.',[[ACT2_FLAGS.ward,'Learn why the Concordant Ward bars you']]),
+  quest('act2ThreeWitnesses','The Road of Three Witnesses',21,'Find Examiner Sera in Saint Orvane’s Hall of Testimony. Enter by the South Gate and follow the procession avenue north.',[[ACT2_FLAGS.ward,'Learn why the Concordant Ward bars you']]),
   quest('act2ThreeSeraphs','The Three Seraphs',26,'Follow the Zarynth Highway to the three domains. Their custodians can release the relics in any order.',domains.map(d => [domainFlag(d.id,'relic'),`Secure ${d.relic} · ${d.name}`])),
   quest('act2FortressDivided','A Fortress Divided',24,'Find Kaedros at the Bastion above the first stretch of the Zarynth Highway. Clear a route for the refugees, open the old freight line, or challenge him in the ring.',[[domainFlag('lastStandBastion','relic'),'Acquire the Iron Vow']],400),
   quest('act2DeadRemember','What the Dead Remember',26,'Follow the burial road south from the highway to the Ossuary. Recover the burial records, sound the three funeral chimes, or challenge Morisyl.',[[domainFlag('forgottenOssuary','relic'),'Acquire the Mourning Bell']],450),

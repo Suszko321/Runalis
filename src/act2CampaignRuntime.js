@@ -274,7 +274,7 @@ export function resolveAct2Dialogue(action,actor,world,npcId) {
   if (!player||!entitled(player)) return fail();
   const condition={
     commission:()=>npcId==='wardenMael'&&world.mode==='capital'&&!has(player,F.commission),
-    ward:()=>npcId==='act2-examiner'&&world.mode==='overworld'&&has(player,F.commission)&&!has(player,F.ward),
+    ward:()=>npcId==='act2-examiner'&&world.mode==='saintOrvane'&&has(player,F.commission)&&!has(player,F.ward),
     miracle:()=>npcId==='act2-zephyr'&&inCapital(world,1)&&has(player,F.admitted)&&!has(player,F.miracle),
     audience:()=>npcId==='act2-seraphel'&&inCapital(world,1)&&has(player,F.miracle)&&!has(player,F.seraphel),
     cassian:()=>npcId==='act2-cassian'&&inCapital(world,1)&&has(player,F.seraphel)&&!has(player,F.cassian),

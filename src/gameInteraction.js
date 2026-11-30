@@ -1,3 +1,9 @@
+import {createSaintOrvane,orvaneExteriorArrival} from './saintOrvane.js';
+import {createWorld} from './world.js';
+import {clearPartyTravelCombatState,placePartyNearHost} from './hubSystem.js';
+import {requestPartyEntry} from './partyEntrySystem.js';
+import {showLoadingScreen,hideLoadingScreen} from './gameSave.js';
+import {openWorkshopService} from './workshopService.js';
 import {openTailor} from './tailorService.js';
 import {equipGearEntry} from './equipmentProgressionSystem.js';
 import {vampireOutsideHealing} from './vampireRules.js';
@@ -232,6 +238,30 @@ function normalizeClassId(classId) {
 // PUBLIC INTERACTION API
 // -----------------------------------------------------------------------------
 
+function crossOrvaneGate(view,gate){
+  const host=view.hostGame||view, origin=host.world;
+  const entering=gate.orvaneGate==='in';
+  if(host.orvaneLoading)return;
+  const travel=()=>{
+    host.orvaneLoading=true;
+    showLoadingScreen(entering?'Entering Saint Orvane · South Gate':'Leaving Saint Orvane · Pilgrim Road');
+    requestAnimationFrame(()=>setTimeout(()=>{
+      try{
+        if(host.destroyed||host.world!==origin)return;
+        if(entering)host.orvaneSurface=origin;
+        host.world=entering?createSaintOrvane():(host.orvaneSurface||createWorld({spawnRegionId:'aureateMarches'}));
+        if(!entering)host.orvaneSurface=null;
+        Object.assign(host.player,entering?host.world.spawn:orvaneExteriorArrival,{currentZone:entering?'Saint Orvane':'The Aureate Marches',dirX:0,dirY:entering?-1:1});
+        clearPartyTravelCombatState(host);placePartyNearHost(host);
+        host.world.continentRuntime?.activate([host.player],host.player,true);
+        host.camera.x=host.player.x-host.canvas.width/2;host.camera.y=host.player.y-host.canvas.height/2;
+        host.renderOwnedUI?.();host.save?.(false);
+      }finally{host.orvaneLoading=false;hideLoadingScreen();}
+    },180));
+  };
+  if(requestPartyEntry(host,{key:gate.id,title:gate.name,initiator:view.player,commit:travel}))travel();
+}
+
 export function interact(game) {
   const nearest = nearestObject(game);
   const trading = (game.hostGame || game).trading;
@@ -242,6 +272,9 @@ export function interact(game) {
     return;
   }
 
+  if(nearest.orvaneGate){crossOrvaneGate(game,nearest);return;}
+  if(nearest.orvaneStock){openMarketShop(game,nearest);return;}
+  if(nearest.orvaneWorkshop){openWorkshopService(game,nearest);return;}
   if(nearest.id==='orrakaiGuildStairs'||nearest.id==='guildLoungeStairs'){
     if(useGuildStairs(game,nearest.id==='orrakaiGuildStairs'))renderInteractionUI(game);
     return;

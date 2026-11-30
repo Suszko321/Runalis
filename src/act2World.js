@@ -46,8 +46,15 @@ function buildMap(world, layout) {
     world.rooms.push({id,x,y,w,h,role,cx:x+Math.floor(w/2),cy:y+Math.floor(h/2)});
     for (let ty=y;ty<y+h;ty++) for (let tx=x;tx<x+w;tx++) carve(tx,ty);
   }
+  // Secondary passages reconnect existing rooms while keeping the original
+  // entrance, quest stations, dueling arenas and save coordinates accessible.
+  const galleries={
+    lastStandBastion:[[[13,21],[13,31],[31,31],[31,22]]],
+    forgottenOssuary:[[[44,43],[44,35],[72,35],[72,27]]],
+    unfinishedHour:[[[72,70],[77,65],[77,51],[72,46]]]
+  };
   const halfWidth = layout === maps.unfinishedHour ? 1 : 2;
-  for (const route of layout.halls) for (let i=1;i<route.length;i++) {
+  for (const route of [...layout.halls,...(galleries[world.dungeonId]||[])]) for (let i=1;i<route.length;i++) {
     const [x1,y1]=route[i-1], [x2,y2]=route[i];
     world.halls.push({x1,y1,x2,y2});
     const length=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));

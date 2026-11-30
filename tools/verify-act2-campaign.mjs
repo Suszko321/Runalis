@@ -1,3 +1,4 @@
+import {createSaintOrvane} from '../src/saintOrvane.js';
 import assert from 'node:assert/strict';
 import {ACT2_FLAGS as F,SERAPH_DOMAINS,ZARYNTH_CAPITAL,ACT2_FINALE,LEGACY_ACT2,domainFlag} from '../src/act2CampaignData.js';
 import {SERAPH_TRIALS} from '../src/seraphTrialData.js';
@@ -53,8 +54,9 @@ function prepared(){
   assert(g.player.quests.active.act2AshesAfterDawn);
   choose(g,g.world.objects.find(o=>o.npcId==='wardenMael'),'commission');
   assert(arrived(g,'act2AshesAfterDawn'));
+  g.world=createSaintOrvane();
+  choose(g,g.world.objects.find(o=>o.npcId==='act2-examiner'),'witnesses');
   g.world=continent;
-  choose(g,continent.continentRuntime.allObjects.find(o=>o.npcId==='act2-examiner'),'witnesses');
   assert(arrived(g,'act2ThreeWitnesses'));
   return g;
 }

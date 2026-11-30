@@ -10,8 +10,9 @@ export const SKILL_SCROLL_OFFERS = Object.freeze([
   { id:'summonWolfScroll', qty:1, price:12, label:'Scroll: Summon Wolf', detail:'Learn a loyal wolf companion. Every class, any level. Read from Inventory → Loot, then assign in Skills → Abilities.' },
   { id:'guardScroll', qty:1, price:18, label:'Scroll: Guard', detail:'Learn an ordinary protective technique. Train Warding through actual protection.' }
 ]);
-export function purchaseSkillScroll(player, itemId) {
-  const offer = SKILL_SCROLL_OFFERS.find(o => o.id === itemId), item = ITEMS[itemId];
+export const ORVANE_CANTICLES=['orvanePealScroll','orvaneVigilScroll'].map((id,i)=>({id,qty:1,price:150+i*30,label:ITEMS[id].name,detail:getAbilityById(ITEMS[id].learnsAbility).desc}));
+export function purchaseSkillScroll(player, itemId, stockId) {
+  const offer = (stockId==='orvaneCanticles'?ORVANE_CANTICLES:SKILL_SCROLL_OFFERS).find(o => o.id === itemId), item = ITEMS[itemId];
   if (!player || !offer || !item) return { ok:false, reason:'Unknown scroll.' };
   normalizeAbilityManagementState(player);
   player.inventory ||= [];

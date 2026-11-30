@@ -1,5 +1,13 @@
 # RUNALIS engineering quality register
 
+## Saint Orvane
+
+The 122 × 98 city loads through the South Gate of the continental ramparts. The possession and dialogue IDs for Sister Elian, Kaelen Dusk and Examiner Sera remain in use inside the city. A separate stock list serves the quartermaster, alchemist and canticle scribe. Chromium exercised entry through the gate, the loading overlay, a canticle purchase, save/reload inside the city, and return to the continental road. Model checks covered resident reachability, gate collision, exclusive stock, learning both canticles, and the Act II testimony chain. Remote multiplayer travel and shopping were not playtested.
+
+## Three Seraph realm approaches
+
+Each highway branch has its own roadside markings and arrival court. The interiors add a Bastion muster passage, an Ossuary memorial gallery and a diagonal observatory crossing. Room inlays and boundary masonry follow each realm. The Act II campaign and overworld suites passed, including objective reachability, relic resolution, old-instance repair and road continuity. Chromium rendered all three dungeon arrivals for side-by-side inspection.
+
 ## Dungeon atmosphere
 
 Dungeon and side-zone floors use site-specific light geometry and airborne materials, with seeded variation for generated floors. The pass draws behind actors and attack warnings. Reduced-motion mode holds the particles still. Chromium verified visible atmosphere pixels on five generated dungeon maps. Dungeon floor progression and boss animation contracts passed. Whole-room visual balance across every floor and physical handheld performance remain unmeasured.

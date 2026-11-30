@@ -111,12 +111,9 @@ export function createContinentalScenes(){
   art(s,`walk-basin-${i}`,'Fountain',x,177,{style:'aureate',artWidth:79,artHeight:54});
  }
  art(s,'scales','Scales',978,188,{artWidth:92,artHeight:96});
- sign(s,987,196,'Saint Orvane pilgrimage court. Quartermaster and companions on the south approach. Confession is recorded.');
- const examiner=(scene,x,y)=>interactive(scene,'act2-examiner','npc','Examiner Sera',x,y,{
-  npcId:'act2-examiner',dialogueId:'act2Examiner',disposition:'friendly',shirt:'#796174',
-  pants:'#423b4a',hair:'#9f8c6a',bodyType:'female',ambientWander:false,forceLabel:true
- });
- examiner(s,999,198);
+ sign(s,987,196,'Saint Orvane pilgrimage court. Enter through the South Gate for the exchange and Hall of Testimony. Confession is recorded.');
+ structures.push({id:'orvane-sealed-court',x:959,y:155,w:72,h:38});
+ interactive(s,'south-gate','capitalGate','South Gate · Saint Orvane',995,193,{orvaneGate:'in',forceLabel:true});
 
  s=site('gilded-granary','The Gilded Granary',1085,246,'aureateMarches','Raised granaries face the canal. Sealed stores stand above fields still being worked by pilgrim families.',17);
  building(s,'granary-a',1073,232,9,7,'aureate',{type:'Granary'});
@@ -260,7 +257,13 @@ export function createContinentalScenes(){
   const [x,y]=domain.site,[silhouette,style,entrance,inscription]=landmarks[domain.id];
   s=site(domain.id,domain.name,x,y,'imperialHeartlands',domain.description,15);
   art(s,'landmark',silhouette,x,y-1,{style,artWidth:304,artHeight:218,openWidth:120});
-  for(const dx of [-6,6])art(s,`flank-${dx}`,domain.id==='forgottenOssuary'?'Cairn':'Tower',x+dx,y-3,{style,artWidth:144,artHeight:208});
+  const court={
+    lastStandBastion:[['Tower',-7,-3,170,245],['Tower',7,-3,170,245],['Wagon',-9,4,125,85],['Brazier',-4,1,64,81],['Brazier',4,1,64,81]],
+    forgottenOssuary:[['Cairn',-7,-3,134,184],['InscribedWall',7,-4,189,122],['Cairn',-6,5,76,94],['Cairn',6,6,76,94],['Bell',-9,0,86,130]],
+    unfinishedHour:[['Spire',-7,-4,125,248],['StarInstrument',8,-2,171,157],['Spire',6,5,73,120],['Fountain',-7,4,109,91]]
+  }[domain.id];
+  for(const [i,[kind,dx,dy,width,height]] of court.entries())
+    art(s,i<2?'flank-'+(i===0?-6:6):'court-'+i,kind,x+dx,y+dy,{style,artWidth:width,artHeight:height,fadeBehind:true});
   interactive(s,'entrance','dungeonEntrance',entrance,x,y,{dungeonId:domain.id,dungeonName:domain.name,theme:domain.theme,depth:3,tier:3,forceLabel:true});
   sign(s,x-4,y+3,inscription);
   hearth(s,x+5,y+3);
@@ -298,7 +301,7 @@ export function createContinentalScenes(){
  interactive(s,'concordant-entry','dungeonEntrance','The Concordant Gate',2744,394,{
   dungeonId:ZARYNTH_CAPITAL,dungeonName:'Zarynth · City of a Thousand Banners',theme:'holy',depth:4,tier:4,forceLabel:true
  });
- examiner(s,2745,398);
+
 
  dressEasternRoads({site,art,resource,interactive,sign,enemies,stone,hearth});
  return {version:SCENE_VERSION,objects,enemies,locations,navStones,encounterAreas,structures,clearings};

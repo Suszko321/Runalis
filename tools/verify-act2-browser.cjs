@@ -93,7 +93,9 @@ async function main(){
       Object.assign(g.player,g.world.spawn);
       const gate=g.world.continentRuntime.allObjects.find(o=>o.dungeonId==='zarynthCapital');
       const blocked=!enterDungeon(g,gate);
-      const examiner=g.world.continentRuntime.allObjects.find(o=>o.npcId==='act2-examiner'&&o.id.includes('zarynth'));
+      const surface=g.world;
+      g.world=(await import('/src/saintOrvane.js')).createSaintOrvane();
+      const examiner=g.world.objects.find(o=>o.npcId==='act2-examiner');
       openDialogue(g.dialogue,examiner,g.player,g.world);
       chooseDialogueOption(g.dialogue,g.player,g.world,g.dialogue.options.findIndex(o=>o.id==='witnesses'));
       closeDialogue(g.dialogue,{immediate:true});
@@ -101,6 +103,7 @@ async function main(){
         setStoryFlag(g.player,domainFlag(id,'relic'));
         addItem(g.player,`concordantRelic_${id}`);
       }
+      g.world=surface;
       Object.assign(g.player,{x:gate.x,y:gate.y});
       const admitted=enterDungeon(g,gate);
       if(admitted)Object.assign(g.player,{x:43.5*32,y:46*32});

@@ -5,6 +5,22 @@ import {drawSkillReleaseArt} from './combatArt.js';
 import {caravanRallies} from './caravanAssault.js';
 
 export function drawSceneArtBack(ctx,world,camera) {
+  if(world.mode==='saintOrvane'){
+    ctx.save();
+    const left=Math.max(0,Math.floor(camera.x/32)),top=Math.max(0,Math.floor(camera.y/32));
+    const right=Math.min(world.width,Math.ceil((camera.x+ctx.canvas.width)/32)),bottom=Math.min(world.height,Math.ceil((camera.y+ctx.canvas.height)/32));
+    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
+      const tile=world.tiles[y][x],px=Math.round(x*32-camera.x),py=Math.round(y*32-camera.y);
+      if(tile.biome!=='stone'||!tile.passable)continue;
+      ctx.fillStyle=['#746e60','#80796a','#827c6e','#766f61'][(x*7+y*3)%4];ctx.fillRect(px,py,32,32);
+      ctx.fillStyle='#625e54';ctx.fillRect(px,py+30,32,2);ctx.fillRect(px+(y%2)*16,py,1,30);
+      if(x===58||x===64){ctx.fillStyle='#c4aa73';ctx.fillRect(px+15,py,3,32);}
+      if(x===61&&y%4===0){
+        ctx.fillStyle='#cbb786';ctx.beginPath();ctx.moveTo(px+16,py+4);ctx.lineTo(px+24,py+16);ctx.lineTo(px+16,py+28);ctx.lineTo(px+8,py+16);ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
   if(world.mode==='maraHouse') {
     const x=Math.round(5*32-camera.x),y=Math.round(6*32-camera.y);
     if(!drawTownDetailArt(ctx,15,x+64,y+96,145,112)){

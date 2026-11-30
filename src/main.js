@@ -2992,7 +2992,7 @@ class RunalisGame {
     const hasActiveTiles = Array.isArray(this.world.tiles) && this.world.tiles.length > 0;
     // A restored capital already has its complete grid. Its fallback must
     // not generate an unused continent while rebuilding the town below.
-    const freshWorld = (this.world.continentRuntime || this.world.mode === 'capital') && hasActiveTiles
+    const freshWorld = (this.world.continentRuntime || this.world.mode === 'saintOrvane' || this.world.mode === 'capital') && hasActiveTiles
       ? this.world
       : this.world.mode === 'act1Opening'
       ? createCaravanOpeningWorld(this.player)

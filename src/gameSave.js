@@ -44,6 +44,7 @@ import {installOrchardDungeon} from './ashenOrchardDungeon.js';
 import {repairSeraphWorld} from './act2World.js';
 import {updateAct2Instance} from './act2CampaignRuntime.js';
 import {installIronMire} from './ironMireDungeon.js';
+import {createSaintOrvane,orvaneExteriorArrival} from './saintOrvane.js';
 import { createCapitalHubWorld } from './hubSystem.js';
 import { createCaravanOpeningWorld, createMaraHouseWorld, createAdventurersLounge } from './act1OpeningSystem.js';
 import { createPlayer, migratePlayer } from './player.js';
@@ -666,7 +667,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   const hasSavedInstance = ['dungeon', 'tower', 'sideZone'].includes(worldMode) &&
     Array.isArray(normalizedState?.worldTiles) &&
     normalizedState.worldTiles.length > 0;
-  const freshWorld = worldMode === 'capital'
+  const freshWorld = worldMode === 'saintOrvane' ? createSaintOrvane() : worldMode === 'capital'
     ? createCapitalHubWorld()
     : worldMode === 'act1Opening'
     ? createCaravanOpeningWorld(player)
@@ -697,7 +698,12 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   if (continentalSurface && freshWorld.continentId === 'runalis') worldMode='overworld';
   const isCapitalWorld = worldMode === 'capital';
   if (isCapitalWorld) migrateOrrakaiPosition(freshWorld, player);
-  if(['maraHouse','adventurersLounge'].includes(worldMode))for(const actor of [player,...(player.coop?.players||[])]){
+  if(continentalSurface)for(const actor of [player,...(player.coop?.players||[])]){
+    if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
+      Object.assign(actor,orvaneExteriorArrival);actor.currentPosition={...orvaneExteriorArrival};
+    }
+  }
+  if(['maraHouse','adventurersLounge','saintOrvane'].includes(worldMode))for(const actor of [player,...(player.coop?.players||[])]){
     if(!isActorPositionPassable(freshWorld,actor.x,actor.y,actor.radius||actor.r||12))Object.assign(actor,freshWorld.spawn);
     actor.currentZone=freshWorld.name;
   }
@@ -823,7 +829,7 @@ export function cleanCooldownMap(map) {
 function isOrrakaiHubSave(worldMode, worldName, player) {
   if (worldMode === 'pvpArena') return true;
   if (worldMode === 'capital' || worldMode === 'hub' || worldMode === 'town') return true;
-  if (['overworld','travelRoute','dungeon','tower','sideZone','act1Opening','maraHouse','adventurersLounge'].includes(worldMode)) {
+  if (['overworld','travelRoute','dungeon','tower','sideZone','act1Opening','saintOrvane','maraHouse','adventurersLounge'].includes(worldMode)) {
     // A previous safe haven is not the player's current saved world. Only the
     // old surface save explicitly named Orrakai represents a legacy town save.
     return worldMode==='overworld' && ['orrakai','capital gate district'].includes(String(worldName||'').trim().toLowerCase());

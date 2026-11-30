@@ -13,7 +13,7 @@ const itemFor = (actor,slot) => {
 };
 
 function inReach(game, actor, npc) {
-  return game.world?.mode === 'capital' && actor.hp > 0 && !actor.controllerDisconnected &&
+  return ['capital','saintOrvane'].includes(game.world?.mode) && actor.hp > 0 && !actor.controllerDisconnected &&
     npc?.tailorService && game.world.objects.includes(npc) &&
     objectInInteractionRange(actor,npc) && hasLineOfSight(game.world,actor.x,actor.y,npc.x,npc.y);
 }
