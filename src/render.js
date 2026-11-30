@@ -120,7 +120,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawIronMireGround(ctx,world,camera);
   drawAct2Ground(ctx,world,camera);
   drawSceneArtBack(ctx, world, camera);
-  drawEnvironmentAtmosphere(ctx, world, camera, 'back');
+  drawEnvironmentAtmosphere(ctx, world, camera, 'back', viewport);
   drawPresentationBack(ctx, world, player, camera, options);
 
   drawOrrakaiWalls(ctx, world, camera, player);
@@ -164,7 +164,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawIronMireTells(ctx,world,camera);
   drawAct2Tells(ctx,world,camera);
   drawVeyreignEffects(ctx,world,camera);
-  drawEnvironmentAtmosphere(ctx, world, camera, 'front');
+  drawEnvironmentAtmosphere(ctx, world, camera, 'front', viewport);
   drawPresentationFront(ctx, world, player, camera, options);
   drawSceneArtFront(ctx, world, player, camera);
 

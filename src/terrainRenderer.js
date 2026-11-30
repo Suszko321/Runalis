@@ -1,3 +1,4 @@
+import {drawDungeonAtmosphere} from './dungeonAtmosphere.js';
 // terrainRenderer.js
 // Runalis terrain renderer.
 //
@@ -140,13 +141,14 @@ function drawSeamlessTerrain(ctx, world, camera) {
 
 }
 
-export function drawEnvironmentAtmosphere(ctx, world, camera, layer = 'back') {
+export function drawEnvironmentAtmosphere(ctx, world, camera, layer = 'back', viewport = null) {
   if (!ctx || !world || !camera) return;
 
   const profile = getEnvironmentVisualProfile(world);
 
   if (layer === 'front') {
     drawSubtleWorldVignette(ctx, profile.vignette);
+    if (world.mode === 'overworld' || world.mode === 'travelRoute') drawRoadLight(ctx,world,camera,viewport,true);
     return;
   }
 
@@ -154,6 +156,50 @@ export function drawEnvironmentAtmosphere(ctx, world, camera, layer = 'back') {
   ctx.fillStyle = profile.tint;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
+  ctx.restore();
+  if (world.mode === 'dungeon' || world.mode === 'sideZone') drawDungeonAtmosphere(ctx,world,camera,viewport);
+  if (world.mode === 'overworld' || world.mode === 'travelRoute') drawRoadLight(ctx,world,camera,viewport,false);
+}
+
+// Floor shadows sit beneath the sprites. Airborne light crosses them on a slower
+// parallax plane, keeping the silhouettes and their pixel edges intact.
+function drawRoadLight(ctx,world,camera,viewport,foreground) {
+  const w=viewport?.width || ctx.canvas.width, h=viewport?.height || ctx.canvas.height;
+  const clock=performance.now()/1000;
+  const tile=world.tileSize || 32;
+  const biome=world.tiles?.[Math.floor((camera.y+h/2)/tile)]?.[Math.floor((camera.x+w/2)/tile)]?.biome || '';
+  const cool=/snow|ice|marsh|water|swamp/i.test(biome);
+  const light=cool?'177,218,232':'255,217,150';
+  ctx.save();
+  if (!foreground) {
+    const shade=ctx.createLinearGradient(0,0,0,h);
+    shade.addColorStop(0,'rgba(159,179,193,.13)');
+    shade.addColorStop(.48,'rgba(59,58,83,.02)');
+    shade.addColorStop(1,'rgba(30,38,61,.21)');
+    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+  }
+  const stride=foreground?470:390;
+  const offset=camera.x*(foreground?.78:1)+camera.y*.34-clock*(foreground?2:0);
+  for(let i=Math.floor(offset/stride)-1;i<=(offset+w+h*.34)/stride+1;i++){
+    const x=i*stride-offset+Math.sin(i*3.7)*52;
+    // Slanted, soft-edged breaks in the canopy light.
+    const spread=foreground?62:148;
+    const band=ctx.createLinearGradient(x,0,x+spread,.34*spread);
+    const rgb=foreground?light:'32,42,64';
+    band.addColorStop(0,'rgba('+rgb+',0)');
+    band.addColorStop(.46,'rgba('+rgb+','+(foreground?'.085':'.15')+')');
+    band.addColorStop(1,'rgba('+rgb+',0)');
+    ctx.fillStyle=band;ctx.fillRect(x-h*.34,0,spread*1.2+h*.34,h);
+  }
+  if(foreground){
+    ctx.fillStyle='rgb('+light+')';
+    for(let i=0;i<24;i++){
+      const x=((i*173-camera.x*.87+clock*5)%w+w)%w;
+      const y=((i*97-camera.y*.87-clock*(2+i%3))%h+h)%h;
+      ctx.globalAlpha=.22+.15*Math.sin(clock*.8+i);
+      ctx.fillRect(Math.round(x),Math.round(y),2,1);
+    }
+  }
   ctx.restore();
 }
 

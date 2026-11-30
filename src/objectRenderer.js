@@ -93,6 +93,24 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
 
   // Actors and world objects share one foot-depth order. Presentation callbacks
   // keep simulation objects untouched and preserve NPC interaction identities.
+  if(world.mode==='overworld' || world.mode==='travelRoute'){
+    ctx.save();
+    for(const object of objects){
+      const type=object.propType || object.kind;
+      if(!['tree','pineTree','campfire','brazier','lantern','navStone'].includes(type))continue;
+      const {x,y}=screen(object,camera);
+      if(type==='tree' || type==='pineTree'){
+        ctx.fillStyle='rgba(26,33,48,.2)';
+        ctx.beginPath();ctx.ellipse(x-17,y+8,31,8,-.34,0,Math.PI*2);ctx.fill();
+      }else{
+        const rgb=type==='navStone'?'130,205,255':'255,167,81';
+        const glow=ctx.createRadialGradient(x,y,2,x,y,65);
+        glow.addColorStop(0,'rgba('+rgb+',.29)');glow.addColorStop(1,'rgba('+rgb+',0)');
+        ctx.fillStyle=glow;ctx.fillRect(x-65,y-65,130,130);
+      }
+    }
+    ctx.restore();
+  }
   for (const layer of actorLayers) objects.push(layer);
   objects.sort((a, b) => {
     const ay = worldObjectDepth(a);

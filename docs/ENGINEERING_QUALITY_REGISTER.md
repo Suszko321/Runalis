@@ -1,5 +1,13 @@
 # RUNALIS engineering quality register
 
+## Dungeon atmosphere
+
+Dungeon and side-zone floors use site-specific light geometry and airborne materials, with seeded variation for generated floors. The pass draws behind actors and attack warnings. Reduced-motion mode holds the particles still. Chromium verified visible atmosphere pixels on five generated dungeon maps. Dungeon floor progression and boss animation contracts passed. Whole-room visual balance across every floor and physical handheld performance remain unmeasured.
+
+## Overworld light and depth
+
+Overworld and travel-route rendering now places directional shadow bands below actors and softly lit haze and drifting motes above them. Nearby fires, lanterns and Nav Stones cast local light on the ground. These passes consume camera and scenery data and leave collision, combat and saves to their existing systems. Visual tuning on physical handheld devices remains unverified.
+
 Established October 31, 2026. Evidence comes from the
 [engineering audit](RUNALIS_ENGINEERING_AUDIT.md) and
 [validation record](engineering-audit/VALIDATION.md). Update status and evidence
