@@ -22,6 +22,7 @@ import {
   scaleEnemyStats
 } from './overworldUtils.js';
 import { applyMajorPoiStructures } from './majorPoiStructures.js';
+import {composeWaysideGraves} from './orrakaiWaysideGraves.js';
 
 // -----------------------------------------------------------------------------
 // PUBLIC API
@@ -45,6 +46,7 @@ export function applyRunalisContentExpansion(ctx, objects, enemies) {
 
   spreadExpandedActOneContent(objects, enemies);
   applyMajorPoiStructures(ctx, objects, enemies);
+  composeWaysideGraves(ctx, objects);
   addLivingOverworldPoiDressing(objects);
   addLivingOverworldNpcs(objects);
   addLivingOverworldCaches(objects);
@@ -607,9 +609,6 @@ function spreadExpandedActOneContent(objects, enemies) {
       break;
     }
   }
-
-  const routeGate = objects.find(object => object?.id === 'hearthmere-pilgrim-road-gate');
-  setEntityTile(routeGate, ACT1_LANDMARKS.pilgrimRoadGate[0], ACT1_LANDMARKS.pilgrimRoadGate[1]);
 }
 
 function pinQuestGiversToRelevantEntrances(objects) {
@@ -993,16 +992,6 @@ function addCapitalHubPrototype(objects) {
     structureVariant: 'ruined',
     structureImportance: 'named',
     tier: 2
-  }));
-
-  objects.push(makeObject('travelRouteGate', 'hearthmere-pilgrim-road-gate', 'Pilgrim Road Expedition', 92, 18, {
-    r: 28,
-    forceLabel: true,
-    labelPriority: 9,
-    structureArchetype: 'fort',
-    structureVariant: 'rural',
-    structureImportance: 'major',
-    routeId: 'pilgrimRoad'
   }));
 }
 

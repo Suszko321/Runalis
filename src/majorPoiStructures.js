@@ -261,69 +261,6 @@ export const MAJOR_POI_STRUCTURES = Object.freeze({
         message: 'The sealed stair descends toward the same machinery that answers from Last Dawn Keep.'
       })
     ]
-  },
-
-  frontierRoadGate: {
-    id: 'frontierRoadGate',
-    name: 'Frontier Road Gate',
-    anchor: ACT1_LANDMARKS.pilgrimRoadGate,
-    style: 'frontier',
-    footprint: Object.freeze({ width: 24, height: 17 }),
-    approachDirection: 'south',
-    cleanupRadius: 17,
-    legacyIds: ['hearthmere-pilgrim-road-gate'],
-    pieces: [
-      piece('courtyard', 0, -2, { width: 21, height: 13 }),
-      piece('wall', -8, -7, { orientation: 'horizontal', length: 7 }),
-      piece('wall', 8, -7, { orientation: 'horizontal', length: 7 }),
-      piece('gatehouse', 0, -7, { scale: 1.05 }),
-      piece('watchPost', -11, -7, { scale: 1.05 }),
-      piece('watchPost', 11, -7, { scale: 1.05 }),
-      piece('barricade', -7, 4, { orientation: 'diagonalLeft' }),
-      piece('barricade', 7, 4, { orientation: 'diagonalRight' }),
-      piece('crate', -8, -1, { scale: 1.1 }),
-      piece('crate', -5, 1, { scale: 0.9 }),
-      piece('wagon', 8, 0, { scale: 1.0 }),
-      piece('mapTable', 4, -3, { scale: 0.9 }),
-      piece('banner', -10, -3, { scale: 1.0 }),
-      piece('banner', 10, -3, { scale: 1.0 }),
-      piece('brazier', -3, -5, { scale: 0.9 }),
-      piece('brazier', 3, -5, { scale: 0.9 })
-    ],
-    blockers: [
-      [-13, -9, 9, 3],
-      [4, -9, 9, 3],
-      [-13, -8, 3, 7],
-      [10, -8, 3, 7]
-    ],
-    gateLane: [-4, -10, 8, 19],
-    travelGate: {
-      id: 'hearthmere-pilgrim-road-gate',
-      name: 'Frontier Road Gate',
-      routeId: 'pilgrimRoad',
-      offset: [0, -5],
-      talk: 'Beyond this road, Orrakai ends. The Covenant calls it the Pilgrim Road.'
-    },
-    spawnAnchors: [],
-    interactables: [
-      interactable('npc', 'frontierRoadQuartermaster', 'Frontier Road Quartermaster', -6, -2, {
-        npcId: 'frontierRoadQuartermaster',
-        factionId: 'outpost',
-        disposition: 'friendly',
-        role: 'roadGuide',
-        talk: 'Quartermaster: "Past this gate, Orrakai stops forgiving poor preparation. Check the board before you leave."'
-      }),
-      interactable('npc', 'frontierRoadWatch', 'Frontier Road Watch', 6, -3, {
-        npcId: 'frontierRoadWatch',
-        factionId: 'outpost',
-        disposition: 'friendly',
-        role: 'guard',
-        talk: 'Road Watch: "The Covenant calls it the Pilgrim Road. We call it the road that does not bring everyone back."'
-      }),
-      interactable('noticeBoard', 'frontierRoadNoticeBoard', 'Frontier Road Requirements', -8, 2, {
-        talk: 'Expeditions require a permit, rations, and enough coin to survive the road.'
-      })
-    ]
   }
 });
 
@@ -400,24 +337,6 @@ function addStructureObjects(objects, structure) {
         talk: entrance.talk
       }
     ));
-  }
-
-  if (structure.travelGate) {
-    const gate = structure.travelGate;
-    objects.push(makeObject('travelRouteGate', gate.id, gate.name, anchorX + gate.offset[0], anchorY + gate.offset[1], {
-      r: 46,
-      routeId: gate.routeId,
-      poiId: 'pilgrimRoadGate',
-      majorPoiId: structure.id,
-      embeddedEntrance: true,
-      forceLabel: true,
-      labelPriority: 10,
-      structureArchetype: 'fort',
-      structureVariant: 'rural',
-      structureImportance: 'major',
-      structurePresentation: 'anchorOnly',
-      talk: gate.talk
-    }));
   }
 
   for (const definition of structure.interactables || []) {

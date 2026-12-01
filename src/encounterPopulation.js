@@ -8,6 +8,7 @@ import {continentalMemory,captureContinentalState} from './continentPersistence.
 import {isActorPositionPassable,moveActorWithCollision,hasLineOfSight} from './world.js';
 import {enemyWithinTargetView} from './enemyVisibility.js';
 import {resetEliteEnemy} from './eliteEncounterSystem.js';
+import {isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 
 const alive=e=>e&&!e.dead&&!e.remove&&e.hp>0;
 const protectedKinds=new Set(['navStone','campfire','capitalGate','towerEntrance','dungeonEntrance','travelRouteEntrance','travelRouteExit']);
@@ -57,6 +58,7 @@ export function buildPopulationAreas(world){
  return areas;
 }
 export function populationPositionSafe(world,party,x,y,radius=14){
+ if(isInsideWaysideGraves(x,y))return false;
  if(navSanctuaryAt(world,x,y,160)||!isActorPositionPassable(world,x,y,radius))return false;
  if(Math.hypot(x-21*TILE,y-31*TILE)<28*TILE)return false;
  if(party.some(p=>Math.hypot(p.x-x,p.y-y)<512||enemyWithinTargetView({x,y},p,world,96)))return false;

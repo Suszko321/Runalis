@@ -21,7 +21,8 @@ export function renderWorldMap(player, game) {
   const memory=worldMemory((game.hostGame||game).player);
   const continent=game.world.continentId==='runalis',frontier=continent||game.world.regionId==='hearthmereFrontier';
   const bounds={width:game.world.width||120,height:game.world.height||64};
-  const known=frontier?ACT1_WORLD_MAP.markers.filter(marker=>memory.locations['map:'+marker.id]||player.discoveredLocations?.[marker.id]||player.discoveredLocations?.[marker.sourcePoiId]).map(marker=>marker.id==='frontierRoadGate'?{...marker,description:'An escorted expedition service at Orrakai’s north gate. The physical roads can also be explored on foot.'}:marker):[];
+  const known=frontier?ACT1_WORLD_MAP.markers.filter(marker=>memory.locations['map:'+marker.id]||
+    player.discoveredPois?.[marker.sourcePoiId||marker.id]||player.discoveredLocations?.[marker.id]||player.discoveredLocations?.[marker.sourcePoiId]):[];
   known.push(...(game.world.authoredLocations||[]).filter(s=>memory.locations[`${worldEntityMemoryKey(game.world,s)}:${worldEntityMemoryId(s)}`]&&!known.some(k=>k.id===s.id)).map(s=>({...s,x:s.x/TILE,y:s.y/TILE,icon:'●'})));
   // Dungeon identities discovered in later acts remain useful even after the
   // player returns west. Unvisited global catalogue entries stay off the map.

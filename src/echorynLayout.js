@@ -3,6 +3,7 @@ import {ACT1_LANDMARKS} from './overworldUtils.js';
 import {composeEchorynRegions} from './echorynScenes.js';
 import {buildEchorynWoodlands} from './echorynWoodlands.js';
 import {composeEchorynDiscoveries} from './echorynDiscoveries.js';
+import {WAYSIDE_GRAVES,isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 import {ECHORYN_REVISION,ECHORYN_ROADS,ECHORYN_RIVERS,ECHORYN_LAKES,ECHORYN_REGIONS,ECHORYN_ESCARPMENTS,echorynRegionAt,alongRoute,routeDistance} from './echorynGeography.js';
 
 const palettes={outpost:'grass',hollowRoad:'grass',thornwood:'grass',gravefields:'dead',chapelRuins:'ruin',hunterReach:'grass',riverlands:'grass',ironMire:'dead',oldHollow:'dead',highDanger:'dead'};
@@ -95,7 +96,7 @@ export function reconstructEchoryn(world){
  for(const x of [92,120])place('orchard-fence-'+x,'fence',x,110,1,{orientation:'vertical',length:16});
  for(const y of [84,117])place('orchard-fence-'+y,'fence',106,y,1,{length:28});
  // Explicit road landmarks recur, with distinct pilgrim and Last Dawn language.
- for(const road of ECHORYN_ROADS)alongRoute(road,16,(x,y,nx,ny,i)=>{
+ for(const road of ECHORYN_ROADS.filter(r=>r.id!=='wayside-graves-walk'))alongRoute(road,16,(x,y,nx,ny,i)=>{
   const type=road.id==='last-dawn-road'?'banner':road.id==='pilgrim-road'?'prayerRibbons':'avarranOathStone';
   place(`${road.id}-marker-${Math.round(x)}-${Math.round(y)}`,type,x+nx*3.4,y+ny*3.4,.75,{color:'#81433b'});
  });
@@ -153,6 +154,9 @@ export function reconstructEchoryn(world){
  }
  const addTree=(x,y,size,kind='oak')=>{
   if(!safe(x,y)||reserved.has(`${Math.floor(x)},${Math.floor(y)}`)||world.tiles[Math.floor(y)][Math.floor(x)].roadId||world.tiles[Math.floor(y)][Math.floor(x)].echorynClearing)return;
+  // The garden has its own planting. Leave the narrow east exit clear as well.
+  if(isInsideWaysideGraves((x+.5)*TILE,(y+.5)*TILE)||
+     x>=WAYSIDE_GRAVES.tileX+10&&x<WAYSIDE_GRAVES.tileX+14&&Math.abs(y-WAYSIDE_GRAVES.tileY)<1.6)return;
   if(Object.values(ACT1_LANDMARKS).some(p=>Math.hypot(x-p[0],y-p[1])<10))return;
   if(x>90&&x<133&&y>78&&y<122)return;
   const r=echorynRegionAt(x,y);treeList.push({x:(x+.5)*TILE,y:(y+.5)*TILE,size,kind:kind==='oak'&&['oldHollow','ironMire','gravefields'].includes(r.id)?'dead':kind,seed:Math.floor(textureHash(Math.floor(x),Math.floor(y))*10000)});

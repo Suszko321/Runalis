@@ -100,12 +100,6 @@ export function applyPoiEncounterState(player, world, now = Date.now()) {
     const record = encounters[enemy.majorPoiId]?.defeated?.[enemy.id];
     return !record || Number(record.respawnAt || 0) <= now;
   });
-
-  const roadOpen = Boolean(
-    player.story?.flags?.act1Complete ||
-    player.travel?.routes?.pilgrimRoad?.unlocked
-  );
-  if (roadOpen) syncPoiObjects(world, 'frontierRoadGate', 'entranceSecured');
 }
 
 export function getPoiEncounterPhase(player, poiId, now = Date.now()) {

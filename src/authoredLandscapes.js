@@ -1,6 +1,7 @@
 // Landmark-scale authored places. Coordinates are in tiles; layouts never depend on loot RNG.
 import {TILE,BIOMES} from './data.js';
-import {terrainPattern} from './spriteArt.js';
+import {asset,terrainPattern} from './spriteArt.js';
+import {WAYSIDE_GRAVES,WAYSIDE_BURIAL_PLOTS} from './orrakaiWaysideGraves.js';
 
 export const LANDSCAPES=[
  {id:'cinder-terraces',name:'The Cinder Terraces',x:132,y:124,type:'orchard',lore:'Irrigation channels divide living kitchen gardens from a burned orchard. The last harvest was carried uphill.',reward:'ashrose'},
@@ -14,6 +15,7 @@ export const LANDSCAPES=[
 ];
 const rough=[[-15,-9],[-11,-14],[-2,-13],[5,-15],[14,-10],[16,-1],[13,8],[5,12],[-5,13],[-14,7],[-17,-1]];
 const water=[[-12,-7],[-4,-10],[8,-8],[13,-2],[10,7],[2,10],[-9,7],[-14,0]];
+let waysideGround;
 const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);h=Math.imul(h^(h>>>16),2246822507);h=Math.imul(h^(h>>>13),3266489909);return ((h^(h>>>16))>>>0)/4294967296;};
 const pass=(w,x,y)=>{const t=w.tiles?.[Math.floor(y)]?.[Math.floor(x)];return t&&t.passable!==false&&BIOMES[t.biome]?.passable!==false&&!['wall','water','void'].includes(t.biome);};
 function inside(x,y,points){let yes=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],b=points[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
@@ -23,6 +25,10 @@ function critical(o){return /Entrance|Gate|Exit|navStone|npc|Service|Investigati
 export function applyAuthoredLandscapes(world){
  if(world.mode!=='overworld'||world.width<300||world.landscapeVersion)return world;
  world.landscapeVersion=1;world.landscapes=[];
+ if(world.objects.some(o=>o.id===WAYSIDE_GRAVES.id+'-discovery')){
+  const {id,tileX,tileY}=WAYSIDE_GRAVES;
+  world.landscapes.push({id,type:'waysideGraves',x:(tileX+.5)*TILE,y:(tileY+.5)*TILE});
+ }
  for(const definition of LANDSCAPES){
   const site={...definition,x:definition.x*TILE,y:definition.y*TILE,radius:18*TILE};
   world.landscapes.push(site);
@@ -147,6 +153,7 @@ export function drawAuthoredGround(ctx,world,camera){
  const sites=world.landscapes||(world.objects||[]).filter(o=>o.authoredSite&&o.type&&o.radius);
  for(const s of sites){const x=s.x-camera.x,y=s.y-camera.y;
   if(x<-650||y<-650||x>ctx.canvas.width+650||y>ctx.canvas.height+650)continue;
+  if(s.type==='waysideGraves'){drawWaysideGravesGround(ctx,s,camera);continue;}
   ctx.save();
   if(s.approach?.length){ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#6b6246';ctx.lineWidth=30;ctx.beginPath();s.approach.forEach(([px,py],i)=>i?ctx.lineTo(px-camera.x,py-camera.y):ctx.moveTo(px-camera.x,py-camera.y));ctx.stroke();ctx.strokeStyle='#8a7b53';ctx.lineWidth=1;ctx.stroke();}
   const fill=s.type==='quarry'?'#4c4941':s.type==='orchard'?'#45372a':['cloister','ritual','root'].includes(s.type)?'#373a32':'#343c2f';
@@ -196,6 +203,75 @@ export function drawAuthoredGround(ctx,world,camera){
   ctx.restore();
  }
  if(['dungeon','tower','sideZone'].includes(world.mode))drawRoomGround(ctx,world,camera);
+}
+function drawWaysideGravesGround(ctx,site,camera){
+ const left=9*TILE,top=7*TILE;
+ const x=site.x-left,y=site.y-top,ready=!!asset('terrain-core')?.ready;
+ if(!waysideGround||waysideGround.ready!==ready){
+  const surface=document.createElement('canvas');
+  surface.width=21*TILE;surface.height=14*TILE;
+  const ground=surface.getContext('2d');
+  ground.imageSmoothingEnabled=false;
+  paintWaysideGravesGround(ground,left,top,{x,y});
+  waysideGround={surface,ready};
+ }
+ ctx.drawImage(waysideGround.surface,Math.round(x-camera.x),Math.round(y-camera.y));
+}
+function paintWaysideGravesGround(ctx,x,y,camera){
+ const aisles=[
+  [66,[[0,5.15],[0,-3.45]]],
+  [44,[[-7.6,-.2],[-4,-.15],[0,-.2],[6.6,-.2],[10.55,-.45]]],
+  [27,[[-6.5,3.15],[0,3.05],[7.8,3.1]]]
+ ];
+ ctx.save();
+ ctx.lineJoin='round';ctx.lineCap='round';
+ // Turf around the tending beds blends into the surrounding meadow.
+ for(const [seed,px,py,rx,ry] of [[1,-5.7,-4.6,3.1,2.1],[2,5.9,-4.65,3.6,2.25],[3,-5.3,2.1,3.4,1],[4,5.9,1.9,3.25,1.1]]){
+  const bed=Array.from({length:14},(_,i)=>{
+   const angle=i*Math.PI/7,edge=.88+hash(seed+':turf:'+i)*.18;
+   return [px+Math.cos(angle)*rx*edge,py+Math.sin(angle)*ry*edge];
+  });
+  poly(ctx,bed,x,y,TILE);ctx.fillStyle=seed%2?'rgba(110,106,63,.21)':'rgba(71,94,54,.24)';ctx.fill();
+  for(let i=0;i<27;i++){
+   const pxl=Math.round(x+(px+(hash(seed+':x:'+i)-.5)*rx*1.65)*TILE);
+   const pyl=Math.round(y+(py+(hash(seed+':y:'+i)-.5)*ry*1.5)*TILE);
+   ctx.fillStyle=i%3?'#596344':'#68714e';ctx.fillRect(pxl,pyl,2,3);ctx.fillRect(pxl+2,pyl+2,2,1);
+  }
+ }
+ const stone=terrainPattern(ctx,2,camera);
+ const memorialY=y-3.8*TILE;
+ ctx.beginPath();ctx.ellipse(x,memorialY+4,55,30,0,0,Math.PI*2);
+ ctx.fillStyle='#454632';ctx.fill();
+ ctx.beginPath();ctx.ellipse(x,memorialY,51,26,0,0,Math.PI*2);
+ ctx.fillStyle='#6e6952';ctx.fill();
+ if(stone){ctx.globalAlpha=.65;ctx.fillStyle=stone;ctx.fill();ctx.globalAlpha=1;}
+ for(const [color,extraWidth,alpha] of [['#4a4b37',8,1],['#66634c',0,1],[stone,0,.63]]){
+  if(!color)continue;
+  ctx.strokeStyle=color;ctx.globalAlpha=alpha;
+  for(const [width,aisle] of aisles){
+   ctx.beginPath();
+   aisle.forEach(([px,py],i)=>i?ctx.lineTo(x+px*TILE,y+py*TILE):ctx.moveTo(x+px*TILE,y+py*TILE));
+   ctx.lineWidth=width+extraWidth;ctx.stroke();
+  }
+ }
+ ctx.globalAlpha=1;
+ for(const [index,[px,py,type]] of WAYSIDE_BURIAL_PLOTS.entries()){
+  const gx=Math.round(x+px*TILE),gy=Math.round(y+py*TILE),fresh=type==='freshGrave';
+  poly(ctx,[[-16,0],[-10,-7],[10,-6],[17,0],[17,17],[12,25],[-12,23],[-17,16]],gx,gy);
+  ctx.fillStyle=fresh?'#4d3f2d':'#4b5036';ctx.fill();
+  for(const dx of [-14,-7,0,7,13]){
+   const offset=Math.abs(dx)>10?-3:0;
+   ctx.fillStyle='#3a3e2e';ctx.fillRect(gx+dx-2,gy+21+offset,6,4);
+   ctx.fillStyle=index%3===1?'#6f6f57':'#7b7358';ctx.fillRect(gx+dx-2,gy+21+offset,5,2);
+  }
+  for(let i=0;i<9;i++){
+   const dx=Math.round((hash(index+':flower:'+i)-.5)*36),dy=Math.round(hash(i+':flower:'+index)*27);
+   ctx.fillStyle=dx<0?'#68724b':'#303e2c';
+   ctx.fillRect(gx+dx,gy+dy,2,3);
+   if(i%3===0&&!fresh){ctx.fillStyle=index%3===0?'#9883a2':'#c4b99a';ctx.fillRect(gx+dx-1,gy+dy,3,2);}
+  }
+ }
+ ctx.restore();
 }
 function planks(ctx,x,y,w,h,vertical){ctx.fillStyle='#20261f';ctx.fillRect(x-4,y-4,w+8,h+8);for(let i=0;i<(vertical?h:w);i+=11){const seed=hash(i+':plank'),j=(seed-.5)*5;ctx.fillStyle=['#5b503e','#6d5e48','#73664c','#514a3b'][Math.floor(seed*4)];ctx.fillRect(x+(vertical?j:i),y+(vertical?i:j),vertical?w:10,vertical?10:h);ctx.fillStyle='#948568';if(vertical)ctx.fillRect(x+j+4,y+i,w-8,1);else ctx.fillRect(x+i,y+j+4,1,h-8);ctx.fillStyle='#2e3028';if(vertical){ctx.fillRect(x+5,y+i+4,2,2);ctx.fillRect(x+w-7,y+i+4,2,2);}else{ctx.fillRect(x+i+4,y+5,2,2);ctx.fillRect(x+i+4,y+h-7,2,2);}}}
 function stoneCourse(ctx,x,y,width,height,seed,ordered){

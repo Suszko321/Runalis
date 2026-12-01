@@ -31,7 +31,7 @@ export const START_TILE_Y = 27;
 export const ACT1_LANDMARKS = {
   outpost: [14, 28],
   infiniteTower: [44, 27],
-  pilgrimRoadGate: [48, 18],
+  orrakaiWaysideGraves: [48, 17],
   hollowGrove: [76, 51],
   ashenOrchard: [110, 90],
   hungryShrine: [235, 55],

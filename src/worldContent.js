@@ -15,6 +15,7 @@
 // quest systems, and UI scripts can import this as the source of truth.
 
 import { STORY_DIALOGUE_TRIGGERS } from './dialogueData.js';
+import {WAYSIDE_GRAVES} from './orrakaiWaysideGraves.js';
 import {ACT2_DIALOGUES} from './act2DialogueData.js';
 import { CAMPAIGN_DIALOGUES } from './act1CampaignData.js';
 import {
@@ -348,21 +349,34 @@ export const WORLD_POIS = {
 
   pilgrimRoadGate: {
     id: 'pilgrimRoadGate',
-    name: 'Frontier Road Gate',
+    name: 'Frontier Road North Gate',
     kind: 'travelRouteGate',
     factionId: 'outpost',
-    tileX: 48,
-    tileY: 18,
+    tileX: 36,
+    tileY: 6,
     radius: 54,
     recommendedLevel: 15,
-    description: 'A fortified expedition checkpoint where Orrakai gives way to the Covenant road.',
-    discoveredText: 'Frontier Road Gate discovered.',
+    description: 'Orrakai’s in-town north gate offers escorted expeditions along the Pilgrim Road.',
+    discoveredText: 'Frontier Road North Gate discovered.',
     mapIcon: 'gate',
     theme: 'frontier',
     arrivalType: 'Act II Expedition Route',
     arrivalDanger: 'Travel Preparation',
     arrivalSubtitle: 'Beyond this road, Orrakai ends.',
     tags: ['travel', 'expedition', 'story']
+  },
+
+  orrakaiWaysideGraves: {
+    ...WAYSIDE_GRAVES,
+    kind: 'graveyard',
+    factionId: 'orrakai',
+    radius: 65,
+    mapIcon: 'grave',
+    theme: 'frontier',
+    arrivalType: 'Burial Garden',
+    arrivalDanger: 'Quiet Grounds',
+    arrivalSubtitle: 'A place for those who never made it home.',
+    tags: ['graveyard', 'memorial']
   },
 
   infiniteTower: {
@@ -527,6 +541,11 @@ export const WORLD_POIS = {
 // -----------------------------------------------------------------------------
 
 export const NPCS = {
+  merrenHolt: {
+    id:'merrenHolt',objectId:'merrenHoltGravekeeper',name:'Merren Holt',
+    factionId:'orrakai',disposition:'friendly',role:'Gravekeeper',
+    dialogueId:'merrenHoltGraves',questIds:[]
+  },
   wardenMael: {
     id: 'wardenMael',
     objectId: 'warden',

@@ -10,6 +10,7 @@ import {
   OVERWORLD_W
 } from './overworldUtils.js';
 import { ACT1_OVERWORLD_DISPLAY_NAME } from './worldNames.js';
+import {WAYSIDE_GRAVES} from './orrakaiWaysideGraves.js';
 import {ECHORYN_ROADS,ECHORYN_RIVERS,ECHORYN_LAKES,ECHORYN_ESCARPMENTS,ECHORYN_REGIONS,ECHORYN_FOREST_WALLS} from './echorynGeography.js';
 
 const L = ACT1_LANDMARKS;
@@ -97,17 +98,14 @@ export const ACT1_WORLD_MAP = {
       description: 'A safe shrine inside Orrakai for recovering before leaving either town gate.'
     },
     {
-      id: 'frontierRoadGate',
-      sourcePoiId: 'pilgrimRoadGate',
-      name: 'Frontier Road Gate',
-      type: 'gate',
-      category: 'Travel Gate',
-      x: L.pilgrimRoadGate[0],
-      y: L.pilgrimRoadGate[1],
-      icon: 'GT',
-      major: true,
-      recommendedLevel: 15,
-      description: 'Orrakai\'s north expedition route toward the Pilgrim Road and Act II. Opens after Act I completion and travel supplies.'
+      id: WAYSIDE_GRAVES.id,
+      name: WAYSIDE_GRAVES.name,
+      type: 'poi',
+      category: 'Burial Garden',
+      x: WAYSIDE_GRAVES.tileX+.5,
+      y: WAYSIDE_GRAVES.tileY+.5,
+      icon: 'WG',
+      description: WAYSIDE_GRAVES.description
     },
     {
       id: 'frontierRoad',

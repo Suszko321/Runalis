@@ -2,7 +2,7 @@
 // from native world-pixel drawings and drawn without image
 // smoothing. Art caches do not contain gameplay or alter collision.
 import {drawTownBuildingArt} from './environmentArt.js';
-import {drawOrrakaiWallArt} from './orrakaiRenderer.js';
+import {drawOrrakaiWallArt,drawOrrakaiWallCap} from './orrakaiRenderer.js';
 import {drawForestKit} from './echorynRenderer.js';
 import {makeNativeScenery} from './nativeSceneryArt.js';
 import {WORLD_ART_STANDARD} from './worldArtDirection.js';
@@ -32,7 +32,10 @@ export function drawContinentalObject(ctx,o,camera,player=null){
  // presentation-only. It cannot remove walls or change traversable space.
  if(o.fadeBehind&&player&&Math.abs(player.x-o.x)<w*.44&&player.y<o.y+8&&player.y>o.y-h)ctx.globalAlpha*=.3;
  if(type==='Wall'&&o.style==='frontier'){
-  drawOrrakaiWallArt(ctx,x-w/2,y-h,w,h,!!o.vertical,{x:o.x-x,y:o.y-y});ctx.restore();return true;
+  const cameraOrigin={x:o.x-x,y:o.y-y};
+  if(o.stoneCap)drawOrrakaiWallCap(ctx,x-w/2,y-h,w,h,cameraOrigin);
+  else drawOrrakaiWallArt(ctx,x-w/2,y-h,w,h,!!o.vertical,cameraOrigin);
+  ctx.restore();return true;
  }
  if(type==='House'&&o.useExistingArt&&drawTownBuildingArt(ctx,o.buildingIndex||0,x,y,h,w)){ctx.restore();return true;}
  if(type==='Pine'&&drawForestKit(ctx,o.kitIndex??(o.style==='pass'?4+Number(o.variant||0)%2:1),x,y,w,h)){ctx.restore();return true;}

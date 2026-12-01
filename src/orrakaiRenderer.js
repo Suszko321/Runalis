@@ -47,6 +47,15 @@ function cobbles(c,x,y,w,h){
 export function drawOrrakaiWallArt(c,x,y,w,h=72,vertical=false,camera={x:0,y:0}){
  if(vertical)masonry(c,x,y,w,h,false,camera);else wall(c,x,y,w,h,false,camera);
 }
+export function drawOrrakaiWallCap(c,x,y,w,h,camera){
+ masonry(c,x+3,y+5,w-3,h-5,false,camera);
+ if(!ready)return;
+ // Turn the capstone course along the wall while leaving its small face upright.
+ const [sx,sy,sw]=rects[4];
+ c.save();c.translate(x+w-6,y);c.rotate(Math.PI/2);
+ c.drawImage(atlas,sx+49,sy+24,sw-96,30,0,0,h-2,w-7);
+ c.restore();
+}
 export function drawOrrakaiStairArt(c,x,y,w,h){return sprite(c,7,x,y,w,h);}
 function drawTownStairs(c,x,y,w,h){
  if(!ready){for(let dy=0;dy<h;dy+=8)box(c,dy%16?'#5a5142':'#9b8e72',x,y+dy,w,8);return;}

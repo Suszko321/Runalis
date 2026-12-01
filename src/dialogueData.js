@@ -6,6 +6,15 @@ import {ORCHARD_DIALOGUES} from './ashenOrchardData.js';
 export const STORY_DIALOGUE_TRIGGERS = {
   ...GROVE_DIALOGUES,
   ...ORCHARD_DIALOGUES,
+  merrenHoltGraves: {
+    id:'merrenHoltGraves',speaker:'Merren Holt',speakerId:'merrenHolt',appendNpcQuestOptions:false,
+    text:'Mind the little white flowers. A girl from Orrakai brings a handful every market day. Her father’s stone is the one by the bench.',
+    options:[
+      {id:'old-road',label:'Was this always a graveyard?',response:'The watch used to muster here. When they left, we pried up the paving to make room for the dead. The short walk down the middle is all I kept.'},
+      {id:'names',label:'Why is the tall stone blank?',response:'It’s for the travellers whose names we never learned. I put a candle there on market nights, in case someone is still looking for them.'},
+      {id:'leave',label:'I’ll leave you to your work.',close:true}
+    ]
+  },
   orenFenwickShop: {
     id:'orenFenwickShop',speaker:'Oren Fenwick',speakerId:'orenFenwick',
     text:'Oren sets a stoppered bottle on the counter and wipes his stained hands. “Welcome to the Root & Retort. Oren Fenwick, resident alchemist. If you need something for the road, I keep the fresh batches here.”',

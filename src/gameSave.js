@@ -10,6 +10,7 @@ import {CONTINENT_REGIONS} from './continentDefinition.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
 import {ensureHumanoidEnemyEquipment,migrateLastDawnDisplayText} from './humanoidEnemies.js';
 import {migrateOrrakaiPosition} from './orrakaiLayout.js';
+import {isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 import {installVeyreign} from './veyreignDungeon.js';
 import {syncDungeonCompletion} from './dungeonCompletion.js';
 import {migrateEchorynPosition} from './echorynLayout.js';
@@ -37,7 +38,7 @@ import { handleMenuSheetInput, menuSheetItemVisible, revealMenuFocus } from './m
 // - B / Cancel returns focus to profile name or clears menu focus.
 // - D-pad / left stick navigates menu focus.
 
-import { createWorld,isActorPositionPassable } from './world.js';
+import { createWorld,isActorPositionPassable,findNearestActorPassablePoint } from './world.js';
 import { createRegionWorld, createTravelRouteWorld } from './regionWorlds.js';
 import { createProceduralSideZoneWorld } from './sideZoneSystem.js';
 import {installOrchardDungeon} from './ashenOrchardDungeon.js';
@@ -701,6 +702,12 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   if(continentalSurface)for(const actor of [player,...(player.coop?.players||[])]){
     if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
       Object.assign(actor,orvaneExteriorArrival);actor.currentPosition={...orvaneExteriorArrival};
+    }else if(isInsideWaysideGraves(actor.x,actor.y)){
+      const radius=actor.radius||actor.r||12;
+      if(!isActorPositionPassable(freshWorld,actor.x,actor.y,radius)){
+        const landing=findNearestActorPassablePoint(freshWorld,actor.x,actor.y,radius,4);
+        if(landing){Object.assign(actor,landing);actor.currentPosition={...landing};actor.moveTarget=null;}
+      }
     }
   }
   if(['maraHouse','adventurersLounge','saintOrvane'].includes(worldMode))for(const actor of [player,...(player.coop?.players||[])]){
