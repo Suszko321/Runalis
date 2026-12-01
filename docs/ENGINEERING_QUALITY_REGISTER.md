@@ -951,4 +951,4 @@ memory, security or gameplay readiness claim follows solely from a green build.
 ### Pages artifact handoff
 
 - Deployment run `46730705875` passed preparation and artifact upload, but three attempts failed when `deploy-pages@v5` found no artifact. The repository API listed the uploaded artifact afterward; a visibility or artifact-client compatibility problem remains a hypothesis.
-- Changed `upload-pages-artifact` from v5 (upload-artifact v7) to v4 (upload-artifact v4.6.2) to test the earlier artifact client with the existing deploy action. Fresh deployment verification is required.
+- Changed `upload-pages-artifact` from v5 (upload-artifact v7) to v4 (upload-artifact v4.6.2) with the existing deploy action. Fresh run `46732552788` successfully uploaded and deployed the site. Engineering 13/13 and the build passed locally and in Actions; this verifies the workaround, not the upstream root cause.
