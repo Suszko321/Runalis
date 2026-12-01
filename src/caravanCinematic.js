@@ -91,7 +91,6 @@ function openCinematic(game, scene) {
   root.setAttribute('aria-describedby', 'caravanCinematicTranscript');
   root.innerHTML = `
     <div class="caravan-cinematic-picture" aria-hidden="true"></div>
-    <div class="caravan-cinematic-shade" aria-hidden="true"></div>
     <div class="caravan-cinematic-panel">
       <h2 id="caravanCinematicTitle"></h2>
       <div class="caravan-cinematic-story" aria-hidden="true"></div>

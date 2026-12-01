@@ -3,6 +3,13 @@ export const weaponShoulderSide = facing => facing === 'up' ? -1 : 1;
 export const weaponBehindBody = facing => facing === 'up' || facing === 'right';
 export const shieldBehindBody = facing => facing === 'up' || facing === 'left';
 export const shieldGrip = facing => ({down:[-13,-8],right:[-8,-9],up:[14,-8],left:[-8,-9]}[facing] || [-13,-8]);
+const shieldBackFacings = { down: 'up', right: 'left', up: 'down', left: 'right' };
+export const shieldBackFacing = facing => shieldBackFacings[facing];
+const shieldBackAnchors = { down: [-2, -10], right: [-10, -10], up: [0, -10], left: [10, -10] };
+export function shieldBackAnchor(facing,bob){
+  const [x,y]=shieldBackAnchors[facing];
+  return [x,y+bob];
+}
 
 // Focuses hang on the anatomical right hip, rather than following either wrist.
 // East exposes that hip; west places it behind the body with just an edge showing.

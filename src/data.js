@@ -1883,7 +1883,7 @@ export const ITEMS = {
     armour: 3,
     spirit: 1,
     traits: ['Starter Shield', 'Block Focus'],
-    desc: 'A battered vow-shield small enough to wear at the belt and raise when the oath is tested.'
+    desc: 'A battered vow-shield carried on the back and raised when the oath is tested.'
   },
 
   tideglassRapier: {
@@ -3695,8 +3695,8 @@ export const ABILITIES = [
     cost: 9,
     damage: 11,
     damageMultiplier: 1.38,
-    range: 48,
-    desc: 'Strike with a blessed weapon, dealing heavy close-range melee damage and building Oathkeeper pressure.'
+    range: 68,
+    desc: 'Sweep a blessed weapon across the enemies in front of you, dealing heavy close-range damage and building Oathkeeper pressure.'
   },
 
   {
@@ -3714,7 +3714,7 @@ export const ABILITIES = [
     cost: 15,
     damage: 15,
     damageMultiplier: 1.28,
-    range: 62,
+    range: 78,
     desc: 'Drive the shield forward, damaging, staggering, and knocking back enemies in front.'
   },
 
@@ -3848,7 +3848,7 @@ export const ABILITIES = [
     cost: 6,
     damage: 9,
     damageMultiplier: 1.12,
-    range: 48,
+    range: 64,
     desc: 'A quick blade or hatchet strike for close-range emergencies. No tricks, just steel and timing.'
   },
 
@@ -4359,7 +4359,7 @@ export const ABILITIES = [
     cost: 14,
     damage: 17,
     damageMultiplier: 1.45,
-    range: 76,
+    range: 96,
     desc: 'Step through a sweeping Tideglass cut. The water edge deals extra pressure to Soaked enemies.'
   },
 

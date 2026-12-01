@@ -39,6 +39,30 @@ async function reloadProfile(page,id){
   await page.locator(`[data-load="${id}"]`).click();
 }
 
+async function verifySubtitles(scene){
+  const layout=await scene.locator('.caravan-cinematic-panel').evaluate(caption=>{
+    const prompt=caption.querySelector('[data-caravan-continue]');
+    const box=caption.getBoundingClientRect();
+    const promptBox=prompt.getBoundingClientRect();
+    const text=[caption.querySelector('h2'),caption.querySelector('.caravan-cinematic-story .revealed'),prompt];
+    return {
+      centered:[box,promptBox].every(rect=>Math.abs(rect.x+rect.width/2-innerWidth/2)<=1),
+      compact:box.top>=innerHeight*.6&&box.bottom>=innerHeight-24,
+      text:text.map(element=>{
+        const style=getComputedStyle(element);
+        return [style.color,style.fontWeight,style.webkitTextStrokeColor,style.webkitTextStrokeWidth];
+      }),
+      transparent:[caption,prompt].every(element=>{
+        const style=getComputedStyle(element);
+        return style.backgroundColor==='rgba(0, 0, 0, 0)'&&style.backgroundImage==='none'&&
+          style.boxShadow==='none'&&style.borderTopWidth==='0px';
+      })
+    };
+  });
+  const whiteWithOutline=['rgb(255, 255, 255)','700','rgb(0, 0, 0)','1px'];
+  assert.deepEqual(layout,{centered:true,compact:true,text:Array(3).fill(whiteWithOutline),transparent:true});
+}
+
 async function desktop(browser){
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=await openPage(page);
@@ -71,6 +95,7 @@ async function desktop(browser){
 
   await page.keyboard.press('e');
   await prompt.waitFor();
+  await verifySubtitles(journey);
   await page.keyboard.down('e');
   const ambush=await scene(page,'ambush');
   await page.keyboard.up('e');
@@ -141,6 +166,7 @@ async function touch(browser){
     assert(!(await page.locator('#mobileStick').isVisible()));
     const button=panel.locator('[data-caravan-continue]');
     assert((await button.boundingBox()).height>=44);
+    await verifySubtitles(panel);
     await button.tap();
   }
   await page.locator('#caravanCinematic').waitFor({state:'detached'});
@@ -151,7 +177,10 @@ async function touch(browser){
     Object.assign(player,{hp:1,x:raider.x-30,y:raider.y});
   });
   const defeat=await scene(page,'defeat');
-  await defeat.locator('[data-caravan-continue]').tap();
+  const prompt=defeat.locator('[data-caravan-continue]');
+  await prompt.waitFor();
+  await verifySubtitles(defeat);
+  await prompt.tap();
   await page.locator('#caravanCinematic').waitFor({state:'detached'});
   assert.equal(await page.evaluate(()=>caravanGame().world.mode),'maraHouse');
   assert.deepEqual(errors,[]);

@@ -22,6 +22,12 @@ export function sampleWeaponStance(actor,world,now=performance.now()/1000){
   const {ready,...stance}=sampleCombatReadiness(actor,world,now);
   return {...stance,sheathed:!ready};
 }
+
+export function sampleEquipmentStance(actor,world,now){
+  const {ready}=sampleCombatReadiness(actor,world,now);
+  return {ready,weaponSheathed:!ready&&canSheatheWeapon(actor),shieldStowed:!ready};
+}
+
 // Readiness also applies to bows and unarmed players, whose weapons do not stow.
 export function sampleCombatReadiness(actor,world,now=performance.now()/1000){
   const combat=actor.combatState||{},action=actor.visualAction;

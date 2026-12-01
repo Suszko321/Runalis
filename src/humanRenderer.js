@@ -19,7 +19,7 @@ import {meleeArmReady,drawMeleeArms,sampleArmoredArms} from './meleeArmArt.js';
 import {armorReplacement} from './armorMotionArt.js';
 import {fittedChest,fittedLegs,fittedShirt,wearableId} from './playerWearableArt.js';
 import {sampleMeleeRig} from './meleeRig.js';
-import {weaponShoulderSide,weaponBehindBody,shieldBehindBody,shieldGrip,focusAtHip,focusHipBehindBody} from './handedness.js';
+import {weaponShoulderSide,weaponBehindBody,shieldBehindBody,shieldGrip,shieldBackAnchor,shieldBackFacing,focusAtHip,focusHipBehindBody} from './handedness.js';
 import {drawSheathedWeapon} from './sheathedWeaponArt.js';
 import {drawHandTrinketArt} from './handTrinketArt.js';
 import {drawFacialHairArt} from './facialHairArt.js';
@@ -177,12 +177,18 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   const rearArm=rearWeapon?'primary':modularArms&&facing==='left'?'support':null;
   const frontArm=rearArm==='primary'?'support':rearArm==='support'?'primary':'all';
   const armActor={...actor,skin,shirt,bodyType};
-  const factionGuard=isFactionGuard(actor);
-  const drawGuard=()=>drawFactionGuard(ctx,actor,facing,sampleArmoredArms(armActor,animationPose,facing,bob).support.hand);
+  const equippedShield=isFactionGuard(actor);
+  const shieldStowed=equippedShield&&options.shieldStowed&&!blocking;
+  const rearShield=shieldStowed?facing!=='up':shieldBehindBody(facing);
+  const drawShield=()=>drawFactionGuard(ctx,actor,shieldStowed?shieldBackFacing(facing):facing,shieldStowed
+    ?shieldBackAnchor(facing,bob)
+    :sampleArmoredArms(armActor,animationPose,facing,bob).support.hand);
   const drawArms=(layer,selection)=>drawMeleeArms(ctx,armActor,animationPose,facing,bob,layer,selection,armoredArms);
   const drawLegwearGloves=selection=>drawMeleeArms(ctx,armActor,animationPose,facing,bob,'hands',selection,true);
   const handParts={bodyType,hairStyle,skin,hair,shirt,pants,boots,facing,bob,animationPose,wearables:actor.equipment,gearDyes};
-  // The left arm is the far arm facing east, and the near arm facing west.
+  // Facing the back, the shield covers the weapon. From the front or sides,
+  // draw the shield first so the weapon remains between it and the torso.
+  if(shieldStowed&&rearShield)drawShield();
   if(backSheathed&&facing!=='up')drawSheathedWeapon(ctx,actor,facing,bob);
   if(modularArms&&rearArm){drawArms('arms',rearArm);drawArms('hands',rearArm);}
   if(replacementGloves&&!modularArms&&(rearWeapon||facing==='left'))drawLegwearGloves(rearWeapon?'primary':'support');
@@ -205,7 +211,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
       else if(useSprite)drawRestingWeaponHand(ctx,handParts);
     }
   }
-  if(blocking&&shieldBehindBody(facing))drawBlockPoseOverlay(ctx,facing,bob,classId);
+  if(blocking&&!equippedShield&&shieldBehindBody(facing))drawBlockPoseOverlay(ctx,facing,bob,classId);
   if (!useSprite) drawHumanSilhouetteOutline(ctx, {
     facing,
     bob,
@@ -228,7 +234,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
 
   if(actor.veyreignLord){ctx.fillStyle='#451528';ctx.beginPath();ctx.moveTo(-13,-30+bob);ctx.lineTo(13,-30+bob);ctx.lineTo(22,15+bob);ctx.lineTo(-22,15+bob);ctx.fill();ctx.fillStyle='#b79359';ctx.fillRect(-13,-29+Math.round(bob),26,2);}
   drawFactionCloak(ctx,actor,facing,bob,animationPose,false);
-  if(factionGuard&&shieldBehindBody(facing))drawGuard();
+  if(equippedShield&&!shieldStowed&&rearShield)drawShield();
   const spriteUsesClassicHead = customHeadReady() || !['short', 'ponytail'].includes(hairStyle);
   if (useSprite) {
     ctx.save();
@@ -361,7 +367,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   drawAppearanceCloakCollar(ctx,cloakParts);
   drawCodeGear(ctx,actor,camera,{local:true,facing,bob,step,armSwing,scale,classId,layer:'headgear',animationPose,isPlayer:!!options.isPlayer});
 
-  if(!factionGuard)drawCodeGear(ctx, actor, camera, {
+  if(!equippedShield)drawCodeGear(ctx, actor, camera, {
     local: true,
     facing,
     bob,
@@ -377,7 +383,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   if(backSheathed&&facing==='up')drawSheathedWeapon(ctx,actor,facing,bob);
   if(modularArms)drawArms('arms',frontArm);
 
-  if (blocking && !shieldBehindBody(facing)) {
+  if (blocking && !equippedShield && !shieldBehindBody(facing)) {
     drawBlockPoseOverlay(ctx, facing, bob, classId);
   }
 
@@ -400,7 +406,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   else if(useSprite&&!backSheathed&&!rearWeapon&&!hipFocus)drawRestingWeaponHand(ctx,handParts);
   drawHandTrinketArt(ctx,armActor,animationPose,facing,bob);
   drawVampireFace(ctx,actor,{bodyType,hairStyle,facing,bob});
-  if(factionGuard&&!shieldBehindBody(facing))drawGuard();
+  if(equippedShield&&!rearShield)drawShield();
 
   ctx.restore();
   ctx.restore();

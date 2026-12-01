@@ -3,6 +3,7 @@ import {startAbilityChannel} from './abilityChannelSystem.js';
 import {moveActorWithCollision} from './world.js';
 import {presentClassMobility} from './classMovement.js';
 import {rewardMobilityMastery} from './abilityMasterySystem.js';
+import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 
 // Owned by subclassCombat's per-player/per-world state. No timers, saved enemy
 // references, permanent stat packages or independent simulation loops.
@@ -27,14 +28,16 @@ function echoes(p,w,a,s,h,api,primary,power,excluded=primary){
  const foes=api.nearby(w,primary.x,primary.y,105,12).filter(e=>e!==excluded&&api.sight(w,p.x,p.y,e)).slice(0,2);
  for(const e of foes){api.hit(p,w,a,e,power*.5,h,{proc:true});visual(api,h,p,a,'graveSword',{x:e.x,y:e.y-6,radius:28,ttl:.4});}
 }
-function impact(p,w,a,s,h,api,pos,power,empowered=false){
- const targets=api.nearby(w,pos.x,pos.y,a.subclassRadius,a.maxHits).filter(e=>api.sight(w,p.x,p.y,e));
+function impact(p,w,a,s,h,api,pos,power,empowered=false,reach=null){
+ const targets=reach?classMeleeTargets(w,reach,a.maxHits).map(info=>info.enemy):
+  api.nearby(w,pos.x,pos.y,a.subclassRadius,a.maxHits).filter(e=>api.sight(w,p.x,p.y,e));
+ if(reach)h.effect(reach);
  for(const e of targets)api.hit(p,w,a,e,power,h);
  if(empowered&&targets[0]){
   if(a.subclassId==='sinner')echoes(p,w,a,s,h,api,targets[0],power);
   else for(const e of targets)api.hit(p,w,a,e,power*.35,h,{proc:true});
  }
- visual(api,h,p,a,a.subclassId==='sinner'?'graveBlades':'holySlam',{...pos,radius:a.subclassRadius,ttl:.6});
+ visual(api,h,p,a,a.subclassId==='sinner'?'graveBlades':'holySlam',{...pos,radius:reach?.radius??a.subclassRadius,ttl:.6});
  h.audio?.('impact',a);
  return targets.length;
 }
@@ -50,7 +53,8 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
  }else if(mode==='dash'){
   const before={x:p.x,y:p.y};moveActorWithCollision(p,w,aim.x*a.mobilityProfile.distance,aim.y*a.mobilityProfile.distance);
   const distance=Math.hypot(p.x-before.x,p.y-before.y);if(distance<8)return false;
-  impact(p,w,a,s,h,api,p,h.power);guard(p,w,a,h,api,c.ward,c.wardDuration);
+  const reach=classMeleeReach(p,a.subclassRadius+10,a.colors?.[0]||'#ffcc66');
+  impact(p,w,a,s,h,api,p,h.power,false,reach);guard(p,w,a,h,api,c.ward,c.wardDuration);
   presentClassMobility(p,w,before,a,h.now);rewardMobilityMastery(p,w,a.id,distance,h.now,h.log);
   visual(api,h,p,a,'dash',{x:before.x,y:before.y-5,endX:p.x,endY:p.y-5,ttl:.45});
  }else if(mode==='chain'){
@@ -60,13 +64,15 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
   api.hit(p,w,a,target,h.power,h);visual(api,h,p,a,'chain',{endX:target.x,endY:target.y-5,ttl:.45});
  }else if(mode==='melee'){
   const empowered=c.finisher&&o.resolve>=3;if(empowered)o.resolve-=3;
-  const targets=api.line(w,p.x,p.y,aim,a.range,a.maxHits===1?24:38,a.maxHits);
-  for(const e of targets){
+  const reach=classMeleeReach(p,a.range+14,a.colors?.[0]||'#ffcc66',aim,a.maxHits===1?52:72);
+  const targets=classMeleeTargets(w,reach,a.maxHits);
+  h.effect(reach);
+  for(const {enemy:e} of targets){
    api.hit(p,w,a,e,h.power*(empowered?1.25:1),h);
    if(empowered)api.control(p,e,h.now,'root',.5,a);
   }
   if(a.subclassId==='holyknight'&&c.finisher){
-   const pos=targets[0]||api.point(p,w,aim,a.range*.7);visual(api,h,p,a,'holySlam',{x:pos.x,y:pos.y-5,radius:38,ttl:.4});
+   const pos=targets[0]?.enemy||api.point(p,w,aim,a.range*.7);visual(api,h,p,a,'holySlam',{x:pos.x,y:pos.y-5,radius:38,ttl:.4});
   }else visual(api,h,p,a,a.subclassId==='sinner'?'graveCleave':a.id==='oathkeeperBastionBash'?'bash':'arc',{range:a.range,radius:a.range,ttl:.4});
  }else if(mode==='pierce'){
   // Uses the existing swept projectile/collision path; no through-wall ray hit.

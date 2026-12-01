@@ -3,6 +3,7 @@ import {startAbilityChannel,updateAbilityChannel,stopAbilityChannel} from './abi
 import {hasLineOfSight,moveActorWithCollision} from './world.js';
 import {registerBleedPool,isBleeding,consumeBleeding,extendBleeding} from './bleedingSystem.js';
 import {addFloatingText} from './floatingText.js';
+import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 const states=new WeakMap();
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly&&!e.arenaDormant&&e.veyreignTransform==null;
 function state(p,w){let s=states.get(p);if(s?.world!==w){
@@ -80,7 +81,9 @@ export function executeVampireAbility(p,w,a,slot,h){
   for(const e of aimed(origin,w,dir,length,24))deliver(p,w,a,e,h.power,h,cast);
   effect(h,p,'step',{targetX:origin.x,targetY:origin.y,ttl:.4});return true;
  }
- const hit=mode==='strike'?aimed(p,w,aim,range).slice(0,1):foes;
+ const reach=mode==='strike'?classMeleeReach(p,range+14,'#e56383',aim,52):null;
+ if(reach)h.effect(reach);
+ const hit=reach?classMeleeTargets(w,reach,1).map(info=>info.enemy):foes;
  for(const e of hit){if(mode==='communion'){if(!isBleeding(e,now))continue;consumeBleeding(e,now);}
   deliver(p,w,a,e,h.power,h,cast);
   if(mode==='wave'&&!e.isBoss&&!e.worldBoss&&!e.massive&&!e.elite&&!e.isElite&&!e.eliteModifier){const d=Math.hypot(e.x-p.x,e.y-p.y)||1,sign=a.vampireMorph==='tidalReversal'?-1:1;moveActorWithCollision(e,w,(e.x-p.x)/d*24*sign,(e.y-p.y)/d*24*sign);}

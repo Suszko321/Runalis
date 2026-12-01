@@ -7,6 +7,7 @@ import {vampireHealthCost,vampireAbilityMultiplier,royalActive,vampirePerk,vampi
 import {getLivingPartyMembers} from './partySupport.js';
 import {applyTankTaunt,getTauntTarget} from './tankTaunt.js';
 import {assistAbilityAim,usesAbilityAimAssist} from './abilityAimAssist.js';
+import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 import {healingProgressionMultiplier,supportProgression} from './supportProgression.js';
 import {prepareVeyreignTransformation} from './veyreignTransformation.js';
 import {updateVeyreignCombat} from './veyreignCombat.js';
@@ -1835,9 +1836,10 @@ function useOathkeeperOathStrike(player, world, ability, log, now, input = null)
 
   const aim = getSafeAimDirection(player, input);
   const bonuses = getSkillTreeBonuses(player);
-  const range = ability.range || 50;
-  const width = 36;
-  const targets = findEnemiesInCone(player, world, aim, range, width, 3);
+  const range = ability.range || 68;
+  const reach = classMeleeReach(player, range, '#ffcc66', aim, 72);
+  const targets = classMeleeTargets(world, reach, 3);
+  spawnWorldEffect(world, reach);
   const convictionScalar = consumeOathkeeperConviction(player, now, {
     label: 'Oath Empowered',
     scalar: 1.16 + Math.max(0, bonuses.convictionPowerPct || 0) / 200
@@ -1851,7 +1853,7 @@ function useOathkeeperOathStrike(player, world, ability, log, now, input = null)
     dirX: aim.x,
     dirY: aim.y,
     range,
-    width,
+    width: 36,
     color: '#ffcc66',
     ttl: 0.26
   });
@@ -1908,8 +1910,10 @@ function useOathkeeperBastionBash(player, world, ability, log, now, input = null
 
   const aim = getSafeAimDirection(player, input);
   const bonuses = getSkillTreeBonuses(player);
-  const range = ability.range || 62;
-  const targets = findEnemiesInCone(player, world, aim, range, 52, 4);
+  const range = ability.range || 78;
+  const reach = classMeleeReach(player, range, '#fff4c7', aim, 74);
+  const targets = classMeleeTargets(world, reach, 4);
+  spawnWorldEffect(world, reach);
   const convictionScalar = consumeOathkeeperConviction(player, now, {
     label: 'Bastion Conviction',
     scalar: 1.12 + Math.max(0, bonuses.convictionPowerPct || 0) / 240
@@ -1987,8 +1991,10 @@ function useOathkeeperDivineLeap(player, world, ability, log, now, input = null)
   moveActorWithCollision(player, world, aim.x * distance, aim.y * distance, player.radius || 12);
   presentClassMobility(player,world,{x:startX,y:startY},ability,now);
 
-  const radius = (58 + Math.max(0, bonuses.divineLeapRadiusPct || 0) * 0.4) * Number(ability._charge?.radiusMultiplier || 1);
-  const targets = findEnemiesInRadius(world, player.x, player.y, radius, 8);
+  const radius = (68 + Math.max(0, bonuses.divineLeapRadiusPct || 0) * 0.4) * Number(ability._charge?.radiusMultiplier || 1);
+  const reach = classMeleeReach(player, radius, '#fff1b8');
+  const targets = classMeleeTargets(world, reach, 8);
+  spawnWorldEffect(world, reach);
   const convictionScalar = consumeOathkeeperConviction(player, now, {
     label: 'Leaping Conviction',
     scalar: 1.14 + Math.max(0, bonuses.convictionPowerPct || 0) / 220
@@ -2423,8 +2429,10 @@ function useFellhunterPracticalStrike(player, world, ability, log, now, input = 
 
   const aim = getSafeAimDirection(player, input);
   const bonuses = getSkillTreeBonuses(player);
-  const range = ability.range || 52;
-  const targets = findEnemiesInCone(player, world, aim, range, 36, 2);
+  const range = ability.range || 64;
+  const reach = classMeleeReach(player, range, '#d6dde5', aim, 70);
+  const targets = classMeleeTargets(world, reach, 2);
+  spawnWorldEffect(world, reach);
 
   spawnWorldEffect(world, {
     kind: 'fellhunterPracticalStrike',
@@ -3512,8 +3520,10 @@ function useHydromancerTidalCut(player, world, ability, log, now, input = null) 
   const flow = cycleHydromancerFlow(player, now);
   const aim = getSafeAimDirection(player, input);
   moveActorWithCollision(player, world, aim.x * 24, aim.y * 24, player.radius || 12);
-  const range = (ability.range || 76) * Number(ability._charge?.radiusMultiplier || 1) * (flow.empowered ? 1.2 : 1);
-  const targets = findEnemiesInCone(player, world, aim, range, 54, flow.empowered ? 6 : 4);
+  const range = (ability.range || 96) * (flow.empowered ? 1.2 : 1);
+  const reach = classMeleeReach(player, range, ability.colors?.[0] || '#59d7e8', aim, 76);
+  const targets = classMeleeTargets(world, reach, flow.empowered ? 6 : 4);
+  spawnWorldEffect(world, reach);
 
   spawnWorldEffect(world, {
     kind: 'tidalCut',
@@ -3562,8 +3572,10 @@ function useHydromancerRiptideStep(player, world, ability, log, now, input = nul
   const distance = (ability.range || 138) * (flow.empowered ? 1.22 : 1);
   moveActorWithCollision(player, world, aim.x * distance, aim.y * distance, player.radius || 12);
   presentClassMobility(player,world,{x:startX,y:startY},ability,now);
-  const radius = flow.empowered ? 82 : 64;
-  const targets = findEnemiesInRadius(world, player.x, player.y, radius, 8);
+  const radius = flow.empowered ? 96 : 78;
+  const reach = classMeleeReach(player, radius, ability.colors?.[0] || '#59d7e8');
+  const targets = classMeleeTargets(world, reach, 8);
+  spawnWorldEffect(world, reach);
   const damage = Math.ceil(calculateAbilityDamage(player, ability) * (flow.empowered ? 1.25 : 1));
 
   spawnWorldEffect(world, {

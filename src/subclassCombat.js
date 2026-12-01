@@ -23,6 +23,7 @@ import {HELL_BALANCE} from './hellstalkerSkills.js';
 import {applyBloodhoundAilments,updateBloodhoundAilments,removeBloodhoundSource} from './fellhunterAilments.js';
 import {PETAL_STORM,beginPetalStorm,endPetalStorm,getPetalStorm,petalStormReduction} from './petalStormSustain.js';
 import {executeOathkeeperMorph,onOathkeeperMorphHit,onOathkeeperGuardContact,onOathkeeperWeaponContact,buildOathkeeperBlock,updateOathkeeperMorphs,updateOathkeeperChannel,clearOathkeeperMorph} from './oathkeeperMorphCombat.js';
+import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 
 // Encounter state is bounded, owner-specific and never serialized into profiles.
 const states=new WeakMap();
@@ -534,14 +535,18 @@ export function executeSubclassAbility(p,w,a,slot,h){
   }else{
     supportCast(p,w,a,s,h);
     const pos=mode==='burst'?(a.hellSkill||a.hunterMorph?hunterGroundPoint(p,w,aim,a.range):point(p,w,aim,Math.min(170,a.range))):p;
-    const targets=mode==='melee'?line(w,p.x,p.y,aim,a.range,35,a.maxHits):nearby(w,pos.x,pos.y,a.subclassRadius,a.maxHits);
+    const reach=mode==='melee'?classMeleeReach(p,a.range+14,a.colors?.[0]||'#e9cf96',aim,72):null;
+    if(reach)h.effect(reach);
+    const targets=reach?classMeleeTargets(w,reach,a.maxHits).map(info=>info.enemy):nearby(w,pos.x,pos.y,a.subclassRadius,a.maxHits);
     if(!a.hunterSupport)for(const e of targets){
       const rose=a.gardenGraveMorph&&a.subclassId==='petalknight'&&mode==='melee'&&a.subclassSecondary==='burst';
       if(hit(p,w,a,e,h.power*(['ward','heal','ritual','retaliation','empower'].includes(mode)?.4:1),h,rose?{heavy:true,knockback:true}:{})&&rose)roseKnockback(p,w,a,e,p,aim);
     }
     if(a.gardenGraveMorph&&a.subclassId==='petalknight'&&mode==='melee'&&a.subclassSecondary==='burst'){
       const end=point(p,w,aim,a.range*.7);
-      for(const e of nearby(w,end.x,end.y,a.subclassRadius,6))hit(p,w,a,e,h.power*.22,h,{proc:true});
+      const burstReach=classMeleeReach(end,a.subclassRadius,a.colors?.[0]||'#e9cf96');
+      for(const {enemy:e} of classMeleeTargets(w,burstReach,6))hit(p,w,a,e,h.power*.22,h,{proc:true});
+      h.effect(burstReach);
       emit(h,p,a,'burst',{...end,radius:a.subclassRadius,ttl:.4});
     }
     emit(h,p,a,mode==='melee'?'arc':mode==='retaliation'||mode==='ward'?'ward':mode==='heal'||mode==='ritual'?'ritual':a.hellSkill&&mode==='empower'?'kindling':'burst',{x:pos.x,y:pos.y-5,range:a.range});

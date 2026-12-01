@@ -1250,7 +1250,38 @@ function isDirectionalChargePreview(charge) {
 // WORLD EFFECT ROUTER
 // -----------------------------------------------------------------------------
 
+function drawClassMeleeReach(ctx, fx, camera) {
+  const x=fx.x-camera.x,y=fx.y-camera.y;
+  if(!isOnScreen(ctx,x,y,fx.radius+8))return;
+  const fade=1-clamp((fx.age||0)/fx.ttl,0,1);
+  const start=fx.halfAngle?fx.angle-fx.halfAngle:0;
+  const end=fx.halfAngle?fx.angle+fx.halfAngle:Math.PI*2;
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.beginPath();
+  if(fx.halfAngle)ctx.moveTo(x,y);
+  ctx.arc(x,y,fx.radius,start,end);
+  ctx.closePath();
+  ctx.fillStyle=fx.color;
+  ctx.globalAlpha=.2*fade;
+  ctx.fill();
+  ctx.lineWidth=3;
+  ctx.globalAlpha=.65*fade;
+  ctx.strokeStyle='#15111a';
+  ctx.stroke();
+  ctx.lineWidth=1.4;
+  ctx.globalAlpha=.84*fade;
+  ctx.strokeStyle=fx.color;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x,y,fx.radius,start,end);
+  ctx.lineWidth=2.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawEffect(ctx, fx, camera) {
+  if(fx.kind==='classMeleeReach'){drawClassMeleeReach(ctx,fx,camera);return;}
   if(fx.kind==='abilityPresentation' && fx.particleShape){
     drawSkillPresentation(ctx,fx,camera);
     if(!fx.subclassId && fx.phase!=='impact')drawOathkeeperEffect(ctx,fx,camera);
