@@ -943,3 +943,7 @@ memory, security or gameplay readiness claim follows solely from a green build.
 - `verify-last-dawn-keep.mjs` passed wall and threshold collision, interaction from the correct side, entry into the existing four-floor dungeon and the old-save return. The packaged game was walked from the outer gate to floor one using desktop keys and emulated landscape touch controls. A Canvas check confirmed separate cutaways for two viewers and roof restoration after leaving. The Act I campaign, descent, Malakar climax, sanctuary and final-portal suites passed. Physical handheld play was not verified.
 
 - Reworked the rectangular ward into stepped ramparts around a fractured eclipse inlay and two chained reliquaries. The hall now has a cross-shaped floor plan and roof, with offset spires. The side wings are walkable and the cutaway follows the actual rooms. The descent and surface landing keep their existing coordinates and IDs. Rechecked both wings, all 1,040 Act I surface interactions, roof restoration, and packaged entry on desktop and emulated touch. The touch fixture suppressed damage to isolate navigation and interaction.
+
+### Thornbinder starter progression
+
+- Thorn Lash now fills the first automatic skill slot. Thorn Burst (formerly Rosebite Burst) fills the fourth and retains its saved skill ID. Caravan leveling and skill morph checks passed.

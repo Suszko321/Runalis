@@ -177,7 +177,7 @@ const HUD_ABILITY_ICONS = {
   thornbinderThornLash: 'TL',
   thornbinderBriarHook: 'BH',
   thornbinderBramblePatch: 'BP',
-  thornbinderRosebiteBurst: 'RB',
+  thornbinderRosebiteBurst: 'TB',
   thornbinderLivingBriar: 'LB',
   thornbinderRootPrison: 'RP',
   thornbinderSummonThornlings: 'TS',
@@ -2844,7 +2844,7 @@ const caravanSignatureHints = {
   oathkeeperDivineLeap: 'Leap into the torchbearer and stagger them.',
   fellhunterBombToss: 'Throw a bomb into the torchbearer’s path.',
   summonLich: 'Raise a skeleton to fight beside you.',
-  thornbinderRosebiteBurst: 'Face the torchbearer and erupt biting roses.',
+  thornbinderThornLash: 'Aim at the torchbearer and strike with your thorn whip.',
   hydromancerWaterTorrent: 'Aim a torrent down the road. Hold and release for a stronger hit.',
   lightbringerDawncarver: 'Sweep your radiant beam across the torchbearer.',
   voidstepBurst: 'Blink toward the torchbearer and burst into lightning.'

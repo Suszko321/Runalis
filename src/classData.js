@@ -31,7 +31,7 @@ const levelingSkills = {
   oathkeeper: ['oathkeeperDivineLeap', 'oathkeeperOathStrike', 'oathkeeperLastRite', 'oathkeeperJudgmentSmite'],
   fellhunter: ['fellhunterBombToss', 'fellhunterGrapplingHook', 'fellhunterFieldDressing', 'fellhunterThrowingDaggers'],
   gravecaller: ['summonLich', 'gravecallerGhostwalk', 'graveSpark', 'gravecallerFuneralUrn'],
-  thornbinder: ['thornbinderRosebiteBurst', 'thornbinderBriarstride', 'thornbinderLivingBriar', 'thornbinderThornLash'],
+  thornbinder: ['thornbinderThornLash', 'thornbinderBriarstride', 'thornbinderLivingBriar', 'thornbinderRosebiteBurst'],
   waverider: ['hydromancerWaterTorrent', 'hydromancerRiptideStep', 'hydromancerMendingCurrent', 'hydromancerBubbleWard'],
   lightbringer: ['lightbringerDawncarver', 'lightbringerDawnstep', 'wayfarerAid', 'lightbringerGleamBolt'],
   eldritch: ['voidstepBurst', 'eldritchCrimsonConduit', 'wayfarerAid', 'summonEldritchHorror']

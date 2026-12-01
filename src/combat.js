@@ -3184,7 +3184,7 @@ function useThornbinderRosebiteBurst(player, world, ability, log, now, input = n
     info.enemy.slowTimer = Math.max(info.enemy.slowTimer || 0, 1.35 * scalar * getChargeDurationMultiplier(ability));
     damageEnemyDirect(player, world, info.enemy, damage, 'warding', log, {
     sourceAbilityId: ability.id,
-      sourceName: 'Rosebite Burst',
+      sourceName: 'Thorn Burst',
       color: '#b5534f',
       xpMultiplier: 0.32,
       aoe: true
@@ -3194,7 +3194,7 @@ function useThornbinderRosebiteBurst(player, world, ability, log, now, input = n
 
   grantBriarBloom(player, world, now, 1.25);
 
-  log?.(`Rosebite Burst snapped at ${targets.length} target${targets.length === 1 ? '' : 's'}.`);
+  log?.(`Thorn Burst snapped at ${targets.length} target${targets.length === 1 ? '' : 's'}.`);
   return true;
 }
 

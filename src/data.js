@@ -4187,7 +4187,7 @@ export const ABILITIES = [
     ...SPELL_CHARGE,
     id: 'thornbinderRosebiteBurst',
     key: null,
-    name: 'Rosebite Burst',
+    name: 'Thorn Burst',
     classId: 'thornbinder',
     classSlot: 'RT Branch',
     skill: 'warding',
