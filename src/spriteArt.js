@@ -6,6 +6,7 @@ import {applyFittedPlayerGarments,fittedChest,fittedLegs,fittedWearable,wearable
 import {getEnemyVisualProfile} from './enemyVisualProfiles.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {blightedUniformArt} from './factionEquipmentArt.js';
+import {loadArtImage} from './worldArtLoading.js';
 const images = new Map();
 const variants = new Map();
 const locomotionLegs = new WeakMap();
@@ -18,16 +19,13 @@ export const SPRITE_ART_VERSION = 'earth-ash-brass-1';
 export function asset(name) {
   if (images.has(name)) return images.get(name);
   if (typeof Image === 'undefined') return null;
-  const record = { image: new Image(), ready: false, failed: false };
-  record.image.onload = () => { record.ready = true; };
-  record.image.onerror = () => { record.failed = true; };
-  record.image.src = new URL(`../assets/art/sprites/${name}.png`, import.meta.url).href;
+  const record = loadArtImage(new URL(`../assets/art/sprites/${name}.png`, import.meta.url).href);
   images.set(name, record);
   return record;
 }
 
 export function spriteArtStatus() {
-  return [...images].map(([name, a]) => ({ name, ready: a.ready, failed: a.failed }));
+  return [...images].map(([name, a]) => ({ name, ready: a.decoded, failed: a.failed }));
 }
 
 export function humanSpriteReady(bodyType) {
@@ -432,7 +430,7 @@ export function drawTownPropSprite(ctx, object, x, y) {
   return drawPropSprite(ctx,config[0],x,y+12*scale,config[1]*scale);
 }
 
-export function terrainPattern(ctx,index,camera={x:0,y:0}) {
+export function terrainPattern(ctx,index,origin={x:0,y:0}) {
   const a=asset('terrain-core');
   if(!a?.ready) return null;
   let patterns=terrainPatterns.get(ctx);
@@ -443,7 +441,9 @@ export function terrainPattern(ctx,index,camera={x:0,y:0}) {
     tile.getContext('2d').drawImage(a.image,index%4*64,Math.floor(index/4)*64,64,64,0,0,64,64);
     pattern=ctx.createPattern(tile,'repeat');patterns.set(index,pattern);
   }
-  pattern.setTransform(new DOMMatrix().translate(-Math.floor(camera.x),-Math.floor(camera.y)));
+  // The origin is the world position of canvas-local (0,0). Keep the transform
+  // in one tile period to avoid large translations when sampling far east.
+  pattern.setTransform(new DOMMatrix().translate(-(Math.floor(origin.x)%64),-(Math.floor(origin.y)%64)));
   return pattern;
 }
 
@@ -459,6 +459,6 @@ export function drawTerrainTile(ctx,world,tile,x,y,sx,sy) {
   ctx.fillStyle='rgba(11,15,10,.22)';ctx.fillRect(sx,sy,32,32);ctx.restore();return true;
 }
 
-// Begin loading once. Existing art remains visible during decode/failure.
+// Begin loading shared atlases before the profile selects a world.
 for(const name of ['human-male','human-female','enemies-core','enemies-extra','enemies-remaining','bosses-act1','props-core','terrain-core','icons-core']) asset(name);
 

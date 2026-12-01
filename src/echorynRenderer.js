@@ -4,15 +4,17 @@ import {TILE} from './data.js';
 import {asset,terrainPattern} from './spriteArt.js';
 import {echorynGroundColor,echorynRegionAt} from './echorynGeography.js';
 import {textureHash} from './echorynLayout.js';
-import {drawOrrakaiWallArt,drawOrrakaiStairArt,orrakaiArtReady} from './orrakaiRenderer.js';
+import {drawOrrakaiWallArt,drawOrrakaiStairArt,orrakaiArtReady,orrakaiArtKey} from './orrakaiRenderer.js';
+import {watchArtLoad} from './worldArtLoading.js';
 
 const CHUNK=512,MAX_CHUNKS=48,groundCaches=new WeakMap(),visibleTrees=new WeakMap(),treeArt=new Map();
 const forestKit=asset('echoryn-forest-kit');
 const nativeCanopies=asset('echoryn-canopies');
 const NATIVE_CANOPIES=new Set([0,1,2,4,5,6]);
 const landmarkKit=asset('echoryn-landmark-kit');let landmarkRects=null;
-if(typeof Image!=='undefined')fetch(new URL('../assets/art/sprites/echoryn-landmark-kit.json',import.meta.url)).then(r=>r.json()).then(m=>landmarkRects=m.spriteRects).catch(e=>console.warn('Echoryn landmark manifest unavailable',e));
+const watchLandmarkRects=watchArtLoad(typeof Image==='undefined'?null:fetch(new URL('../assets/art/sprites/echoryn-landmark-kit.json',import.meta.url)).then(r=>r.json()).then(m=>landmarkRects=m.spriteRects).catch(e=>console.warn('Echoryn landmark manifest unavailable',e)));
 export function drawEchorynLandmark(c,index,x,y,w,h){
+ watchLandmarkRects();
  if(!landmarkKit?.ready||!landmarkRects)return false;
  c.drawImage(landmarkKit.image,...landmarkRects[index],Math.round(x-w/2),Math.round(y-h),Math.round(w),Math.round(h));return true;
 }
@@ -168,7 +170,9 @@ function groundChunk(world,bx,by){
 }
 export function drawEchorynGround(c,world,cam){
  if(!world.terrainFeatures?.echorynRevision)return false;
- const loaded=!!asset('terrain-core')?.ready&&!!forestKit?.ready&&!!landmarkKit?.ready&&!!landmarkRects&&orrakaiArtReady();let state=groundCaches.get(world);
+ watchLandmarkRects();
+ const loaded=[asset('terrain-core')?.ready,landmarkKit?.ready,!!landmarkRects,orrakaiArtKey()].join(':');
+ let state=groundCaches.get(world);
  if(!state||state.loaded!==loaded){state={loaded,chunks:new Map()};groundCaches.set(world,state);}
  const ax=Math.floor(cam.x/CHUNK),ay=Math.floor(cam.y/CHUNK),bx=Math.floor((cam.x+c.canvas.width)/CHUNK),by=Math.floor((cam.y+c.canvas.height)/CHUNK);
  for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++){

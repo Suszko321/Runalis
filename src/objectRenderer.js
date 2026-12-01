@@ -1800,6 +1800,18 @@ function drawWoodcuttingNode(ctx, object, x, y) {
   if(object.kind==='log' && drawEnvironmentProp(ctx,'log',x,y,object))return;
   if (object.kind !== 'log' && object.kind !== 'rareTree' && drawPropSprite(ctx, object.kind === 'deadwood' ? 10 : 8, x, y + 12, .46)) return;
   const rare = object.kind === 'rareTree';
+  if(rare){
+    ctx.save();
+    ctx.filter=object.itemId==='spiritwoodSplinter'?'hue-rotate(38deg) saturate(.8)':'hue-rotate(-23deg) brightness(.82)';
+    const drawn=drawPropSprite(ctx,8,x,y+12,.53);
+    ctx.restore();
+    if(drawn){
+      const spirit=object.itemId==='spiritwoodSplinter';
+      ctx.fillStyle=spirit?'#bba4df':'#b0b784';
+      for(const [dx,dy] of [[-12,-31],[7,-38],[16,-22]])ctx.fillRect(Math.round(x+dx),Math.round(y+dy),2,2);
+      return;
+    }
+  }
   const dead = object.kind === 'deadwood';
   const logOnly = object.kind === 'log';
   const trunk = dead ? '#332820' : rare ? '#4b352c' : '#5d3d26';

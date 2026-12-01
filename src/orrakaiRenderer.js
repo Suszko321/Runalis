@@ -2,8 +2,11 @@ import {TILE} from './data.js';
 import {inBuilding,ORRAKAI_SOUTH_WALL_ROW} from './orrakaiLayout.js';
 import {drawTownDetailArt,drawEnvironmentProp} from './environmentArt.js';
 import {drawPropSprite,terrainPattern,asset} from './spriteArt.js';
+import {loadArtImage,watchArtLoad} from './worldArtLoading.js';
 
 const cache=new WeakMap(),fades=new WeakMap();
+const shinglePatterns=new WeakMap();
+let shingleTile;
 let rects=[],civicRects=[];
 let atlas=null,ready=false;
 let civic=null,civicReady=false;
@@ -14,18 +17,34 @@ async function loadKit(file,names,loaded){
  try{
   const url=new URL('../assets/environment/orrakai/'+file,import.meta.url),response=await fetch(url);
   if(!response.ok)throw new Error('Missing Orrakai manifest: '+file);
-  const manifest=await response.json(),image=new Image();
-  image.onload=()=>loaded(image,names.map(name=>manifest.sprites[name]));
-  image.onerror=()=>console.warn('Orrakai art unavailable:',manifest.image);
-  image.src=new URL(manifest.image,url).href;
+  const manifest=await response.json(),art=loadArtImage(new URL(manifest.image,url).href);
+  await art.settled;
+  if(art.decoded)loaded(art.image,names.map(name=>manifest.sprites[name]));
+  else console.warn('Orrakai art unavailable:',manifest.image);
  }catch(error){console.warn(error);}
 }
-loadKit('manifest.json',['guildRoof','smithRoof','shrineRoof','timberRoof','retainingWall','timberWall','gate','stairs'],(image,regions)=>{atlas=image;rects=regions;ready=true;});
-loadKit('civic-manifest.json',['burgundyMarket','ochreMarket','cliff','cliffVariant','openDoor','window','walkway','well'],(image,regions)=>{civic=image;civicRects=regions;civicReady=true;});
-export function orrakaiArtReady(){return ready&&civicReady;}
-function sprite(c,i,x,y,w,h){if(!ready)return false;c.drawImage(atlas,...rects[i],Math.round(x),Math.round(y),Math.round(w),Math.round(h));return true;}
-function civicSprite(c,i,x,y,w,h){if(!civicReady)return false;c.drawImage(civic,...civicRects[i],Math.round(x),Math.round(y),Math.round(w),Math.round(h));return true;}
+const watchArchitecture=watchArtLoad(loadKit('manifest.json',['guildRoof','smithRoof','shrineRoof','timberRoof','retainingWall','timberWall','gate','stairs'],(image,regions)=>{atlas=image;rects=regions;ready=true;}));
+const watchCivic=watchArtLoad(loadKit('civic-manifest.json',['burgundyMarket','ochreMarket','cliff','cliffVariant','openDoor','window','walkway','well'],(image,regions)=>{civic=image;civicRects=regions;civicReady=true;}));
+export function orrakaiArtReady(){watchArchitecture();watchCivic();return ready&&civicReady;}
+export function orrakaiArtKey(){watchArchitecture();watchCivic();return `${ready}:${civicReady}`;}
+export function orrakaiArchitectureReady(){watchArchitecture();return ready;}
+function sprite(c,i,x,y,w,h){if(!ready){watchArchitecture();return false;}c.drawImage(atlas,...rects[i],Math.round(x),Math.round(y),Math.round(w),Math.round(h));return true;}
+function civicSprite(c,i,x,y,w,h){if(!civicReady){watchCivic();return false;}c.drawImage(civic,...civicRects[i],Math.round(x),Math.round(y),Math.round(w),Math.round(h));return true;}
 export function drawOrrakaiCliffFace(c,x,y,w,h,variant=0){return civicSprite(c,2+variant,x,y,w,h);}
+export function orrakaiShinglePattern(c){
+ if(!orrakaiArchitectureReady())return null;
+ if(!shingleTile){
+  shingleTile=document.createElement('canvas');shingleTile.width=82;shingleTile.height=86;
+  const tile=shingleTile.getContext('2d');
+  const [x,y]=rects[3];
+  tile.imageSmoothingEnabled=false;tile.filter='brightness(1.05) saturate(.25)';
+  tile.drawImage(atlas,x+54,y+108,116,122,0,0,82,86);
+  tile.filter='none';tile.globalCompositeOperation='source-atop';
+  tile.fillStyle='rgba(64,50,81,.33)';tile.fillRect(0,0,82,86);
+ }
+ if(!shinglePatterns.has(c))shinglePatterns.set(c,c.createPattern(shingleTile,'repeat'));
+ return shinglePatterns.get(c);
+}
 function box(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
 function noise(x,y){let n=Math.imul(x+31,374761393)^Math.imul(y+19,668265263);n=Math.imul(n^(n>>>13),1274126177);return (n>>>0)/4294967295;}
 function masonry(c,x,y,w,h,timber=false,camera={x:0,y:0}){
@@ -35,7 +54,7 @@ function masonry(c,x,y,w,h,timber=false,camera={x:0,y:0}){
  if(timber){for(let i=0;i<w;i+=64){box(c,'#211d18',x+i,y,9,h);box(c,'#68503a',x+i+2,y+2,3,h-4);}box(c,'#3b2b20',x,y+h-12,w,8);}
 }
 function wall(c,x,y,w,h=62,timber=false,camera={x:0,y:0}){
- if(!ready){masonry(c,x,y,w,h,timber,camera);return;}
+ if(!ready){watchArchitecture();masonry(c,x,y,w,h,timber,camera);return;}
  const count=Math.ceil(w/(timber?126:150)),width=w/count;
  for(let i=0;i<count;i++)sprite(c,timber?5:4,x+i*width,y,width+1,h);
 }
@@ -58,13 +77,18 @@ export function drawOrrakaiWallCap(c,x,y,w,h,camera){
  c.restore();
 }
 export function drawOrrakaiStairArt(c,x,y,w,h){return sprite(c,7,x,y,w,h);}
-function drawTownStairs(c,x,y,w,h){
+export function drawOrrakaiStairRun(c,x,y,w,h){
+ if(!ready){watchArchitecture();return false;}
+ drawTownStairs(c,x,y,w,h,false);
+ return true;
+}
+function drawTownStairs(c,x,y,w,h,overhang=true){
  if(!ready){for(let dy=0;dy<h;dy+=8)box(c,dy%16?'#5a5142':'#9b8e72',x,y+dy,w,8);return;}
  const [sx,sy,sw,sh]=rects[7];
  // The first tread meets the landing. The atlas rails taper toward that tread,
  // so map their inner edges to the sides of the connector on every row.
- const firstTread=35,lastTread=376,railScale=.42;
- for(let dy=-Math.floor(firstTread*h/(lastTread-firstTread));dy<h;dy++){
+ const firstTread=35,lastTread=376,railScale=overhang ? .42 : .28;
+ for(let dy=overhang?-Math.floor(firstTread*h/(lastTread-firstTread)):0;dy<h;dy++){
   const progress=Math.max(0,dy/h);
   const row=Math.min(sh-1,Math.round(firstTread+dy*(lastTread-firstTread)/h));
   const left=Math.round(81-25*progress),right=Math.round(262+24*progress);
@@ -130,7 +154,7 @@ function groundCanvas(world){
 }
 export function drawOrrakaiGround(c,world,camera){
  if(!world.orrakaiRevision)return false;
- const loaded=ready&&civicReady&&!!asset('terrain-core')?.ready&&!!asset('props-core')?.ready;
+ const loaded=[orrakaiArtKey(),asset('terrain-core')?.ready,asset('props-core')?.ready].join(':');
  let record=cache.get(world);if(!record||record.ready!==loaded){record={ready:loaded,surface:groundCanvas(world)};cache.set(world,record);}
  // One immutable 13.5 MiB surface per live capital, released with the world.
  const sx=Math.max(0,Math.floor(camera.x)),sy=Math.max(0,Math.floor(camera.y));

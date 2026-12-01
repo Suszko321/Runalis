@@ -110,9 +110,9 @@ export function composeVeyreignSurface(world){
   );
   for(const [id,type,x,y,scale] of [
     ['approach-yew-w','forestKit',-8,10,1],['approach-yew-e','forestKit',9,8,1],
-    ['black-stair-wreck','burnedWagon',-6,12,1],
+    ['black-stair-wreck','burnPit',-6,12,1],
     ['castellan-effigy','memorialStone',-10,4,1.4],
-    ['castellan-urn','sarcophagus',-11.5,6.5,1],
+    ['castellan-urn','freshGrave',-11.5,6.5,1],
     ['outer-west-bell','warningBell',-11,-5,1.5],['outer-east-bell','warningBell',12,-5,1.5],
     ['grave-north','graveMarker',-15,-16,1.45],['grave-south','graveMarker',-15,-13,1.25],
     ['grave-west','graveMarker',-17,-12,1.15],['mourning-effigy','memorialStone',15,-20,1.65]

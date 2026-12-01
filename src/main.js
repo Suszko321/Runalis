@@ -29,6 +29,7 @@ import { showLexiconMessage } from './lexiconPresentation.js';
 import {updateWorldExploration,discoverStone} from './worldExploration.js';
 import {placeAtNavStone} from './navStoneNetwork.js';
 import {updateContinentalWorld} from './continentStreaming.js';
+import {prepareWorldArt} from './worldArtLoading.js';
 // main.js
 // Runalis main game loop.
 //
@@ -537,10 +538,20 @@ class RunalisGame {
       ? createDeveloperEditor(this, this.developerModeOptions)
       : null;
 
-    this.started = true;
-
     renderUI(this.player, this.logLines, this);
     this.renderPauseMenu();
+  }
+
+  async startPresentation() {
+    await prepareWorldArt(() => {
+      if (this.destroyed) return;
+      this.buildRenderCamera();
+      this.drawWorld();
+      this.renderOwnedUI({hudOnly:true});
+    });
+    if (this.destroyed) return;
+    this.started = true;
+    this.last = performance.now();
 
     if (this.isNewProfile) {
       setTimeout(() => {
@@ -3273,13 +3284,15 @@ function startProfile(profile) {
   showGame();
 
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
+    requestAnimationFrame(async () => {
       if (startGeneration !== profileStartGeneration) return;
 
       try {
         currentGame = new RunalisGame(profile.id, profile.name, profile.state);
+        await currentGame.startPresentation();
       } catch (error) {
         console.error('Failed to start profile:', error);
+        currentGame?.destroy();
         currentGame = null;
         clearGameUiDom();
         showMenu(startProfile);
@@ -3310,7 +3323,7 @@ function startDeveloperMode(options) {
   }
 
   showGame();
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  requestAnimationFrame(() => requestAnimationFrame(async () => {
     if (startGeneration !== profileStartGeneration) return;
     try {
       currentGame = new RunalisGame(
@@ -3319,8 +3332,10 @@ function startDeveloperMode(options) {
         null,
         { developerMode: options || {} }
       );
+      await currentGame.startPresentation();
     } catch (error) {
       console.error('Failed to start Developer Mode:', error);
+      currentGame?.destroy();
       currentGame = null;
       clearGameUiDom();
       showMenu(startProfile);

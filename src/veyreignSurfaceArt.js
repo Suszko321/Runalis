@@ -1,6 +1,7 @@
 import {TILE} from './data.js';
 import {terrainPattern} from './spriteArt.js';
-import {drawOrrakaiWallArt,drawOrrakaiCliffFace} from './orrakaiRenderer.js';
+import {drawOrrakaiCliffFace,drawOrrakaiStairRun,orrakaiArchitectureReady,orrakaiShinglePattern} from './orrakaiRenderer.js';
+import {drawNarrativeProp} from './propArt.js';
 import {
   VEYREIGN_MESA,VEYREIGN_STAIRS,VEYREIGN_CURTAINS,VEYREIGN_BUILDINGS,
   VEYREIGN_HALL,VEYREIGN_HALL_WALLS,VEYREIGN_HALL_TOMBS,VEYREIGN_GARDEN_STONES,VEYREIGN_DESCENT,
@@ -8,6 +9,8 @@ import {
 } from './veyreignSurfaceLayout.js';
 
 const origin=veyreignRect([0,0,0,0]);
+const materialOrigin={x:origin.x*TILE,y:origin.y*TILE};
+let stairArt=null;
 const px=rect=>rect.map(n=>n*TILE);
 const pebble=(x,y)=>((Math.imul(x+17,1619)^Math.imul(y+71,31337))>>>0)%97/97;
 const stoneFace=['#4e484c','#4b4248','#38363e','#5b5154','#45404a'];
@@ -53,6 +56,18 @@ function rock(c,x,y,tx,ty){
 }
 
 function stairs(c,x,y,w,h){
+  if(orrakaiArchitectureReady()){
+    if(!stairArt){
+      stairArt=document.createElement('canvas');stairArt.width=w+52;stairArt.height=h;
+      const art=stairArt.getContext('2d');art.imageSmoothingEnabled=false;
+      art.filter='brightness(.77) saturate(.48)';
+      drawOrrakaiStairRun(art,26,0,w,h);
+      art.filter='none';art.globalCompositeOperation='source-atop';
+      box(art,'rgba(44,24,49,.23)',0,0,stairArt.width,h);
+    }
+    c.drawImage(stairArt,x-26,y);
+    return;
+  }
   box(c,'#242228',x,y,w,h);
   const rows=Math.round(h/13);
   for(let i=0;i<rows;i++){
@@ -104,16 +119,23 @@ function descent(c,x,y){
   const glow=c.createRadialGradient(x,y,8,x,y,99);
   glow.addColorStop(0,'rgba(164,46,67,.50)');glow.addColorStop(1,'rgba(120,31,49,0)');
   box(c,glow,x-99,y-99,198,198);
-  box(c,'#76606a',x-53,y-18,106,66);
+  const rock=terrainPattern(c,5,materialOrigin);
+  pavers(c,rock,'#76606a','rgba(116,80,94,.43)',x-53,y-19,106,67);
   box(c,'#221c23',x-49,y-14,98,58);
-  for(let i=0;i<8;i++)box(c,['#8b747c','#7d6873','#6b5964','#564651','#463743','#312631','#261e27','#1d1920'][i],x-41,y-11+i*7,82,4);
-  for(const side of [-50,44])box(c,'#94808a',x+side,y-16,6,60);
+  for(let i=0;i<8;i++){
+    const tread=y-11+i*7,edge=x-42+i,w=84-i*2;
+    pavers(c,rock,'#6b5964',`rgba(27,16,29,${.16+i*.09})`,edge,tread,w,5);
+    box(c,`rgba(157,133,143,${.65-i*.075})`,edge,tread,w,1);
+  }
+  for(const side of [-50,44])box(c,'#a08a91',x+side,y-16,6,2);
 }
 
 export function drawVeyreignSurfaceGround(c,world,camera){
   const p=view(c,world,camera);if(!p)return;
-  const paving=terrainPattern(c,2,{x:camera.x,y:camera.y});
-  const flagstone=terrainPattern(c,4,{x:camera.x,y:camera.y});
+  // The context below is in castle-local coordinates. Sample textures at the
+  // constant world origin of those coordinates, independent of the camera.
+  const paving=terrainPattern(c,2,materialOrigin);
+  const flagstone=terrainPattern(c,4,materialOrigin);
   c.save();c.translate(p.x,p.y);
   for(const rect of VEYREIGN_MESA){
     const [x,y,w,h]=px(rect);if(!visible(p,x,y,w,h))continue;
@@ -135,7 +157,7 @@ export function drawVeyreignSurfaceGround(c,world,camera){
   }
   c.restore();
   const [sx,sy,sw,sh]=px(VEYREIGN_STAIRS);
-  if(visible(p,sx-12,sy,sw+24,sh))stairs(c,sx,sy,sw,sh);
+  if(visible(p,sx-26,sy,sw+52,sh))stairs(c,sx,sy,sw,sh);
   if(visible(p,-105,5*TILE,239,4*TILE)){
     c.save();c.beginPath();c.rect(-3*TILE,5*TILE,7*TILE,4*TILE);c.clip();
     const blend=c.createLinearGradient(0,5*TILE,0,9*TILE);
@@ -148,7 +170,7 @@ export function drawVeyreignSurfaceGround(c,world,camera){
     pavers(c,flagstone,'#564951','rgba(47,35,49,.66)',x,y,w*TILE,h*TILE);
     box(c,'#78646d',x,y,2,h*TILE);box(c,'#78646d',x+w*TILE-2,y,2,h*TILE);
   }
-  burialBeds(c,terrainPattern(c,0,{x:camera.x,y:camera.y}),p);
+  burialBeds(c,terrainPattern(c,0,materialOrigin),p);
   if(visible(p,-65,-13.8*TILE-56,162,112))courtSeal(c,16,-13.8*TILE);
   const [hx,hy,hw,hh]=px(VEYREIGN_HALL);
   if(visible(p,hx,hy,hw,hh)){
@@ -172,6 +194,13 @@ export function drawVeyreignSurfaceGround(c,world,camera){
 }
 
 function face(c,x,y,w,h){
+  const masonry=terrainPattern(c,5,materialOrigin);
+  if(masonry){
+    pavers(c,masonry,'#302831','rgba(59,35,52,.26)',x,y,w,h);
+    box(c,'rgba(174,152,150,.29)',x,y,w,2);
+    box(c,'rgba(20,16,24,.54)',x,y+h-4,w,4);
+    return;
+  }
   box(c,'#302831',x,y,w,h);
   for(let row=0;row<h;row+=13)for(let col=-((row/13)%2)*14;col<w;col+=28){
     const start=Math.max(0,col),width=Math.min(w,col+26)-start;
@@ -198,7 +227,10 @@ function window(c,x,y,w,h,lit=true){
   if(lit){
     c.save();c.clip();
     box(c,'#793144',x-w*.37,y+7,w*.74,h-7);
-    for(let i=9;i<h;i+=6)box(c,i%4===1?'#b55261':'#5c293e',x-w*.34,y+i,w*.68,2);
+    for(let i=8;i<h;i+=4)for(let dx=-w*.37;dx<w*.37;dx+=3){
+      const n=pebble(Math.round(dx*5),Math.round(y+i));
+      box(c,['#4f2033','#753149','#8b354e','#a24559','#b85869'][Math.floor(n*5)],x+dx,y+i,3,n>.3?3:1);
+    }
     box(c,'#2c222d',x-1,y+8,3,h-8);
     box(c,'#36202e',x-w/2,y+h*.62,w,2);
     c.restore();
@@ -210,6 +242,10 @@ function banner(c,x,y,h){
   box(c,'#211d26',x-19,y,38,5);
   polygon(c,'#762e40',[[x-14,y+4],[x+14,y+4],[x+13,y+h],[x+3,y+h-8],[x-5,y+h],[x-13,y+h-5]]);
   box(c,'#a65a67',x-12,y+6,2,h-12);
+  for(let row=7;row<h-8;row+=3)for(let dx=-10;dx<=10;dx+=2){
+    const n=pebble(row*6,Math.round(dx*5+x));
+    if(n>.62)box(c,n>.85?'#9c4658':'#5c2639',x+dx,y+row,1,2);
+  }
   polygon(c,'#bd9090',[[x,y+10],[x+4,y+18],[x+11,y+16],[x+7,y+22],[x,y+29],[x-7,y+22],[x-11,y+16],[x-4,y+18]]);
 }
 
@@ -220,7 +256,12 @@ function roof(c,x,y,w,peak,type){
   c.save();poly(c,outline);c.clip();
   polygon(c,'#494052',[[x-2,y-3],[center,y-peak],[center-11,y-5]]);
   polygon(c,'#2d2a3b',[[center-11,y-5],[center,y-peak],[x+w+6,y],[center+19,y]]);
-  for(let row=5;row<peak;row+=9)for(let col=-6;col<w+8;col+=16){
+  const texture=orrakaiShinglePattern(c);
+  if(texture){
+    c.globalAlpha*=.84;
+    box(c,texture,x-6,y-peak,w+12,peak);
+    polygon(c,'rgba(19,17,31,.37)',[[center-7,y],[center,y-peak],[x+w+6,y]]);
+  }else for(let row=5;row<peak;row+=9)for(let col=-6;col<w+8;col+=16){
     const id=(row+5)*37+col,shift=Math.floor(row/9)%2*8;
     const shade=pebble(id,w);
     box(c,slate[Math.floor(shade*slate.length)],x+col+shift,y-row,14,6);
@@ -233,14 +274,10 @@ function roof(c,x,y,w,peak,type){
   polygon(c,'#a4858a',[[center,y-peak-24],[center+4,y-peak-16],[center,y-peak-11],[center-4,y-peak-16]]);
 }
 
-function building(c,{rect,shaft,spire,type},camera){
+function building(c,{rect,shaft,spire,type}){
   const [x,y,w,h]=px(rect),foot=y+h,top=foot-shaft;
-  drawOrrakaiWallArt(c,x,top,w,shaft,false,camera);
-  box(c,'rgba(37,23,43,.55)',x,top,w,shaft);
-  face(c,x+4,top+5,w-8,Math.max(24,shaft-12));
-  c.save();c.globalAlpha=.21;
-  drawOrrakaiWallArt(c,x+6,top+12,w-12,shaft-18,false,camera);
-  c.restore();
+  face(c,x,top,w,shaft);
+  box(c,'rgba(37,23,43,.28)',x+6,top+shaft*.67,w-12,shaft*.29);
   box(c,'#6d5c66',x,top,w,5);
   box(c,'#45323e',x+6,top+25,w-12,4);
   box(c,'#77636e',x+7,foot-22,w-14,3);
@@ -295,8 +332,19 @@ function arch(c,x,foot,w,h){
   c.rect(x-w/2-rim,top-3,w+rim*2,h+3);
   c.clip('evenodd');
   face(c,x-w/2-rim,top-3,w+rim*2,h+3);
-  lancetPath(c,x,top+11,w+11,h-11);c.lineWidth=5;c.strokeStyle='#96808b';c.stroke();
-  lancetPath(c,x,top+17,w,h-17);c.lineWidth=3;c.strokeStyle='#25202a';c.stroke();
+  lancetPath(c,x,top+9,w+15,h-9);c.lineWidth=8;c.strokeStyle='#322936';c.stroke();
+  lancetPath(c,x,top+12,w+9,h-12);c.lineWidth=4;c.strokeStyle='#877681';c.stroke();
+  // Individual stone joints and chips interrupt the moulding on both sides.
+  for(const side of [-1,1])for(let step=0;step<=24;step++){
+    const t=step/24,half=w*(.74*t*(1-t)+.5*t*t);
+    const rise=(h-17)*(.36*t*(1-t)+.44*t*t),px=x+side*(half+5),py=top+15+rise;
+    if(step%3===0)box(c,'#3e3540',px-3,py,6,1);
+    else if(step%4===0)box(c,'#aa9399',px-1,py,3,1);
+  }
+  for(const side of [-1,1]){
+    const jamb=x+side*(w/2+5);
+    for(let y=top+17+(h-17)*.44;y<foot;y+=12)box(c,'#403744',jamb-3,y,6,1);
+  }
   c.restore();
   box(c,'#b38488',x-6,top+7,12,9);
 }
@@ -318,7 +366,9 @@ function hallRoof(c){
   const ridge=y-75,peak=16;
   polygon(c,'#211e2c',[[x-8,y+6],[peak,ridge],[x+w+8,y+6],[x+w+8,front-10],[peak,front+32],[x-8,front-10]]);
   c.save();poly(c,[[x-7,y+8],[peak,ridge+5],[x+w+7,y+8],[x+w+7,front-11],[peak,front+32],[x-7,front-11]]);c.clip();
-  for(let sy=ridge;sy<front+35;sy+=9)for(let sx=x-7;sx<x+w+7;sx+=17){
+  const texture=orrakaiShinglePattern(c);
+  if(texture)box(c,texture,x-8,ridge,w+16,front-ridge+35);
+  else for(let sy=ridge;sy<front+35;sy+=9)for(let sx=x-7;sx<x+w+7;sx+=17){
     const shift=Math.floor(sy/9)%2*8,n=pebble(sx,sy);
     box(c,slate[Math.floor(n*slate.length)],sx+shift,sy,15,7);
     if(n>.56)box(c,'rgba(139,128,153,.38)',sx+shift+2,sy,11,1);
@@ -368,12 +418,13 @@ function lamp(c,x,y){
   const glow=c.createRadialGradient(x,y-20,3,x,y-20,50);
   glow.addColorStop(0,'rgba(203,70,77,.35)');glow.addColorStop(1,'rgba(151,36,57,0)');
   box(c,glow,x-50,y-70,100,100);
-  box(c,'#221c26',x-8,y-8,16,8);
-  box(c,'#756575',x-4,y-31,8,26);
-  box(c,'#31252e',x-10,y-35,20,12);
-  box(c,'#bd6160',x-6,y-34,12,4);
-  polygon(c,'#c34859',[[x-6,y-34],[x-4,y-43],[x,y-40],[x+4,y-51],[x+7,y-34]]);
-  box(c,'#e79476',x-2,y-40,4,6);
+  c.save();c.filter='hue-rotate(-37deg) saturate(.92)';
+  const drawn=drawNarrativeProp(c,{propType:'purificationBrazier',scale:1.02},x,y-7);
+  c.restore();
+  if(!drawn){
+    box(c,'#51434c',x-9,y-23,18,21);
+    box(c,'#892d42',x-7,y-27,14,4);
+  }
 }
 
 export function queueVeyreignSurfaceLayers(c,world,player,camera,layers){
@@ -395,7 +446,7 @@ export function queueVeyreignSurfaceLayers(c,world,player,camera,layers){
   for(const piece of VEYREIGN_BUILDINGS){
     const [x,y,w,h]=px(piece.rect),foot=y+h;
     if(visible(p,x-8,foot-piece.shaft-piece.spire-26,w+16,piece.shaft+piece.spire+26))
-      queue(foot,()=>building(c,piece,camera));
+      queue(foot,()=>building(c,piece));
   }
   for(const rect of VEYREIGN_GARDEN_STONES){
     const [x,y,w,h]=px(rect);
