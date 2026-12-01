@@ -26,9 +26,7 @@ export function drawEchorynMajorPiece(c,o,x,y,actor=null){
   c.save();if(actor&&Math.abs(actor.x-o.x)<w/2&&actor.y<(o.depthY||o.y)+20&&actor.y>(o.depthY||o.y)-h)c.globalAlpha*=.24;
   const drawn=drawEchorynLandmark(c,index,x,base,w,h);c.restore();return drawn;
  };
- if(o.pieceType==='keep'&&['veyr','redSeal'].includes(o.majorPoiStyle)){
-  return landmark(o.majorPoiStyle==='veyr'?0:1,y+96,o.majorPoiStyle==='veyr'?340:360,o.majorPoiStyle==='veyr'?416:360);
- }
+ if(o.pieceType==='keep'&&o.majorPoiStyle==='veyr')return landmark(0,y+96,340,416);
  if(o.majorPoiStyle==='chapel'&&o.pieceType==='ruinWall'&&o.orientation==='horizontal'&&o.length===19){
   if(landmark(2,y+224,360,426))return true;
  }

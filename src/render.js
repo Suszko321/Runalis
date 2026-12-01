@@ -12,6 +12,7 @@ import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {ELITE_CUE_PROFILES} from './eliteHazardPresentation.js';
 import {drawEchorynForest,drawEchorynDebug} from './echorynRenderer.js';
 import {drawOrrakaiWalls,drawOrrakaiOverhead,queueOrrakaiPerimeterLayers} from './orrakaiRenderer.js';
+import {drawLastDawnKeepGround,queueLastDawnKeepLayers,drawLastDawnKeepRoof} from './lastDawnKeepArt.js';
 import {drawAuthoredGround} from './authoredLandscapes.js';
 // render.js
 // Runalis main renderer orchestration.
@@ -113,6 +114,7 @@ export function draw(ctx, world, player, camera, options = {}) {
 
   if(!drawUpstairsInterior(ctx,world,camera))drawTiles(ctx, world, camera, bounds);
   drawAuthoredGround(ctx, world, camera);
+  drawLastDawnKeepGround(ctx,world,camera);
   drawMalakarGround(ctx,world,camera);
   drawGroveGround(ctx,world,camera);
   drawOrchardGround(ctx,world,camera);
@@ -127,6 +129,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   const depthActors = getDepthActors(world, player);
   const actorLayers = [];
   queueOrrakaiPerimeterLayers(ctx, world, camera, actorLayers);
+  queueLastDawnKeepLayers(ctx,world,player,camera,actorLayers);
   drawEchorynForest(ctx, world, camera, player, actorLayers, depthActors);
 
   // Ground dressing precedes ground effects and loot. Otherwise a courtyard
@@ -157,6 +160,7 @@ export function draw(ctx, world, player, camera, options = {}) {
 
   drawObjectDepthOverlays(ctx, world, camera, depthActors);
   drawOrrakaiOverhead(ctx, world, player, camera, depthActors);
+  drawLastDawnKeepRoof(ctx,world,player,camera);
 
   drawWorldEffects(ctx, world, camera, 'front');
   drawMalakarTelegraphs(ctx,world,camera);

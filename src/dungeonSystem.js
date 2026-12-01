@@ -6,6 +6,8 @@ import {installVeyreign,updateVeyreign,leaveVeyreign} from './veyreignDungeon.js
 import {isVeyreign} from './veyreignRules.js';
 import {installMalakarSanctum,dressMalakarApproach,isMalakarDungeon,requestMalakarEntry} from './malakarEncounter.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
+import {canReachSurfaceRoom} from './interactionTargets.js';
+import {KEEP_ENTRANCE_ID} from './lastDawnKeepLayout.js';
 import {canUseBossReturnPortal} from './bossReturnPortals.js';
 import {installOrchardDungeon,beginOrchardDungeon,updateOrchardDungeon} from './ashenOrchardDungeon.js';
 import {configureEncounterEnemy,dungeonEncounterProfile,ENCOUNTER_VERSION} from './encounterData.js';
@@ -192,6 +194,7 @@ export function enterDungeon(game, entrance, options = {}) {
     x: actor?.x || hostGame.player.x,
     y: actor?.y || hostGame.player.y
   };
+  if(!canReachSurfaceRoom(hostGame.world,actor,safeEntrance))return false;
 
   const admission=checkAct2Entrance(hostGame.player,safeEntrance.dungeonId||safeEntrance.poiId||safeEntrance.id);
   if(admission){hostGame.log?.(admission);addStatusText(actor,'Passage sealed',{color:'#e6c890'});return false;}
@@ -351,7 +354,9 @@ export function exitDungeon(game, exit = {}) {
     clearEliteEncounters(hostGame.world);
   }
   const overworldState = hostGame.overworldState;
+  if(!overworldState.entranceId&&hostGame.world.entranceId===KEEP_ENTRANCE_ID)overworldState.entranceId=KEEP_ENTRANCE_ID;
   hostGame.world = restoreOverworldFromState(overworldState);
+  const keepReturn=overworldState.entranceId===KEEP_ENTRANCE_ID;
   const requestedReturn = overworldState.returnPoint || hostGame.world.spawn || {x: 11 * TILE, y: 27 * TILE};
   hostGame.world.continentRuntime?.activate?.([requestedReturn],hostGame.player);
   restoreContinentalState(hostGame);
@@ -361,12 +366,12 @@ export function exitDungeon(game, exit = {}) {
   hostGame.player.y = returnPoint.y;
   migrateEchorynPosition(hostGame.world,hostGame.player);
   hostGame.player.dirX = 0;
-  hostGame.player.dirY = 1;
+  hostGame.player.dirY = keepReturn?-1:1;
   hostGame.player.currentZone = hostGame.world.name;
 
   placePartyNearHost(hostGame);
 
-  hostGame.camera = overworldState.camera || {
+  hostGame.camera = (!keepReturn&&overworldState.camera) || {
     x: hostGame.player.x - hostGame.canvas.width / 2,
     y: hostGame.player.y - hostGame.canvas.height / 2
   };
@@ -814,6 +819,7 @@ function placePartyNearHost(game) {
 // -----------------------------------------------------------------------------
 
 export function createOverworldReturnState(game, entrance) {
+  const returnPoint = entrance.surfaceReturn || {x:entrance.x,y:entrance.y+TILE*1.35};
   if (game.world?.continentId === 'runalis') {
     captureContinentalState(game);
     return {
@@ -822,7 +828,7 @@ export function createOverworldReturnState(game, entrance) {
       actId: game.world.actId || null, theme: game.world.theme || null,
       entranceId: entrance.id || null,
       camera: {x: Number(game.camera?.x || 0), y: Number(game.camera?.y || 0)},
-      returnPoint: {x: entrance.x, y: entrance.y + TILE * 1.35}
+      returnPoint: {...returnPoint}
     };
   }
   const world = {
@@ -851,10 +857,8 @@ export function createOverworldReturnState(game, entrance) {
       y: Number(game.camera.y || 0)
     },
 
-    returnPoint: {
-      x: entrance.x,
-      y: entrance.y + TILE * 1.35
-    }
+    ...(entrance.surfaceReturn && {entranceId:entrance.id}),
+    returnPoint: {...returnPoint}
   };
   return world;
 }
@@ -878,8 +882,8 @@ export function restoreOverworldFromState(overworldState) {
     const entrance = overworldState.entranceId && (surface.continentRuntime?.findObject?.(overworldState.entranceId)
       || surface.continentLocations?.find?.(entry => entry.id === overworldState.entranceId)
       || surface.continentLocations?.get?.(overworldState.entranceId));
-    if (entrance && (Number(overworldState.geographyVersion || 0) < CONTINENT_VERSION || !overworldState.returnPoint)) {
-      overworldState.returnPoint = {x: entrance.x, y: entrance.y + TILE * 1.35};
+    if (entrance && (entrance.surfaceReturn || Number(overworldState.geographyVersion || 0) < CONTINENT_VERSION || !overworldState.returnPoint)) {
+      overworldState.returnPoint = entrance.surfaceReturn ? {...entrance.surfaceReturn} : {x:entrance.x,y:entrance.y+TILE*1.35};
     }
     overworldState.geographyVersion = CONTINENT_VERSION;
     return surface;
@@ -896,6 +900,8 @@ export function restoreOverworldFromState(overworldState) {
       overworldState.geographyVersion = CONTINENT_VERSION;
       overworldState.continentId = 'runalis';
     }
+    const entrance=fallbackWorld.continentRuntime.findObject(overworldState?.entranceId);
+    if(entrance?.surfaceReturn)overworldState.returnPoint={...entrance.surfaceReturn};
     return fallbackWorld;
   }
 

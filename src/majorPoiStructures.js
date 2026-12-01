@@ -6,6 +6,7 @@
 // and spawn anchors using offsets from a shared overworld landmark.
 
 import { TILE } from './data.js';
+import {KEEP_ENTRANCE_ID,KEEP_DESCENT,KEEP_BLOCKERS,LAST_DAWN_KEEP,keepPoint,keepRect} from './lastDawnKeepLayout.js';
 import {
   ACT1_LANDMARKS,
   makeDecorObject,
@@ -120,56 +121,43 @@ export const MAJOR_POI_STRUCTURES = Object.freeze({
     name: 'Last Dawn Keep',
     anchor: ACT1_LANDMARKS.demonCultLair,
     style: 'redSeal',
-    footprint: Object.freeze({ width: 28, height: 21 }),
+    footprint: Object.freeze({ width: LAST_DAWN_KEEP.court.w, height: LAST_DAWN_KEEP.court.h }),
     approachDirection: 'north',
     layerRules: Object.freeze({ courtyardUnderlay: true, depthSortPieces: true }),
     collisionHints: Object.freeze({ keepGateLaneOpen: true, wallTilesBlock: true }),
     cleanupRadius: 21,
     entrance: {
-      id: 'emberVeilLairEntrance',
-      name: 'Last Dawn Keep',
+      id: KEEP_ENTRANCE_ID,
+      name: 'Last Dawn Descent',
       dungeonName: 'Last Dawn Keep: Last Dawn Descent',
       poiId: 'demonCultLair',
       dungeonId: 'demonCultLair',
       theme: 'demon',
       tier: 4,
       recommendedLevel: 12,
-      offset: [0, 0],
-      labelOffset: 88,
-      talk: 'Last Dawn Keep guards the Last Dawn descent to Malakar\'s Divine Age prison.'
+      offset: KEEP_DESCENT,
+      labelOffset: 25,
+      surfaceRoom: keepRect(LAST_DAWN_KEEP.hall),
+      surfaceReturn: keepPoint(0,12.5),
+      talk: 'The worn steps descend through the occupied keep toward Malakar’s prison.'
     },
     pieces: [
-      piece('courtyard', 0, 8, { width: 23, height: 17 }),
-      piece('wall', 0, 17, { orientation: 'horizontal', length: 22 }),
-      piece('wall', -13, 6, { orientation: 'vertical', length: 10 }),
-      piece('wall', -13, 14, { orientation: 'vertical', length: 6 }),
-      piece('wall', 13, 6, { orientation: 'vertical', length: 10 }),
-      piece('wall', 13, 14, { orientation: 'vertical', length: 6 }),
-      piece('wall', -8, 1, { orientation: 'horizontal', length: 7 }),
-      piece('wall', 8, 1, { orientation: 'horizontal', length: 7 }),
-      piece('bastion', -13, 1, { scale: 1.25 }),
-      piece('bastion', 13, 1, { scale: 1.25 }),
-      piece('bastion', -13, 17, { scale: 1.25 }),
-      piece('bastion', 13, 17, { scale: 1.25 }),
-      piece('gatehouse', 0, 1, { scale: 1.35 }),
-      piece('keep', 0, 13, { scale: 1.5, roof: 'battlement' }),
-      piece('sealObelisk', 0, 7, { scale: 1.2 }),
       piece('barricade', -7, -4, { orientation: 'diagonalLeft' }),
       piece('barricade', 7, -4, { orientation: 'diagonalRight' }),
-      piece('brazier', -5, 4, { scale: 1.15 }),
-      piece('brazier', 5, 4, { scale: 1.15 }),
-      piece('banner', -11, 8, { scale: 1.2 }),
-      piece('banner', 11, 8, { scale: 1.2 })
+      piece('brazier', -4, 2.8, { scale: 1.3 }),
+      piece('brazier', 4, 2.8, { scale: 1.3 }),
+      piece('brazier', -3, 6.85, { scale: 1.2 }),
+      piece('brazier', 3, 6.85, { scale: 1.2 }),
+      piece('brazier', -2, 14.2, { scale: 1.1 }),
+      piece('brazier', 2, 14.2, { scale: 1.1 }),
+      piece('banner', -6.4, 12, { scale: 1.1 }),
+      piece('banner', 6.4, 12, { scale: 1.1 }),
+      piece('banner', -8.8, 5, { scale: 1.25 }),
+      piece('banner', 10, 4.5, { scale: 1.25 })
     ],
-    blockers: [
-      [-14, 16, 28, 3],
-      [-14, 1, 3, 18],
-      [11, 1, 3, 18],
-      [-14, 0, 10, 3],
-      [4, 0, 10, 3],
-      [-7, 10, 14, 7]
-    ],
-    gateLane: [-3, -6, 6, 15],
+    blockers: KEEP_BLOCKERS,
+    authoredBlockers: true,
+    gateLane: [-2, -6, 5, 14],
     spawnAnchors: [
       guard('demonCultist', 'Last Dawn Road Guard', -8, -6, 4, { guardRole: 'approachPatrol' }),
       guard('demonCultist', 'Last Dawn Road Guard', 8, -6, 4, { guardRole: 'approachPatrol' }),
@@ -192,6 +180,9 @@ export const MAJOR_POI_STRUCTURES = Object.freeze({
       })
     ],
     interactables: [
+      interactable('poiMarker', 'lastDawnKeepApproach', 'Last Dawn Keep', 0, -1, {
+        poiId:'demonCultLair',r:75,decorative:true,interactable:false,hideLabel:true
+      }),
       interactable('worldCache', 'redSealBastionCache', 'Last Dawn Cache', 9, 11, {
         rewards: [['redSealFragment', 2], ['cultAsh', 3], ['ironScrap', 3]],
         xp: 55,
@@ -318,7 +309,7 @@ function addStructureObjects(objects, structure) {
       anchorX + entranceX,
       anchorY + entranceY,
       {
-        r: 56,
+        r: entrance.surfaceRoom ? 12 : 56,
         poiId: entrance.poiId,
         dungeonId: entrance.dungeonId,
         dungeonName: entrance.dungeonName,
@@ -328,7 +319,8 @@ function addStructureObjects(objects, structure) {
         structureArchetype: structure.style === 'veyr' ? 'castle' : 'fort',
         structureVariant: structure.style === 'veyr' ? 'haunted' : 'infernal',
         structureImportance: 'major',
-        structurePresentation: 'anchorOnly',
+        structurePresentation: entrance.surfaceRoom ? 'surfaceRoom' : 'anchorOnly',
+        ...(entrance.surfaceRoom && {surfaceRoom:entrance.surfaceRoom,surfaceReturn:entrance.surfaceReturn}),
         structureLabelOffset: entrance.labelOffset,
         majorPoiId: structure.id,
         embeddedEntrance: true,
@@ -435,6 +427,7 @@ function paintStructureCollision(ctx, structure) {
   for (const [offsetX, offsetY, width, height] of structure.blockers) {
     forEachRectTile(ctx, anchorX + offsetX, anchorY + offsetY, width, height, tile => {
       tile.passable = false;
+      if(structure.authoredBlockers)tile.authoredBlocker=true;
     });
   }
 

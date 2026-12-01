@@ -341,6 +341,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
   }
 
   if (object.kind === 'dungeonEntrance') {
+    if (object.structurePresentation === 'surfaceRoom') return;
     const profile = drawPoiStructureEntrance(ctx, object, p.x, p.y);
 
     if (shouldDrawObjectLabel(object, 'dungeonEntrance')) {

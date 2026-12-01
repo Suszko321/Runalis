@@ -1,6 +1,7 @@
 import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
 import {isQuestObjectVisible} from './questInteractables.js';
 import {hasLineOfSight} from './world.js';
+import {insideKeepBounds} from './lastDawnKeepLayout.js';
 
 const TILE_STAIR_APPROACH = 40;
 const TRAVEL_KINDS = new Set([
@@ -19,6 +20,12 @@ export function isTravelInteraction(object) {
     (!!object.poiId && isCastleVeyrPoi(object));
 }
 
+export function canReachSurfaceRoom(world,actor,object,range=INTERACTION_RANGE){
+  return !object.surfaceRoom || objectInInteractionRange(actor,object,range) &&
+    insideKeepBounds(actor.x,actor.y,object.surfaceRoom) &&
+    hasLineOfSight(world,actor.x,actor.y,object.x,object.y);
+}
+
 export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE) {
   if (!actor) return null;
   let best = null;
@@ -29,6 +36,7 @@ export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE)
     if (!objectInInteractionRange(actor,object,range) || object.presentationRetired) continue;
     if (object.hiredAdventurer && (actor.isMoving||object.simulatedInCombat)) continue;
     if (!isQuestObjectVisible(object,actor)) continue;
+    if (!canReachSurfaceRoom(world,actor,object,range)) continue;
 
     const d = Math.hypot(object.x - actor.x, object.y - actor.y);
     // Give a player standing directly on a stair landing the travel action.

@@ -11,6 +11,7 @@ import {menuDirection,directionalMenuItem} from './menuNavigation.js';
 import {ensureHumanoidEnemyEquipment,migrateLastDawnDisplayText} from './humanoidEnemies.js';
 import {migrateOrrakaiPosition} from './orrakaiLayout.js';
 import {isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
+import {LAST_DAWN_KEEP,keepRect,insideKeepBounds} from './lastDawnKeepLayout.js';
 import {installVeyreign} from './veyreignDungeon.js';
 import {syncDungeonCompletion} from './dungeonCompletion.js';
 import {migrateEchorynPosition} from './echorynLayout.js';
@@ -702,7 +703,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   if(continentalSurface)for(const actor of [player,...(player.coop?.players||[])]){
     if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
       Object.assign(actor,orvaneExteriorArrival);actor.currentPosition={...orvaneExteriorArrival};
-    }else if(isInsideWaysideGraves(actor.x,actor.y)){
+    }else if(isInsideWaysideGraves(actor.x,actor.y)||insideKeepBounds(actor.x,actor.y,keepRect(LAST_DAWN_KEEP.court))){
       const radius=actor.radius||actor.r||12;
       if(!isActorPositionPassable(freshWorld,actor.x,actor.y,radius)){
         const landing=findNearestActorPassablePoint(freshWorld,actor.x,actor.y,radius,4);

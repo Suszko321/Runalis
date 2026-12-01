@@ -8,7 +8,7 @@ import {syncDungeonCompletion} from '../src/dungeonCompletion.js';
 import {syncBossReturnPortals,canUseBossReturnPortal,recordBossReturnVictory} from '../src/bossReturnPortals.js';
 import {beginMalakarArrival,skipMalakarRitual,chooseMalakarIntroduction,updateMalakarEncounter} from '../src/malakarEncounter.js';
 import {isActorPositionPassable} from '../src/world.js';
-import {TILE} from '../src/data.js';
+import {keepPoint} from '../src/lastDawnKeepLayout.js';
 const options={dungeonId:'demonCultLair',seed:'last-dawn-portal-regression'};
 const portals=w=>w.objects.filter(o=>o.returnPortal||o.kind==='dungeonExit');
 const saved=w=>JSON.parse(JSON.stringify(sanitizeDungeonSaveState(w)));
@@ -16,7 +16,7 @@ function game(w){const p=createPlayer('Keep exits');chooseClass(p,'oathkeeper');
 function check(name,fn){fn();console.log('PASS',name);}
 check('Keep stone is due north, retained, clear of interactions and walkable for four players',()=>{
  const w=createContinentalWorld(),s=w.navStones.find(s=>s.id==='nav-hearthmereFrontier-demonCultLair'),entrance=w.continentRuntime.allObjects.find(o=>o.id==='emberVeilLairEntrance');
- assert(s);assert.equal(s.x,entrance.x);assert.equal(s.y,entrance.y-15*TILE);
+ assert(s);assert.equal(s.x,entrance.x);assert.equal(s.y,keepPoint(0,-21).y);
  assert(!w.continentRuntime.allObjects.some(o=>o!==s&&Math.hypot(o.x-s.x,o.y-s.y)<100));
  for(const [dx,dy]of [[0,0],[32,0],[0,32],[32,32]])assert(isActorPositionPassable(w,s.x+dx,s.y+dy,12));
 });
