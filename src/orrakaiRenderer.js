@@ -1,5 +1,5 @@
 import {TILE} from './data.js';
-import {inBuilding} from './orrakaiLayout.js';
+import {inBuilding,ORRAKAI_SOUTH_WALL_ROW} from './orrakaiLayout.js';
 import {drawTownDetailArt,drawEnvironmentProp} from './environmentArt.js';
 import {drawPropSprite,terrainPattern,asset} from './spriteArt.js';
 
@@ -7,6 +7,8 @@ const cache=new WeakMap(),fades=new WeakMap();
 let rects=[],civicRects=[];
 let atlas=null,ready=false;
 let civic=null,civicReady=false;
+const southWallTop=ORRAKAI_SOUTH_WALL_ROW*TILE-11;
+const southWallFoot=ORRAKAI_SOUTH_WALL_ROW*TILE+40;
 async function loadKit(file,names,loaded){
  if(typeof Image==='undefined')return;
  try{
@@ -46,6 +48,22 @@ export function drawOrrakaiWallArt(c,x,y,w,h=72,vertical=false,camera={x:0,y:0})
  if(vertical)masonry(c,x,y,w,h,false,camera);else wall(c,x,y,w,h,false,camera);
 }
 export function drawOrrakaiStairArt(c,x,y,w,h){return sprite(c,7,x,y,w,h);}
+function drawTownStairs(c,x,y,w,h){
+ if(!ready){for(let dy=0;dy<h;dy+=8)box(c,dy%16?'#5a5142':'#9b8e72',x,y+dy,w,8);return;}
+ const [sx,sy,sw,sh]=rects[7];
+ // The first tread meets the landing. The atlas rails taper toward that tread,
+ // so map their inner edges to the sides of the connector on every row.
+ const firstTread=35,lastTread=376,railScale=.42;
+ for(let dy=-Math.floor(firstTread*h/(lastTread-firstTread));dy<h;dy++){
+  const progress=Math.max(0,dy/h);
+  const row=Math.min(sh-1,Math.round(firstTread+dy*(lastTread-firstTread)/h));
+  const left=Math.round(81-25*progress),right=Math.round(262+24*progress);
+  const leftRail=Math.round(left*railScale),rightRail=Math.round((sw-right)*railScale);
+  c.drawImage(atlas,sx,sy+row,left,1,x-leftRail,y+dy,leftRail,1);
+  c.drawImage(atlas,sx+left,sy+row,right-left,1,x,y+dy,w,1);
+  c.drawImage(atlas,sx+right,sy+row,sw-right,1,x+w,y+dy,rightRail,1);
+ }
+}
 function groundCanvas(world){
  const surface=document.createElement('canvas');surface.width=world.width*TILE;surface.height=world.height*TILE;
  const c=surface.getContext('2d');c.imageSmoothingEnabled=false;
@@ -63,26 +81,27 @@ function groundCanvas(world){
  for(const [cx,cy,rx,ry,index] of [[36,39,4,4,1],[43,40,3,3,1],[11,38,5,4,1],[54,11,6,4,1],[63,25,2,5,0],[31,25,1.2,3,1]]){
   c.save();c.beginPath();for(let i=0;i<18;i++){const a=i*Math.PI/9,r=.87+noise(i,cx)*.13;const x=(cx+Math.cos(a)*rx*r)*TILE,y=(cy+Math.sin(a)*ry*r)*TILE;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.clip();c.fillStyle=terrainPattern(c,index)||'#61543c';c.fill();c.restore();
  }
+ // A continuous paved walk gives the south doorways a landing inside the wall.
+ const southWalk=(ORRAKAI_SOUTH_WALL_ROW-1)*TILE;
+ c.save();c.beginPath();c.rect(5*TILE,southWalk,62*TILE,TILE);c.clip();cobbles(c,5*TILE,southWalk,62*TILE,TILE);c.restore();
  // Staggered stair landings and the maintained paving describe the route through the square.
  for(const t of world.terraces){
   for(let x=5;x<67;){
    const connector=t.stairs.find(([a,b])=>x>=a&&x<=b);
-   if(connector){const [a,b]=connector;const sx=a*TILE,sy=t.y*TILE,sw=(b-a+1)*TILE;
-    // Stair art fills precisely the traversable connector, not an arbitrary prop footprint.
-    if(!sprite(c,7,sx,sy,sw,t.h*TILE))for(let j=0;j<12;j++){box(c,j%2?'#5a5142':'#9b8e72',sx,sy+j*8,sw,8);}
-    x=b+1;
+   if(connector){x=connector[1]+1;
    }else{let end=x+1;while(end<67&&!t.stairs.some(([a,b])=>end>=a&&end<=b))end++;wall(c,x*TILE,t.y*TILE,(end-x)*TILE,t.h*TILE);box(c,'#b29a73',x*TILE,t.y*TILE-4,(end-x)*TILE,5);box(c,'rgba(15,17,17,.35)',x*TILE,(t.y+t.h)*TILE,(end-x)*TILE,14);x=end;}
   }
+  for(const [a,b] of t.stairs)drawTownStairs(c,a*TILE,t.y*TILE,(b-a+1)*TILE,t.h*TILE);
  }
  // Town perimeter is a genuine inaccessible edge, rather than scattered ruined props.
- for(const y of [5,44]){wall(c,4*TILE,y*TILE-45,29*TILE,76);wall(c,40*TILE,y*TILE-45,28*TILE,76);}
+ wall(c,4*TILE,5*TILE-45,29*TILE,76);wall(c,40*TILE,5*TILE-45,28*TILE,76);
  for(const x of [4,67]){const spans=x===67?[[6,21],[30,14]]:[[6,38]];for(const [y,h] of spans){masonry(c,x*TILE,y*TILE,32,h*TILE);box(c,'#94856b',x*TILE,y*TILE,8,h*TILE);}}
  // The south approach stays visibly traversable beyond the arch.
- c.save();c.beginPath();c.rect(35*TILE,44*TILE,3*TILE,3*TILE);c.clip();cobbles(c,35*TILE,44*TILE,3*TILE,3*TILE);c.restore();
+ c.save();c.beginPath();c.rect(35*TILE,ORRAKAI_SOUTH_WALL_ROW*TILE,3*TILE,3*TILE);c.clip();cobbles(c,35*TILE,ORRAKAI_SOUTH_WALL_ROW*TILE,3*TILE,3*TILE);c.restore();
  for(const [x,y] of [[5,18],[10,18],[46,32],[51,32],[56,32],[61,32]])civicSprite(c,2+(x%2),x*TILE,y*TILE-7,5*TILE,3*TILE+18);
  civicSprite(c,6,5*TILE,6*TILE-20,5*TILE,3*TILE+20);
  // Pine silhouettes are rooted only in inaccessible margins, never across streets.
- for(const [x,y,s] of [[2,10,1.7],[2,24,1.9],[1,36,1.8],[70,16,1.5],[70,30,1.8],[69,44,1.5],[5,47,1.7],[18,47,1.4],[57,47,1.8]])drawPropSprite(c,9,x*TILE,y*TILE,s);
+ for(const [x,y,s] of [[2,10,1.7],[2,24,1.9],[1,36,1.8],[70,16,1.5],[70,30,1.8],[69,44,1.5]])drawPropSprite(c,9,x*TILE,y*TILE,s);
  for(const b of world.buildings){
   const x=b.x*TILE,y=b.y*TILE,w=b.w*TILE,h=b.h*TILE;
   box(c,'rgba(12,12,10,.3)',x+14,y+16,w+16,h+10);
@@ -112,12 +131,35 @@ export function drawOrrakaiGround(c,world,camera){
 function frontSegments(b){const x=b.x*TILE,y=(b.y+b.h)*TILE,w=b.w*TILE;return [[x,y,b.door*TILE],[(b.x+b.door+2)*TILE,y,w-(b.door+2)*TILE]];}
 function visible(c,b,cam){return (b.x+b.w)*TILE>cam.x-100&&b.x*TILE<cam.x+c.canvas.width+100&&(b.y+b.h)*TILE>cam.y-100&&b.y*TILE<cam.y+c.canvas.height+150;}
 function side(c,x,y,h,camera){c.fillStyle=terrainPattern(c,5,camera)||'#484339';c.fillRect(x,y-55,18,h+55);box(c,'rgba(21,18,14,.26)',x,y-55,18,h+55);box(c,'#81735b',x,y-55,4,h+55);for(let j=0;j<h+55;j+=20)box(c,'#9e8d6e',x,y-55+j,10,2);}
+export function queueOrrakaiPerimeterLayers(c,world,cam,layers){
+ if(!world.orrakaiRevision)return;
+ const x=Math.round(cam.x),y=Math.round(cam.y);
+ if(southWallFoot>=y&&southWallTop<y+c.canvas.height){
+  layers.push({sortY:southWallFoot,drawActor:()=>{
+   wall(c,4*TILE-x,southWallTop-y,29*TILE,southWallFoot-southWallTop);
+   wall(c,40*TILE-x,southWallTop-y,28*TILE,southWallFoot-southWallTop);
+  }});
+ }
+ // The sprite's open arch reveals the actors behind it. Near-side actors, NPCs
+ // and party members are drawn over the same masonry by the normal foot sort.
+ for(const foot of [6*TILE,southWallFoot]){
+  if(foot<y||foot-190>y+c.canvas.height||41*TILE<x||32*TILE>x+c.canvas.width)continue;
+  layers.push({sortY:foot,drawActor:()=>sprite(c,6,32*TILE-x,foot-190-y,9*TILE,190)});
+ }
+ const pineFoot=47*TILE;
+ if(pineFoot>=y&&pineFoot-225<y+c.canvas.height){
+  for(const [tileX,scale] of [[5,1.7],[18,1.4],[57,1.8]]){
+   const px=tileX*TILE-x;
+   if(px<-115||px>c.canvas.width+115)continue;
+   layers.push({sortY:pineFoot,drawActor:()=>drawPropSprite(c,9,px,pineFoot-y,scale)});
+  }
+ }
+}
 export function drawOrrakaiWalls(c,world,cam,player){
  if(!world.orrakaiRevision)return;
  // Snap the texture origin and its wall geometry together, including smooth
  // fractional camera movement. Offscreen ground canvases keep their zero origin.
  cam={x:Math.round(cam.x),y:Math.round(cam.y)};
- for(const gy of [6,44])sprite(c,6,32*TILE-cam.x,gy*TILE-190-cam.y,9*TILE,190);
  for(const b of world.buildings){if(!visible(c,b,cam))continue;const x=b.x*TILE-cam.x,y=b.y*TILE-cam.y,w=b.w*TILE,h=b.h*TILE;
   wall(c,x,y-48,w,74,b.id!=='shrine',cam);side(c,x,y,h-14,cam);side(c,x+w-18,y,h-14,cam);
   if(b.id==='shrine')for(const dx of [56,144,280,384])civicSprite(c,5,x+dx,y-40,22,61);
@@ -127,6 +169,9 @@ export function drawOrrakaiWalls(c,world,cam,player){
   c.restore();
   const dx=(b.x+b.door)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
   civicSprite(c,4,dx-10,dy-64,84,72);
+  c.save();c.font='11px Georgia';c.textAlign='center';c.fillStyle='#d9c294';c.fillText(b.workshopName||b.name,dx+TILE,dy+19);
+  if(b.workshopName){c.font='9px Georgia';c.fillStyle='#b4aa91';c.fillText(b.name,dx+TILE,dy+31);}
+  c.restore();
   // Partition endpoints follow collision, with an actual two-cell interior doorway.
   const px=(b.x+b.partition)*TILE-cam.x;
   side(c,px,y+TILE,(b.h-5)*TILE,cam);side(c,px,y+(b.h-2)*TILE,TILE-14,cam);
@@ -156,9 +201,6 @@ export function drawOrrakaiOverhead(c,world,player,cam,actors=[]){
   const dx=(b.x+b.door+1)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
   const glow=c.createRadialGradient(dx,dy-12,2,dx,dy-12,67);glow.addColorStop(0,'rgba(245,162,64,.19)');glow.addColorStop(1,'rgba(245,162,64,0)');c.fillStyle=glow;c.fillRect(dx-67,dy-79,134,134);
   box(c,'#2b251c',dx-41,dy-35,9,16);box(c,'#ffd18b',dx-39,dy-33,5,10);
-  c.font='11px Georgia';c.textAlign='center';c.fillStyle='#d9c294';c.fillText(b.workshopName||b.name,dx,dy+19);
-  // The front room is a workshop; the existing campaign house entrance remains.
-  if(b.workshopName){c.font='9px Georgia';c.fillStyle='#b4aa91';c.fillText(b.name,dx,dy+31);}
  }
  for(const o of world.objects){
   if(o.kind==='marketStall'&&player.y<o.y&&overlap(player,o.x-70,o.y-115,140,124)){c.save();c.globalAlpha=.2;civicSprite(c,o.id==='orrakaiFoodStall'?1:0,o.x-70-cam.x,o.y-115-cam.y,140,124);c.restore();}
@@ -166,15 +208,6 @@ export function drawOrrakaiOverhead(c,world,player,cam,actors=[]){
     const x=o.x-cam.x,y=o.y-cam.y-15;if(x<-100||x>c.canvas.width+100||y<-100||y>c.canvas.height+100)continue;
     const radius=o.propType==='forge'?100:42,g=c.createRadialGradient(x,y,2,x,y,radius);g.addColorStop(0,o.propType==='forge'?'rgba(255,113,36,.25)':'rgba(255,211,117,.17)');g.addColorStop(1,'rgba(255,158,64,0)');c.fillStyle=g;c.fillRect(x-radius,y-radius,radius*2,radius*2);
   }
- }
- // The arch has a real opening; fade only when it overlaps this viewer's actor.
- for(const gy of [6,44]){
-  const x=32*TILE,y=gy*TILE,w=9*TILE,h=190,obscures=overlap(player,x,y-h,w,h);
-  if(!depthActors.some(a=>a.y<y&&overlap(a,x,y-h,w,h)))continue;
-  c.save();
-  if(obscures){c.beginPath();c.rect(x-cam.x,y-h-cam.y,w,h);c.rect(player.x-22-cam.x,player.y-60-cam.y,44,67);c.clip('evenodd');}
-  sprite(c,6,x-cam.x,y-h-cam.y,w,h);c.restore();
-  if(obscures&&player.y<y){c.save();c.beginPath();c.rect(player.x-22-cam.x,player.y-60-cam.y,44,67);c.clip();c.globalAlpha=.16;sprite(c,6,x-cam.x,y-h-cam.y,w,h);c.restore();}
  }
  if(obstructed)outline(c,player,cam);
  if(world.orrakaiDebug){

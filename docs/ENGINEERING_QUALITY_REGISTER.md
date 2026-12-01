@@ -909,3 +909,9 @@ memory, security or gameplay readiness claim follows solely from a green build.
 - The isolated mobile layout browser test passed landscape and portrait checks with production styles, real dialogue choices, long scrolling, disabled choices and Leave. The older full-launch mobile dialogue test timed out waiting for the profile menu before reaching dialogue. Build and engineering 13/13 passed.
 
 - Removed the available skill-point count from the player HUD and reduced panel padding, level-row spacing and portrait height. Skills-menu point displays remain available. Isolated production-markup/style browser checks passed at 1280x720, 844x390 and 390x844, retaining all three resource bars with a shorter panel. Engineering 13/13 and build passed.
+
+### Orrakai gate and terrace presentation
+
+- The South Gate was drawn both before and after actors. The late redraw applied one viewer's cutout to the whole gate, which let actors show through a pier or covered actors in front. Both town gates now draw once in the shared foot-depth order using the opening in the sprite.
+- The south curtain wall now sits beyond a paved walk with distinct thresholds for the Quiet Stitch, Covenant Infirmary and Root & Retort. The four terrace staircases run at the width of their collision openings, with the rails seated on the retaining-wall edges. Six pairs of grounded lantern posts mark the gates and open stair landings.
+- `verify-orrakai-streets-browser.cjs` passed in Edge with a single South Gate draw, simultaneous near- and far-side occlusion, the original gate crossing, all three south door approaches, both walking edges of the four stairs and walkable anchors for all six lamp pairs. Browser captures were reviewed for the south wall, stairs, and both gates. The historical Orrakai and Echoryn reconstruction suites still stop at the Guild Factor kind and the missing `hungryShrine` respectively, both reproduced with the pre-change runtime files.

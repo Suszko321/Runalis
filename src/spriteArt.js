@@ -406,13 +406,28 @@ export const TOWN_PROP_SPRITES=Object.freeze({
 
 export function drawTownPropSprite(ctx, object, x, y) {
   const config=TOWN_PROP_SPRITES[object.propType];
-  if(!config || !asset('props-core')?.ready) return false;
+  if(!config) return false;
+  const art=asset('props-core');
+  if(!art?.ready) return false;
   const scale=Number(object.scale || 1);
   if(object.propType==='lantern') {
+    const facing=object.lanternFacing, size=config[1]*scale;
+    const glowX=facing?x+facing*30*size:x,glowY=y-(facing?48*size:22*scale),radius=42*scale;
     const flicker=.9+Math.sin(performance.now()/310+x)*.08;
-    const glow=ctx.createRadialGradient(x,y-22*scale,1,x,y-22*scale,42*scale);
+    const glow=ctx.createRadialGradient(glowX,glowY,1,glowX,glowY,radius);
     glow.addColorStop(0,`rgba(242,172,64,${.19*flicker})`);glow.addColorStop(1,'rgba(242,172,64,0)');
-    ctx.save();ctx.fillStyle=glow;ctx.fillRect(x-42*scale,y-64*scale,84*scale,84*scale);ctx.restore();
+    ctx.save();ctx.fillStyle=glow;ctx.fillRect(glowX-radius,glowY-radius,2*radius,2*radius);
+    if(facing){
+      // Centre the base and its shadow on the post, which is off-centre in the cell.
+      const baseX=46,baseY=120;
+      ctx.fillStyle='rgba(8,12,6,.34)';
+      ctx.beginPath();ctx.ellipse(Math.round(x),Math.round(y),12*size,4*size,0,0,Math.PI*2);ctx.fill();
+      ctx.translate(Math.round(x),Math.round(y));ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(art.image,(config[0]%4)*128,Math.floor(config[0]/4)*128,128,128,
+        -Math.round(baseX*size),-Math.round(baseY*size),Math.round(128*size),Math.round(128*size));
+      ctx.restore();return true;
+    }
+    ctx.restore();
   }
   return drawPropSprite(ctx,config[0],x,y+12*scale,config[1]*scale);
 }

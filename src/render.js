@@ -11,7 +11,7 @@ import {drawLivingWorld} from './worldAtmosphereRenderer.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {ELITE_CUE_PROFILES} from './eliteHazardPresentation.js';
 import {drawEchorynForest,drawEchorynDebug} from './echorynRenderer.js';
-import {drawOrrakaiWalls,drawOrrakaiOverhead} from './orrakaiRenderer.js';
+import {drawOrrakaiWalls,drawOrrakaiOverhead,queueOrrakaiPerimeterLayers} from './orrakaiRenderer.js';
 import {drawAuthoredGround} from './authoredLandscapes.js';
 // render.js
 // Runalis main renderer orchestration.
@@ -126,6 +126,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawOrrakaiWalls(ctx, world, camera, player);
   const depthActors = getDepthActors(world, player);
   const actorLayers = [];
+  queueOrrakaiPerimeterLayers(ctx, world, camera, actorLayers);
   drawEchorynForest(ctx, world, camera, player, actorLayers, depthActors);
 
   // Ground dressing precedes ground effects and loot. Otherwise a courtyard

@@ -2,6 +2,7 @@
 import {TILE} from './data.js';
 
 export const ORRAKAI_REVISION = 5;
+export const ORRAKAI_SOUTH_WALL_ROW = 44;
 export const GUILD_STAIRS = {x:40,y:13};
 export const ROOT_RETORT = Object.freeze({stairs:{x:55,y:39},arrival:{x:55,y:40},counter:{x:49,y:39}});
 // Open paving, clear of gate arches, roofs, stalls and terrace foregrounds.
@@ -55,13 +56,13 @@ export function reconstructOrrakai(world){
  world.spawn=point(36,40);
  for(let y=0;y<world.height;y++)for(let x=0;x<world.width;x++){
    const inside=x>=5&&x<=66&&y>=6&&y<=44;
-   const gate=x>=35&&x<=37&&(y===5||y>=43&&y<=46)||x>=65&&x<=69&&y>=27&&y<=29;
+   const gate=x>=35&&x<=37&&(y===5||y>=ORRAKAI_SOUTH_WALL_ROW-1&&y<=46)||x>=65&&x<=69&&y>=27&&y<=29;
    const paved=inside&&(x>=15&&x<=62||y>=15&&y<=17||y>=27&&y<=31);
    world.tiles[y][x]={biome:inside||gate?(paved||gate?'path':'grass'):'wall',passable:inside||gate,walkLevel:Math.round(orrakaiWalkLevel(x*TILE,y*TILE)),variant:(x*3+y*5)%2,orrakai:true};
  }
  const block=(x,y)=>{const t=world.tiles[y]?.[x];if(t){t.passable=false;t.biome='wall';}};
- for(let x=5;x<=66;x++)if(x<35||x>37)block(x,44);
- for(const y of [5,43])for(const x of [33,34,38,39,40])block(x,y);
+ for(let x=5;x<=66;x++)if(x<35||x>37)block(x,ORRAKAI_SOUTH_WALL_ROW);
+ for(const y of [5,ORRAKAI_SOUTH_WALL_ROW-1])for(const x of [33,34,38,39,40])block(x,y);
  for(const terrace of world.terraces)for(let y=terrace.y;y<terrace.y+terrace.h;y++)for(let x=5;x<=66;x++){
    if(terrace.stairs.some(([a,b])=>x>=a&&x<=b)){world.tiles[y][x].connector=terrace.id;world.tiles[y][x].walkLevel=orrakaiWalkLevel(x*TILE,(y+.5)*TILE);}else block(x,y);
  }
@@ -126,7 +127,18 @@ export function reconstructOrrakai(world){
  ['memorial','memorialStone',7,14],['grave-a','freshGrave',7,10],['grave-b','freshGrave',9,10]
  ];
  for(const [id,type,x,y,extra] of props)prop(id,type,x,y,extra);
- for(const [i,[x,y]] of [[31,42],[41,42],[34,34],[44,34],[31,20],[41,20],[27,17],[46,17],[15,31],[63,31],[46,6]].entries())prop('light-'+i,'lantern',x,y,{glow:'#ffc477',scale:1.15});
+ const [upper,middle]=world.terraces;
+ const landingPair=({y,h,stairs},index,{upper=false,margin=.5}={})=>{
+   const [left,right]=stairs[index];
+   return [left-margin,right+1+margin,upper?y-.5:y+h+.5];
+ };
+ // Use the open landing where lower roofs or stalls would conceal a post.
+ const lampPairs=[[31.5,41.5,42.5],landingPair(middle,0),landingPair(upper,0,{upper:true}),
+   landingPair(upper,1,{upper:true}),landingPair(middle,1,{upper:true,margin:2.5}),[31.5,41.5,6.5]];
+ for(const [i,[left,right,y]] of lampPairs.entries()){
+   prop('light-'+(i*2),'lantern',left-.5,y-.5,{lanternFacing:1,scale:1.15});
+   prop('light-'+(i*2+1),'lantern',right-.5,y-.5,{lanternFacing:-1,scale:1.15});
+ }
  for(const [i,[x,y]] of [[30,43],[42,43],[29,18],[45,18]].entries())prop('banner-'+i,'banner',x,y,{color:'#793e3b',accent:'#c2a36c'});
  // Large furnishings have physical footprints. Service anchors remain on the open customer side.
  const solidProps=new Set(['forge','anvil','weaponRack','crateStack','bankChest','contractTable','mapTable','alchemyTable','infirmaryCot','well','supplyWagon','sickWagon']);
