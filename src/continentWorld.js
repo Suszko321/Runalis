@@ -12,6 +12,7 @@ import {enemyXPForLevel} from './enemyProgression.js';
 import {routeDistance} from './echorynGeography.js';
 import {spaceNavStoneNetwork} from './navStoneNetwork.js';
 import {composeGameplayDiscoveries} from './gameplayDiscoveries.js';
+import {createEastwatchResidents,EASTWATCH_LANDMARK,EASTWATCH_ROADS} from './eastwatchBorder.js';
 import {CONTINENT_VERSION,CONTINENT_WIDTH,CONTINENT_HEIGHT,CONTINENT_REGIONS,CONTINENT_ROADS,CONTINENT_RIVERS,CONTINENT_LAKES,CONTINENT_ESCARPMENTS,CONTINENT_SPAWNS,migrateContinentalPosition,continentEcologyAt} from './continentDefinition.js';
 let blueprint=null;
 const copy=value=>JSON.parse(JSON.stringify(value));
@@ -26,7 +27,9 @@ function buildBlueprint(){
  }
  const scene=createContinentalScenes(),orrakai=createOrrakaiExterior();
  for(const o of orrakai.objects){if(o.w&&!o.artWidth)o.artWidth=o.w;if(o.h&&!o.artHeight)o.artHeight=o.h;if(o.theme)o.style=o.theme;}
- objects.push(...scene.objects,...orrakai.objects);locations.push(...scene.locations);
+ objects.push(...scene.objects,...orrakai.objects,...createEastwatchResidents());locations.push(...scene.locations,EASTWATCH_LANDMARK);
+ const approachTree=objects.find(o=>o.id==='wild-briarheart-tree-631-398');
+ if(approachTree)approachTree.y=394.5*TILE;
  // Old compact maps reused dressing IDs. Keep unique quest identities intact,
  // and retain the old regional identity as an alias for saved harvests.
  const used=new Set();
@@ -54,10 +57,11 @@ function buildBlueprint(){
  const clearings=[...scene.clearings,...orrakai.clearings,...objects.filter(critical).map(o=>({x:o.x/TILE,y:o.y/TILE,r:o.kind?.endsWith('Entrance')?3:2}))];
  const structures=[...scene.structures,...orrakai.structures];
  const packed=packAuthoredTiles(echoryn.tiles);
- const newRoads=CONTINENT_ROADS.filter(r=>['orrakai-south-approach','continental-pilgrim-road','black-pine-ridge','blackfen-crossing'].includes(r.id));
+ const echorynRoadIds=['orrakai-south-approach',...EASTWATCH_ROADS];
+ const newRoads=CONTINENT_ROADS.filter(r=>echorynRoadIds.includes(r.id));
  const trees=echoryn.echorynTrees.filter(t=>!newRoads.some(r=>routeDistance(t.x/TILE,t.y/TILE,r)<r.width/2+2)&&!navStones.some(s=>Math.hypot(t.x-s.x,t.y-s.y)<(['nav-hearthmereFrontier-ashenOrchard','nav-hearthmereFrontier-demonCultLair','nav-hearthmereFrontier-castleVeyr'].includes(s.id)?6:3)*TILE));
  const treeBuckets=new Map();for(const t of trees)for(let by=Math.floor((t.y-20)/512);by<=Math.floor((t.y+20)/512);by++)for(let bx=Math.floor((t.x-20)/512);bx<=Math.floor((t.x+20)/512);bx++){const key=`${bx},${by}`,bucket=treeBuckets.get(key)||[];bucket.push(t);treeBuckets.set(key,bucket);}
- return {objects,enemies,locations,navStones,clearings,structures,packed,encounterAreas:scene.encounterAreas,echoryn:{terrainFeatures:echoryn.terrainFeatures,trees,treeBuckets,revision:echoryn.echorynRevision},landscapes:echoryn.landscapes||[]};
+ return {objects,enemies,locations,navStones,clearings,structures,packed,echorynRoadIds,encounterAreas:scene.encounterAreas,echoryn:{terrainFeatures:echoryn.terrainFeatures,trees,treeBuckets,revision:echoryn.echorynRevision},landscapes:echoryn.landscapes||[]};
 }
 export function createContinentalWorld(options={}){
  blueprint ||= buildBlueprint();
@@ -88,10 +92,10 @@ export function createContinentalWorld(options={}){
   continentLocations:objects.filter(critical),echorynRevision:blueprint.echoryn.revision,echorynTrees:blueprint.echoryn.trees,echorynTreeBuckets:blueprint.echoryn.treeBuckets,
   continentEcologyAt:(x,y)=>continentEcologyAt(x/TILE,y/TILE),
   terrainFeatures:{version:4,continentRevision:CONTINENT_VERSION,worldPixelWidth:CONTINENT_WIDTH*TILE,worldPixelHeight:CONTINENT_HEIGHT*TILE,roads:CONTINENT_ROADS.map(r=>({...r,width:r.width*TILE,points:r.points.map(p=>p.map(v=>v*TILE))})),rivers:CONTINENT_RIVERS.map(r=>({...r,width:r.width*TILE,points:r.points.map(p=>p.map(v=>v*TILE))})),lakes:CONTINENT_LAKES.map(l=>({...l,x:l.x*TILE,y:l.y*TILE,rx:l.rx*TILE,ry:l.ry*TILE})),escarpments:CONTINENT_ESCARPMENTS,biomeBlobs:[],forestMasses:[],cliffs:[],ruinFields:[],detailFields:[]},
-  mapMeta:{version:10,title:'Runalis',description:'A continuous authored continent. Narrative Acts do not divide the geography.',regions:CONTINENT_REGIONS},editorSkipPublishedOverride:!!options.skipPublishedOverride};
+  mapMeta:{version:10,title:'Runalis',description:'Eastwatch stands between Echoryn and the eastern provinces.',regions:CONTINENT_REGIONS},editorSkipPublishedOverride:!!options.skipPublishedOverride};
  composeGameplayDiscoveries({...world,objects,enemies});
  for(const e of enemies)configureEncounterEnemy(e,geographicEncounterProfile(e.x/TILE,e.y/TILE),e.id);
- world.echorynPresentation={...world,terrainFeatures:{...blueprint.echoryn.terrainFeatures,roads:[...(blueprint.echoryn.terrainFeatures.roads||[]),...world.terrainFeatures.roads.filter(r=>r.id==='orrakai-south-approach')]}};
+ world.echorynPresentation={...world,terrainFeatures:{...blueprint.echoryn.terrainFeatures,roads:[...(blueprint.echoryn.terrainFeatures.roads||[]),...world.terrainFeatures.roads.filter(r=>blueprint.echorynRoadIds.includes(r.id))]}};
  world.continentRuntime=createContinentalRuntime(world,{objects,enemies,terrain});
  world.continentRuntime.activate([{x:world.spawn.x,y:world.spawn.y}],options.player);
  return world;

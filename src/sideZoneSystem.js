@@ -1,4 +1,5 @@
 import {grantWorldItem} from './lootSystem.js';
+import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 // sideZoneSystem.js
 // Lightweight optional procedural zones. Only the active zone exists in memory;
 // persistent state is limited to small visit/clear records on the host player.
@@ -84,6 +85,7 @@ export function enterSideZone(game, entrance = {}, options = {}) {
   const hostGame = game?.hostGame || game;
   const actor = game?.player || hostGame?.player;
   if (!hostGame?.player || !hostGame?.world || hostGame.world.mode === 'sideZone') return false;
+  if(eastwatchBlocksEntry(hostGame,entrance))return false;
 
   const type = entrance.sideZoneType || entrance.zoneType || 'hollowGrove';
   const definition = SIDE_ZONE_DEFINITIONS[type] || SIDE_ZONE_DEFINITIONS.hollowGrove;

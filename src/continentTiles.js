@@ -2,6 +2,7 @@
 // Immutable authored cells are packed; texture noise never decides macro geography.
 import {CONTINENT_WIDTH,CONTINENT_HEIGHT,continentRegionAt,continentEcologyAt,CONTINENT_ROADS,CONTINENT_RIVERS,CONTINENT_LAKES,CONTINENT_ESCARPMENTS,ACT2_TERRACES} from './continentDefinition.js';
 import {routeDistance} from './echorynGeography.js';
+import {eastwatchTile} from './eastwatchBorder.js';
 export const TERRAIN_CHUNK_TILES=24,MAX_COLLISION_CHUNKS=80;
 const integer=k=>typeof k==='string'&&/^\d+$/.test(k);
 const packedFields=new Set(['biome','region','elevation','variant','passable','moisture','danger','bridge','echorynClearing']);
@@ -34,7 +35,10 @@ export function createContinentalTiles(authored,{structures=[],clearings=[]}={})
   const legacy=authored.get(x,y),ecology=continentEcologyAt(x+.5,y+.5),region=continentRegionAt(x+.5,y+.5);
   const t=legacy||{biome:['ascension','burial','redseal','marsh'].includes(ecology)?'dead':ecology==='aureate'?'grass':'grass',variant:((x*3+y*7)&3),elevation:ecology==='highland'?1:0,passable:true};
   t.sourceRegionId=region.id;t.ecology=ecology;
-  // Remove the old rectangular Act I boundary: it is no longer a geographical gate.
+  const border=eastwatchTile(x,y);
+  if(border==='wall')return {...t,biome:'wall',passable:false,authoredBlocker:true,structureId:'eastwatch-border'};
+  if(border==='gate')return {...t,biome:'path',passable:true,roadId:'eastwatch-road',roadClass:'provincial'};
+  // Replace the compact map's old edge with the continental fortifications.
   if(legacy&&(x===0||y===0||x===authored.width-1||y===authored.height-1)){t.biome='grass';t.passable=true;}
   const features=index.get(`${Math.floor(x/bucket)},${Math.floor(y/bucket)}`)||[];
   if(!legacy){

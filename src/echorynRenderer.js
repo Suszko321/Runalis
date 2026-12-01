@@ -110,7 +110,16 @@ function groundChunk(world,bx,by){
      box(c,'#4b5039',ex,ey,3+n*4,2);
      if(n>.55){box(c,'#566044',ex+1,ey-2,2,3);box(c,'#77805a',ex+1,ey-2,1,1);}
     }
-    if(['pilgrim-road','expedition-road'].includes(r.id)||r.id==='hollow-road'&&wx<40*TILE)for(const side of [-1,0,1]){const s=textureHash(Math.floor(wx/17)+side,Math.floor(wy/17));box(c,['#968770','#a09074','#6f6554'][Math.floor(s*3)],wx-ox+nx*side*23,wy-oy+ny*side*23,11,6);box(c,'#b3a080',wx-ox+nx*side*23,wy-oy+ny*side*23,9,1);}
+    if(r.id==='eastwatch-road'){
+     for(let lane=-3;lane<=3;lane++){
+      const shade=textureHash(Math.round(wx/17)+lane,Math.round(wy));
+      const across=lane*19;
+      const sx=wx-ox+nx*across,sy=wy-oy+ny*across;
+      const offset=(lane%2)*4,wide=13+Math.round(shade*5);
+      box(c,['#827862','#8c826d','#968971'][Math.floor(shade*3)],sx-7+offset,sy-5,wide,10+Math.floor(shade*3));
+      box(c,'rgba(208,188,149,.27)',sx-6+offset,sy-5,wide-3,1);
+     }
+    }else if(['pilgrim-road','expedition-road'].includes(r.id)||r.id==='hollow-road'&&wx<40*TILE)for(const side of [-1,0,1]){const s=textureHash(Math.floor(wx/17)+side,Math.floor(wy/17));box(c,['#968770','#a09074','#6f6554'][Math.floor(s*3)],wx-ox+nx*side*23,wy-oy+ny*side*23,11,6);box(c,'#b3a080',wx-ox+nx*side*23,wy-oy+ny*side*23,9,1);}
    }
   }
  }

@@ -6,6 +6,7 @@ import {continentRegionAt,continentEcologyAt,continentRoadAt,CONTINENT_WIDTH,CON
 import {captureContinentalState,restoreContinentalState,applyContinentalEntityState,continentalGeneratedEntities,continentalDrops} from './continentPersistence.js';
 import {updateContinentalTravelArrival} from './travelSystem.js';
 import {worldEntityMemoryKey,worldEntityMemoryId} from './worldExploration.js';
+import {EASTWATCH_NOTICE,eastwatchLanding,eastwatchTile,hasEastwatchPassage,insideActOne} from './eastwatchBorder.js';
 export const ENTITY_CHUNK_TILES=24,ENTITY_CHUNK_SIZE=ENTITY_CHUNK_TILES*TILE;
 export const ACTIVE_CHUNK_RADIUS=2,PRELOAD_CHUNK_RADIUS=3,MAX_DECORATION_CHUNKS=64;
 const hash=(x,y)=>{let n=Math.imul(x+71,374761393)^Math.imul(y+13,668265263);n=Math.imul(n^(n>>>13),1274126177);return (n>>>0)/4294967296;};
@@ -99,6 +100,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   }
  }
  function activate(actors,player,force=false){
+  world.eastwatchOpen=hasEastwatchPassage(player);
   const centers=actors.filter(a=>a&&Number.isFinite(a.x)&&Number.isFinite(a.y)).map(a=>[Math.floor(a.x/ENTITY_CHUNK_SIZE),Math.floor(a.y/ENTITY_CHUNK_SIZE)]),next=centers.map(c=>c.join(',')).sort().join('|');
   if(!force&&next===signature&&player===playerRef)return false;
   signature=next;collectInjected();activeKeys.clear();
@@ -127,7 +129,18 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const c=hydrate(cx+dx,cy+dy,player);if(c){protectNavSanctuaries(world,c.enemies);result.objects.push(...c.objects);result.enemies.push(...c.enemies);}}
   return result;
  }
- function refresh(game){collectInjected();captureContinentalState(game);const p=game.player,party=[p,...(p?.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)];activate(party,p,true);updateRegion(game);}
+ function reconcileParty(game){
+  const p=game.player,party=[p,...(p.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)];
+  world.eastwatchOpen=hasEastwatchPassage(p);
+  for(const actor of party){
+   const landing=eastwatchLanding(world,actor,world.eastwatchOpen);
+   if(!landing)continue;
+   Object.assign(actor,landing,{currentPosition:landing,vx:0,vy:0,moveTarget:null});
+   if(actor===p&&!world.eastwatchOpen)game.log?.(EASTWATCH_NOTICE);
+  }
+  return party;
+ }
+ function refresh(game){collectInjected();captureContinentalState(game);activate(reconcileParty(game),game.player,true);updateRegion(game);}
  function updateRegion(game){
   const p=game.player,r=continentRegionAt(p.x/TILE,p.y/TILE);world.regionId=r.id;p.regions ||= {};p.regions.currentRegionId=r.id;p.regions.visited ||= {};p.regions.visited[r.id]=true;p.currentZone=r.name;world.localRegion=r;
   updateContinentalTravelArrival(game);
@@ -135,11 +148,21 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
  function update(game,dt=0){
   if(game.world!==world)return;
   protectNavSanctuaries(world);
-  if(playerRef!==game.player){playerRef=game.player;restoreContinentalState(game);activate([game.player,...(game.player.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)],game.player,true);}
-  timer-=dt;if(timer<=0){timer=.5;const party=[game.player,...(game.player.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)];collectInjected();captureContinentalState(game);retireTransient(party);activate(party,game.player);}
+  const party=reconcileParty(game);
+  if(playerRef!==game.player){playerRef=game.player;restoreContinentalState(game);activate(party,game.player,true);}
+  timer-=dt;if(timer<=0){timer=.5;collectInjected();captureContinentalState(game);retireTransient(party);activate(party,game.player);}
   updateRegion(game);
  }
- function blocksAt(x,y){const cx=Math.floor(x/ENTITY_CHUNK_SIZE),cy=Math.floor(y/ENTITY_CHUNK_SIZE);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const key=`${cx+dx},${cy+dy}`,c=chunks.get(key);if(c?.treeColliders.some(o=>!o.remove&&treeBlocks(o,x,y))||decoration.get(key)?.some(o=>treeBlocks(o,x,y)))return true;}return false;}
+ function blocksAt(x,y){
+  const open=world.networkGuest?world.eastwatchOpen:hasEastwatchPassage(playerRef);
+  if(!open){
+   if(playerRef||world.networkGuest){if(!insideActOne(x,y))return true;}
+   else if(eastwatchTile(Math.floor(x/TILE),Math.floor(y/TILE))==='gate')return true;
+  }
+  const cx=Math.floor(x/ENTITY_CHUNK_SIZE),cy=Math.floor(y/ENTITY_CHUNK_SIZE);
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const key=`${cx+dx},${cy+dy}`,c=chunks.get(key);if(c?.treeColliders.some(o=>!o.remove&&treeBlocks(o,x,y))||decoration.get(key)?.some(o=>treeBlocks(o,x,y)))return true;}
+  return false;
+ }
  return {chunks,allObjects,allEnemies,terrain,activate,previewAt,refresh,update,blocksAt,findObject:id=>byId.get(id),register,stats:()=>({activeEntityChunks:activeKeys.size,logicalChunks:chunks.size,registeredEntities:byId.size,decorationChunks:decoration.size,maxDecorationChunks:MAX_DECORATION_CHUNKS,activeObjects:world.objects.length,activeEnemies:world.enemies.length,totalAuthoredObjects:allObjects.length,totalAuthoredEnemies:allEnemies.length,detailLoads:totalLoads,...terrain.stats()})};
 }
 export function updateContinentalWorld(game,dt=0){game?.world?.continentRuntime?.update(game,dt);}

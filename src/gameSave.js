@@ -17,6 +17,8 @@ import {syncDungeonCompletion} from './dungeonCompletion.js';
 import {migrateEchorynPosition} from './echorynLayout.js';
 import {captureContinentalState,restoreContinentalState} from './continentPersistence.js';
 import {CONTINENT_VERSION,migrateContinentalPosition} from './continentDefinition.js';
+import {eastwatchLanding,eastwatchSafeLanding,hasEastwatchPassage,insideActOne} from './eastwatchBorder.js';
+import {isAct2Instance} from './act2CampaignData.js';
 import { handleMenuSheetInput, menuSheetItemVisible, revealMenuFocus } from './menuSheets.js';
 // gameSave.js
 // Runalis save/profile/menu system.
@@ -635,11 +637,11 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   const savedWorldName = normalizePlayerFacingWorldName(normalizedState?.worldName, getDefaultWorldName(savedWorldMode));
   const loadAsCapitalHub = isOrrakaiHubSave(savedWorldMode, savedWorldName, player);
   let worldMode = loadAsCapitalHub ? 'capital' : savedWorldMode;
-  const worldName = loadAsCapitalHub ? 'Orrakai' : worldMode==='maraHouse' ? 'The Root & Retort — Upstairs' : savedWorldName;
+  let worldName = loadAsCapitalHub ? 'Orrakai' : worldMode==='maraHouse' ? 'The Root & Retort — Upstairs' : savedWorldName;
   const worldTheme = normalizedState?.worldTheme || null;
   const worldDepth = normalizedState?.worldDepth || null;
   const worldTier = normalizedState?.worldTier || null;
-  const worldRegionId = normalizedState?.worldRegionId || player.regions?.currentRegionId || 'hearthmereFrontier';
+  let worldRegionId = normalizedState?.worldRegionId || player.regions?.currentRegionId || 'hearthmereFrontier';
   const worldActId = normalizedState?.worldActId || null;
   const worldRouteId = normalizedState?.worldRouteId || null;
   const worldSideZoneType = normalizedState?.worldSideZoneType || null;
@@ -647,7 +649,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   const worldFloor = normalizedState?.worldFloor || null;
   const worldInfiniteDungeonRegionId = normalizedState?.worldInfiniteDungeonRegionId || null;
   const worldDungeonState = normalizedState?.worldDungeonState || null;
-  const continentalSurface = ['overworld', 'travelRoute'].includes(worldMode);
+  let continentalSurface = ['overworld', 'travelRoute'].includes(worldMode);
   const legacyGeography = Number(normalizedState?.geographyVersion || 0) < CONTINENT_VERSION;
   if (legacyGeography) {
     if (continentalSurface) {
@@ -666,6 +668,21 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     }
   }
   player.geographyVersion = CONTINENT_VERSION;
+  const returnState=normalizedState?.overworldState;
+  const returnPoint=returnState?.returnPoint;
+  const returnPosition=returnPoint&&Number(returnState.geographyVersion||0)<CONTINENT_VERSION
+    ? migrateContinentalPosition(returnState.regionId,returnPoint.x,returnPoint.y) : returnPoint;
+  const savedDungeonId=normalizedState?.worldEncounterLayout?.dungeonId||worldDungeonState?.dungeonId;
+  const sealedInstance=!hasEastwatchPassage(player)&&(worldMode==='saintOrvane'||
+    ['dungeon','tower','sideZone'].includes(worldMode)&&
+    (isAct2Instance(savedDungeonId)||savedDungeonId==='ascensionSpire'||
+      (returnPosition?!insideActOne(returnPosition.x,returnPosition.y):worldRegionId!=='hearthmereFrontier')));
+  if(sealedInstance){
+    continentalSurface=true;
+    worldMode='overworld';
+    worldName='Runalis';
+    worldRegionId='hearthmereFrontier';
+  }
   const hasSavedInstance = ['dungeon', 'tower', 'sideZone'].includes(worldMode) &&
     Array.isArray(normalizedState?.worldTiles) &&
     normalizedState.worldTiles.length > 0;
@@ -678,7 +695,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     : worldMode === 'maraHouse'
     ? createMaraHouseWorld()
     : continentalSurface
-    ? createWorld({spawnRegionId: worldRegionId})
+    ? createWorld({spawnRegionId: worldRegionId,player})
     : worldMode === 'sideZone' && worldSideZoneType
       ? createProceduralSideZoneWorld({
           type: worldSideZoneType,
@@ -700,8 +717,17 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   if (continentalSurface && freshWorld.continentId === 'runalis') worldMode='overworld';
   const isCapitalWorld = worldMode === 'capital';
   if (isCapitalWorld) migrateOrrakaiPosition(freshWorld, player);
+  let eastwatchRelocated=false;
   if(continentalSurface)for(const actor of [player,...(player.coop?.players||[])]){
-    if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
+    const landing=sealedInstance?eastwatchSafeLanding(freshWorld):eastwatchLanding(freshWorld,actor,hasEastwatchPassage(player));
+    if(landing){
+      Object.assign(actor,landing,{currentPosition:landing,vx:0,vy:0,moveTarget:null});
+      if(actor===player){
+        eastwatchRelocated=true;
+        worldRegionId=player.regions.currentRegionId='hearthmereFrontier';
+        worldName='Runalis';
+      }
+    }else if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
       Object.assign(actor,orvaneExteriorArrival);actor.currentPosition={...orvaneExteriorArrival};
     }else if(isInsideWaysideGraves(actor.x,actor.y)||insideKeepBounds(actor.x,actor.y,keepRect(LAST_DAWN_KEEP.court))){
       const radius=actor.radius||actor.r||12;
@@ -749,7 +775,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   migrateLastDawnDisplayText(worldDrops);
   for (const enemy of enemies) ensureHumanoidEnemyEquipment(enemy);
 
-  const overworldState = normalizedState?.overworldState ? {...normalizedState.overworldState} : null;
+  const overworldState = !sealedInstance&&normalizedState?.overworldState ? {...normalizedState.overworldState} : null;
   if (overworldState && ['overworld', 'travelRoute'].includes(overworldState.mode || 'overworld')) {
     if (Number(overworldState.geographyVersion || 0) < CONTINENT_VERSION) {
       if (overworldState.returnPoint) overworldState.returnPoint = migrateContinentalPosition(overworldState.regionId, overworldState.returnPoint.x, overworldState.returnPoint.y);
@@ -775,6 +801,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
         y: player.y - 270
       };
   if (legacyGeography && continentalSurface) Object.assign(camera, migrateContinentalPosition(worldRegionId, camera.x, camera.y));
+  if(eastwatchRelocated)Object.assign(camera,{x:player.x-480,y:player.y-270});
 
   player.cooldowns = cleanCooldownMap(player.cooldowns);
   player.abilityUseCharges = {};
@@ -798,15 +825,15 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     worldDepth,
     worldTier,
     worldRegionId,
-    worldActId,
-    worldRouteId,
+    worldActId:sealedInstance?'act1':worldActId,
+    worldRouteId:sealedInstance?null:worldRouteId,
     worldSideZoneType,
     worldSeed,
     worldFloor,
     worldCleared: !!normalizedState?.worldCleared,
     worldInfiniteDungeonRegionId,
-    worldDungeonState,
-    worldEncounterLayout:normalizedState?.worldEncounterLayout||null,
+    worldDungeonState:sealedInstance?null:worldDungeonState,
+    worldEncounterLayout:sealedInstance?null:normalizedState?.worldEncounterLayout||null,
     worldTiles,
     worldTerrainFeatures,
     worldObjects,

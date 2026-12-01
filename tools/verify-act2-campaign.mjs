@@ -49,7 +49,7 @@ function enter(g,id){assert(enterDungeon(g,entrances[id]),id);}
 function stairs(g,direction){return g.world.objects.find(o=>o.kind==='dungeonStairs'&&o.direction===direction);}
 function prepared(){
   const g=mock();
-  applyStoryFlags(g.player,['story.act1Complete']);
+  applyStoryFlags(g.player,['story.malakarDefeated','story.act1Complete']);
   g.world=createCapitalHubWorld();updateAct2Campaign(g);
   assert(g.player.quests.active.act2AshesAfterDawn);
   choose(g,g.world.objects.find(o=>o.npcId==='wardenMael'),'commission');

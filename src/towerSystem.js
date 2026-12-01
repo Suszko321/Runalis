@@ -4,6 +4,7 @@ import {requestPartyEntry} from './partyEntrySystem.js';
 import {syncBossReturnPortals} from './bossReturnPortals.js';
 import {configureEncounterEnemy} from './encounterData.js';
 import {CONTINENT_REGIONS} from './continentDefinition.js';
+import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 import {initializeDungeonArena,resetFailedDungeonArena} from './dungeonArenaSystem.js';
 import {rollRegionalMythical} from './regionalLootSystem.js';
 import {dressWorld} from './worldAuthorship.js';
@@ -32,6 +33,7 @@ export function enterTower(game, floor = 1, entrance = null, options = {}) {
   const hostGame = game?.hostGame || game;
   const actor = game?.player || hostGame?.player;
   if (!hostGame?.player || !hostGame?.world) return false;
+  if(eastwatchBlocksEntry(hostGame,entrance||actor))return false;
   if (hostGame.world.mode === 'tower' && hostGame.world.bossArena?.phase === 'active') {
     hostGame.log?.('The boss arena is sealed.'); return false;
   }

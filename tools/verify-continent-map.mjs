@@ -37,7 +37,7 @@ test('a regional boundary does not change survey, site or harvest identities',()
 });
 function travelGame(){
  const source={id:'source',kind:'navStone',name:'West',x:100,y:100,sourceRegionId:'hearthmereFrontier'},target={id:'target',kind:'navStone',name:'Far East',x:88000,y:18000,sourceRegionId:'zarynth'};
- const player={x:source.x,y:source.y,hp:100,inventory:[{id:'fieldRations',qty:2}],worldMemory:{stones:{source:{},target:{}},elapsed:10}};
+ const player={x:source.x,y:source.y,hp:100,story:{flags:{malakarDefeated:true}},inventory:[{id:'fieldRations',qty:2}],worldMemory:{stones:{source:{},target:{}},elapsed:10}};
  const calls=[],world={...continent,objects:[],enemies:[],effects:[],navStones:[source,target],tiles:new Proxy([],{get(_rows,y){if(!/^\d+$/.test(String(y)))return undefined;return new Proxy([],{get(_row,x){if(/^\d+$/.test(String(x)))return {biome:'grass',passable:true};}});}})};
  world.continentRuntime={previewAt(x,y,p){calls.push({kind:'preview',x,y});return {objects:[],enemies:[]};},refresh(game){calls.push({kind:'refresh',x:game.player.x,y:game.player.y});game.world.regionId='zarynth';}};
  return {player,world,camera:{x:0,y:0},canvas:{width:1000,height:600},calls,log(){},save(){}};

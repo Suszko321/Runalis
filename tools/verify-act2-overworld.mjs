@@ -9,6 +9,7 @@ import {ITEMS,TILE} from '../src/data.js';
 import {isActorPositionPassable,moveActorWithCollision} from '../src/world.js';
 
 const player=createPlayer('Act II overworld verifier');
+player.story.flags.malakarDefeated=true;
 const world=createContinentalWorld({player});
 const runtime=world.continentRuntime;
 const point=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});

@@ -22,6 +22,7 @@ import {
   createTravelRouteWorld
 } from './regionWorlds.js';
 import { getRegionData } from './regionData.js';
+import {EASTWATCH_NOTICE,hasEastwatchPassage} from './eastwatchBorder.js';
 
 import {
   ensureStoryProgress,
@@ -57,6 +58,8 @@ export function startTravelRoute(game, routeId, options = {}) {
   if (!options.storyExpedition && (hostGame.world?.continentId || hostGame.world?.mode === 'capital')) {
     return describeContinuousRoute(hostGame, actor || player, route);
   }
+
+  if (!hasEastwatchPassage(hostGame.player)) return describeEastwatchSeal(hostGame, actor || player);
 
   migratePlayer(player);
   ensureStoryProgress(player);
@@ -158,6 +161,8 @@ export function completeTravelRoute(game, routeId) {
     return describeContinuousRoute(hostGame, actor || player, route);
   }
 
+  if (!hasEastwatchPassage(hostGame.player)) return describeEastwatchSeal(hostGame, actor || player);
+
   migratePlayer(player);
   ensureStoryProgress(player);
 
@@ -221,6 +226,10 @@ export function returnAlongRoute(game, routeId) {
     return describeContinuousRoute(hostGame, actor || player, route, true);
   }
 
+  if (route.fromRegionId !== 'hearthmereFrontier' && !hasEastwatchPassage(hostGame.player)) {
+    return describeEastwatchSeal(hostGame, actor || player);
+  }
+
   migratePlayer(player);
   ensureStoryProgress(player);
 
@@ -280,14 +289,21 @@ export function updateContinentalTravelArrival(game) {
 }
 
 function describeContinuousRoute(game, actor, route, reverse = false) {
+  if (!reverse && !hasEastwatchPassage(game.player)) return describeEastwatchSeal(game, actor);
   const destinationId = reverse ? route.fromRegionId : route.toRegionId;
   const destination = getRegionData(destinationId)?.name || destinationId;
   const directions = route.id === 'pilgrimRoad'
-    ? 'Follow the eastern pilgrim road through Black Pine Pass'
+    ? 'Follow Eastwatch Road from the Last Dawn Keep Nav Stone. Turn north after Eastwatch Gate for the Pilgrim Road through Black Pine Pass'
     : 'Follow the broken causeway or the lower maintenance trail east';
   const capitalExit = game.world?.mode === 'capital' ? ' Leave Orrakai through the South Town Gate to reach the open roads.' : '';
   game.log?.(`${route.name}: ${reverse ? 'Follow the road west' : directions} toward ${destination}. You can walk this road at any level without a permit or travel fee.${capitalExit}`);
   addStatusText(actor, `Road to ${destination}`, { color: '#9facbf', ttl: 1.5 });
+  return true;
+}
+
+function describeEastwatchSeal(game,actor){
+  game.log?.(EASTWATCH_NOTICE);
+  addStatusText(actor,'Eastwatch Gate Sealed',{color:'#ffcc66',ttl:1.5});
   return true;
 }
 

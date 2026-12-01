@@ -1,4 +1,5 @@
 import {createSaintOrvane,orvaneExteriorArrival} from './saintOrvane.js';
+import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 import {createWorld} from './world.js';
 import {clearPartyTravelCombatState,placePartyNearHost} from './hubSystem.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
@@ -241,7 +242,7 @@ function normalizeClassId(classId) {
 function crossOrvaneGate(view,gate){
   const host=view.hostGame||view, origin=host.world;
   const entering=gate.orvaneGate==='in';
-  if(host.orvaneLoading)return;
+  if(host.orvaneLoading||entering&&eastwatchBlocksEntry(host,gate))return;
   const travel=()=>{
     host.orvaneLoading=true;
     showLoadingScreen(entering?'Entering Saint Orvane · South Gate':'Leaving Saint Orvane · Pilgrim Road');

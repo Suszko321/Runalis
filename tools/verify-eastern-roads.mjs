@@ -9,6 +9,7 @@ import {navSanctuaryAt} from '../src/navStoneSanctuary.js';
 import {applyBossDefeatRewards} from '../src/bossSystem.js';
 
 const player=createPlayer('Road survey');
+player.story.flags.malakarDefeated=true;
 const world=createContinentalWorld({player}), runtime=world.continentRuntime;
 const residents=runtime.allEnemies.filter(e=>e.id.startsWith('eastern-'));
 const bosses=residents.filter(e=>e.worldBoss), workers=runtime.allObjects.filter(o=>o.npcId?.endsWith('-worker'));

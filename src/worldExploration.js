@@ -5,6 +5,7 @@ import {addQuestText} from './floatingText.js';
 import {addItem,countItem,removeItem} from './player.js';
 import {playSfx,playEnvironmentCue} from './audioSystem.js';
 import {ACT1_WORLD_MAP} from './worldMapData.js';
+import {EASTWATCH_NOTICE,hasEastwatchPassage,insideActOne} from './eastwatchBorder.js';
 import {revealSurvey} from './mapSurvey.js';
 
 export function worldMemory(player) {
@@ -97,6 +98,7 @@ export function travelAvailability(game,targetId) {
   const source=(w.navStones||[]).find(s=>m.stones[s.id]&&Math.hypot(s.x-p.x,s.y-p.y)<110);
   const target=(w.navStones||[]).find(s=>s.id===targetId&&m.stones[s.id]);
   if(!source||!target)return {ok:false,reason:'Stand beside a discovered Nav Stone and choose a discovered destination.'};
+  if(w.continentId==='runalis'&&!hasEastwatchPassage(p)&&!insideActOne(target.x,target.y))return {ok:false,reason:EASTWATCH_NOTICE};
   if(source===target)return {ok:false,reason:'You are already at this stone.'};
   const party=[p,...(p.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)];
   if(party.some(a=>a.dead||a.hp<=0||['downed','beingRevived'].includes(a.lifeState)||a.combatState?.attacking||a.combatState?.heavyChargeActive||Number(a.hitFlash)>0))return {ok:false,reason:'The party must be alive and out of combat.'};

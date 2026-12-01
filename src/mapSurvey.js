@@ -2,6 +2,7 @@ import {TILE} from './data.js';
 import {ECOLOGIES,ecologyAt} from './worldAuthorship.js';
 import {CONTINENT_REGIONS,CONTINENT_ROADS,CONTINENT_RIVERS,CONTINENT_LAKES,CONTINENT_ESCARPMENTS,continentRegionAt,migrateContinentalPosition} from './continentDefinition.js';
 import {ECHORYN_REGIONS,ECHORYN_ESCARPMENTS,ECHORYN_FOREST_WALLS} from './echorynGeography.js';
+import {EASTWATCH} from './eastwatchBorder.js';
 export const SURVEY_CELL=8;
 export function surveyKey(world){return world.continentId==='runalis'?'overworld:runalis':['overworld','capital'].includes(world.mode)?`${world.mode}:${world.regionId||world.name}`:`${world.mode}:${world.dungeonId||world.sideZoneType||world.routeId||world.infiniteDungeonId||world.theme||world.name}:${world.floor||1}`;}
 export function migrateContinentalSurvey(memory,world){
@@ -73,7 +74,9 @@ function macroTerrain(){
   return `<path d="${d}" fill="#4c5146" stroke="#a7a58a" stroke-width=".6"/>`;
  }).join('');
  const roads=CONTINENT_ROADS.map(r=>`<path d="${path(r.points)}" fill="none" stroke="${r.roadClass==='imperial'?'#e4cca0':'#cbb885'}" stroke-width="${r.width}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
- return `<g data-survey-macro="continent"><g filter="url(#survey-soft)">${land}${frontier}</g>${forests}${rivers}${lakes}${cliffs}${roads}</g>`;
+ const {east,south,thickness,gateNorth,gateSouth}=EASTWATCH,x=east+thickness/2,y=south+thickness/2;
+ const wall=`<path d="M${x} 0V${gateNorth} M${x} ${gateSouth}V${y}H0" fill="none" stroke="#343630" stroke-width="4.5"/><path d="M${x} 0V${gateNorth} M${x} ${gateSouth}V${y}H0" fill="none" stroke="#a5a18c" stroke-width="2.4"/>`;
+ return `<g data-survey-macro="continent"><g filter="url(#survey-soft)">${land}${frontier}</g>${forests}${rivers}${lakes}${cliffs}${roads}${wall}</g>`;
 }
 function terrain(world){
  if(terrainCache.has(world))return terrainCache.get(world);

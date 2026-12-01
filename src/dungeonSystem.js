@@ -1,4 +1,5 @@
 import {ZARYNTH_CAPITAL,isAct2Instance} from './act2CampaignData.js';
+import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 import {buildAct2Instance,repairSeraphWorld} from './act2World.js';
 import {checkAct2Entrance,recordAct2Entrance,updateAct2Instance} from './act2CampaignRuntime.js';
 import {installIronMire,updateIronMire} from './ironMireDungeon.js';
@@ -194,7 +195,7 @@ export function enterDungeon(game, entrance, options = {}) {
     x: actor?.x || hostGame.player.x,
     y: actor?.y || hostGame.player.y
   };
-  if(!canReachSurfaceRoom(hostGame.world,actor,safeEntrance))return false;
+  if(eastwatchBlocksEntry(hostGame,safeEntrance)||!canReachSurfaceRoom(hostGame.world,actor,safeEntrance))return false;
 
   const admission=checkAct2Entrance(hostGame.player,safeEntrance.dungeonId||safeEntrance.poiId||safeEntrance.id);
   if(admission){hostGame.log?.(admission);addStatusText(actor,'Passage sealed',{color:'#e6c890'});return false;}

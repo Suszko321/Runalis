@@ -117,6 +117,7 @@ export function createDialogueState() {
 
 export function openDialogue(dialogueState, npcObject, player, world) {
   if (!dialogueState || !npcObject) return false;
+  if(npcObject.openGateTalk&&world?.eastwatchOpen)npcObject={...npcObject,talk:npcObject.openGateTalk};
 
   const npcDefinition =
     getNpcByObjectId(npcObject.id) ||

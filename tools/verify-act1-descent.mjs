@@ -1,4 +1,5 @@
 import {beginMalakarArrival,skipMalakarRitual,chooseMalakarIntroduction,updateMalakarEncounter} from '../src/malakarEncounter.js';
+import {hasEastwatchPassage} from '../src/eastwatchBorder.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createDungeonWorld,sanitizeDungeonSaveState,restoreDungeonFromSaveState} from '../src/dungeonSystem.js';
@@ -26,6 +27,7 @@ for(const cls of ['oathkeeper','fellhunter','gravecaller','lightbringer','thornb
  const boss=w.enemies.find(e=>e.isDungeonMainBoss);assert(boss);w.enemies=[boss];
  Object.assign(p,{x:boss.x-35,y:boss.y,dirX:1,dirY:0});boss.arenaDormant=false;
  const game={player:p,world:w,log(){},shake(){}};beginMalakarArrival(game);skipMalakarRitual(game);chooseMalakarIntroduction(game,'defy');updateMalakarEncounter(game,3.1);Object.assign(p,{x:boss.x-35,y:boss.y,dirX:1,dirY:0});
+ assert(!hasEastwatchPassage(p),'Entering the final room does not open Eastwatch');
  const before=boss.hp,input={attackHeld:true,attackPressed:false,attackReleased:false,moveX:0,moveY:0,aimX:1,aimY:0};
  // Real weapon update against a stationary boss: verifies damage compatibility,
  // not encounter balance or the player's ability to dodge the complete fight.
@@ -37,6 +39,7 @@ for(const cls of ['oathkeeper','fellhunter','gravecaller','lightbringer','thornb
  for(const ratio of [1,.6,.25]){boss.hp=Math.max(1,boss.maxHp*ratio);for(let i=0;i<180;i++){p.hp=p.maxHp;updateEnemies(1/60,p,w,()=>{},120+i/60,game);assert(Number.isFinite(boss.hp));}}
  boss.hp=0;updateEnemies(1/60,p,w,()=>{},130,game);updateMalakarEncounter(game,4.1);updateEnemies(1/60,p,w,()=>{},135,game);
  assert(getStoryFlag(p,'story.malakarDefeated'));assert(!getStoryFlag(p,'story.act1Complete'));
+ assert(hasEastwatchPassage(p),'The actual Malakar fight opens Eastwatch before the Act I quest is complete');
  report.combat.push({classId:cls,weaponDamage:damage,bossAiHealthBands:3,deathTrigger:true});
 }
 fs.writeFileSync('docs/act1-campaign/descent-verification.json',JSON.stringify(report,null,2));

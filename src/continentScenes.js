@@ -62,11 +62,11 @@ export function createContinentalScenes(){
  // Pass views change from an inhabited forest verge to a narrow saddle and a
  // broad view of the white road. No new obstacles cover the existing road.
  let s=site('pine-switchback','Black Pine Switchback',651,154,'pilgrimRoadRoute','The old trade road climbs around a broken retaining wall. Fresh wagon ruts remain between the cairns.',14);
- wall(s,'retaining',639,162,13,2,{style:'frontier',height:1});
+ wall(s,'retaining',644,162,8,2,{style:'frontier',height:1});
  art(s,'broken-cart','Wagon',648,156,{artWidth:100,artHeight:80,damaged:true});
  grove(s,'west-pines',633,133,6,'Pine',{style:'pass'});grove(s,'east-pines',670,154,4,'Pine',{style:'pass'});
  resource(s,'resin','forage','amberResin',646,157,'Windfall Amber Resin');
- sign(s,646,145,'Pilgrim Road east. Orrakai and Echoryn west. Black Pine Pass rises ahead.');
+ sign(s,646,145,'Black Pine Pass lies to the east. To return to Echoryn, take the Pilgrim Road south to Eastwatch Gate.');
  encounter(s,'ravine-wolves',678,135,13,10,3,['ashWolf','stalkerWolf']);
 
  s=site('pass-lantern','Pass Lantern Shelter',716,214,'pilgrimRoadRoute','A timber lean-to shelters a repaired bell. Travelers leave dry wood above the stream flood mark.',12);

@@ -9,7 +9,9 @@ import {updateOverworldEncounters} from '../src/overworldEncounterSystem.js';
 import {continentalMemory} from '../src/continentPersistence.js';
 import {createSaveState,migrateSaveState} from '../src/gameSave.js';
 
-const player=createPlayer('Waystation survey'),world=createContinentalWorld({player});
+const player=createPlayer('Waystation survey');
+player.story.flags.malakarDefeated=true;
+const world=createContinentalWorld({player});
 const game={world,player,camera:{x:0,y:0},logLines:[]};
 addItem(player,'fieldRations',10);
 const runtime=world.continentRuntime;
@@ -34,7 +36,9 @@ for(const {id} of EASTERN_WAYSTATIONS)assert.ok(travelByStone(game,'continent-'+
 console.log('PASS all five signed tracks, staffed sites, attunements and playable Nav Stone journeys');
 
 function sample(seed){
- const p=createPlayer('Off-road survey'),w=createContinentalWorld({player:p}),g={player:p,world:w,camera:{x:0,y:0},logLines:[]};
+ const p=createPlayer('Off-road survey');
+ p.story.flags.malakarDefeated=true;
+ const w=createContinentalWorld({player:p}),g={player:p,world:w,camera:{x:0,y:0},logLines:[]};
  const mem=continentalMemory(p);mem.easternPopulationSeed=seed;p.worldMemory.elapsed=100;
  Object.assign(p,{x:1820*TILE,y:110*TILE});
  w.continentRuntime.activate([p],p,true);

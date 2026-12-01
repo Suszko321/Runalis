@@ -1,6 +1,7 @@
 import {EASTERN_WAYSTATIONS} from './easternWaystations.js';
 import {SERAPH_DOMAINS} from './act2CampaignData.js';
 import {TILE} from './data.js';
+import {hasEastwatchPassage,insideActOne} from './eastwatchBorder.js';
 
 // Towns and important regional sites take priority over a strict walking-time
 // interval. A physical separation floor prevents nearby duplicate destinations.
@@ -39,13 +40,14 @@ export function spaceNavStoneNetwork(objects) {
   return retained;
 }
 
-export function nearestNavStone(world,actor) {
+export function nearestNavStone(world,actor,owner=actor) {
   const stones=world.navStones?.length?world.navStones:(world.objects||[]).filter(o=>o.kind==='navStone');
-  return stones.reduce((best,stone)=>!best||Math.hypot(stone.x-actor.x,stone.y-actor.y)<Math.hypot(best.x-actor.x,best.y-actor.y)?stone:best,null);
+  const restricted=world.continentId==='runalis'&&!hasEastwatchPassage(owner);
+  return stones.filter(stone=>!restricted||insideActOne(stone.x,stone.y)).reduce((best,stone)=>!best||Math.hypot(stone.x-actor.x,stone.y-actor.y)<Math.hypot(best.x-actor.x,best.y-actor.y)?stone:best,null);
 }
 
 export function placeAtNavStone(game,actor) {
-  const stone=nearestNavStone(game.world,actor);
+  const stone=nearestNavStone(game.world,actor,(game.hostGame||game).player||actor);
   if(!stone)return false;
   Object.assign(actor,{x:stone.x,y:stone.y,vx:0,vy:0,dirX:0,dirY:1,currentZone:game.world.name,currentPosition:{x:stone.x,y:stone.y}});
   game.world.continentRuntime?.refresh?.(game);

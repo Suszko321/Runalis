@@ -75,6 +75,7 @@ const emergency=emergencySlimProfileCollection({regression:{id:'regression',stat
 const continental=createWorld();assert.equal(continental.continentId,'runalis');
 const first={world:continental,player:createPlayer('Legacy region regression'),camera:{x:0,y:0},canvas:{width:960,height:600},log:()=>{}};
 const legacyPlayer=createPlayer('Legacy region regression');Object.assign(legacyPlayer,{x:36*32,y:28*32,gold:7654,worldMemory:{elapsed:110,harvests:{'overworld:aureateMarches:kept-ore':410},stones:{},locations:{},surveys:{}}});
+legacyPlayer.story.flags.malakarDefeated=true;
 const legacy={version:16,player:legacyPlayer,worldMode:'overworld',worldRegionId:'aureateMarches',worldName:'The Aureate Marches',camera:{x:0,y:0}};
 assert(applySaveToGame(first,legacy));assert.deepEqual({x:first.player.x,y:first.player.y},migrateContinentalPosition('aureateMarches',legacyPlayer.x,legacyPlayer.y));
 assert.equal(first.player.gold,7654);assert.equal(first.player.worldMemory.harvests['overworld:aureateMarches:kept-ore'],410);
@@ -88,6 +89,7 @@ const restored=restoreOverworldFromState(sparseReturn);assert.equal(restored.con
 const liveEnemy=continental.continentRuntime.allEnemies.find(e=>e.hp>0&&!e.isBoss);
 assert(liveEnemy);
 const liveGame={world:continental,player:createPlayer('Live seam regression'),camera:{x:0,y:0},canvas:{width:960,height:600},log:()=>{}};
+liveGame.player.story.flags.malakarDefeated=true;
 Object.assign(liveGame.player,{x:liveEnemy.x,y:liveEnemy.y});
 continental.continentRuntime.activate([liveGame.player],liveGame.player,true);
 liveEnemy.hp=Math.max(2,liveEnemy.maxHp-7);captureContinentalState(liveGame);

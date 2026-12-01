@@ -10,6 +10,8 @@ import {CONTINENT_ROADS,continentRegionAt} from './continentDefinition.js';
 import {createContinentalScenes} from './continentScenes.js';
 import {continentalGroundStats} from './continentRenderer.js';
 import {spriteArtStatus} from './spriteArt.js';
+import {setStoryFlag} from './storyProgress.js';
+import {EASTWATCH,EASTWATCH_GATE_Y} from './eastwatchBorder.js';
 
 const canvas=document.querySelector('#field'),ctx=canvas.getContext('2d'),select=document.querySelector('#scene'),routeSelect=document.querySelector('#route'),status=document.querySelector('#status'),description=document.querySelector('#description');
 const player=createPlayer('Continental survey');chooseClass(player,'fellhunter');addItem(player,'fieldRations',25);
@@ -19,6 +21,9 @@ const scenes=createContinentalScenes();
 const choices=[
  {id:'orrakai-south',name:'Orrakai · South exterior',x:10.5,y:6,lore:'Orrakai continues beyond the northwest boundary; the south road leads directly to its Nav Stone.'},
  {id:'orrakai-farms',name:'Orrakai · Farms and relief road',x:20,y:18,lore:'A compact relief apron and small kitchen plot sit beside the south road.'},
+ {id:'eastwatch-sealed',name:'Eastwatch · Sealed Gate',x:EASTWATCH.east-8,y:EASTWATCH_GATE_Y,lore:'The frontier closes here until Malakar is defeated.'},
+ {id:'eastwatch-open',name:'Eastwatch · Open Gate',x:EASTWATCH.east-8,y:EASTWATCH_GATE_Y,lore:'The road forks for Black Pine Pass and Blackfen east of the open gate.'},
+ {id:'eastwatch-roadhead',name:'Eastwatch · Last Dawn Keep roadhead',x:566,y:369,lore:'The stone road begins beside the Nav Stone.'},
  ...scenes.locations.map(s=>({id:s.id,name:s.name,x:s.tileX,y:s.tileY,lore:s.lore})),
  {id:'pilgrim-road-crossing',name:'Pass · Pinewater bridge',x:750,y:208,lore:'A real road crossing carries the pilgrim route over the Pinewater watershed.'},
  {id:'aureate-arrival',name:'Aureate · Arrival services',x:970,y:201,lore:'Retained Pilgrim Rest services and companions are beside the Saint Orvane south court.'},
@@ -29,7 +34,7 @@ const choices=[
  {id:'zarynth-west-entrance',name:'Zarynth · West arrival entrance',x:2697,y:441,lore:'The long western highway enters the inhabited arrival ward through its open west toll passage.'}
 ];
 select.replaceChildren(...choices.map(s=>{const option=document.createElement('option');option.value=s.id;option.textContent=s.name;return option;}));
-const routes=CONTINENT_ROADS.filter(r=>['hollow-road','continental-pilgrim-road','black-pine-ridge','blackfen-crossing','fen-river-loop','severed-causeway','causeway-maintenance','imperial-highway','heartland-river-road','west-lantern-road','zarynth-outskirts'].includes(r.id));
+const routes=CONTINENT_ROADS.filter(r=>['hollow-road','eastwatch-road','veyreign-eastwatch-road','continental-pilgrim-road','black-pine-ridge','blackfen-crossing','fen-river-loop','severed-causeway','causeway-maintenance','imperial-highway','heartland-river-road','west-lantern-road','zarynth-outskirts'].includes(r.id));
 routeSelect.replaceChildren(...routes.map(s=>{const option=document.createElement('option');option.value=s.id;option.textContent=s.name;return option;}));
 let journey=null,overlay=false,lastFailure=null,lastDraw=0;
 function landing(x,y){
@@ -40,9 +45,11 @@ function landing(x,y){
 function activate(){world.continentRuntime.activate([player],player,true);world.continentRuntime.update(game,0);updateWorldExploration(game,0);}
 function load(id){
  const s=choices.find(s=>s.id===id)||choices[0];select.value=s.id;journey=null;lastFailure=null;
+ setStoryFlag(player,'story.malakarDefeated',s.id!=='eastwatch-sealed');
  Object.assign(player,landing(s.x,s.y),{vx:0,vy:0,dirX:0,dirY:1,moving:false});player.floatingTexts=[];world.effects=[];activate();description.textContent=s.lore;canvas.focus();
 }
 function startWalk(id){
+ setStoryFlag(player,'story.malakarDefeated');
  const route=routes.find(r=>r.id===id)||routes[0],p=route.points[0];Object.assign(player,landing(p[0],p[1]));journey={route,index:1,blocked:0,distance:0};lastFailure=null;description.textContent=`Following ${route.name} through its authored road points. This walks with the same collision as gameplay.`;activate();canvas.focus();
 }
 function collisionOverlay(){

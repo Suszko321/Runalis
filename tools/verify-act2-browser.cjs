@@ -35,6 +35,7 @@ async function main(){
       const p=createPlayer('Act II Browser Review');chooseClass(p,'oathkeeper');p.characterCreationComplete=true;p.capitalUnlocked=true;
       p.story.flags.opening={introPlayed:true,maraConversationComplete:true};
       p.story.flags.act1Complete=true;
+      p.story.flags.malakarDefeated=true;
       p.quests.completed.mercy_in_orrakai={id:'mercy_in_orrakai'};
       p.quests.completed.act1HearthmereAshes={id:'act1HearthmereAshes'};
       writeProfiles({act2Review:{id:'act2Review',name:p.name,updated:1,state:{version:18,player:p,worldMode:'capital',worldName:'Orrakai'}}});

@@ -12,7 +12,7 @@ import {rememberHarvest} from '../src/worldExploration.js';
 import {LEGACY_ACT2} from '../src/act2CampaignData.js';
 const checks=[],report={};
 function check(name,fn){fn();checks.push(name);console.log('PASS '+name);}
-function fixture(){const player=createPlayer('Continental verification'),world=createWorld();Object.assign(player,world.spawn);return {world,player,canvas:{width:960,height:600},camera:{x:0,y:0},log(){},save(){},shake(){}};}
+function fixture(){const player=createPlayer('Continental verification'),world=createWorld();setStoryFlag(player,'story.malakarDefeated');Object.assign(player,world.spawn);return {world,player,canvas:{width:960,height:600},camera:{x:0,y:0},log(){},save(){},shake(){}};}
 const game=fixture(),w=game.world,p=game.player;
 check('every authored road supports a real walking footprint through its entire route',()=>{
  const blocked=[],results=[];
