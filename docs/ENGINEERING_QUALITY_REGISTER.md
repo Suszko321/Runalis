@@ -1,5 +1,11 @@
 # RUNALIS engineering quality register
 
+## Castle Veyreign surface
+
+- **Implemented.** The old freestanding facade and perimeter entrance were replaced with an elevated estate, a full-width stair cut into collision-backed rock, straight curtain walls, a walk-through gatehouse, and two explorable side wards. The hall roof reveals an interior stair to the existing five-floor dungeon. The entrance, Nav Stone, exterior guard and cache IDs remain stable.
+- **Save behavior.** Older dungeon returns resolve the new hall landing. Old surface positions inside revised masonry recover locally. Wounded guards with saved positions inside the new construction resume at their authored posts with their damage intact.
+- **Coverage.** The surface verifier checks stair width and side blocking, ward access, guard footprints, interaction range and line of sight, discovery, and legacy saves. Edge rendered the estate at several distances and confirmed a real keyboard walk from the approach through the gate and hall into floor one. The walkthrough suppressed combat to isolate traversal and entry. Remote co-op traversal was not exercised.
+
 ## Saint Orvane
 
 The 122 × 98 city loads through the South Gate of the continental ramparts. The possession and dialogue IDs for Sister Elian, Kaelen Dusk and Examiner Sera remain in use inside the city. A separate stock list serves the quartermaster, alchemist and canticle scribe. Chromium exercised entry through the gate, the loading overlay, a canticle purchase, save/reload inside the city, and return to the continental road. Model checks covered resident reachability, gate collision, exclusive stock, learning both canticles, and the Act II testimony chain. Remote multiplayer travel and shopping were not playtested.

@@ -11,7 +11,7 @@ export const ECHORYN_ROADS = [
  {id:'thornwood-trail',name:'South Fen Road',width:3,points:[[60,60],[68,88],[75,112],[70,137],[82,165],[77,186],[72,204],[87,231],[98,248],[112,270],[106,304],[115,327],[105,355]]},
  {id:'hollow-grove-trail',name:'Blighted Grove Trail',width:2,points:[[68,63],[73,58],[76,51]]},
  {id:'hunter-road',name:'Hunter Reach Road',width:3,points:[[265,100],[292,124],[326,133],[355,147],[380,151],[395,160],[422,168],[448,175],[477,190],[496,202],[510,190]]},
- {id:'veyr-estate-road',name:'Veyr Estate Road',width:4,points:[[445,80],[467,92],[490,96],[512,106],[533,118],[550,122],[565,115],[565,105]]},
+ {id:'veyr-estate-road',name:'Veyr Estate Road',width:4,points:[[445,80],[467,92],[490,96],[512,106],[533,118],[550,122],[565,115],[565,92]]},
  {id:'mire-road',name:'Iron Mire Road',width:3,points:[[105,355],[134,357],[158,341],[184,337],[211,329],[233,315],[245,325],[267,331],[285,345],[309,357],[338,352],[364,345],[385,340]]},
  {id:'old-hollow-road',name:'Old Blighted Road',width:3,points:[[395,160],[406,193],[402,222],[413,252],[400,281],[396,310],[385,340]]},
  {id:'last-dawn-road',name:'Last Dawn Road',width:4,points:[[385,340],[414,354],[445,350],[472,359],[495,360],[520,373],[540,375],[560,382],[560,390]]},

@@ -12,18 +12,23 @@ import {continentalGroundStats} from './continentRenderer.js';
 import {spriteArtStatus} from './spriteArt.js';
 import {setStoryFlag} from './storyProgress.js';
 import {EASTWATCH,EASTWATCH_GATE_Y} from './eastwatchBorder.js';
+import {veyreignRect} from './veyreignSurfaceLayout.js';
 
 const canvas=document.querySelector('#field'),ctx=canvas.getContext('2d'),select=document.querySelector('#scene'),routeSelect=document.querySelector('#route'),status=document.querySelector('#status'),description=document.querySelector('#description');
 const player=createPlayer('Continental survey');chooseClass(player,'fellhunter');addItem(player,'fieldRations',25);
 const world=createContinentalWorld({skipPublishedOverride:true,player});
 const game={player,world,canvas,camera:{x:0,y:0},uiState:{},keys:{},logLines:[],log(line){this.logLines.push(String(line));if(this.logLines.length>10)this.logLines.shift();},save(){},input:{}};
 const scenes=createContinentalScenes();
+const castle=veyreignRect([0,0,0,0]);
 const choices=[
  {id:'orrakai-south',name:'Orrakai · South exterior',x:10.5,y:6,lore:'Orrakai continues beyond the northwest boundary; the south road leads directly to its Nav Stone.'},
  {id:'orrakai-farms',name:'Orrakai · Farms and relief road',x:20,y:18,lore:'A compact relief apron and small kitchen plot sit beside the south road.'},
  {id:'eastwatch-sealed',name:'Eastwatch · Sealed Gate',x:EASTWATCH.east-8,y:EASTWATCH_GATE_Y,lore:'The frontier closes here until Malakar is defeated.'},
  {id:'eastwatch-open',name:'Eastwatch · Open Gate',x:EASTWATCH.east-8,y:EASTWATCH_GATE_Y,lore:'The road forks for Black Pine Pass and Blackfen east of the open gate.'},
  {id:'eastwatch-roadhead',name:'Eastwatch · Last Dawn Keep roadhead',x:566,y:369,lore:'The stone road begins beside the Nav Stone.'},
+ {id:'veyreign-ascent',name:'Castle Veyreign · Black Stair',x:castle.x,y:castle.y+7,lore:'The cliff face closes around a single, straight approach to the gatehouse.'},
+ {id:'veyreign-court',name:'Castle Veyreign · Oathbound Court',x:castle.x,y:castle.y-12,lore:'The courtyard branches to the burial cloister and the bloodglass ward.'},
+ {id:'veyreign-hall',name:'Castle Veyreign · Descent Hall',x:castle.x,y:castle.y-21,lore:'The hall cuts away as you enter. The stair inside leads to the dungeon.'},
  ...scenes.locations.map(s=>({id:s.id,name:s.name,x:s.tileX,y:s.tileY,lore:s.lore})),
  {id:'pilgrim-road-crossing',name:'Pass · Pinewater bridge',x:750,y:208,lore:'A real road crossing carries the pilgrim route over the Pinewater watershed.'},
  {id:'aureate-arrival',name:'Aureate · Arrival services',x:970,y:201,lore:'Retained Pilgrim Rest services and companions are beside the Saint Orvane south court.'},

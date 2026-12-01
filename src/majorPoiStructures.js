@@ -6,6 +6,7 @@
 // and spawn anchors using offsets from a shared overworld landmark.
 
 import { TILE } from './data.js';
+import {VEYREIGN_ENTRANCE_ID,VEYREIGN_DESCENT,VEYREIGN_HALL,veyreignPoint,veyreignRect} from './veyreignSurfaceLayout.js';
 import {KEEP_ENTRANCE_ID,KEEP_DESCENT,KEEP_BLOCKERS,LAST_DAWN_KEEP,keepPoint,keepRect} from './lastDawnKeepLayout.js';
 import {
   ACT1_LANDMARKS,
@@ -35,13 +36,13 @@ export const MAJOR_POI_STRUCTURES = Object.freeze({
     name: 'Castle Veyreign',
     anchor: ACT1_LANDMARKS.castleVeyr,
     style: 'veyr',
-    footprint: Object.freeze({ width: 30, height: 22 }),
+    footprint: Object.freeze({ width: 54, height: 46 }),
     approachDirection: 'south',
     layerRules: Object.freeze({ courtyardUnderlay: true, depthSortPieces: true }),
     collisionHints: Object.freeze({ keepGateLaneOpen: true, wallTilesBlock: true }),
     cleanupRadius: 22,
     entrance: {
-      id: 'castleVeyrOverworldEntrance',
+      id: VEYREIGN_ENTRANCE_ID,
       name: 'Castle Veyreign',
       dungeonName: 'Castle Veyreign: The Oathbound Court',
       poiId: 'gothicCastle',
@@ -49,52 +50,23 @@ export const MAJOR_POI_STRUCTURES = Object.freeze({
       theme: 'ruin',
       tier: 3,
       recommendedLevel: 25,
-      offset: [0, 0],
-      labelOffset: 92,
-      talk: 'The dead gate of Castle Veyreign stands open just wide enough to invite the living inside.'
+      offset: VEYREIGN_DESCENT,
+      labelOffset: 29,
+      surfaceRoom: veyreignRect(VEYREIGN_HALL),
+      surfaceReturn: veyreignPoint(0,-22),
+      talk: 'The stair beyond the bloodglass doors leads down into the Oathbound Court.'
     },
-    pieces: [
-      piece('courtyard', 0, -9, { width: 25, height: 16 }),
-      piece('wall', 0, -18, { orientation: 'horizontal', length: 24 }),
-      piece('wall', -14, -13, { orientation: 'vertical', length: 8 }),
-      piece('wall', -14, -6, { orientation: 'vertical', length: 7 }),
-      piece('wall', 14, -13, { orientation: 'vertical', length: 8 }),
-      piece('wall', 14, -6, { orientation: 'vertical', length: 7 }),
-      piece('wall', -9, -1, { orientation: 'horizontal', length: 8 }),
-      piece('wall', 9, -1, { orientation: 'horizontal', length: 8 }),
-      piece('tower', -14, -18, { scale: 1.3, roof: 'spire' }),
-      piece('tower', 14, -18, { scale: 1.3, roof: 'spire' }),
-      piece('tower', -14, -1, { scale: 1.18, roof: 'spire' }),
-      piece('tower', 14, -1, { scale: 1.18, roof: 'spire' }),
-      piece('gatehouse', 0, -2, { scale: 1.35 }),
-      piece('keep', 0, -12, { scale: 1.55 }),
-      piece('keepWing', -8, -12, { scale: 1.05 }),
-      piece('keepWing', 8, -12, { scale: 1.05 }),
-      piece('statue', -6, -7, { variant: 'mourner' }),
-      piece('statue', 6, -7, { variant: 'mourner' }),
-      piece('brazier', -5, -3, { scale: 1.1 }),
-      piece('brazier', 5, -3, { scale: 1.1 }),
-      piece('banner', -12, -9, { scale: 1.15 }),
-      piece('banner', 12, -9, { scale: 1.15 })
-    ],
-    blockers: [
-      [-15, -19, 30, 3],
-      [-15, -17, 3, 17],
-      [12, -17, 3, 17],
-      [-15, -3, 11, 3],
-      [4, -3, 11, 3],
-      [-7, -16, 14, 7]
-    ],
-    gateLane: [-3, -9, 6, 14],
+    pieces: [],
+    blockers: [],
     spawnAnchors: [
-      guard('veyrWraith', 'Veyr Approach Wraith', -8, 4, 3, { guardRole: 'approachPatrol' }),
-      guard('veyrWraith', 'Veyr Approach Wraith', 8, 4, 3, { guardRole: 'approachPatrol' }),
-      guard('shieldKnight', 'Veyr Oathguard', -5, -5, 3, { guardRole: 'gateDefender' }),
-      guard('shieldKnight', 'Veyr Oathguard', 5, -5, 3, { guardRole: 'gateDefender' }),
-      guard('archer', 'Veyr Wall Watcher', -17, -9, 3, { guardRole: 'wallSentry' }),
-      guard('archer', 'Veyr Wall Watcher', 17, -9, 3, { guardRole: 'wallSentry' }),
-      guard('gravePriest', 'Veyr Court Cantor', 0, -8, 4, { guardRole: 'courtyardGroup' }),
-      guard('veyrWraith', 'Veyr Gatekeeper', 0, 5, 4, {
+      guard('veyrWraith', 'Veyr Approach Wraith', -12, -5, 3, { guardRole: 'approachPatrol' }),
+      guard('veyrWraith', 'Veyr Approach Wraith', 13, -5, 3, { guardRole: 'approachPatrol' }),
+      guard('shieldKnight', 'Veyr Oathguard', -7, -12, 3, { guardRole: 'gateDefender' }),
+      guard('shieldKnight', 'Veyr Oathguard', 8, -11, 3, { guardRole: 'gateDefender' }),
+      guard('archer', 'Veyr Wall Watcher', -16, -18, 3, { guardRole: 'wallSentry' }),
+      guard('archer', 'Veyr Wall Watcher', 18, -16, 3, { guardRole: 'wallSentry' }),
+      guard('gravePriest', 'Veyr Court Cantor', 0, -19, 4, { guardRole: 'courtyardGroup' }),
+      guard('veyrWraith', 'Veyr Gatekeeper', 0, -13, 4, {
         id: 'castleVeyrGatekeeper',
         guardRole: 'entranceGuard',
         namedExteriorElite: true,
@@ -107,7 +79,7 @@ export const MAJOR_POI_STRUCTURES = Object.freeze({
       })
     ],
     interactables: [
-      interactable('worldCache', 'castleVeyrRelicCache', 'Veyrbound Relic Cache', -10, -11, {
+      interactable('worldCache', 'castleVeyrRelicCache', 'Veyrbound Relic Cache', -16, -15, {
         rewards: [['veyrSigil', 2], ['veyrglassShard', 1], ['paleEssence', 2]],
         xp: 45,
         color: '#b68cff',

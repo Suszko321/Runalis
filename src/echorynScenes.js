@@ -64,10 +64,6 @@ export function composeEchorynRegions(world){
  prop('brokenChapel','foundation-oath','avarranOathStone',-17,-6,1.6);prop('brokenChapel','older-pillar','column',-17,-2,1.9);
  prop('brokenChapel','burned-relief','sickWagon',-14,12,1.3);prop('brokenChapel','lost-archives','crate',12,8,1.3);
  for(const [i,[x,y]] of [[-12,12],[-8,14],[8,13],[13,11]].entries())prop('brokenChapel','graveyard-'+i,'graveMarker',x,y,1.4);
- // Veyr's estate wall, cemetery and hamlet create an approach before the fortress.
- for(const [i,[x,y]] of [[-25,15],[-18,17],[-11,18],[12,16]].entries())prop('castleVeyr','estate-wall-'+i,'ruinWall',x,y,2);
- prop('castleVeyr','estate-home','townBuilding',-19,11,1,{buildingIndex:0,buildingHeight:140,ruined:true});
- for(const [i,[x,y]] of [[-12,10],[-9,13],[10,10],[13,12]].entries())prop('castleVeyr','cemetery-'+i,'graveMarker',x,y,1.5);
  // Last Dawn clears its roads and has visibly organized occupation, rather than red soil.
  for(const [i,[x,y]] of [[-26,-12],[-21,-15],[-17,-12],[-12,-15]].entries()){
   prop('demonCultLair','controlled-road-banner-'+i,'banner',x,y,1.5,{color:'#803f35'});

@@ -2,6 +2,7 @@
 // Stable entity IDs, rather than chunk residency, own persistent state.
 import {protectNavSanctuary} from './navStoneSanctuary.js';
 import {scaleEnemyStats} from './overworldUtils.js';
+import {restoreVeyreignGuardPosition} from './veyreignSurfaceLayout.js';
 const objectBaselines = new WeakMap();
 const OBJECT_FLAGS = ['depleted', 'claimed', 'remove', 'removed', 'locked', 'opened', 'activated', 'completed', 'looted', 'triggered', 'eventTriggered', 'rewardClaimed'];
 const ENEMY_FLAGS = ['dead', 'remove', 'enemyWorldLootGenerated', 'enemyEquipmentLootRolled', 'deathHandled', 'bossRewardClaimed', 'defeatRewardClaimed'];
@@ -206,6 +207,7 @@ export function applyContinentalEntityState(entity, player, kind = 'object') {
     if (Object.prototype.hasOwnProperty.call(state, key)) entity[key] = state[key];
   }
   if (isEnemy && state.dead) { entity.hp = 0; entity.dead = true; entity.remove = true; entity.alive = false; }
+  if(isEnemy&&!state.dead&&entity.majorPoiId==='castleVeyr')restoreVeyreignGuardPosition(entity);
   if (!isEnemy) {
     if (Number(state.respawnAt) > elapsed(player)) { entity.depleted = true; entity.respawn = Number(state.respawnAt) - elapsed(player); }
     else if (state.respawnAt != null) { entity.depleted = false; entity.respawn = 0; }

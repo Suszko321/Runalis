@@ -11,6 +11,7 @@ import {
 } from './overworldUtils.js';
 import { ACT1_OVERWORLD_DISPLAY_NAME } from './worldNames.js';
 import {WAYSIDE_GRAVES} from './orrakaiWaysideGraves.js';
+import {VEYREIGN_DESCENT} from './veyreignSurfaceLayout.js';
 import {ECHORYN_ROADS,ECHORYN_RIVERS,ECHORYN_LAKES,ECHORYN_ESCARPMENTS,ECHORYN_REGIONS,ECHORYN_FOREST_WALLS} from './echorynGeography.js';
 
 const L = ACT1_LANDMARKS;
@@ -190,13 +191,13 @@ export const ACT1_WORLD_MAP = {
       name: 'Castle Veyreign',
       type: 'castle',
       category: 'Major POI',
-      x: L.castleVeyr[0],
-      y: L.castleVeyr[1],
+      x: L.castleVeyr[0]+VEYREIGN_DESCENT[0],
+      y: L.castleVeyr[1]+VEYREIGN_DESCENT[1],
       icon: 'CV',
       major: true,
       recommendedLevel: 25,
       tags: ['undead', 'vampire', 'castle'],
-      description: 'A cursed noble fortress and major Act I landmark tied to Veyr bloodline content.'
+      description: 'Climb the Black Stair, cross the Oathbound Court, and enter the hall to descend beneath Castle Veyreign.'
     },
     {
       id: 'hunterCamp',

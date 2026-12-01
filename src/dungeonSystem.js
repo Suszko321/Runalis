@@ -9,6 +9,7 @@ import {installMalakarSanctum,dressMalakarApproach,isMalakarDungeon,requestMalak
 import {requestPartyEntry} from './partyEntrySystem.js';
 import {canReachSurfaceRoom} from './interactionTargets.js';
 import {KEEP_ENTRANCE_ID} from './lastDawnKeepLayout.js';
+import {VEYREIGN_ENTRANCE_ID} from './veyreignSurfaceLayout.js';
 import {canUseBossReturnPortal} from './bossReturnPortals.js';
 import {installOrchardDungeon,beginOrchardDungeon,updateOrchardDungeon} from './ashenOrchardDungeon.js';
 import {configureEncounterEnemy,dungeonEncounterProfile,ENCOUNTER_VERSION} from './encounterData.js';
@@ -356,8 +357,10 @@ export function exitDungeon(game, exit = {}) {
   }
   const overworldState = hostGame.overworldState;
   if(!overworldState.entranceId&&hostGame.world.entranceId===KEEP_ENTRANCE_ID)overworldState.entranceId=KEEP_ENTRANCE_ID;
+  if(overworldState.continentId==='runalis'&&isVeyreign(hostGame.world))overworldState.entranceId=VEYREIGN_ENTRANCE_ID;
   hostGame.world = restoreOverworldFromState(overworldState);
   const keepReturn=overworldState.entranceId===KEEP_ENTRANCE_ID;
+  const roomReturn=keepReturn||overworldState.entranceId===VEYREIGN_ENTRANCE_ID;
   const requestedReturn = overworldState.returnPoint || hostGame.world.spawn || {x: 11 * TILE, y: 27 * TILE};
   hostGame.world.continentRuntime?.activate?.([requestedReturn],hostGame.player);
   restoreContinentalState(hostGame);
@@ -372,7 +375,7 @@ export function exitDungeon(game, exit = {}) {
 
   placePartyNearHost(hostGame);
 
-  hostGame.camera = (!keepReturn&&overworldState.camera) || {
+  hostGame.camera = (!roomReturn&&overworldState.camera) || {
     x: hostGame.player.x - hostGame.canvas.width / 2,
     y: hostGame.player.y - hostGame.canvas.height / 2
   };

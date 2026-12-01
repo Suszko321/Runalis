@@ -25,6 +25,7 @@ loadKit('civic-manifest.json',['burgundyMarket','ochreMarket','cliff','cliffVari
 export function orrakaiArtReady(){return ready&&civicReady;}
 function sprite(c,i,x,y,w,h){if(!ready)return false;c.drawImage(atlas,...rects[i],Math.round(x),Math.round(y),Math.round(w),Math.round(h));return true;}
 function civicSprite(c,i,x,y,w,h){if(!civicReady)return false;c.drawImage(civic,...civicRects[i],Math.round(x),Math.round(y),Math.round(w),Math.round(h));return true;}
+export function drawOrrakaiCliffFace(c,x,y,w,h,variant=0){return civicSprite(c,2+variant,x,y,w,h);}
 function box(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
 function noise(x,y){let n=Math.imul(x+31,374761393)^Math.imul(y+19,668265263);n=Math.imul(n^(n>>>13),1274126177);return (n>>>0)/4294967295;}
 function masonry(c,x,y,w,h,timber=false,camera={x:0,y:0}){
