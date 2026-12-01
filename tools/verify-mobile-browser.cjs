@@ -72,10 +72,13 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/mobile-con
   await page.setViewportSize({width:844,height:390});
   // Real opening and dialogue use a fresh isolated profile.
   await launch(page,base,'act1Opening');await page.waitForSelector('#trackedQuestHud.caravan-objective');
-  // Stand still and let the first enemy strike. No respawn input is required.
+  // Stand still and let the first enemy strike, then continue the illustrated defeat.
+  const continueDefeat=page.locator('#caravanCinematic[data-scene="defeat"] [data-caravan-continue]');
+  await continueDefeat.waitFor({timeout:90000});
+  await continueDefeat.tap();
   await page.waitForFunction(()=>mobileGame().world.mode==='maraHouse' && mobileGame().dialogue.active,null,{timeout:90000});
   assert.equal(await page.evaluate(()=>mobileGame().player.story.flags.opening.caravanFellAt),'weapon');
-  await page.locator('#mobileStick').waitFor({state:'hidden'});checks.push('Falling to the first raider on touch starts recovery dialogue automatically');
+  await page.locator('#mobileStick').waitFor({state:'hidden'});checks.push('Falling to the first raider on touch shows defeat and continues to recovery dialogue');
   await page.waitForFunction(()=>mobileGame().dialogue.phase==='TYPING'&&mobileGame().dialogue.transitionLock<=0);
   const dialoguePoint=await page.evaluate(async()=>{
    const g=mobileGame(),{getDialoguePointerTarget}=await import('/src/dialogueUi.js'),rect=g.canvas.getBoundingClientRect();

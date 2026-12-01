@@ -1021,6 +1021,7 @@ function finishCharacterCreation(overlay) {
 
   if (!game.player.classId) {
     chooseGameClass(game, state.classId || DEFAULT_CLASS_ID);
+    game.startCaravanCinematic?.();
   }
 
   game.log?.(hadClass ? 'Appearance updated.' : 'Character ready.');

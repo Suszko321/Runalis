@@ -9,6 +9,7 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=requ
    const {writeProfiles}=await import('/src/gameSave.js'),{createPlayer,chooseClass}=await import('/src/player.js');const p=createPlayer('Root & Retort review');chooseClass(p,'oathkeeper');p.characterCreationComplete=true;p.act1OpeningPending=true;p.story.flags.opening={caravanStage:'rescued'};
    writeProfiles({rootRetortReview:{id:'rootRetortReview',name:p.name,updated:1,state:{version:18,player:p,worldMode:'act1Opening',worldName:'The Zarynth Road'}}});
   });await page.reload();await page.locator('[data-load="rootRetortReview"]').click();await page.waitForFunction(()=>window.rootRetortGame?.()?.world?.mode==='act1Opening',null,{timeout:60000});
+  await page.locator('#caravanCinematic[data-scene="defeat"] [data-caravan-continue]').click();
   await page.waitForFunction(()=>rootRetortGame().world.mode==='maraHouse',null,{timeout:15000});
   await page.waitForFunction(()=>rootRetortGame().dialogue.active,null,{timeout:10000});
   const opening=await page.evaluate(async()=>{

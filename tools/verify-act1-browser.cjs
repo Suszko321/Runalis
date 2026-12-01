@@ -21,7 +21,10 @@ try{
  await page.waitForTimeout(20000);await page.screenshot({path:'docs/act1-campaign/healing-rite.png'});assert(await page.evaluate(()=>campaignReview.g.player.story.flags.mercy.riteFinished));
  await page.evaluate(async()=>{const {g}=campaignReview;const {closeDialogue}=await import('/src/dialogueSystem.js');const {createCaravanOpeningWorld}=await import('/src/act1OpeningSystem.js');closeDialogue(g.dialogue,{immediate:true});g.world=createCaravanOpeningWorld();Object.assign(g.player,g.world.spawn);g.player.dirX=1;g.player.dirY=0;});
  await page.waitForTimeout(1600);assert(await page.evaluate(()=>campaignReview.g.world.enemies.some(e=>e.caravanStage==='weapon')));await page.screenshot({path:'docs/act1-campaign/caravan-ambush.png'});
- // The first raider can end the assault. No respawn confirmation is required.
+ // The first raider can end the assault. The cinematic continues the story.
+ const continueDefeat=page.locator('#caravanCinematic[data-scene="defeat"] [data-caravan-continue]');
+ await continueDefeat.waitFor({timeout:90000});
+ await continueDefeat.click();
  await page.waitForFunction(()=>campaignReview.g.world.mode==='maraHouse',null,{timeout:90000});
  assert.equal(await page.evaluate(()=>campaignReview.g.world.mode),'maraHouse');
  assert(await page.evaluate(()=>campaignReview.g.player.story.flags.opening.wokeInOrrakai));await page.screenshot({path:'docs/act1-campaign/mara-recovery.png'});

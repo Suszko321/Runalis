@@ -46,7 +46,7 @@ add('src/vendor/peerjs-LICENSE.txt');
 // Some shared menu styles are loaded on demand from JavaScript.
 for (const name of fs.readdirSync(root)) if (name.endsWith('.css')) add(name);
 add('assets/art/runalis-main-menu.png');
-for (const directory of ['assets/art/sprites', 'assets/combat-icons', 'assets/environment', 'assets/skill-tree-icons', 'assets/ui']) addDirectory(directory);
+for (const directory of ['assets/art/sprites', 'assets/art/caravan-opening', 'assets/combat-icons', 'assets/environment', 'assets/skill-tree-icons', 'assets/ui']) addDirectory(directory);
 for (const name of fs.readdirSync(path.join(root, 'assets/ui/fonts'))) if (name.endsWith('-OFL.txt')) add(`assets/ui/fonts/${name}`);
 for (const icon of JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8')).icons) {
   if (!files.has(icon.src)) throw new Error(`App icon absent from deployment: ${icon.src}`);

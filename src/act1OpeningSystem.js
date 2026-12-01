@@ -116,17 +116,43 @@ export function updateAct1Opening(game, dt) {
     return true;
   }
   if (world?.mode !== 'act1Opening') return false;
+  if (caravanCinematicScene(game)) return true;
   updateCaravanAssault(game, dt);
-  if (world.opening.stage === 'rescued' && world.opening.stageTime >= 1.6) {
-    game.clearDefeatCombatState?.(game.player);
-    for (const ally of game.player.coop?.players || []) {
-      if (!ally || ally.active === false) continue;
-      game.clearDefeatCombatState?.(ally);
-      if (ally.hp <= 0) ally.hp = Math.max(1,Math.floor(ally.maxHp*.68));
+  return true;
+}
+
+export function caravanCinematicScene(game) {
+  if (game?.world?.mode !== 'act1Opening') return null;
+  if (game.world.opening?.stage === 'rescued') return 'defeat';
+  const scene = game.player?.story?.flags?.opening?.caravanCinematic;
+  return scene === 'journey' || scene === 'ambush' ? scene : null;
+}
+
+export function beginCaravanCinematic(game) {
+  if (game.world?.mode !== 'act1Opening' || game.world.opening.stage !== 'weapon') return false;
+  const flags = game.player.story.flags.opening ||= {};
+  flags.caravanCinematic = 'journey';
+  return true;
+}
+
+export function advanceCaravanCinematic(game, scene) {
+  if (!scene || caravanCinematicScene(game) !== scene) return false;
+  const flags = game.player.story.flags.opening ||= {};
+  if (scene === 'journey') {
+    flags.caravanCinematic = 'ambush';
+  } else {
+    delete flags.caravanCinematic;
+    if (scene === 'defeat') {
+      game.clearDefeatCombatState?.(game.player);
+      for (const ally of game.player.coop?.players || []) {
+        if (!ally || ally.active === false) continue;
+        game.clearDefeatCombatState?.(ally);
+        if (ally.hp <= 0) ally.hp = Math.max(1,Math.floor(ally.maxHp*.68));
+      }
+      recoverInOrrakai(game);
     }
-    recoverInOrrakai(game);
-    game.save?.(false);
   }
+  game.save?.(false);
   return true;
 }
 

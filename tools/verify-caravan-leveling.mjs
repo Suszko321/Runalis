@@ -9,7 +9,7 @@ import {canUseAbility,useAbility,updateEnemies} from '../src/combat.js';
 import {applyEnemyHealthDamage} from '../src/combatPower.js';
 import {subscribeAbilityAudio} from '../src/abilityAudio.js';
 import {getAvailableSkillTreePoints,getSpentSkillTreePoints,respecSkillTree,spendSkillTreeNode} from '../src/skillTreeSystem.js';
-import {createCaravanOpeningWorld,updateAct1Opening} from '../src/act1OpeningSystem.js';
+import {advanceCaravanCinematic,beginCaravanCinematic,caravanCinematicScene,createCaravanOpeningWorld,updateAct1Opening} from '../src/act1OpeningSystem.js';
 import {caravanRallies,fallAtCaravan} from '../src/caravanAssault.js';
 import {createSaveState,migrateSaveState} from '../src/gameSave.js';
 
@@ -121,6 +121,9 @@ for (const stage of ['weapon','signature','crossing','shieldLine','reliquary','s
   assert.equal(save.enemies.length,0);
   fallAtCaravan(game);
   updateAct1Opening(game,1.7);
+  assert.equal(game.world.mode,'act1Opening');
+  assert.equal(caravanCinematicScene(game),'defeat');
+  assert(advanceCaravanCinematic(game,'defeat'));
   assert.equal(game.world.mode,'maraHouse');
   assert(game.player.hp>0 && game.player.quests.active.mercy_in_orrakai);
   assert.equal(game.player.gold,gold);
@@ -129,6 +132,21 @@ for (const stage of ['weapon','signature','crossing','shieldLine','reliquary','s
     assert.equal(game.player.combatLevel,1);
     assert(!game.player.knownAbilities.includes('oathkeeperDivineLeap'));
   }
+}
+{
+  const game=journey(), {x,y}=game.player, name=game.player.name, chosen=game.player.classId;
+  assert.equal(caravanCinematicScene(game),null,'Older saves do not replay the introduction');
+  assert(beginCaravanCinematic(game));
+  updateAct1Opening(game,30);
+  assert.equal(game.world.opening.elapsed,0,'Playback freezes the playable encounter');
+  assert.equal(caravanCinematicScene(game),'journey');
+  assert(advanceCaravanCinematic(game,'journey'));
+  assert(!advanceCaravanCinematic(game,'journey'));
+  const save=migrateSaveState(createSaveState(game));
+  assert.equal(caravanCinematicScene({world:save.worldRuntime,player:save.player}),'ambush');
+  assert(advanceCaravanCinematic(game,'ambush'));
+  assert.equal(caravanCinematicScene(game),null);
+  assert.deepEqual([game.player.x,game.player.y,game.player.name,game.player.classId],[x,y,name,chosen]);
 }
 const assault=journey();
 clearRaiders(assault);
@@ -176,6 +194,8 @@ updateAct1Opening(assault,5.1);
 assert.equal(assault.world.opening.stage,'lastToll');
 updateAct1Opening(assault,3.6);
 updateAct1Opening(assault,1.7);
+assert.equal(caravanCinematicScene(assault),'defeat');
+assert(advanceCaravanCinematic(assault,'defeat'));
 assert.equal(assault.world.mode,'maraHouse');
 assert(!assault.player.bossKills?.caravanReliquaryEcho);
 assert(!assault.player.completedDungeons?.['The Zarynth Road']);

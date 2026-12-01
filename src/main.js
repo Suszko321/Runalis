@@ -1,4 +1,8 @@
 import {fallAtCaravan} from './caravanAssault.js';
+import {
+  closeCaravanCinematic, handleCaravanCinematicKey, preloadCaravanArt,
+  requestCaravanContinue, updateCaravanCinematic
+} from './caravanCinematic.js';
 import { getLevelingSkills } from './classData.js';
 import {endVampireForm} from './vampireSystem.js';
 import {frameVeyreignCamera} from './veyreignTransformation.js';
@@ -255,7 +259,7 @@ import {
 import {
   createCaravanOpeningWorld,
   createMaraHouseWorld,createAdventurersLounge,
-  updateAct1Opening
+  updateAct1Opening, beginCaravanCinematic, caravanCinematicScene
 } from './act1OpeningSystem.js';
 import { updateOldWellQuest } from './oldWellSystem.js';
 import { updateAct2Campaign } from './act2CampaignRuntime.js';
@@ -542,16 +546,22 @@ class RunalisGame {
     this.renderPauseMenu();
   }
 
-  async startPresentation() {
-    await prepareWorldArt(() => {
+  prepareCurrentWorldPresentation() {
+    return prepareWorldArt(() => {
       if (this.destroyed) return;
       this.buildRenderCamera();
       this.drawWorld();
       this.renderOwnedUI({hudOnly:true});
     });
+  }
+
+  async startPresentation() {
+    if (this.world.mode === 'act1Opening') preloadCaravanArt();
+    await this.prepareCurrentWorldPresentation();
     if (this.destroyed) return;
     this.started = true;
     this.last = performance.now();
+    if (caravanCinematicScene(this)) updateCaravanCinematic(this, 0);
 
     if (this.isNewProfile) {
       setTimeout(() => {
@@ -586,6 +596,10 @@ class RunalisGame {
     this.player.currentZone = opening.name;
     this.camera.x = this.player.x - this.canvas.width / 2;
     this.camera.y = this.player.y - this.canvas.height / 2;
+  }
+
+  startCaravanCinematic() {
+    if (!this.hostGame && this.isNewProfile && beginCaravanCinematic(this)) updateCaravanCinematic(this, 0);
   }
 
   placeNewProfileInSafeHub() {
@@ -646,6 +660,7 @@ class RunalisGame {
   bind() {
     this.keydown = event => {
       unlockAudio();
+      if(handleCaravanCinematicKey(this,event))return;
       if(this.banking?.handleKeyboard(event)||this.trading?.handleKeyboard(event))return;
       if(handlePartyEntryKeyboard(this,event))return;
       if(handleMalakarKeyboard(this,event))return;
@@ -808,6 +823,7 @@ class RunalisGame {
     };
 
     this.mousemove = event => {
+      if(this.caravanCinema||caravanCinematicScene(this))return;
       if (this.mobileControls) return;
       if (event.target.closest?.('#mobileControls,#mobileRotate') || event.sourceCapabilities?.firesTouchEvents) return;
       if (this.developerEditor?.handlePointerMove(event)) return;
@@ -815,6 +831,7 @@ class RunalisGame {
     };
 
     this.mousedown = event => {
+      if(this.caravanCinema||caravanCinematicScene(this))return;
       if(event.target.closest?.('.player-trade')||this.trading?.isBusy(this.player)||this.banking?.isBusy(this.player))return;
       if(partyEntryPending(this))return;
       if (event.target.closest?.('#mobileControls,#mobileRotate') || (this.mobileControls && event.target !== this.canvas)) return;
@@ -948,6 +965,7 @@ class RunalisGame {
     document.getElementById('mobileDialogue')?.remove();
     cancelPartyEntry(this,'',false);
     this.started = false;
+    closeCaravanCinematic(this);
     closeTailor(this);
     document.getElementById('adventurerGearOverlay')?.close();
     document.getElementById('adventurerChatOverlay')?.close();
@@ -1508,6 +1526,12 @@ class RunalisGame {
     this.deathScreen?.update(now);
 
     this.updateControllerInputs();
+    if (updateCaravanCinematic(this, dt)) {
+      this.mobileControls?.update(now);
+      this.mobileControls?.endFrame();
+      requestAnimationFrame(nextTime => this.loop(nextTime));
+      return;
+    }
     this.localMenus?.sync();
     this.mobileControls?.update(now);
     const entryBlocked=updatePartyEntry(this);
@@ -1567,7 +1591,8 @@ class RunalisGame {
 
   update(dt, now) {
     if(partyEntryPending(this))return;
-    if(this.deathScreen?.active)return;
+    if(this.deathScreen?.active||caravanCinematicScene(this))return;
+    if(this.isNewProfile&&this.world.mode==='act1Opening'&&!this.player.classId)return;
     updateWorkshopService(this);
     if(updateMalakarEncounter(this,dt)){this.input.moveX=0;this.input.moveY=0;this.input.attackHeld=false;this.input.attackPressed=false;this.input.dashPressed=false;return;}
     updateContinentalWorld(this, dt);
@@ -1679,7 +1704,7 @@ class RunalisGame {
 
     this.updateLastSafeLocation();
     updateCoopReviveTimers(this, dt, now);
-    if(this.deathScreen?.active)return;
+    if(this.deathScreen?.active||caravanCinematicScene(this))return;
 
     this.updateInputMovement();
     this.handleGameplayControllerInput(now, dt);
@@ -1698,7 +1723,7 @@ class RunalisGame {
       }
     }
 
-    if(this.deathScreen?.active)return;
+    if(this.deathScreen?.active||caravanCinematicScene(this))return;
 
     const hostControlLocked = isActorControlLockedByRevive(this.player) || hostPvpActionLocked;
 
@@ -2214,7 +2239,7 @@ class RunalisGame {
     if(this.world?.mode==='pvpArena')return false;
     updateCoopReviveTimers(this,0,now);
     if(this.player.hp<=0 && (this.world.mode==='act1Opening' || !handleActorZeroHpForCoop(this,this.player,now)))this.handlePlayerDefeated();
-    return !!this.deathScreen?.active;
+    return !!this.deathScreen?.active || caravanCinematicScene(this)==='defeat';
   }
 
   handlePlayerDefeated() {
@@ -2823,6 +2848,7 @@ class RunalisGame {
   // ---------------------------------------------------------------------------
 
   interact() {
+    if(requestCaravanContinue(this)||caravanCinematicScene(this))return;
     if(this.onlineSession?.role==='guest'){this.onlineInteractionRequested=true;return;}
     interact(this);
   }
