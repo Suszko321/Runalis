@@ -1,4 +1,6 @@
 import {recordCaravanKill} from './caravanAssault.js';
+import {WAVERIDER_SUMMONS,waveriderSummonSlots} from './waveriderSummonData.js';
+import {configureWaveriderSummon,splitDefeatedReefs,supportSeaNymph,onWaveriderSummonHit} from './waveriderSummonCombat.js';
 import {synchronizeBatBeastEvolution} from './batBeastEvolution.js';
 import {synchronizeSummonEvolution} from './summonEvolution.js';
 import {instanceGearItem} from './gearRarity.js';
@@ -1159,6 +1161,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
   const abilityId = resolveAbilityId(index, player);
   const baseAbility = abilityId ? resolveSubclassAbility(player,abilityId) : null;
   const ability = applyMythicalAbilityModifiers(player,applyEquippedChargeBonuses(player, applyAbilityMastery(player, applyAbilityCharge(getBalancedAbility(baseAbility), charge))));
+  if(ability?.summonType==='reefGolem')resolveReefSplits(player,world,now);
 
   if (!ability) {
     log?.('No ability equipped there.');
@@ -5211,8 +5214,9 @@ function useSummonAbility(player, world, ability, log, now) {
     return true;
   }
 
-  const livingCount = player.summons.filter(s=>s.alive!==false&&s.hp>0).length;
-  if (livingCount + summonRules.maxCount > 8) { log?.('Eight active companions is the limit.'); return false; }
+  const livingCount = waveriderSummonSlots(player.summons,true);
+  const slotsNeeded = ability.summonType==='reefGolem'?2:summonRules.maxCount;
+  if (livingCount + slotsNeeded > 8) { log?.(ability.summonType==='reefGolem'?'The Reef Golem needs two companion spaces for its fragments.':'Eight active companions is the limit.'); return false; }
   if (!payAbilityCost(player, ability)) { log?.('Not enough resources.'); return false; }
   recordSupportContribution(player,getHostileCombatEnemies(player,world),ability.id,1,'summonCommand');
   const summoned = [];
@@ -5222,6 +5226,7 @@ function useSummonAbility(player, world, ability, log, now) {
     if(ability.summonType==='greaterLich')configureLichSummon(summon,ability);
     if(ability.id==='summonLich')configureBoundDeadSummon(summon,ability);
     if(ability.gardenSummon)configureGardenSummon(summon,ability);
+    if(ability.waveriderSummon)configureWaveriderSummon(summon,ability.subclassId);
     summon.expertiseBaseMaxHp=Math.ceil(summon.maxHp*(ability._mastery?.damage||1));
     summon.expertiseHealthMultiplier=getAbilityEffectiveness(player,ability);
     summon.maxHp=Math.ceil(summon.expertiseBaseMaxHp*summon.expertiseHealthMultiplier);summon.hp=summon.maxHp;
@@ -5243,6 +5248,7 @@ function useSummonAbility(player, world, ability, log, now) {
     summon.x=position.x;summon.y=position.y;
     if(summon.kind==='greaterLich'||isBoundDeadMorph(summon))emitLichArrival(summon,{effect:fx=>spawnWorldEffect(world,fx)});
     if(summon.gardenSummon)spawnWorldEffect(world,{kind:'subclassAbility',subclassId:summon.summonMorph,geometry:'arrival',x:summon.x,y:summon.y+8,radius:summon.summonPath==='evolved'?42:24,ttl:.65});
+    if(ability.waveriderSummon)spawnWorldEffect(world,{kind:'mendingCurrent',x:summon.x,y:summon.y,radius:33,color:ability.colors?.[0]||'#75e5df',ttl:.55});
   }
 
   const groupName = getSummonGroupName(ability.summonType, summoned.length, summoned);
@@ -5684,7 +5690,12 @@ function enemyAttackSummon(enemy, summon, player, log,world) {
   if (!summon || summon.alive === false || summon.hp <= 0) return;
 
   const rawDamage = Math.max(1, enemy.damage || enemy.dmg || 5);
-  const damage = mitigateRoseMantle(summon,Math.max(1, Math.ceil(rawDamage * (1 - Math.min(.45,(summon.armour||0)/100)))),performance.now()/1000,world);
+  const now=performance.now()/1000;
+  const mitigated=mitigateRoseMantle(summon,Math.max(1, Math.ceil(rawDamage * (1 - Math.min(.45,(summon.armour||0)/100)))),now,world);
+  const bubble=getActiveBubbleWard(summon,now);
+  const absorbed=bubble?Math.min(mitigated,bubble.flatAbsorb):0;
+  if(absorbed)rewardAbilitySupport(summon.buffs.bubbleWard,world,absorbed,now,log);
+  const damage=mitigated-absorbed;
 
   const healthLost=Math.min(summon.hp,damage);
   summon.hp = Math.max(0, summon.hp - damage);
@@ -5712,6 +5723,7 @@ function enemyAttackSummon(enemy, summon, player, log,world) {
     });
 
     log?.(`${enemy.name || 'Enemy'} destroyed ${summon.displayName || summon.kind}.`);
+    resolveReefSummonDefeat(summon,world,now,player);
   }
 }
 
@@ -5906,7 +5918,7 @@ function createSummon(player, kind, rules = null, index = 0) {
 
 function calculateSummonBaseDamage(player,kind,rules){
   const tree=getSkillTreeBonuses(player),equipment=getEquipmentStatBonuses(player);
-  const base=({vampireBat:12,greaterLich:8.3,wolf:7,miniDemon:15,lich:6,eldritchHorror:7,thornbeast:4})[kind]||4;
+  const base=({vampireBat:12,greaterLich:8.3,wolf:7,miniDemon:15,lich:6,eldritchHorror:7,thornbeast:4,reefGolem:7,seaNymph:6})[kind]||4;
   const gear=summonEquipmentPower(player)*(kind==='miniDemon'?.22:.15);
   return Math.max(2,Math.floor((base+gear)*progressionPower(player,'summoning')*
     (1+Math.max(0,tree.summonDamagePct||0)/100)*(1+Math.max(0,equipment.summonDamage||0))*(rules.maxCount>1?.64:1)));
@@ -5923,11 +5935,12 @@ function refreshSummonOffence(player){
     if(!s||s.hp<=0||s.alive===false||s.legendaryTemporary||s.techniqueTemporary||cache.actors.has(s))continue;
     // Rebuild only offensive stats on a progression/gear change or save load.
     // Preserve health, identity, gait, formation, cooldowns and active morphs.
-    const rules={path:s.summonPath,stage:s.evolutionStage,maxCount:s.formationCount||1};
+    const rules={path:s.summonPath,stage:s.evolutionStage,maxCount:WAVERIDER_SUMMONS[s.kind]?1:s.formationCount||1};
     const fresh=createSummon(player,s.kind,rules,s.formationIndex||0);
     if(s.kind==='greaterLich')configureLichSummon(fresh,{subclassId:s.summonMorph});
     if(s.kind==='lich')configureBoundDeadSummon(fresh,{subclassId:s.summonMorph});
     if(s.gardenSummon)configureGardenSummon(fresh,{gardenSummon:true,subclassId:s.summonMorph});
+    if(WAVERIDER_SUMMONS[s.kind])configureWaveriderSummon(fresh,s.summonMorph,s.reefFragment);
     s.damage=fresh.damage;cache.actors.add(s);
   }
 }
@@ -6175,6 +6188,7 @@ function hasActiveSummonGroup(player, kind) {
 }
 
 function getSummonAbilityIdForKind(kind) {
+  if (WAVERIDER_SUMMONS[kind]) return WAVERIDER_SUMMONS[kind].id;
   if (kind === 'wolf') return 'summonWolf';
   if (kind === 'miniDemon') return 'summonDemon';
   if (kind === 'lich') return 'summonLich';
@@ -6189,7 +6203,17 @@ function getSummonGroupName(kind, count = 1, summons = []) {
   if (kind === 'lich') return 'Bone Coterie';
   if (kind === 'thornbeast') return 'Thornling pack';
   if (kind === 'eldritchHorror') return 'Lesser horror brood';
+  if (kind === 'reefGolem') return 'Reef Golem fragments';
   return 'Summon squad';
+}
+
+function resolveReefSplits(player,world,now){
+  if(!player||!world||player.hp<=0||['downed','dead','respawning','beingRevived'].includes(player.lifeState))return;
+  splitDefeatedReefs(player,(child,point)=>findCompanionRoom(child,player,world,point,now),fx=>spawnWorldEffect(world,fx));
+}
+
+export function resolveReefSummonDefeat(summon,world,now,player=null){
+  if(summon.kind==='reefGolem')resolveReefSplits(summonOwners.get(summon)||player,world,now);
 }
 
 export function updateSummons(dt, player, world, log, now = performance.now() / 1000) {
@@ -6202,6 +6226,7 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
     return;
   }
   updateLegendarySummons(player, now);
+  resolveReefSplits(player,world,now);
   for(const summon of player.summons)synchronizeBatBeastEvolution(summon,player);
   for(const summon of player.summons)synchronizeSummonEvolution(summon,player);
   refreshSummonOffence(player);
@@ -6299,7 +6324,13 @@ function updateSummon(summon, player, world, dt, now, log) {
     const point=findCompanionRoom(summon,player,world,companionFollowPoint(summon,player),now);
     summon.x=point.x;summon.y=point.y;summon.targetEnemyId=null;
   }
-  const target = findSummonCombatTarget(summon, world);
+  if(summon.kind==='seaNymph'){
+    summon.nymphHealCooldown=Math.max(0,(summon.nymphHealCooldown||0)-dt);
+    summon.nymphWardCooldown=Math.max(0,(summon.nymphWardCooldown||0)-dt);
+    const healPower=healingProgressionMultiplier(player,getSkillTreeBonuses(player))*effectiveness;
+    if(supportSeaNymph(summon,player,world,now,source,fx=>spawnWorldEffect(world,fx),healPower))return;
+  }
+  const target = findSummonCombatTarget(summon, world, now);
 
   if (target) {
     summon.targetEnemyId = target.id || null;
@@ -6468,12 +6499,12 @@ function summonFightTarget(summon, target, player, world, dt, log, now) {
     return;
   }
 
-  if(summon.kind==='greaterLich'||isBoundDeadMorph(summon)){summon.dirX=targetDirX;summon.dirY=targetDirY;}
+  if(summon.kind==='greaterLich'||summon.kind==='reefGolem'||isBoundDeadMorph(summon)){summon.dirX=targetDirX;summon.dirY=targetDirY;}
   attackSummonTarget(summon, target, player, world, log, now);
 }
 
 function attackSummonTarget(summon, target, player, world, log, now = performance.now()/1000) {
-  if(target.veyreignTransform!=null||summon.kind==='vampireBat'&&(target.invulnerable||target.invulnerableUntil>now))return;
+  if(target.veyreignTransform!=null||(summon.kind==='vampireBat'||WAVERIDER_SUMMONS[summon.kind])&&(target.invulnerable||target.invulnerableUntil>now))return;
   if (summon.attackCooldown > 0 || Math.hypot(target.x-summon.x,target.y-summon.y) > (summon.attackRange || 34) + (target.radius || 0)) return;
   if (!hasLineOfSight(world,summon.x,summon.y,target.x,target.y)) return;
 
@@ -6490,7 +6521,7 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
   let damage = Math.ceil((summon.damage || 5) * summonMastery * (empowered ? 1.25 : 1) * (elderDevour ? 1.75 : 1));
   const procPower=damage;
   damage=Math.ceil(damage*equipmentDamageMultiplier(player,target,
-    ['greaterLich','lich'].includes(summon.kind)?'necrotic':summon.kind==='thornbeast'?'nature':null));
+    ['greaterLich','lich'].includes(summon.kind)?'necrotic':summon.kind==='thornbeast'?'nature':WAVERIDER_SUMMONS[summon.kind]?'water':null));
   damage=Math.ceil(damage*vampireAbilityMultiplier(player,summonAbility,world)*(summon.vampireMorph==='dreadwing'?.85:1));
   damage=mitigateEliteHit(target,summon,damage);
   const summonSkill = 'summoning';
@@ -6504,8 +6535,10 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
       bonusPct:gravecallerLifestealBonus(player),healingPct:modifiers.lifestealHealingPct||0});
   }
   if(actualDamage>0){
-    recordEnemyHitReaction(target,{heavy:elderDevour,magic:summon.kind==='greaterLich',dirX:target.x-summon.x,dirY:target.y-summon.y});
-    recordEnemyContactImpact(target,summon,world,{heavy:elderDevour,skill:'summoning'});
+    const heavy=elderDevour||summon.kind==='reefGolem'&&!summon.reefFragment;
+    recordEnemyHitReaction(target,{heavy,magic:['greaterLich','seaNymph'].includes(summon.kind),dirX:target.x-summon.x,dirY:target.y-summon.y});
+    recordEnemyContactImpact(target,summon,world,{heavy,skill:'summoning'});
+    if(WAVERIDER_SUMMONS[summon.kind])onWaveriderSummonHit(summon,player,world,target,actualDamage,now,getEnemyControlScalar(target),fx=>spawnWorldEffect(world,fx));
   }
   recordEnemyCombatContribution(target, player, summonSkill, actualDamage, {
     source: 'summon',
@@ -6580,8 +6613,11 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
   summon.attackCooldown = summon.attackRate || 1.1;
 }
 
-function findSummonCombatTarget(summon, world) {
-  const enemies = (world?.enemies || []).filter(e=>isLivingEnemy(e)&&(!['greaterLich','lich'].includes(summon.kind)||!e.friendly));
+function findSummonCombatTarget(summon, world, now) {
+  const aquatic=!!WAVERIDER_SUMMONS[summon.kind];
+  const needsHostile=aquatic||['greaterLich','lich'].includes(summon.kind);
+  const enemies = (world?.enemies || []).filter(e=>isLivingEnemy(e)&&(!needsHostile||!e.friendly)&&
+    (!aquatic||!e.arenaDormant&&!e.invulnerable&&!(e.invulnerableUntil>now)&&e.veyreignTransform==null));
 
   const focusedEnemy = findClosestEnemyMatching(summon, enemies, enemy => {
     return isEnemyTargetingSummon(enemy, summon);
@@ -6631,6 +6667,7 @@ function isLivingEnemy(enemy) {
 }
 
 function getSummonDamageColor(kind) {
+  if (WAVERIDER_SUMMONS[kind]) return '#75e5df';
   if (kind === 'lich' || kind === 'greaterLich') return '#b68cff';
   if (kind === 'eldritchHorror') return '#ef4056';
   return '#73d18a';

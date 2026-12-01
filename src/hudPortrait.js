@@ -2,6 +2,7 @@ import {drawDialoguePortrait} from './dialoguePortrait.js';
 import {drawSummonAsset,getSummonEvolutionStage} from './codeAssets.js';
 import {spriteArtStatus} from './spriteArt.js';
 import {loadArtImage} from './worldArtLoading.js';
+import {summonVisualTier} from './summonEvolution.js';
 
 const portraits=new Map();
 const portraitImages=new Map();
@@ -15,7 +16,7 @@ export function hudPortraitUrl(actor,owner=null){
  const summon=owner!==null;
  const stage=summon?(actor.evolutionStage||getSummonEvolutionStage(actor.kind,owner)):null;
  const ready=spriteArtStatus().filter(a=>a.ready).length;
- const key=JSON.stringify([ready,summon?['summon',actor.kind,stage]:['human',
+ const key=JSON.stringify([ready,summon?['summon',actor.kind,stage,actor.summonMorph,actor.reefFragment,summonVisualTier(actor.summonVisualMastery)]:['human',
   actor.bodyType,actor.hairStyle,actor.skin,actor.hair,actor.shirt,actor.pants,actor.boots,
   actor.classId,actor.appearance,actor.faceStyle,actor.eyeColor,actor.facialHair,
   actor.accessory,actor.cloak,actor.marking,actor.accent,

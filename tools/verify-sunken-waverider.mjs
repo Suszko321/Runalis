@@ -34,7 +34,7 @@ test('Cryomancer at mastery 10 survives migration, save and repeated normalizati
  const fresh=setup();getAbilityMastery(fresh.p,'hydromancerWaterTorrent').level=5;normalizeAbilityMorphs(fresh.p);assert(!getAbilityMorphOptions(fresh.p,'hydromancerWaterTorrent')[2].unlocked);
 });
 test('all twelve Sunken skills retain original costs, shapes, channels, charge and support behavior',()=>{
- for(const base of ABILITIES.filter(a=>a.classId==='waverider')){
+ for(const base of ABILITIES.filter(a=>a.classId==='waverider'&&!a.waveriderSummon)){
   const c=setup(base.id),a=resolveAbilityMorph(c.p,base,'sunken');
   for(const key of ['range','cost','costType','cd','channelProfile','canCharge','maxChargeTime','maxChargeCap','effectProfile'])assert.deepEqual(a[key],base[key],base.id+' changed '+key);
   assert(c.cast(),base.id+' could not cast');assert(c.w.effects.some(f=>f.kind==='sunkenSkill'),'Missing Sunken presentation: '+base.id);for(let i=0;i<35;i++)c.tick();

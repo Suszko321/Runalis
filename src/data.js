@@ -8,6 +8,7 @@ import {GEAR_RARITIES} from './gearRarity.js';
 import {MYTHICAL_ITEMS} from './mythicalEquipmentData.js';
 import { abilityProgressionCategories } from './progressionProfiles.js';
 import { COMBAT_EXPANSION_ABILITIES } from './combatExpansionData.js';
+import { WAVERIDER_SUMMON_ABILITIES } from './waveriderSummonData.js';
 import {ENEMY_EQUIPMENT_ITEMS} from './enemyEquipmentData.js';
 // data.js
 // Runalis core data: world constants, skills display compatibility,
@@ -3680,6 +3681,7 @@ export const ABILITIES = [
   { id:'summonWolf', name:'Summon Wolf', skill:'summoning', tree:'summoning', unlockLevel:1, summonType:'wolf', cost:12, costType:'stamina', cd:8, range:180, animationFamily:'summon', progressionCategories:['summoning','spirit'], desc:'Call one roadside wolf. Activate again to dismiss it. Death or dismissal starts an 8 second recall. Every class may learn this pact.' },
   { id:'summonDemon', name:'Demon Summon', skill:'summoning', tree:'summoning', unlockLevel:1, summonType:'miniDemon', cost:20, costType:'spirit', cd:16, range:180, animationFamily:'summon', progressionCategories:['summoning','spirit','focus'], desc:'Invoke the Demonseed pact deliberately. One demon rends and scorches its foe. Knowledge and mastery persist; casting requires the equipped Demonseed Scythe.' },
   ...COMBAT_EXPANSION_ABILITIES,
+  ...WAVERIDER_SUMMON_ABILITIES,
   {
     ...MELEE_CHARGE,
     id: 'oathkeeperOathStrike',

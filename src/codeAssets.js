@@ -2,6 +2,7 @@ import {bowAimRotation} from './bowOrientation.js';
 import {focusAtHip} from './handedness.js';
 import {drawHipFocus} from './sheathedWeaponArt.js';
 import {summonEvolutionPresentation} from './summonEvolution.js';
+import {drawWaveriderSummon} from './waveriderSummonArt.js';
 import {drawSummonEvolutionArt} from './summonEvolutionArt.js';
 import {drawGravecallerEvolutionArt,gravecallerEvolutionFrame} from './gravecallerEvolutionArt.js';
 // codeAssets.js
@@ -157,6 +158,7 @@ function isEldritchSummonKind(kind) {
 
 export function drawSummonAsset(ctx, summon, player, x, y) {
   const presentation=summonEvolutionPresentation(summon,player);
+  if(drawWaveriderSummon(ctx,summon,presentation,x,y))return;
   if(drawGravecallerEvolutionArt(ctx,summon,presentation,x,y))return;
   if(drawSummonEvolutionArt(ctx,summon,presentation,x,y))return;
   ctx.save();

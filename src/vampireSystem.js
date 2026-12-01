@@ -4,6 +4,7 @@ import {hasLineOfSight,moveActorWithCollision} from './world.js';
 import {registerBleedPool,isBleeding,consumeBleeding,extendBleeding} from './bleedingSystem.js';
 import {addFloatingText} from './floatingText.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
+import {waveriderSummonSlots} from './waveriderSummonData.js';
 const states=new WeakMap();
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly&&!e.arenaDormant&&e.veyreignTransform==null;
 function state(p,w){let s=states.get(p);if(s?.world!==w){
@@ -57,7 +58,7 @@ export function executeVampireAbility(p,w,a,slot,h){
  const s=state(p,w),now=h.now,mode=a.vampireMode,aim=h.aim;
  if(mode==='form'&&royalActive(p)){endVampireForm(p,now);effect(h,p,'transform',{ending:true,ttl:.6});return true;}
  if(mode==='summon'&&(p.summons||[]).some(s=>s.kind==='vampireBat'&&s.alive!==false)){h.log?.('Your Bat Beast is already active.');return false;}
- if(mode==='summon'&&(p.summons||[]).filter(s=>s.alive!==false&&s.hp>0).length>=8)return false;
+ if(mode==='summon'&&waveriderSummonSlots(p.summons,true)>=8)return false;
  const range=a.range*(royalActive(p)&&vampirePerk(p,'elder_wings')?1.1:1),foes=targets(p,w,range);
  if(mode==='communion'&&!foes.some(e=>isBleeding(e,now))){h.log?.('No bleeding enemies within reach.');return false;}
  if(!h.pay(a))return false;

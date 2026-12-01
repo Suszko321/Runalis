@@ -14,6 +14,7 @@ import {normalizeProfileSave,SAVE_SCHEMA_VERSION} from '../src/saveProfiles.js';
 import {sanitizeForSave} from '../src/gameSave.js';
 import {getAbilityMastery,grantAbilityMasteryXp,masteryXpRequired} from '../src/abilityMasterySystem.js';
 import {initializeSimulatedSubclassPlayer} from '../src/simulatedSubclassPlayers.js';
+import {WAVERIDER_SUMMONS} from '../src/waveriderSummonData.js';
 
 const aim={combatAimX:1,combatAimY:0,hasAim:true,ability0Held:true};
 const world=()=>({mode:'dungeon',width:64,height:48,tiles:Array.from({length:48},()=>Array.from({length:64},()=>({passable:true,biome:'grass'}))),objects:[],enemies:[],effects:[],drops:[]});
@@ -22,15 +23,23 @@ function player(cls){const p=createPlayer('Morph review');chooseClass(p,cls);p.i
   for(const skill of Object.values(p.skillState.skills))skill.level=50;
   migratePlayer(p);p.hp=p.maxHp*.65;p.spirit=p.maxSpirit=2000;p.stamina=p.maxStamina=2000;return p;}
 function foes(p,rank='normal'){return [32,64,100,160,210,280,350].map((d,i)=>({id:`foe${i}`,name:'Test foe',kind:'rat',x:p.x+d,y:p.y+(i%2?8:0),hp:10000,maxHp:10000,r:12,radius:12,xp:15,level:50,aggro:3,combatTargetKind:'player',combatTargetId:p.id,attackCooldown:10,...(rank==='boss'?{isBoss:true}:rank==='elite'?{elite:true}:{})}));}
-function learn(p,id,level=20){unlockActiveAbility(p,id,{autoAssignEmpty:false});getAbilityMastery(p,id,true).level=level;}
+function learn(p,id,level=20){
+  const pact=Object.values(WAVERIDER_SUMMONS).find(form=>form.id===id);
+  if(pact&&!p.knownAbilities.includes(id))for(const node of ['hydromancy_root','hydromancy_torrent_initiate','hydromancy_flow_discipline',pact.node]){
+    if(!p.skillTree.spent[node])assert(spendSkillTreeNode(p,node).ok,node);
+  }
+  else unlockActiveAbility(p,id,{autoAssignEmpty:false});
+  getAbilityMastery(p,id,true).level=level;
+}
 const catalogueBefore=JSON.stringify(ABILITIES),treeBefore=JSON.stringify(SKILL_TREE_NODES),active=ABILITIES.filter(a=>CLASS_SUBCLASSES[a.classId]);
 const report={baseClassSkills:active.length,variants:active.length*2,casts:[],checks:[]};
 assert(SAVE_SCHEMA_VERSION>=16);assert.equal(active.length,Object.keys(SUBCLASS_SKILL_PLANS).length);
 for(const [cls,families] of Object.entries(CLASS_SUBCLASSES)){
-  const p=player(cls),id=p.knownAbilities.find(id=>getAbilityById(id)?.classId===p.classId);
+  let p=player(cls);const id=p.knownAbilities.find(id=>getAbilityById(id)?.classId===p.classId);
   assert.equal(p.selectedSubclass,undefined);assert.equal(resolveSubclassAbility(p,id),getAbilityById(id),'Original is the canonical skill');
   assert(canSpendSkillTreeNode(p,`${p.skillTree.lockedTree}_root`).ok,'Tree has no morph prerequisite');
   for(const base of active.filter(a=>a.classId===cls)){
+    if(base.waveriderSummon)p=player(cls);
     learn(p,base.id,1);assert.equal(getAbilityMorphOptions(p,base.id).length,3);
     for(let i=0;i<families.length;i++){
       getAbilityMastery(p,base.id,true).level=MORPH_MASTERY_LEVELS[i]-1;

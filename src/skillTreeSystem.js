@@ -862,6 +862,16 @@ export const SKILL_TREE_NODES = {
     bonuses: { healingPower: 7, supportHealingPct: 10, abilityCharge_hydromancerWellspring: 1 },
     unlocksAbility: 'hydromancerWellspring'
   },
+  hydromancy_reef_pact: {
+    id:'hydromancy_reef_pact',tree:'hydromancy',name:'Summon Reef Golem',role:'Tank',cost:2,
+    requires:['hydromancy_flow_discipline'],choiceGroup:'hydromancy_summon_pact',bonuses:{},unlocksAbility:'waveriderSummonReefGolem',
+    desc:'Choose the Reef Golem pact. A heavily armoured construct fights in melee and splits into two smaller golems on defeat.'
+  },
+  hydromancy_nymph_pact: {
+    id:'hydromancy_nymph_pact',tree:'hydromancy',name:'Summon Sea Nymph',role:'Support',cost:2,
+    requires:['hydromancy_flow_discipline'],choiceGroup:'hydromancy_summon_pact',bonuses:{},unlocksAbility:'waveriderSummonSeaNymph',
+    desc:'Choose the Sea Nymph pact. A ranged water elemental heals and shields allies, attacking when support is unnecessary.'
+  },
   hydromancy_rising_tide: {
     id: 'hydromancy_rising_tide',
     tree: 'hydromancy',
@@ -1386,6 +1396,7 @@ export function normalizeSkillTreeState(player) {
   for (const nodeId of Object.keys(state.spent)) {
     if (!SKILL_TREE_NODES[nodeId]) delete state.spent[nodeId];
   }
+  if (state.spent.hydromancy_reef_pact && state.spent.hydromancy_nymph_pact) delete state.spent.hydromancy_nymph_pact;
   const obsoleteExpertise=id=>typeof id==='string'&&id.includes('_expertise_')&&!SKILL_TREE_NODES[id];
   if(Array.isArray(player.unlockedPassives)&&player.unlockedPassives.some(obsoleteExpertise))player.unlockedPassives=player.unlockedPassives.filter(id=>!obsoleteExpertise(id));
 
@@ -1447,7 +1458,7 @@ function migrateKnownAbilityUnlockNodes(player, state) {
     const abilityId = normalizeAbilityId(rawAbilityId);
     if (player.independentAbilityUnlocks?.includes(abilityId)) continue;
     const ability = getAbilityById(abilityId);
-    if (!ability) continue;
+    if (!ability || ability.waveriderSummon) continue;
 
     if (ability.classId && normalizeClassId(ability.classId) !== normalizeClassId(player.classId)) {
       continue;
@@ -1562,6 +1573,9 @@ export function isSkillTreeNodeUnlocked(player, nodeId) {
 export function canSpendSkillTreeNode(player, nodeId) {
   const node = SKILL_TREE_NODES[nodeId];
   if (!node) return { ok: false, reason: 'Unknown node.' };
+  if (node.choiceGroup==='hydromancy_summon_pact' && normalizeClassId(player?.classId)!=='waverider') {
+    return {ok:false,reason:'Requires the Waverider class.'};
+  }
 
   if (hasSkillTreeDependencyCycle(nodeId)) {
     return { ok: false, reason: 'Invalid tree dependency.' };

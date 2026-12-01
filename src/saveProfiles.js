@@ -45,12 +45,7 @@ export function normalizeProfileSave(profile, options = {}) {
   // Bubble Ward is a temporary session effect. Its performance-clock expiry
   // has no meaning after logout/reload. Copy nested state before scrubbing so
   // autosaving cannot remove protection from the live character or allies.
-  player.buffs = {...player.buffs};
-  delete player.buffs.bubbleWard;
-  player.visuals = {...player.visuals};
-  delete player.visuals.bubbleWardUntil;
-  delete player.visuals.bubbleWardFlatAbsorb;
-  delete player.visuals.bubbleWardMorph;
+  clearSessionBubbleWard(player);
 
   if(profile&&!profile.skillState&&profile.skills)delete player.skillState;
   if(profile&&!profile.abilityLayoutVersion)delete player.abilityLayoutVersion;
@@ -127,7 +122,10 @@ export function normalizeProfileSave(profile, options = {}) {
   player.unlockedPassives = uniqueStrings(player.unlockedPassives);
   player.skillTreeProgress = normalizeRecordMap(player.skillTreeProgress || player.skillTree?.spent);
 
-  player.summons = Array.isArray(player.summons) ? player.summons : [];
+  player.summons = Array.isArray(player.summons) ? player.summons.map(summon=>{
+    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil)return summon;
+    const copy={...summon};clearSessionBubbleWard(copy);return copy;
+  }) : [];
   player.traps = Array.isArray(player.traps) ? player.traps : [];
   player.combatEffects = Array.isArray(player.combatEffects) ? player.combatEffects : [];
   player.floatingTexts = Array.isArray(player.floatingTexts) ? player.floatingTexts : [];
@@ -165,6 +163,15 @@ export function normalizeProfileSave(profile, options = {}) {
   });
 
   return migrated;
+}
+
+function clearSessionBubbleWard(actor){
+  actor.buffs={...actor.buffs};
+  delete actor.buffs.bubbleWard;
+  actor.visuals={...actor.visuals};
+  delete actor.visuals.bubbleWardUntil;
+  delete actor.visuals.bubbleWardFlatAbsorb;
+  delete actor.visuals.bubbleWardMorph;
 }
 
 function scrubHeavyAttackRuntimeState(player) {

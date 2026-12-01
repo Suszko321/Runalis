@@ -1,4 +1,5 @@
 import {resolveVampireMorph} from './vampireData.js';
+import {waveriderSummonName} from './waveriderSummonData.js';
 import {describeTankTaunt} from './tankTaunt.js';
 import {getAbilityById} from './data.js';
 import {LICH_FORMS,LICH_ABILITY_ID,BOUND_DEAD_FORMS,BOUND_DEAD_ABILITY_ID} from './lichSummonSystem.js';
@@ -80,6 +81,8 @@ export const SUBCLASS_SKILL_PLANS=Object.freeze({
   hydromancerBubbleWard:["original:ward","ward:chill"],
   hydromancerMendingCurrent:["original:heal","heal:chill"],
   hydromancerTidalCut:["original:depth","pierce"],
+  waveriderSummonReefGolem:['summon','summon'],
+  waveriderSummonSeaNymph:['summon','summon'],
   hydromancerRiptideStep:["original:depth","dash:field"],
   hydromancerDrowningPressure:["original:depth","field:freeze"],
   hydromancerWellspring:["original:heal","field:heal"],
@@ -134,6 +137,13 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   const plan=SUBCLASS_SKILL_PLANS[original.id];if(!plan)return original;
   const key=`${original.id}:${sub.id}`;
   if(original===getAbilityById(original.id)&&cache.has(key))return cache.get(key);
+  if(original.waveriderSummon){
+    const ability={...original,subclassId:sub.id,subclassName:sub.name,baseName:original.name,colors:sub.colors,
+      subclassMode:'summon',element:'water',name:`Summon ${waveriderSummonName(original.summonType,sub.id)}`,
+      desc:`${original.desc} ${sub.id==='sunken'?'Offensive hits apply or refresh a non-stacking abyssal pressure burn.':'Offensive hits chill and slow enemies.'}`};
+    if(original===getAbilityById(original.id))cache.set(key,Object.freeze(ability));
+    return ability;
+  }
   if(sub.id==='sunken'){
     const base=getBalancedAbility(original),ability={...base,subclassId:'sunken',subclassName:sub.name,baseName:base.name,
       sunkenBase:true,colors:sub.colors,element:'water',damageMultiplier:base.damage?(base.damageMultiplier||1)*sub.traits.damage:base.damageMultiplier,

@@ -1,5 +1,6 @@
 import {hasSkillEquipment,equipmentSkillReason} from './equipmentBoundSkills.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
+import {getWaveriderSummonChoice} from './waveriderSummonData.js';
 // Persistent ability ownership and explicit hotbar assignment.
 //
 // Ability ownership is independent from the hotbar:
@@ -27,10 +28,13 @@ function normalizeClassId(classId) {
 export function normalizeAbilityManagementState(player) {
   if (!player) return null;
 
+  const summonChoice = getWaveriderSummonChoice(player);
+  const available = id => ACTIVE_ABILITY_IDS.has(id) && (!getAbilityById(id)?.waveriderSummon || id===summonChoice);
   const known = uniqueValidAbilityIds([
     ...(Array.isArray(player.knownAbilities) ? player.knownAbilities : []),
-    ...(Array.isArray(player.unlockedAbilities) ? player.unlockedAbilities : [])
-  ]);
+    ...(Array.isArray(player.unlockedAbilities) ? player.unlockedAbilities : []),
+    summonChoice
+  ]).filter(available);
 
   if(!known.includes(BLOCK_ABILITY_ID))known.push(BLOCK_ABILITY_ID);
 
@@ -45,7 +49,7 @@ export function normalizeAbilityManagementState(player) {
   const slots = Array.from({ length: HOTBAR_SLOT_COUNT }, (_, index) => {
     const initialBlock=index===HOTBAR_SLOT_COUNT-1&&sourceSlots[index]===undefined&&Number(player.abilityLayoutVersion||0)<HOTBAR_LAYOUT_VERSION;
     const id = normalizeAbilityId(initialBlock?BLOCK_ABILITY_ID:sourceSlots[index]);
-    if(!ACTIVE_ABILITY_IDS.has(id)||assignedIds.has(id))return null;
+    if(!available(id)||assignedIds.has(id))return null;
     assignedIds.add(id);return id;
   });
 
@@ -54,7 +58,7 @@ export function normalizeAbilityManagementState(player) {
   // learned pool. Duplicate assignments retain their first slot.
   for (const id of sourceSlots) {
     const normalized = normalizeAbilityId(id);
-    if (normalized && ACTIVE_ABILITY_IDS.has(normalized) && !known.includes(normalized)) known.push(normalized);
+    if (normalized && available(normalized) && !known.includes(normalized)) known.push(normalized);
   }
 
   player.knownAbilities = known;
@@ -62,6 +66,9 @@ export function normalizeAbilityManagementState(player) {
   player.unlockedPassives = uniqueStrings(player.unlockedPassives);
   player.loadout.abilitySlots = slots;
   player.abilityLayoutVersion = HOTBAR_LAYOUT_VERSION;
+  if(Array.isArray(player.summons)&&player.summons.some(s=>getAbilityById(s?.sourceAbilityId)?.waveriderSummon&&s.sourceAbilityId!==summonChoice)){
+    player.summons=player.summons.filter(s=>!getAbilityById(s?.sourceAbilityId)?.waveriderSummon||s.sourceAbilityId===summonChoice);
+  }
 
   return {
     knownAbilities: player.knownAbilities,
@@ -73,6 +80,7 @@ export function normalizeAbilityManagementState(player) {
 export function unlockActiveAbility(player, abilityId, options = {}) {
   abilityId = normalizeAbilityId(abilityId);
   if (!player || !ACTIVE_ABILITY_IDS.has(abilityId)) return false;
+  if (getAbilityById(abilityId)?.waveriderSummon && getWaveriderSummonChoice(player)!==abilityId) return false;
 
   normalizeAbilityManagementState(player);
   const newlyUnlocked = !player.knownAbilities.includes(abilityId);

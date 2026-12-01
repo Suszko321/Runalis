@@ -62,6 +62,7 @@ export function selectAbilityMorph(player,abilityId,morphId='base',now=performan
   if(option.selected)return {ok:true,changed:false,reason:`${a.name} already uses ${option.name}.`};
   if(!(player.hp>0))return {ok:false,reason:'You must be alive to change a skill morph.'};
   if(a.vampire&&(player.vampireForm?.active||(player.summons||[]).some(s=>s.sourceAbilityId===id&&s.alive!==false)))return {ok:false,reason:'End this Vampire form or summon before changing its morph.'};
+  if(a.waveriderSummon&&(player.summons||[]).some(s=>s.sourceAbilityId===id&&!s.dismissed&&!s.cooldownStarted))return {ok:false,reason:'Dismiss your summon before changing its morph.'};
   if(player.activeChannel||player.abilityCharge)return {ok:false,reason:'Finish channeling or charging before changing a morph.'};
   const current=resolveAbilityMorph(player,a,getSelectedAbilityMorph(player,id));
   const last=player.cooldowns?.[id];

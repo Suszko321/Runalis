@@ -8,7 +8,7 @@ import {mitigateRoseMantle} from './roseMantleSystem.js';
 import {modifyBloodlineIncomingDamage} from './bloodlineSystem.js';
 import {applyLegendaryIncomingDamage} from './legendarySystem.js';
 import {onPlayerTookDamage} from './classPassives.js';
-import {applyLightbringerShieldAbsorb,grantOathkeeperConviction,cancelActiveHeavyAttackCharge,applySummonThornRetaliation} from './combat.js';
+import {applyLightbringerShieldAbsorb,grantOathkeeperConviction,cancelActiveHeavyAttackCharge,applySummonThornRetaliation,resolveReefSummonDefeat} from './combat.js';
 // enemyBehaviors.js
 // Readable enemy archetype behavior layered over the existing combat system.
 
@@ -1042,7 +1042,7 @@ export function applyTargetDamage(enemy, target, damage, world, log, options = {
     hpDamage = modifyBloodlineIncomingDamage(target, hpDamage, options.element||enemy.element||enemy.damageType);
     hpDamage = applyLegendaryIncomingDamage(target, hpDamage, damageSource, world, log, now);
   }
-  const bubbleWard = !targetIsSummon ? getActiveBubbleWard(target, now) : null;
+  const bubbleWard = getActiveBubbleWard(target, now);
   if (bubbleWard && hpDamage > 0) {
     bubbleAbsorbed = Math.min(hpDamage, bubbleWard.flatAbsorb);
     rewardAbilitySupport(target.buffs.bubbleWard,world,bubbleAbsorbed,now,log);
@@ -1065,7 +1065,10 @@ export function applyTargetDamage(enemy, target, damage, world, log, options = {
     target.lastHitAt=now;target.hitFlash=Math.max(target.hitFlash||0,.12);
     applySummonThornRetaliation(target,damageSource,world,healthLost,now,log,options.rootPlayer||combatParties.get(damageSource)||combatParties.get(enemy));
   }
-  if(targetIsSummon&&target.hp<=0){target.alive=false;target.dead=true;target.dismissed=false;}
+  if(targetIsSummon&&target.hp<=0){
+    target.alive=false;target.dead=true;target.dismissed=false;
+    resolveReefSummonDefeat(target,world,now,options.rootPlayer);
+  }
   if (!targetIsSummon && hpDamage > 0) {
     cancelActiveHeavyAttackCharge(target,world);
     onPlayerTookDamage(target,hpDamage,damageSource,world,log,now);

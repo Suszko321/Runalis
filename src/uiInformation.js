@@ -111,6 +111,7 @@ export const informationLabel=id=>RUNALIS_SKILLS[id]?.name || ({spiritFocus:'Foc
 export const informationNumber=n=>Number(Number(n||0).toFixed(1));
 export function abilitySummary(ability,player=null) {
  if(!ability)return '';
+ if(ability.waveriderSummon)return ability.desc;
  if(ability.roseEruption||ability.gardenGraveMorph&&ability.subclassId==='petalknight'&&ability.id==='thornbinderRosebiteBurst')return ability.desc+' The impact pushes surviving enemies away; heavy enemies resist and bosses hold their ground.';
  if(supportProgression(ability)==='healing')return ability.summonType
   ? 'Summoning and mastery (companion); Healing proficiency and Healing tree perks (recovery)'

@@ -2,7 +2,8 @@
 // These milestones match Call Bat Beast; growth never changes combat statistics.
 export const SUMMON_VISUAL_MILESTONES=Object.freeze([1,5,10,20,50]);
 const growth=Object.freeze([.75,.875,1,1.125,1.25]);
-export const SUMMON_MASTERY_ABILITIES=Object.freeze({wolf:'summonWolf',miniDemon:'summonDemon',lich:'summonLich',greaterLich:'gravecallerSummonLich',thornbeast:'thornbinderSummonThornlings',eldritchHorror:'summonEldritchHorror'});
+import {WAVERIDER_SUMMONS} from './waveriderSummonData.js';
+export const SUMMON_MASTERY_ABILITIES=Object.freeze({wolf:'summonWolf',miniDemon:'summonDemon',lich:'summonLich',greaterLich:'gravecallerSummonLich',thornbeast:'thornbinderSummonThornlings',eldritchHorror:'summonEldritchHorror',reefGolem:WAVERIDER_SUMMONS.reefGolem.id,seaNymph:WAVERIDER_SUMMONS.seaNymph.id});
 export function summonVisualTier(level=1){
  const value=Number(level),mastery=Number.isFinite(value)?Math.max(1,Math.floor(value)):1;
  for(let i=SUMMON_VISUAL_MILESTONES.length-1;i>=0;i--)if(mastery>=SUMMON_VISUAL_MILESTONES[i])return i;

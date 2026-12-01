@@ -2,6 +2,8 @@
 // No names, random hashes or recolored shared icons stand in for a skill's shape.
 const art=(path,poseType,effect,duration=.66,releasePoint=.36,gesture={})=>Object.freeze({path,poseType,effect,duration,releasePoint,gesture});
 export const LEGACY_SKILL_ART=Object.freeze({
+ waveriderSummonReefGolem:art('M17 8L29 6L34 14L41 11L45 19L42 33L35 35L34 42H25L24 34H19L17 42H8L9 34L3 31L5 17L12 12L16 18ZM18 20L25 19L27 22L23 26ZM31 13L35 20L41 18M8 22L7 29L12 31','ritualRise','boneRitual',.8,.44),
+ waveriderSummonSeaNymph:art('M24 6Q34 6 31 17Q27 22 28 24Q34 21 39 13M22 6Q15 7 12 13L6 13M23 17Q19 24 12 25L6 20M21 22Q30 29 22 33Q17 37 22 40Q29 44 34 36Q37 45 24 46Q9 43 13 35L19 28M22 8L27 11L27 15','ritualRise','mendingCurrent',.76,.4),
  fellhunterFieldDressing:art('M7 15L25 7Q34 4 39 13Q43 21 35 25L20 32Q12 35 8 28Q4 21 7 15ZM9 15Q19 11 23 20Q27 29 19 32M12 19Q17 16 19 22Q21 27 16 28Q12 28 12 23M23 29L34 38L42 35L32 24M29 30L35 28','guardCounter','fieldDressing',.69,.39),
  oathkeeperHallowedBlades:art('M21 4H27V27H33V31H27V42H21V31H15V27H21ZM7 12H11V30H15V34H11V43H7V34H3V30H7ZM37 12H41V30H45V34H41V43H37V34H33V30H37','ritualRise','hallowedBlades',.76,.35),
  block:art('M8 6L24 3L40 6L38 27L31 36L24 43L17 36L10 27ZM15 12L24 9L33 12L31 25L24 34L17 25ZM21 15H27V25H21ZM3 15V29M45 15V29','guardCounter','plainGuard',.48,.25),

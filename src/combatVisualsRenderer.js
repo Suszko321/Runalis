@@ -1281,6 +1281,13 @@ function drawClassMeleeReach(ctx, fx, camera) {
 }
 
 function drawEffect(ctx, fx, camera) {
+  if(fx.kind==='waveriderSummonBolt'){
+    const fade=1-clamp((fx.age||0)/fx.ttl,0,1);
+    const x=fx.x-camera.x,y=fx.y-camera.y,tx=fx.targetX-camera.x,ty=fx.targetY-camera.y;
+    ctx.save();ctx.globalAlpha=fade*.8;ctx.strokeStyle=fx.color;ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo((x+tx)/2,(y+ty)/2-22,tx,ty);ctx.stroke();
+    ctx.globalAlpha=fade;ctx.fillStyle='#e4faff';ctx.fillRect(Math.round(tx)-2,Math.round(ty)-2,4,4);ctx.restore();return;
+  }
   if(fx.kind==='classMeleeReach'){drawClassMeleeReach(ctx,fx,camera);return;}
   if(fx.kind==='abilityPresentation' && fx.particleShape){
     drawSkillPresentation(ctx,fx,camera);

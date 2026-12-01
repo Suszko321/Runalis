@@ -1,4 +1,5 @@
 import {applyEnemyHealthDamage} from './combatPower.js';
+import {isSplittableReef,waveriderSummonSlots} from './waveriderSummonData.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {equippedGearItem} from './gearItemization.js';
 import {GEAR_RARITIES,canonicalGearRarity} from './gearRarity.js';
@@ -318,7 +319,7 @@ export function applyLegendaryOutgoingDamage(player, target, baseDamage, context
     }
 
     if (passive.type === 'summonOnDamage' && passive.id !== 'demonseedImp' && isReady(state, passive, now)) {
-      summonMiniDemon(player, passive, now);
+      if(!summonMiniDemon(player, passive, now))continue;
       setCooldown(state, passive, now);
       addLegendaryText(player, passive.name || item.name);
     }
@@ -432,6 +433,7 @@ function summonMiniDemon(player, passive, now) {
     existing.expiresAt = now + Number(passive.duration || 10);
     return existing;
   }
+  if(player.summons.some(isSplittableReef)&&waveriderSummonSlots(player.summons,true)>=8)return null;
 
   const summon = {
     id: `legendary-demon-${Date.now()}-${Math.random().toString(16).slice(2)}`,
