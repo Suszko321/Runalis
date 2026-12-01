@@ -947,3 +947,8 @@ memory, security or gameplay readiness claim follows solely from a green build.
 ### Thornbinder starter progression
 
 - Thorn Lash now fills the first automatic skill slot. Thorn Burst (formerly Rosebite Burst) fills the fourth and retains its saved skill ID. Caravan leveling and skill morph checks passed.
+
+### Pages artifact handoff
+
+- Deployment run `46730705875` passed preparation and artifact upload, but three attempts failed when `deploy-pages@v5` found no artifact. The repository API listed the uploaded artifact afterward; a visibility or artifact-client compatibility problem remains a hypothesis.
+- Changed `upload-pages-artifact` from v5 (upload-artifact v7) to v4 (upload-artifact v4.6.2) to test the earlier artifact client with the existing deploy action. Fresh deployment verification is required.
