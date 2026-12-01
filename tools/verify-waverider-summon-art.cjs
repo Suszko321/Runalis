@@ -42,6 +42,8 @@ async function verify({engine,launch,page:settings}) {
       check(all().every(a=>a.ready&&a.image.width===768&&a.image.height===720),'Atlas dimensions and decoding');
       const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
       const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      const mirror=document.createElement('canvas');mirror.width=mirror.height=160;
+      const mirrorCtx=mirror.getContext('2d',{willReadFrequently:true});
       const collage=document.createElement('canvas');collage.width=800;collage.height=1072;
       const sheet=collage.getContext('2d');sheet.fillStyle='#283436';sheet.fillRect(0,0,800,1072);
       const rows=Array.from({length:5},(_,i)=>SUMMON_VISUAL_MILESTONES[i]);
@@ -60,6 +62,14 @@ async function verify({engine,launch,page:settings}) {
             ctx.clearRect(0,0,160,160);drawSummonAsset(ctx,actor,{},80,128);
             check(before===JSON.stringify(actor),'Art must not mutate summon');
             const pixels=ctx.getImageData(0,0,160,160).data;
+            if(kind==='nymph'){
+              mirrorCtx.clearRect(0,0,160,160);
+              drawSummonAsset(mirrorCtx,{...actor,dirX:-1},{},80,128);
+              const left=mirrorCtx.getImageData(0,0,160,160).data;
+              for(let y=0;y<160;y++)for(let x=0;x<160;x++)for(let channel=0;channel<4;channel++){
+                check(left[(y*160+x)*4+channel]===pixels[(y*160+159-x)*4+channel],`${name} stage ${tier+1} frame ${frame} facing registration`);
+              }
+            }
             let hash=2166136261,top=160,bottom=0,count=0;
             for(let i=0;i<pixels.length;i+=4){
               const alpha=pixels[i+3];
@@ -105,7 +115,7 @@ async function verify({engine,launch,page:settings}) {
     assert.equal(result.frames,270);
     assert.equal(result.forms,45);
     if(result.sheet)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW,Buffer.from(result.sheet.split(',')[1],'base64'));
-    console.log(`PASS ${engine.name()} ${result.frames} runtime art crops, ${result.forms} independent forms and stages, matching icons and tooltips`);
+    console.log(`PASS ${engine.name()} ${result.frames} runtime art crops, 90 mirrored nymph poses, ${result.forms} independent forms and stages, matching icons and tooltips`);
   } finally { await browser.close(); }
 }
 

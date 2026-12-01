@@ -1,5 +1,10 @@
 # RUNALIS engineering quality register
 
+## Sea Nymph pixel-art correction
+
+- Replaced all three Sea Nymph atlases with raster artwork based on the supplied water-spirit concept and the established summon art. Six pose exports, five mastery size stages, native atlas dimensions, animation selection and all gameplay rules remain compatible. Each form has 32 colours and hard alpha. Authoring/export details and the generation prompt are in [SEA_NYMPH_ART.md](SEA_NYMPH_ART.md).
+- Edge and mobile WebKit passed the 270-crop Waverider art contract and 90 additional mirrored nymph pose checks per engine. Reviewed production scene fixtures beside the player, both facings, cast release and the HUD portrait. The Waverider summon runtime suite, engineering 13/13 and build passed. Physical-phone play and a full combat art review were not performed.
+
 ## Castle Veyreign surface
 
 - **Implemented.** The old freestanding facade and perimeter entrance were replaced with an elevated estate, a full-width stair cut into collision-backed rock, straight curtain walls, a walk-through gatehouse, and two explorable side wards. The hall roof reveals an interior stair to the existing five-floor dungeon. The entrance, Nav Stone, exterior guard and cache IDs remain stable.
