@@ -3,9 +3,9 @@
 import {TILE} from './data.js';
 import {terrainPattern,asset} from './spriteArt.js';
 import {drawEchorynGround} from './echorynRenderer.js';
-import {continentGroundColor,continentEcologyAt,CONTINENT_ESCARPMENTS,CONTINENT_ROADS} from './continentDefinition.js';
-import {routeDistance} from './echorynGeography.js';
-const roadById=new Map(CONTINENT_ROADS.map(r=>[r.id,r]));
+import {continentGroundColor,continentEcologyAt,CONTINENT_ESCARPMENTS} from './continentDefinition.js';
+import {drawRoadSurface} from './roadSurfaceArt.js';
+import {EASTWATCH} from './eastwatchBorder.js';
 // Native player-density ground; twelve native chunks have the same maximum
 // bitmap memory as the previous forty-eight half-resolution chunks (27 MiB).
 const SIZE=768,MAX_GROUND=12,caches=new WeakMap();
@@ -89,20 +89,8 @@ function surface(world,cx,cy){
      box(c,eco==='marsh'?'#465d4c':'#687b65',horizontal?x+k:x+(dx>0?32-depth:0),horizontal?y+(dy>0?32-depth:0):y+k,horizontal?4:depth,horizontal?depth:4);
     }
    }
-  }else if(t.roadId||t.biome==='path'){
-   const imperial=t.roadClass==='imperial'||t.roadClass==='provincial',color=imperial?eco==='ascension'?'#817d84':'#a29d7e':'#726b4e',road=roadById.get(t.roadId);
-   // Road contours are a fine pixel mask of their authored centerline, rather
-   // than the edges of the hidden collision cells.
-   for(let j=0;j<32;j+=4)for(let i=0;i<32;i+=4){
-    if(road&&routeDistance(tx+(i+2)/32,ty+(j+2)/32,road)>road.width/2+.18)continue;
-    box(c,color,x+i,y+j,4,4);const wx=tx*32+i,wy=ty*32+j,detail=hash(Math.floor(wx/20),Math.floor(wy/12));
-    if(imperial){
-     // Low-contrast, staggered stone courses replace the bright 8px checker.
-     if(detail>.72)box(c,'rgba(34,36,28,.08)',x+i,y+j,4,4);
-     if(wy%12===0){box(c,'rgba(35,38,31,.18)',x+i,y+j,4,1);if(detail>.6)box(c,'rgba(238,220,170,.16)',x+i,y+j+1,3,1);}
-     if((wx+Math.floor(wy/12)%2*8)%20===0)box(c,'rgba(35,38,31,.16)',x+i,y+j,1,4);
-    }else if(hash(wx,wy)>.89){box(c,'#8e8260',x+i,y+j+1,3,1);box(c,'rgba(40,35,26,.15)',x+i+1,y+j+2,2,1);}
-   }
+  }else if(!t.roadId&&t.biome==='path'){
+   box(c,'#726b4e',x,y,TILE,TILE);
   }
   if(t.biome==='cliff'||t.biome==='wall'){
    if(t.structureId)continue;
@@ -119,6 +107,7 @@ function surface(world,cx,cy){
   }
   if(t.bridge){box(c,t.roadClass==='imperial'?'#726e59':'#3d362c',x,y,32,32);for(let j=0;j<32;j+=8){box(c,t.roadClass==='imperial'?'#b8aa83':'#99835d',x,y+j,32,6);box(c,'#443f31',x,y+j+6,32,2);}if(!world.tiles[ty-1]?.[tx]?.bridge)box(c,'#c9b688',x,y,32,4);}
  }
+ drawRoadSurface(c,world,ox,oy,SIZE);
  // Cliff faces are visible below their collision ridge, with passable steps
  // cut out of the same authored band rather than decorative impassable pixels.
  for(const e of CONTINENT_ESCARPMENTS){if(e.y*TILE>oy+SIZE||e.y*TILE+e.h*TILE+24<oy||e.x*TILE>ox+SIZE||(e.x+e.w)*TILE<ox)continue;for(let x=Math.max(e.x,cx*24);x<Math.min(e.x+e.w,(cx+1)*24);x++){if(world.tiles[e.y]?.[x]?.biome!=='cliff')continue;const px=x*TILE-ox,py=e.y*TILE-oy;box(c,'#1e2a25',px,py+e.h*TILE-4,32,16);box(c,'#697565',px,py,32,5);}}
@@ -126,11 +115,22 @@ function surface(world,cx,cy){
 }
 export function drawContinentalGround(ctx,world,camera){
  if(world.continentId!=='runalis')return false;
- if(camera.x>=0&&camera.y>=0&&camera.x+ctx.canvas.width<640*TILE&&camera.y+ctx.canvas.height<480*TILE)return drawEchorynGround(ctx,world.echorynPresentation,camera);
+ const east=EASTWATCH.east*TILE,south=EASTWATCH.south*TILE;
+ const right=camera.x+ctx.canvas.width,bottom=camera.y+ctx.canvas.height;
+ const west=world.echorynPresentation;
+ if(west&&camera.x>=0&&camera.y>=0&&right<=east&&bottom<=south)return drawEchorynGround(ctx,west,camera);
  const ready=!!asset('terrain-core')?.ready;let state=caches.get(world);if(!state||state.ready!==ready){state={ready,chunks:new Map()};caches.set(world,state);}
- for(let y=Math.floor(camera.y/SIZE);y<=Math.floor((camera.y+ctx.canvas.height)/SIZE);y++)for(let x=Math.floor(camera.x/SIZE);x<=Math.floor((camera.x+ctx.canvas.width)/SIZE);x++){
+ for(let y=Math.floor(camera.y/SIZE);y<Math.ceil(bottom/SIZE);y++)for(let x=Math.floor(camera.x/SIZE);x<Math.ceil(right/SIZE);x++){
+  if(west&&x>=0&&y>=0&&(x+1)*SIZE<=east&&(y+1)*SIZE<=south)continue;
   const key=`${x},${y}`;let image=state.chunks.get(key);if(!image){image=surface(world,x,y);state.chunks.set(key,image);if(state.chunks.size>MAX_GROUND)state.chunks.delete(state.chunks.keys().next().value);}else{state.chunks.delete(key);state.chunks.set(key,image);}
   ctx.drawImage(image,Math.round(x*SIZE-camera.x),Math.round(y*SIZE-camera.y),SIZE,SIZE);
+ }
+ if(west&&camera.x<east&&camera.y<south&&right>0&&bottom>0){
+  const area={left:Math.max(0,camera.x),top:Math.max(0,camera.y),right:Math.min(east,right),bottom:Math.min(south,bottom)};
+  const left=Math.round(area.left-camera.x),top=Math.round(area.top-camera.y);
+  ctx.save();ctx.beginPath();
+  ctx.rect(left,top,Math.round(area.right-camera.x)-left,Math.round(area.bottom-camera.y)-top);
+  ctx.clip();drawEchorynGround(ctx,west,camera,area);ctx.restore();
  }
  return true;
 }

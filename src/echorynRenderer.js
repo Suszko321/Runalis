@@ -6,6 +6,7 @@ import {echorynGroundColor,echorynRegionAt} from './echorynGeography.js';
 import {textureHash} from './echorynLayout.js';
 import {drawOrrakaiWallArt,drawOrrakaiStairArt,orrakaiArtReady,orrakaiArtKey} from './orrakaiRenderer.js';
 import {watchArtLoad} from './worldArtLoading.js';
+import {drawRoadSurface} from './roadSurfaceArt.js';
 
 const CHUNK=512,MAX_CHUNKS=48,groundCaches=new WeakMap(),visibleTrees=new WeakMap(),treeArt=new Map();
 const forestKit=asset('echoryn-forest-kit');
@@ -56,7 +57,6 @@ export function drawEchorynMajorPiece(c,o,x,y,actor=null){
  return false;
 }
 function box(c,color,x,y,w,h){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
-function path(c,points,ox,oy){c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x-ox,y-oy):c.moveTo(x-ox,y-oy));}
 function rock(c,x,y,w,h,seed){
  c.fillStyle='#222c29';c.beginPath();c.moveTo(x,y+6);c.lineTo(x+w*.25,y-4);c.lineTo(x+w*.7,y);c.lineTo(x+w,y+8);c.lineTo(x+w,y+h);c.lineTo(x,y+h);c.closePath();c.fill();
  for(let row=0;row<h;row+=12){const s=textureHash(seed,row);box(c,s>.5?'#545b4e':'#454e45',x+3,y+row,w-6,10);box(c,'#6c705d',x+3,y+row,w-6,2);for(let col=5;col<w;col+=13)box(c,'#2d3831',x+col,y+row+3,2,7);}
@@ -93,38 +93,7 @@ function groundChunk(world,bx,by){
   }
   if(t.echorynInterior){c.fillStyle=terrainPattern(c,3)||'#69513a';c.fillRect(px,py,32,32);}
  }
- // Polylines are rendered exactly as authored/rasterized, with no curve overshoot.
- for(const r of [...world.terrainFeatures.roads,...(world.terrainFeatures.localRoutes||[])]){
-  const p=r.points;c.lineJoin='round';c.lineCap='round';
-  for(const [color,width] of [['#4b5039',r.width+12],['#665d45',r.width+4],['#73664d',r.width-3]]){c.strokeStyle=color;c.lineWidth=width;path(c,p,ox,oy);c.stroke();}
-  // Restrained earth texture inside the authored road; connected clusters keep
-  // broad paths from reading as flat vector ribbons beside the player.
-  const earth=terrainPattern(c,1,{x:ox,y:oy});
-  if(earth){c.save();c.globalAlpha=.23;c.strokeStyle=earth;c.lineWidth=Math.max(1,r.width-6);path(c,p,ox,oy);c.stroke();c.restore();}
-  for(let i=1;i<p.length;i++){
-   const a=p[i-1],b=p[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
-   if(!len)continue;
-   for(let d=0;d<len;d+=17){const wx=a[0]+dx*d/len,wy=a[1]+dy*d/len;if(wx<ox-80||wx>ox+CHUNK+80||wy<oy-80||wy>oy+CHUNK+80)continue;
-    for(const side of [-1,1]){box(c,'rgba(35,31,23,.22)',wx-ox+nx*side*r.width*.25,wy-oy+ny*side*r.width*.25,7,3);}
-    const n=textureHash(Math.floor(wx),Math.floor(wy));
-    for(const side of [-1,1]){
-     const edge=r.width*.5+1+n*4,ex=wx-ox+nx*side*edge,ey=wy-oy+ny*side*edge;
-     box(c,'#4b5039',ex,ey,3+n*4,2);
-     if(n>.55){box(c,'#566044',ex+1,ey-2,2,3);box(c,'#77805a',ex+1,ey-2,1,1);}
-    }
-    if(r.id==='eastwatch-road'){
-     for(let lane=-3;lane<=3;lane++){
-      const shade=textureHash(Math.round(wx/17)+lane,Math.round(wy));
-      const across=lane*19;
-      const sx=wx-ox+nx*across,sy=wy-oy+ny*across;
-      const offset=(lane%2)*4,wide=13+Math.round(shade*5);
-      box(c,['#827862','#8c826d','#968971'][Math.floor(shade*3)],sx-7+offset,sy-5,wide,10+Math.floor(shade*3));
-      box(c,'rgba(208,188,149,.27)',sx-6+offset,sy-5,wide-3,1);
-     }
-    }else if(['pilgrim-road','expedition-road'].includes(r.id)||r.id==='hollow-road'&&wx<40*TILE)for(const side of [-1,0,1]){const s=textureHash(Math.floor(wx/17)+side,Math.floor(wy/17));box(c,['#968770','#a09074','#6f6554'][Math.floor(s*3)],wx-ox+nx*side*23,wy-oy+ny*side*23,11,6);box(c,'#b3a080',wx-ox+nx*side*23,wy-oy+ny*side*23,9,1);}
-   }
-  }
- }
+ drawRoadSurface(c,world,ox,oy,CHUNK);
  // Cliff and stair pixels follow the actual solid cells after POI construction.
  for(let y=by*16;y<(by+1)*16;y++)for(let x=bx*16;x<(bx+1)*16;x++){
   const t=world.tiles[y]?.[x];if(!t)continue;const px=x*TILE-ox,py=y*TILE-oy;
@@ -168,13 +137,14 @@ function groundChunk(world,bx,by){
  }
  return surface;
 }
-export function drawEchorynGround(c,world,cam){
+export function drawEchorynGround(c,world,cam,area=null){
  if(!world.terrainFeatures?.echorynRevision)return false;
  watchLandmarkRects();
  const loaded=[asset('terrain-core')?.ready,landmarkKit?.ready,!!landmarkRects,orrakaiArtKey()].join(':');
  let state=groundCaches.get(world);
  if(!state||state.loaded!==loaded){state={loaded,chunks:new Map()};groundCaches.set(world,state);}
- const ax=Math.floor(cam.x/CHUNK),ay=Math.floor(cam.y/CHUNK),bx=Math.floor((cam.x+c.canvas.width)/CHUNK),by=Math.floor((cam.y+c.canvas.height)/CHUNK);
+ const ax=Math.floor((area?.left??cam.x)/CHUNK),ay=Math.floor((area?.top??cam.y)/CHUNK),
+  bx=Math.ceil((area?.right??cam.x+c.canvas.width)/CHUNK)-1,by=Math.ceil((area?.bottom??cam.y+c.canvas.height)/CHUNK)-1;
  for(let y=ay;y<=by;y++)for(let x=ax;x<=bx;x++){
   const key=`${x},${y}`;let s=state.chunks.get(key);if(!s){s=groundChunk(world,x,y);state.chunks.set(key,s);if(state.chunks.size>MAX_CHUNKS)state.chunks.delete(state.chunks.keys().next().value);}else{state.chunks.delete(key);state.chunks.set(key,s);}
   c.drawImage(s,Math.round(x*CHUNK-cam.x),Math.round(y*CHUNK-cam.y));

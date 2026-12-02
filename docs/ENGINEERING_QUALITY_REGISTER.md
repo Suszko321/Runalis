@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Seamless overworld road junctions
+
+- Source inspection found that the Act I ground renderer painted each road and its outline separately. A branch drawn later could put its verge across a through road. The continental renderer also picked one road per collision tile, leaving gaps where roads met, and changed the whole view's ground pass as the camera crossed Eastwatch.
+- Both ground caches now sample a common graded road surface. Roads share a continuous verge at joins and transitions from soil to paving. Wheel wear, chipped stone, gravel and cracks are fixed to map coordinates. Bridges, stairs, walls and collision retain their authored footprints. The western ground pass clips at the world boundary so mixed views keep the same pixels while panning.
+- The road surface browser check verifies order-independent intersections, crack pixels, bridge and stair exclusion, matching chunk edges, and pixel-identical ground while panning across Eastwatch. It renders four actual overworld locations in desktop Edge and mobile WebKit.
+- The Act I access check, Eastwatch border check, engineering gate and production build pass. The older continental travel suite still expects the former Eastwatch gate message. The same assertion fails on the starting revision.
+
 ## Adventurers Guild and Eastwatch progression
 
 - The Guild Shop uses the existing market overlay and world day cycle. Chapter and rank access, gold, daily stock and inventory acquisition are checked at purchase. The host owns shared stock and validates remote purchase requests before sending the guest’s updated inventory.
@@ -1042,3 +1049,11 @@ memory, security or gameplay readiness claim follows solely from a green build.
 
 - Deployment run `46730705875` passed preparation and artifact upload, but three attempts failed when `deploy-pages@v5` found no artifact. The repository API listed the uploaded artifact afterward; a visibility or artifact-client compatibility problem remains a hypothesis.
 - Changed `upload-pages-artifact` from v5 (upload-artifact v7) to v4 (upload-artifact v4.6.2) with the existing deploy action. Fresh run `46732552788` successfully uploaded and deployed the site. Engineering 13/13 and the build passed locally and in Actions; this verifies the workaround, not the upstream root cause.
+
+### Mobile gameplay HUD — December 2, 2026
+
+- Replaced the mobile action grid with circular gold-bordered controls: larger sword Attack, an icon-based equipped-skill arc, separate right-edge Sprint/Dodge and Interact beside the lower-left thumbstick. Empty slots leave the arc without changing saved slot bindings. Cooldown shading/text, charges, charge progress, resource warnings, availability and channel state mirror the authoritative combat HUD. Touch handlers and combat rules are retained; presentation is scoped to `body.mobile-input`.
+- Compacted status, summon/party frames, minimap and Menu/Pause against safe-area insets. Long names truncate within their panel; large summon lists scroll. Narrow landscape and portrait have separate geometry. Existing mobile menu sheets retain their styling and desktop does not instantiate the touch controls.
+- Passing contracts: `verify-mobile-hud.cjs` checks 84 size/safe-area/skill-count configurations per engine in Chromium and WebKit, zero through five skills, sparse bindings, circular styling, icon/state mirroring, disabled skills, hold/release/cancel, blocked/controller states and desktop geometry. The fixture uses production frame/slot renderers and styles; Windows WebKit needs a test-only `navigator.maxTouchPoints` override because its touch emulation reports zero. This is browser emulation, not physical-device verification.
+- `verify-mobile-hud-gameplay.cjs` passed native Chromium touch through the running game: tap produces a light attack, hold/release produces a heavy attack, separate movement/attack contacts remain independent and equipped Block holds/cancels correctly. Reviewed actual landscape and portrait game captures. Engineering gate 13/13 and Pages build passed.
+- Defect reproduction outside this change: the older `verify-mobile-browser.cjs` reaches character creation and fails its 44px appearance-button assertion. The focused gameplay suite measured the same 30px button with the new HUD stylesheet enabled and disabled. Prior movement, five-slot action, menu, pause, controller, rotation and opening-dialogue checks in that run completed; this does not make the legacy suite a passing contract. Character-creator geometry was left outside the HUD redesign.
