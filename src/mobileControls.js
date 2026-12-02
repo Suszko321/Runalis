@@ -232,12 +232,11 @@ export function createMobileControls(game, actions) {
         const progress = slot?.querySelector('.combat-hud-hold,.combat-hud-charge-recharge');
         button.querySelector('.mobile-skill-progress').style.width = progress?.style.width || '0%';
       });
-      // Hide empty slots without renumbering the input bindings. Portrait uses
-      // an upper arc so the leftmost skill clears the movement thumbstick.
+      // Hide empty slots without renumbering the input bindings. The compact
+      // lower-right arc leaves room for the utility column in either orientation.
       const equipped = skillButtons.filter(button => !button.hidden);
-      const portrait = innerHeight > innerWidth;
-      const start = portrait ? 160 : 200;
-      const end = portrait ? 20 : innerWidth < 620 ? 50 : 40;
+      const start = 200;
+      const end = innerWidth < 620 ? 50 : 40;
       equipped.forEach((button, index) => {
         const step = (start-end)/Math.max(1,HOTBAR_SLOT_COUNT-1);
         const angle = (equipped.length === 1 ? 90 : (start+end)/2 + ((equipped.length-1)/2-index)*step)*Math.PI/180;
