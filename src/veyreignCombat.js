@@ -1,4 +1,5 @@
 import {selectBossAttackTarget} from './bossCombatTargets.js';
+import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {prepareVeyreignTransformation,VEYREIGN_TRANSFORM_SECONDS} from './veyreignTransformation.js';
 import {updateFeralVeyreign} from './veyreignFeralCombat.js';
 import {playSfx} from './audioSystem.js';
@@ -34,15 +35,17 @@ export function updateVeyreignCombat(e,w,p,dt,now,game){
   return true;
  }
  if(e.veyreignLord)prepareVeyreignTransformation(w,e);
+ if(e.veyreignTransform!=null)cancelBossBasicAttack(e);
  if(e.veyreignLord&&e.veyreignTransform!=null){e.veyreignTransform+=dt;e.hp=1;e.arenaDormant=true;e.hitFlash=0;if(e.veyreignTransform>=VEYREIGN_TRANSFORM_SECONDS){delete e.veyreignTransform;e.hp=e.maxHp;e.arenaDormant=false;e.veyreignRecovery=1.1;game?.log?.('The royal blood takes its true shape. The second reign begins.');}return true;}
  if(!e.veyreignLord||e.dead||e.hp<=0)return false;
  if(game?.dialogue?.active&&game.dialogue.speakerId==='veyreignChapter5')return true;
- if(w.bossArena?.phase!=='active'){e.veyreignAttack=null;e.veyreignRecovery=2;return true;}
- e.arenaDormant=false;e.aggro=e.isInCombat=true;e.speed=0;
+ if(w.bossArena?.phase!=='active'){cancelBossBasicAttack(e);e.veyreignAttack=null;e.veyreignRecovery=2;return true;}
+ e.arenaDormant=false;e.aggro=e.isInCombat=true;
  if(e.veyreignFeral)return updateFeralVeyreign(e,w,p,dt,now,game);
  const phase=e.hp/e.maxHp<=.3?3:e.hp/e.maxHp<=.65?2:1;
- if(phase!==(e.veyreignPhase||1)){e.veyreignPhase=phase;e.veyreignAttack=null;e.veyreignRecovery=2.4;game?.log?.(phase===2?`${e.name} tears the last family banner from his blade. The court answers every heartbeat.`:`The windows go black. ${e.name} hunts without restraint.`);}
- if(e.veyreignRecovery>0){e.veyreignRecovery=Math.max(0,e.veyreignRecovery-dt);return true;}
+ if(phase!==(e.veyreignPhase||1)){cancelBossBasicAttack(e);e.veyreignPhase=phase;e.veyreignAttack=null;e.veyreignRecovery=2.4;game?.log?.(phase===2?`${e.name} tears the last family banner from his blade. The court answers every heartbeat.`:`The windows go black. ${e.name} hunts without restraint.`);}
+ if(updateBossBasicAttack(e,w,p,dt,now)){e.veyreignRecovery=Math.max(0,(e.veyreignRecovery||0)-dt);return true;}
+ if(e.veyreignRecovery>0){e.veyreignRecovery=Math.max(0,e.veyreignRecovery-dt);updateBossPressure(e,w,p,dt,now,e.veyreignRecovery>.8);return true;}
  const cycle=phase===1?['cleave','hunt','hearts','cross']:['hearts','hunt','cross','cleave','eclipse'];
  const a=e.veyreignAttack||beginVeyreignMove(e,w,p,cycle[(e.veyreignTurn||0)%cycle.length]);a.elapsed+=dt;syncEnemyAttackPresentation(e,{kind:'veyreign-'+a.key,maxTime:a.tell,time:Math.max(0,a.tell-a.elapsed)},now);
  if(!a.released&&a.elapsed>=a.tell){damageNearbyParty(e,p,w,2200,e.damage*(phase===3?1.3:phase===2?1.15:1),t=>a.shapes.some(s=>malakarShapeHits(s,t)),a.name,now);playSfx(a.key==='hunt'?'bossSlam':'cast',{volume:.65});a.released=true;releaseEnemyAttackPresentation(e,now);game?.shake?.(4,.15);}

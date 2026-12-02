@@ -1,11 +1,12 @@
 import {moveActorWithCollision,hasLineOfSight} from './world.js';
+import {isBossEnemy} from './enemyControl.js';
 import {getBasicEnemyAttack,getEnemyCharge} from './enemyAttackPresentation.js';
 
 const workspaces=new WeakMap();
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&e.alive!==false&&!e.arenaDormant;
 const radius=e=>Math.max(4,Number(e.radius||e.r||14));
 function canYield(e,now){
- return !e.dormant&&!e.trainingDummy&&!e.isBoss&&!e.worldBoss&&
+ return !e.dormant&&!e.trainingDummy&&!isBossEnemy(e)&&
   !(e.rootUntil>now||e.subclassFrozenUntil>now||e.staggerTimer>0||e.eliteHealing||e.eliteAttackPauseTimer>0)&&
   !(e.telegraph?.time>0||getBasicEnemyAttack(e)||getEnemyCharge(e)||e.boss?.pendingSpecial||e.boss?.recoveryUntil>now||e.telegraphRecoveryTimer>0);
 }

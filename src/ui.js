@@ -1387,6 +1387,21 @@ function clearPendingInventorySalvageIfTargetChanged(game, element) {
   }
 }
 
+export function openGameMenuTab(game,tabId){
+  if(!game||game.player?.networkRemote)return false;
+  const host=game.hostGame||game;
+  if(!game.localMenuFrame&&host.localMenus?.eligible(game.player))return host.localMenus.open(game.player,tabId);
+  const view=game.localMenuFrame?game:host.setUiOwner?.(game.player)||game;
+  if(!document.getElementById(tabId)?.classList.contains('tab-panel'))return false;
+  view.uiState||=createDefaultUIState();
+  view.uiControllerState||={focusIndex:0,lastPanelId:null};
+  view.uiState.activeMainTab=tabId;
+  view.uiControllerState.focusIndex=0;view.uiControllerState.lastPanelId=tabId;
+  setMainPanelDomState(view,tabId);
+  renderOpenedMainPanel(view,tabId);
+  return true;
+}
+
 export function toggleGameMenuChooser(game) {
   if (!game) return false;
   const host=game.hostGame||game;

@@ -2,6 +2,7 @@ export const CHARGE_KINDS=new Set(['chargeRush','shieldCharge','duelistThrust','
 const sourceKinds=new Set(['lunge','guardBreak','slam','detonate','summonMinion','phaseStrike']);
 // Shapes describe collision, not decorative art. Keep the same data for drawing and hits.
 export function enemyTelegraphGeometry(enemy,tell){
+ if(tell.kind==='bossBasic')return tell.geometry;
  const source=sourceKinds.has(tell.kind),x=source?enemy.x:tell.x??enemy.x,y=source?enemy.y:tell.y??enemy.y;
  if(CHARGE_KINDS.has(tell.kind)){
   const sx=tell.sourceX??enemy.x,sy=tell.sourceY??enemy.y,dx=(tell.x??sx)-sx,dy=(tell.y??sy)-sy,d=Math.hypot(dx,dy)||1;

@@ -1,4 +1,5 @@
 import {getAbilityEffectiveness} from './skillExpertiseSystem.js';
+import {isBossEnemy} from './enemyControl.js';
 import {attackProjectileSpeed} from './combatTempo.js';
 import {startOathBlades,updateOathBlades} from './oathbladeSystem.js';
 import {mythicalChannelGeometry} from './mythicalEquipmentSystem.js';
@@ -13,7 +14,7 @@ import {presentClassMobility} from './classMovement.js';
 // Bounded encounter state deliberately stays out of player saves.
 const runtimes = new WeakMap();
 const valid = e => e && e.hp > 0 && !e.dead && !e.remove && !e.friendly;
-const heavy = e => e.isBoss || e.worldBoss || e.massive || (e.radius || e.r || 14) > 25;
+const heavy = e => isBossEnemy(e) || e.massive || (e.radius || e.r || 14) > 25;
 export function getCombatTechniqueState(p) { return p?.networkPresentation?p.networkPresentation.techniqueState:runtimes.get(p) || null; }
 export function clearCombatTechniqueState(p,reason='cancelled') {
   const s=runtimes.get(p);

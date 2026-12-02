@@ -1,4 +1,5 @@
 import {registerBleedPool} from './bleedingSystem.js';
+import {isBossEnemy} from './enemyControl.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
 import {mythicalChannelGeometry} from './mythicalEquipmentSystem.js';
@@ -30,7 +31,7 @@ const states=new WeakMap();
 const activeFamilies=p=>new Set((p.loadout?.abilitySlots||[]).map(id=>getSelectedAbilityMorph(p,id)).filter(Boolean));
 const morphBonuses=(p,a,h)=>getSubclassPassiveBonuses(p,{tree:SUBCLASS_CLASS_TREES[a.classId],bonuses:h.bonuses?.()||{}},a.subclassId);
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly;
-const boss=e=>!!(e.isBoss||e.worldBoss||e.massive||e.bossType);
+const boss=e=>isBossEnemy(e)||!!e.massive;
 const elite=e=>!!(e.elite||e.isElite||e.eliteModifier);
 const supportParties=new WeakMap();
 export function setSubclassSupportParty(p,party){supportParties.set(p,party||[]);}

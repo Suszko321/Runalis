@@ -71,7 +71,7 @@ import {
   addSpiritText
 } from './floatingText.js';
 
-import { renderUI } from './ui.js';
+import { renderUI,openGameMenuTab } from './ui.js';
 
 import {
   enterDungeon as enterDungeonSystem,
@@ -289,7 +289,7 @@ export function interact(game) {
       return;
     case 'navStone':
       discoverStone(game, nearest);
-      game.log('Nav Stone: open the world map to choose a discovered destination. One field ration per journey.');
+      openGameMenuTab(game,'map');
       return;
     case 'worldSecret':
       investigateSecret(game, nearest);

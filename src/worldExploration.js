@@ -7,6 +7,7 @@ import {playSfx,playEnvironmentCue} from './audioSystem.js';
 import {ACT1_WORLD_MAP} from './worldMapData.js';
 import {EASTWATCH_NOTICE,hasEastwatchPassage,insideActOne} from './eastwatchBorder.js';
 import {revealSurvey} from './mapSurvey.js';
+import {clearPartyTravelCombatState} from './hubSystem.js';
 
 export function worldMemory(player) {
   const m=player.worldMemory ||= {};
@@ -92,22 +93,16 @@ export function discoverStone(game,stone) {
 }
 export function travelAvailability(game,targetId) {
   const host=game.hostGame||game,w=host.world,p=host.player,m=worldMemory(p);
-  if(host!==game&&game.player!==p)return {ok:false,reason:'Only the host can lead Nav Stone travel.'};
+  if(host.onlineSession?.role==='guest'||host!==game&&game.player!==p)return {ok:false,reason:'Only the host can lead Nav Stone travel.'};
   if(w.mode!=='overworld'||host.loading||host.transitioning||host.dialogue?.active)return {ok:false,reason:'Nav Stones are unavailable here.'};
-  if(Number.isFinite(m.lastDanger)&&m.elapsed-m.lastDanger<6)return {ok:false,reason:'Wait a moment for combat to end.'};
   const source=(w.navStones||[]).find(s=>m.stones[s.id]&&Math.hypot(s.x-p.x,s.y-p.y)<110);
   const target=(w.navStones||[]).find(s=>s.id===targetId&&m.stones[s.id]);
   if(!source||!target)return {ok:false,reason:'Stand beside a discovered Nav Stone and choose a discovered destination.'};
   if(w.continentId==='runalis'&&!hasEastwatchPassage(p)&&!insideActOne(target.x,target.y))return {ok:false,reason:EASTWATCH_NOTICE};
   if(source===target)return {ok:false,reason:'You are already at this stone.'};
   const party=[p,...(p.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)];
-  if(party.some(a=>a.dead||a.hp<=0||['downed','beingRevived'].includes(a.lifeState)||a.combatState?.attacking||a.combatState?.heavyChargeActive||Number(a.hitFlash)>0))return {ok:false,reason:'The party must be alive and out of combat.'};
+  if(party.some(a=>a.dead||a.hp<=0||['downed','beingRevived','dead','respawning'].includes(a.lifeState)))return {ok:false,reason:'The party must be alive to travel.'};
   if(party.some(a=>Math.hypot(a.x-source.x,a.y-source.y)>220))return {ok:false,reason:'Gather the party at the Nav Stone.'};
-  // Remote destination guards need to be inspected before rations are spent.
-  // This bounded preview does not move the active world or the party.
-  const preview=w.continentRuntime?.previewAt?.(target.x,target.y,p);
-  const destinationEnemies=[...(w.enemies||[]),...(preview?.enemies||[])];
-  if(destinationEnemies.some(e=>!e.dead&&!e.remove&&e.hp>0&&(Math.hypot(e.x-target.x,e.y-target.y)<600||party.some(a=>Math.hypot(e.x-a.x,e.y-a.y)<Math.max(600,e.aggroRange||0)))))return {ok:false,reason:'Danger disrupts the source or destination stone.'};
   if(countItem(p,'fieldRations')<1)return {ok:false,reason:'The journey needs one field ration for the party.'};
   const positions=party.map((a,i)=>({x:target.x+(i%2)*TILE,y:target.y+Math.floor(i/2)*TILE}));
   if(positions.some(q=>[[0,0],[-12,0],[12,0],[0,-12],[0,12]].some(([dx,dy])=>!openTile(w,(q.x+dx)/TILE,(q.y+dy)/TILE))))return {ok:false,reason:'The destination is obstructed.'};
@@ -116,6 +111,7 @@ export function travelAvailability(game,targetId) {
 export function travelByStone(game,targetId) {
   const status=travelAvailability(game,targetId);if(!status.ok){game.log?.(status.reason);return false;}
   const host=game.hostGame||game;removeItem(host.player,'fieldRations',1);
+  clearPartyTravelCombatState(host);
   status.party.forEach((a,i)=>{Object.assign(a,status.positions[i]);a.vx=0;a.vy=0;});
   host.world.continentRuntime?.refresh?.(host);
   revealSurvey(worldMemory(host.player),host.world,status.party);

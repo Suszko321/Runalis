@@ -1,5 +1,23 @@
 # RUNALIS combat quality and balance audit
 
+## Boss pressure and control pass
+
+Alder Verran and the other specialized bosses no longer spend their entire
+between-ability recovery stationary. Shared transient basic-strike state supplies
+pursuit and a locked 0.55-second cone warning, one hit and 0.32-second recovery.
+Generic and Act II bosses use the same path. Basic and signature attacks remain
+serial and signature cooldowns advance during basics. Authored attack movement,
+intro/phase/transform gates and ordinary-enemy control are preserved.
+
+Boss identity now guards player-caused displacement, including heavy weapons,
+bashes and pulls; disabling movement conditions are cleared before boss decisions.
+Damage conditions and vulnerability remain supported. Seventeen production AI
+fixtures verify pursuit, basic hits and control immunity. Edge/mobile WebKit verify
+the real Custodian arena's movement, warning, dodge and subsequent signature.
+The engineering register records the passing combat suites and the separately
+reproduced pre-existing Iron Mire reward-count failure. Physical handheld and live
+online combat were not measured.
+
 ## Waverider support for allied summons — implemented
 
 The original Mending Current and Bubble Ward helpers enumerated players, so

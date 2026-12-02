@@ -282,6 +282,14 @@ Protect authored identities: Orchard household/irrigation/Divine Age infrastruct
 
 Current exploration includes 78 authored surface location records, 12 surface Nav Stones, eight authored landscapes, route signs, world relic/inscription/secret interactions, caches, gathering/fishing/logging/mining, weather/ambient life, optional zones/towers and five more recent authored gameplay discoveries. These counts reflect records/anchors, not an equal number of unique adventures. Full settlement hubs are chiefly Orrakai and the limited Zarynth Trade Ward; camps, granges and shelters must not be described as finished cities.
 
+Approaching a NavStone shows the standard interaction badge with a map glyph.
+Interact discovers the stone and opens the fast-travel map directly, including
+each local player's own split-screen menu. Manual map access remains available.
+NavStone journeys ignore nearby enemies and recent/active combat at both ends.
+The host still leads the living, gathered party to a discovered, geographically
+accessible destination with a passable landing. Each journey spends one field
+ration and advances two minutes. Travel cancels party attacks and held casts.
+
 Dynamic activity currently centers on authored-area patrols, wolves, grave-road groups, Last Dawn scouts and travelers, with geographic selection, bounded residency and saved event identities/timers. Full merchant rescues, territory conflicts, evolving outbreaks and faction-controlled settlements were not established as reusable narrative events. Expand authored outcomes before expanding frequency. Some source comments and older reports describe lower caps than current code; performance claims require fresh measurement.
 
 ## 13. Rot Blight continuity

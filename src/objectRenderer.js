@@ -889,7 +889,7 @@ function drawWorldInteractionIndicator(ctx, camera, target) {
     const offset = target.seraphSprite ? 112 : isDungeonNpc(target) ? (target.groveSkull ? 60 : 87) : 86;
     drawDialogueReadyIndicator(ctx, p.x, p.y - offset);
   } else if (isTravelInteraction(target)) {
-    const glyph = target.locked ? 'lock' : target.direction || (target.kind === 'towerStairs' ? 'down' : 'door');
+    const glyph = target.kind==='navStone'?'map':target.locked ? 'lock' : target.direction || (target.kind === 'towerStairs' ? 'down' : 'door');
     drawInteractionBadge(ctx, p.x, p.y - 20, glyph);
   }
 }
@@ -907,7 +907,12 @@ function drawInteractionBadge(ctx,x,y,glyph){
   ctx.beginPath();ctx.moveTo(-3,9);ctx.lineTo(-3,14);ctx.lineTo(3,9);
   ctx.fill();ctx.stroke();
   ctx.fillStyle='#f7e6b8';
-  if (glyph === 'talk') {
+  if (glyph === 'map') {
+    ctx.strokeStyle=ctx.fillStyle;
+    ctx.beginPath();ctx.moveTo(-7,-4);ctx.lineTo(-2,-6);ctx.lineTo(2,-3);ctx.lineTo(7,-5);
+    ctx.lineTo(7,4);ctx.lineTo(2,6);ctx.lineTo(-2,3);ctx.lineTo(-7,5);ctx.closePath();
+    ctx.moveTo(-2,-6);ctx.lineTo(-2,3);ctx.moveTo(2,-3);ctx.lineTo(2,6);ctx.stroke();
+  } else if (glyph === 'talk') {
     for (const offset of [-6,0,6]) ctx.fillRect(offset-1,-1,3,3);
   } else if (glyph === 'up' || glyph === 'down') {
     const sign = glyph === 'up' ? 1 : -1;

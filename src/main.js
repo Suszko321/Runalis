@@ -104,6 +104,7 @@ import {
   handleGameUiControllerInput,
   clearGameUiDom,
   toggleGameMenuChooser,
+  openGameMenuTab,
   closeGameMenu
 } from './ui.js';
 import { drawMinimapPanel, drawPlayerMinimap, renderMinimapHud, updateMinimapExploration } from './minimapHud.js';
@@ -149,6 +150,7 @@ import { updateOverworldEncounters } from './overworldEncounterSystem.js';
 
 import {
   interact,
+  nearestObject,
   enterDungeon,
   exitDungeon,
   refreshClassAbilityUnlocks,
@@ -2848,7 +2850,11 @@ class RunalisGame {
 
   interact() {
     if(requestCaravanContinue(this)||caravanCinematicScene(this))return;
-    if(this.onlineSession?.role==='guest'){this.onlineInteractionRequested=true;return;}
+    if(this.onlineSession?.role==='guest'){
+      this.onlineInteractionRequested=true;
+      if(nearestObject(this)?.kind==='navStone')openGameMenuTab(this,'map');
+      return;
+    }
     interact(this);
   }
 

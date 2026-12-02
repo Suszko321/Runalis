@@ -42,15 +42,15 @@ function travelGame(){
  world.continentRuntime={previewAt(x,y,p){calls.push({kind:'preview',x,y});return {objects:[],enemies:[]};},refresh(game){calls.push({kind:'refresh',x:game.player.x,y:game.player.y});game.world.regionId='zarynth';}};
  return {player,world,camera:{x:0,y:0},canvas:{width:1000,height:600},calls,log(){},save(){}};
 }
-test('remote destination enemies block travel before any cost or party mutation',()=>{
+test('remote destination enemies do not block Nav Stone travel',()=>{
  const game=travelGame(),target=game.world.navStones[1],active=game.world.enemies;
  game.world.continentRuntime.previewAt=()=>({objects:[],enemies:[{id:'remote-guard',x:target.x+20,y:target.y,hp:100}]});
- const result=travelAvailability(game,'target');assert.equal(result.ok,false);assert.match(result.reason,/Danger/);
- assert.equal(travelByStone(game,'target'),false);assert.equal(game.player.inventory[0].qty,2);assert.equal(game.player.x,100);assert.equal(game.world.enemies,active);
+ const result=travelAvailability(game,'target');assert.equal(result.ok,true);
+ assert.equal(travelByStone(game,'target'),true);assert.equal(game.player.inventory[0].qty,1);assert.equal(game.player.x,target.x);assert.equal(game.world.enemies,active);
 });
 test('successful global Nav travel consumes one ration and activates destination before camera placement',()=>{
  const game=travelGame();assert.ok(travelByStone(game,'target'));assert.equal(game.player.x,88000);assert.equal(game.player.y,18000);assert.equal(game.player.inventory[0].qty,1);assert.equal(game.player.worldMemory.elapsed,130);
- assert.ok(game.calls.some(c=>c.kind==='preview'));assert.deepEqual(game.calls.find(c=>c.kind==='refresh'),{kind:'refresh',x:88000,y:18000});assert.equal(game.world.regionId,'zarynth');assert.equal(game.camera.x,87500);
+ assert.deepEqual(game.calls.find(c=>c.kind==='refresh'),{kind:'refresh',x:88000,y:18000});assert.equal(game.world.regionId,'zarynth');assert.equal(game.camera.x,87500);
  assert.ok(Object.keys(game.player.worldMemory.surveys['overworld:runalis'].cells).length>0);
 });
 test('depleted resources preserve their original key outside their source region',()=>{

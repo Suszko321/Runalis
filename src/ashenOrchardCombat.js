@@ -1,4 +1,5 @@
 import {selectBossAttackTarget} from './bossCombatTargets.js';
+import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {damageNearbyParty} from './bossSystem.js';
 import {malakarShapeHits} from './malakarCombat.js';
@@ -14,11 +15,12 @@ export function beginOrchardMove(e,w,p,key){
 }
 export function updateOrchardCombat(e,w,p,dt,now,game){
  if(!e.orchardCustodian||e.dead||e.hp<=0)return false;
- if(w.bossArena?.phase!=='active'){e.orchardAttack=null;e.orchardRecovery=2;return true;}
- e.arenaDormant=false;e.speed=0;e.aggro=e.isInCombat=true;
+ if(w.bossArena?.phase!=='active'){cancelBossBasicAttack(e);e.orchardAttack=null;e.orchardRecovery=2;return true;}
+ e.arenaDormant=false;e.aggro=e.isInCombat=true;
  const phase=e.hp/e.maxHp<=.35?3:e.hp/e.maxHp<=.7?2:1;
- if(phase!==(e.orchardPhase||1)){e.orchardPhase=phase;e.orchardAttack=null;e.orchardRecovery=2;}
- if(e.orchardRecovery>0){e.orchardRecovery=Math.max(0,e.orchardRecovery-dt);return true;}
+ if(phase!==(e.orchardPhase||1)){cancelBossBasicAttack(e);e.orchardPhase=phase;e.orchardAttack=null;e.orchardRecovery=2;}
+ if(updateBossBasicAttack(e,w,p,dt,now)){e.orchardRecovery=Math.max(0,(e.orchardRecovery||0)-dt);return true;}
+ if(e.orchardRecovery>0){e.orchardRecovery=Math.max(0,e.orchardRecovery-dt);updateBossPressure(e,w,p,dt,now,e.orchardRecovery>.8);return true;}
  const a=e.orchardAttack||beginOrchardMove(e,w,p,['press','reversal','spokes','levy'][e.orchardTurn%4||0]);a.elapsed+=dt;syncEnemyAttackPresentation(e,{kind:'orchard-'+a.key,maxTime:a.tell,time:Math.max(0,a.tell-a.elapsed)},now);
  if(!a.released&&a.elapsed>=a.tell){damageNearbyParty(e,p,w,1800,e.damage*(a.key==='press'?1.3:1.1)*(1+((e.orchardPhase||1)-1)*.1),t=>a.shapes.some(s=>malakarShapeHits(s,t)),a.name,now);playSfx(a.key==='press'?'bossSlam':'cast',{volume:.55});game?.shake?.(3,.12);a.released=true;releaseEnemyAttackPresentation(e,now);}
  if(a.released&&a.destination){const t=Math.max(0,Math.min(1,(a.elapsed-a.tell)/.3)),s=t*t*(3-2*t);e.x=a.origin.x+(a.destination.x-a.origin.x)*s;e.y=a.origin.y+(a.destination.y-a.origin.y)*s;}

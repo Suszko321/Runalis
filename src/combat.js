@@ -7,6 +7,8 @@ import {instanceGearItem} from './gearRarity.js';
 import {vampireActionCommitted,prepareVampireCombat,executeVampireAbility,updateVampire,endVampireForm,onVampireBatHit,vampireKill} from './vampireSystem.js';
 import {vampireHealthCost,vampireAbilityMultiplier,royalActive,vampirePerk,vampireOutsideHealing} from './vampireRules.js';
 import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
+import {isBossEnemy,clearBossDisablingConditions} from './enemyControl.js';
+import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {applyTankTaunt,getTauntTarget} from './tankTaunt.js';
 import {assistAbilityAim,usesAbilityAimAssist} from './abilityAimAssist.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
@@ -1075,6 +1077,8 @@ export function updateEnemies(dt, player, world, log, now = performance.now() / 
     if (!enemy) continue;
 
     ensureEnemyState(enemy);
+    clearBossDisablingConditions(enemy);
+    if(enemy.dead||enemy.hp<=0||isBossEnemy(enemy)&&world.bossArena&&world.bossArena.phase!=='active')cancelBossBasicAttack(enemy);
     if((enemy.groveMother||enemy.orchardCustodian||enemy.veyreignLord||enemy.batBeast||enemy.ironMireForeman)&&enemy.hp>0){updateEnemyTimers(enemy,dt);updateFloatingTexts(enemy,dt);}
     if(enemy.ironMireForeman&&updateIronMireCombat(enemy,world,player,dt,now,game))continue;
     if(enemy.groveMother&&updateGroveCombat(enemy,world,player,dt,now,game))continue;
@@ -1095,6 +1099,10 @@ export function updateEnemies(dt, player, world, log, now = performance.now() / 
     }
 
     enemy.dormant = false;
+    if(isBossEnemy(enemy)&&updateBossBasicAttack(enemy,world,player,dt,now)){
+      updateBossFramework(enemy,world,player,dt,now,log,false);
+      continue;
+    }
     if(updatePopulationPatrol(enemy,world,player,dt))continue;
     if (updateHomeGuardBehavior(enemy, player, world, dt)) continue;
     updateEnemyTimers(enemy, dt);
@@ -1121,7 +1129,12 @@ export function updateEnemies(dt, player, world, log, now = performance.now() / 
     moveActorWithCollision(enemy, world, 0, 0);
     if(updateEnemyApproachOnly(enemy,player,world,dt))continue;
     updateBossFramework(enemy, world, player, dt, now, log, !getBasicEnemyAttack(enemy)&&!enemy.telegraph&&!getEnemyCharge(enemy)&&!(enemy.telegraphRecoveryTimer>0));
-    if (enemy?.boss?.pendingSpecial || Number(enemy?.boss?.recoveryUntil || 0) > now) continue;
+    if (enemy?.boss?.pendingSpecial) continue;
+    if(isBossEnemy(enemy)&&!enemy.telegraph&&!getEnemyCharge(enemy)&&!getBasicEnemyAttack(enemy)){
+      const engaged=enemy.aggro||enemy.isInCombat||enemy.alerted||enemy.awakened||world.bossArena?.phase==='active';
+      if(engaged&&updateBossPressure(enemy,world,player,dt,now,!(enemy.boss?.recoveryUntil>now)||enemy.boss.recoveryUntil-now>.8))continue;
+    }
+    if(Number(enemy?.boss?.recoveryUntil||0)>now)continue;
     if (updateAdvancedEnemyBehavior(enemy, player, world, dt, now, log, true)) continue;
     updateEnemyBehavior(enemy, player, world, dt, now, log);
   }
@@ -1235,6 +1248,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
       if((c.e.slowTimer||0)>c.slow)c.e.slowTimer=Math.max(c.slow,c.e.slowTimer*scalar);
       if((c.e.fellhunterExposedUntil||0)>c.exposed)c.e.fellhunterExposedUntil=Math.max(c.exposed,now+Math.max(0,c.e.fellhunterExposedUntil-now)*scalar);
     }
+    for(const c of controls)clearBossDisablingConditions(c.e);
     const usefulControls=controls.filter(c=>c.e.hp>0&&(Math.max(c.e.rootUntil||0,c.e.rootTimer||0)>c.root||(c.e.slowTimer||0)>c.slow||(c.e.fellhunterExposedUntil||0)>c.exposed));
     if(usefulControls.length)recordSupportContribution(player,usefulControls.map(c=>c.e),ability.id,4,'control');
     if(!ability.oathMorph)for(const entry of partyHealth)for(const key of ['defense','bubbleWard','prismGuard','haloAegis']) {
@@ -1950,7 +1964,7 @@ function useOathkeeperBastionBash(player, world, ability, log, now, input = null
       damageMultiplier: (ability.damageMultiplier || 1.25) * convictionScalar
     });
     const knockback = 10 + Math.min(16, range * 0.18);
-    moveActorWithCollision(info.enemy, world, aim.x * knockback, aim.y * knockback, info.enemy.radius || info.enemy.r || 12);
+    if(!isBossEnemy(info.enemy))moveActorWithCollision(info.enemy, world, aim.x * knockback, aim.y * knockback, info.enemy.radius || info.enemy.r || 12);
     info.enemy.staggerTimer = Math.max(info.enemy.staggerTimer || 0, (0.5 + Math.max(0, bonuses.staggerPowerPct || 0) / 100) * getChargeStaggerMultiplier(ability));
     info.enemy.slowTimer = Math.max(info.enemy.slowTimer || 0, 0.85 * getChargeDurationMultiplier(ability));
 
@@ -4552,7 +4566,7 @@ function useRedMawRift(player, world, ability, log, now, input = null) {
   for (const info of targets) {
     const pullX = (centerX - info.enemy.x) * 0.16;
     const pullY = (centerY - info.enemy.y) * 0.16;
-    moveActorWithCollision(info.enemy, world, pullX, pullY, info.enemy.radius || info.enemy.r || 12);
+    if(!isBossEnemy(info.enemy))moveActorWithCollision(info.enemy, world, pullX, pullY, info.enemy.radius || info.enemy.r || 12);
 
     damageEnemyDirect(player, world, info.enemy, damage, 'spirit', log, {
     sourceAbilityId: ability.id,

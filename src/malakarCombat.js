@@ -1,4 +1,5 @@
 import {selectBossAttackTarget,getBossCombatTargets} from './bossCombatTargets.js';
+import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {encounterState,partyMembers} from './malakarEncounter.js';
 import {damageNearbyParty} from './bossSystem.js';
 import {playSfx} from './audioSystem.js';
@@ -54,14 +55,15 @@ export function updateMalakarCombat(e,w,p,dt,now,game){
  const s=encounterState(w);if(!s)return true;
  if(s.mode==='victory')return false;
  if(e.hp<=0){if(s.mode!=='dying'){s.mode='dying';s.elapsed=0;s.attack=null;s.queue=[];w.effects=[];w.combatEffects=[];cancelEnemyAttackPresentation(e);e.bossTell=null;playSfx('bossRoar',{volume:.55});}return true;}
- if(s.mode!=='active')return true;
- // No generic attacks, adds, elites, ambient events or independently timed hazards.
+ if(s.mode!=='active'){cancelBossBasicAttack(e);return true;}
+ // Basic strikes and signature attacks are serial; no adds or independent hazards.
  w.enemies=w.enemies.filter(a=>a===e);e.arenaDormant=false;e.staggerTimer=0;
  if(s.grace>0){s.grace=Math.max(0,s.grace-dt);return true;}
  const next=e.hp/e.maxHp<=.35?3:e.hp/e.maxHp<=.7?2:1;
- if(next>s.phase){s.phase++;s.attack=null;s.queue=[];s.recovery=1.8;s.transition=1.8;cancelEnemyAttackPresentation(e);e.bossTell=null;e.boss ||= {};e.boss.phase=s.phase;playSfx('bossRoar',{volume:.65});game?.log?.(s.phase===2?'Malakar — Wrath: the mantle fractures.':'Malakar — Ruin: the royal seal is breaking.');return true;}
+ if(next>s.phase){cancelBossBasicAttack(e);s.phase++;s.attack=null;s.queue=[];s.recovery=1.8;s.transition=1.8;cancelEnemyAttackPresentation(e);e.bossTell=null;e.boss ||= {};e.boss.phase=s.phase;playSfx('bossRoar',{volume:.65});game?.log?.(s.phase===2?'Malakar — Wrath: the mantle fractures.':'Malakar — Ruin: the royal seal is breaking.');return true;}
  s.transition=Math.max(0,(s.transition||0)-dt);
- if(s.recovery>0){s.recovery=Math.max(0,s.recovery-dt);return true;}
+ if(updateBossBasicAttack(e,w,p,dt,now)){s.recovery=Math.max(0,(s.recovery||0)-dt);return true;}
+ if(s.recovery>0){s.recovery=Math.max(0,s.recovery-dt);if(!s.transition)updateBossPressure(e,w,p,dt,now,s.recovery>.8);return true;}
  let a=s.attack;
  if(!a){
   const targets=partyMembers(p).filter(a=>a.hp>0);if(!targets.length)return true;

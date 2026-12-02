@@ -1,4 +1,5 @@
 import {selectBossAttackTarget} from './bossCombatTargets.js';
+import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {damageNearbyParty} from './bossSystem.js';
 import {malakarShapeHits} from './malakarCombat.js';
 import {beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
@@ -38,14 +39,15 @@ export function beginIronMireMove(e,w,p,key,now=performance.now()/1000){
  beginEnemyAttackPresentation(e,{kind:'ironMire-'+key,pose:key==='chain'?'thrust':'slam',maxTime:a.tell,time:a.tell,recovery:a.recovery,x:target.x,y:target.y},now);
  return a;
 }
-export function resetIronMireCombat(e){e.ironMireAttack=null;e.ironMireRecovery=2;e.ironMireTurn=0;e.ironMirePhase=1;cancelEnemyAttackPresentation(e);}
+export function resetIronMireCombat(e){cancelBossBasicAttack(e);e.ironMireAttack=null;e.ironMireRecovery=2;e.ironMireTurn=0;e.ironMirePhase=1;cancelEnemyAttackPresentation(e);}
 export function updateIronMireCombat(e,w,p,dt,now,game){
  if(!e.ironMireForeman||e.dead||e.hp<=0)return false;
  if(w.bossArena?.phase!=='active'){if(e.ironMireAttack)resetIronMireCombat(e);return true;}
- e.arenaDormant=false;e.speed=0;e.aggro=e.isInCombat=true;
+ e.arenaDormant=false;e.aggro=e.isInCombat=true;
  const phase=e.hp/e.maxHp<=.35?3:e.hp/e.maxHp<=.7?2:1;
  if(phase!==(e.ironMirePhase||1)){resetIronMireCombat(e);e.ironMirePhase=phase;e.ironMireRecovery=1.8;game?.log?.(phase===2?'The Foreman opens the pressure lines. The second shift begins.':'The bell cracks. Both flood channels open; the central walkway stays dry.');}
- if(e.ironMireRecovery>0){e.ironMireRecovery=Math.max(0,e.ironMireRecovery-dt);return true;}
+ if(updateBossBasicAttack(e,w,p,dt,now)){e.ironMireRecovery=Math.max(0,(e.ironMireRecovery||0)-dt);return true;}
+ if(e.ironMireRecovery>0){e.ironMireRecovery=Math.max(0,e.ironMireRecovery-dt);updateBossPressure(e,w,p,dt,now,e.ironMireRecovery>.8);return true;}
  const order=phase===1?['pick','chain','collapse','bell']:['pick','flood','chain','collapse','bell'];
  const a=e.ironMireAttack||beginIronMireMove(e,w,p,order[(e.ironMireTurn||0)%order.length],now);
  a.elapsed+=Math.max(0,dt);

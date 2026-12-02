@@ -1,4 +1,5 @@
 import {selectBossAttackTarget} from './bossCombatTargets.js';
+import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {getEnemyTargetablePlayers} from './coopEnemyScaling.js';
 import {playSfx} from './audioSystem.js';
 import {damageNearbyParty} from './bossSystem.js';
@@ -16,11 +17,12 @@ export function beginGroveMove(e,w,p,key){
 }
 export function updateGroveCombat(e,w,p,dt,now,game){
  if(!e.groveMother||e.dead||e.hp<=0)return false;
- if(w.bossArena?.phase!=='active'){e.groveAttack=null;e.groveRecovery=2;return true;}
- e.arenaDormant=false;e.speed=0;e.isInCombat=true;e.aggro=true;
+ if(w.bossArena?.phase!=='active'){cancelBossBasicAttack(e);e.groveAttack=null;e.groveRecovery=2;return true;}
+ e.arenaDormant=false;e.isInCombat=true;e.aggro=true;
  const phase=e.hp/e.maxHp<=.33?3:e.hp/e.maxHp<=.67?2:1;
- if(phase!==(e.grovePhase||1)){e.grovePhase=phase;e.groveAttack=null;e.groveRecovery=2.2;}
- if(e.groveRecovery>0){e.groveRecovery=Math.max(0,e.groveRecovery-dt);return true;}
+ if(phase!==(e.grovePhase||1)){cancelBossBasicAttack(e);e.grovePhase=phase;e.groveAttack=null;e.groveRecovery=2.2;}
+ if(updateBossBasicAttack(e,w,p,dt,now)){e.groveRecovery=Math.max(0,(e.groveRecovery||0)-dt);return true;}
+ if(e.groveRecovery>0){e.groveRecovery=Math.max(0,e.groveRecovery-dt);updateBossPressure(e,w,p,dt,now,e.groveRecovery>.8);return true;}
  const a=e.groveAttack||beginGroveMove(e,w,p,['rake','seeds','hollow','rain','seeds','rake'][e.groveTurn%6||0]);a.elapsed+=dt;syncEnemyAttackPresentation(e,{kind:'grove-'+a.key,maxTime:a.tell,time:Math.max(0,a.tell-a.elapsed)},now);
  if(!a.released&&a.elapsed>=a.tell){
   damageNearbyParty(e,p,w,1800,e.damage*(a.key==='rake'?1.35:1.15)*(1+((e.grovePhase||1)-1)*.1),t=>a.shapes.some(s=>malakarShapeHits(s,t)),GROVE_MOVES[a.key].name,now);playSfx(a.key==='rake'?'hit':'bossSlam',{volume:.65});game?.shake?.(3,.12);a.released=true;releaseEnemyAttackPresentation(e,now);

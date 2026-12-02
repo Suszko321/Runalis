@@ -122,7 +122,20 @@ Death recovery in `main`, `dungeonSystem` and `coopReviveSystem` uses
 owner's `worldMemory.stones`, subject to Eastwatch access. With no eligible
 discovery it uses the surface spawn and does not grant a stone discovery.
 
+NavStone interactions open `ui.openGameMenuTab('map')` through the current actor
+view. `localPlayerMenus` can queue the requested tab during iframe initialization.
+`worldExploration.travelAvailability` ignores enemy proximity and combat activity;
+discovery, party, ration, geography and landing checks remain authoritative.
+`travelByStone` uses the existing party combat cleanup before teleporting.
+
 ### Entities, player, progression and inventory
+
+`bossPressure` owns transient basic-strike state and between-attack pursuit.
+Specialized encounter controllers call it during their recovery windows; generic
+bosses use it from `combat.updateEnemies`. `enemyControl` supplies the shared boss
+identity and movement-disable cleanup. Player displacement paths reject that
+identity without blocking authored boss charges. The live `bossBasic` telegraph
+stores the locked geometry consumed by both rendering and damage tests.
 
 Entities are plain records with stable content/entity IDs and kind/mode fields,
 stored in world arrays and continental chunk maps. `world.js` centralizes collision,

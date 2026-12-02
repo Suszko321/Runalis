@@ -1,6 +1,7 @@
 import {OATHKEEPER_MORPHS} from './oathkeeperMorphs.js';
 import {startAbilityChannel} from './abilityChannelSystem.js';
 import {moveActorWithCollision} from './world.js';
+import {isBossEnemy} from './enemyControl.js';
 import {presentClassMobility} from './classMovement.js';
 import {rewardMobilityMastery} from './abilityMasterySystem.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
@@ -58,7 +59,7 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
   presentClassMobility(p,w,before,a,h.now);rewardMobilityMastery(p,w,a.id,distance,h.now,h.log);
   visual(api,h,p,a,'dash',{x:before.x,y:before.y-5,endX:p.x,endY:p.y-5,ttl:.45});
  }else if(mode==='chain'){
-  const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1,heavy=target.isBoss||target.worldBoss||target.massive||target.bossType||target.heavy;
+  const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1,heavy=isBossEnemy(target)||target.massive||target.heavy;
   if(heavy)moveActorWithCollision(p,w,dx/d*Math.min(120,Math.max(0,d-45)),dy/d*Math.min(120,Math.max(0,d-45)));
   else moveActorWithCollision(target,w,-dx/d*Math.min(100,Math.max(0,d-42)),-dy/d*Math.min(100,Math.max(0,d-42)));
   api.hit(p,w,a,target,h.power,h);visual(api,h,p,a,'chain',{endX:target.x,endY:target.y-5,ttl:.45});

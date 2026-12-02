@@ -244,7 +244,7 @@ expiration in the actual handler before adjusting a status.
 | Soaked | Water hit marks a timed shared enemy vulnerability, default 5s / 10%; callers can vary it | Enemy fields with legacy hydromancer aliases; water-hit handlers consume vulnerability; not a generic elemental resistance |
 | Exposed | Fellhunter tools; max-expiry/bonus refresh; default 4s with handler/tree changes | Shared enemy marker; contribution belongs to the actual follow-up actor; direct ability and weapon paths use different existing bonus limits |
 | Chill / Brittle / Freeze | Cryomancer spaced Chill cadence 0.45s; three hits prepare Brittle; Chill expiry 4s, Brittle 4s; normal freeze 1.1s / elite 0.6s; recovery 4s; prepared Shatter consumes Brittle | Per-owner affliction plus shared control timers; bosses resist hard freeze; cleanses clear allied slow/elite frost rather than all damage statuses |
-| Root / Slow / Silence | Handler-specific expiry/timer; usually strongest/longest refresh, not additive unlimited duration | Generic morph control scales bosses to 0.3 and elites to 0.55; hard root/freeze excludes bosses; silence excludes elites and bosses; legacy control uses other scalars |
+| Root / Slow / Silence | Handler-specific expiry/timer; usually strongest/longest refresh, not additive unlimited duration | Boss movement/control immunity overrides legacy control writes: roots, slows, stuns, stagger, freeze and silence cannot disable them. Elites retain their existing resistance and exclusions. Damage conditions and vulnerability debuffs remain effective. |
 | Bloodhound Bleed / Poison | Per-owner/enemy shared pools; 8 bleed layers ×10s, 6 poison layers ×14s; one-second ticks; each source cadence 0.4s; independent layer expiry and power | Canonical source ability retained; expired/revoked source removed; oldest layer replaced at cap; ticks cannot preserve old layers |
 | Infernal Brand | Hellstalker short burn, 1.8s, ticks every 0.3s; up to three spaced Embers and explicit Flashover | Per-owner affliction, bounded catch-up; expires/revokes by source; five-second casting exposure increases incoming damage 10% |
 | Sunken Depth / Pressure | 20s encounter ramp, five-second contact grace; one strongest-source burn per caster/enemy, source validity three seconds, 0.5s ticks; up to 48 targets | Separate WeakMap per caster/world; burns do not build Depth; death, world change, lost forms or source expiry clears state |
@@ -325,6 +325,23 @@ Major phase definitions exist for Malakar, Seraphel and Zephyr Light; additional
 specialized handlers govern the Grove Mother, Orchard Custodian and Veyreign.
 Generic phases often use 70% and 35% health thresholds. Defined narrative attack
 names do not prove that an independently named runtime attack exists.
+
+Engaged bosses walk toward the nearest living player between attacks, using
+collision-checked movement at 85–150 world units per second. Basic strikes fill
+gaps in the major-ability cycle: a locked close-range cone, 0.55-second warning,
+one release at 70% of ordinary boss hit damage, and 0.32-second recovery. The
+warning and hit use the same footprint, including cover and body overlap.
+Basics can strike nearby players and their summons. Special cooldowns continue
+while a basic strike plays; a signature starts after that strike finishes.
+Authored charge/lunge movement, phase transitions, introductions and transformations
+retain control of their own movement and timing. Bosses do not pursue during
+attack windups, releases or basic recovery, or while an arena is inactive.
+
+Bosses cannot be displaced by weapon knockback, bash, pull or companion separation.
+External roots, slows, stuns, stagger, freeze and silence are cleared before boss
+decisions. Their own attacks and movement remain functional, and damage, poison,
+bleed, burns and vulnerability retain their existing rules. Ordinary enemy
+crowd control and elite resistance are preserved.
 
 Malakar's climax is a direct solo-boss encounter: Royal Cleave, Thronebreaker,
 Infernal Decree, Brand, Sovereign's Rupture and The Final Siege. Authored serial

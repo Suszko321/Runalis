@@ -19,8 +19,8 @@ for(const eco of Object.values(ECOLOGIES))for(const id of [...eco.forage,...eco.
 const [a,b]=w.navStones;Object.assign(p,{x:a.x,y:a.y});
 assert(!travelAvailability(game,b.id).ok,'locked destination');discoverStone(game,a);assert(!discoverStone(game,b),'discovery requires physical approach');Object.assign(p,{x:b.x,y:b.y});discoverStone(game,b);Object.assign(p,{x:a.x,y:a.y});
 const enemies=w.enemies;w.enemies=[];assert(!travelAvailability(game,b.id).ok,'no rations');addItem(p,'fieldRations',3);
-assert(travelAvailability(game,b.id).ok);p.combatState={attacking:true};assert(!travelAvailability(game,b.id).ok);p.combatState.attacking=false;
-w.enemies=[{x:b.x,y:b.y,hp:10}];assert(!travelAvailability(game,b.id).ok,'destination danger');w.enemies=[];
+assert(travelAvailability(game,b.id).ok);p.combatState={attacking:true};assert(travelAvailability(game,b.id).ok);p.combatState.attacking=false;
+w.enemies=[{x:b.x,y:b.y,hp:10}];assert(travelAvailability(game,b.id).ok,'destination danger does not block travel');w.enemies=[];
 assert(travelByStone(game,b.id));assert.equal(p.x,b.x);assert.equal(countItem(p,'fieldRations'),2);assert.equal(worldMemory(p).elapsed,120);
 const ore=w.objects.find(o=>o.kind==='ore');rememberHarvest(game,ore);updateWorldExploration(game,.5);assert(ore.depleted);
 const save=createSaveState(game),restored=normalizeProfileSave(JSON.parse(JSON.stringify(save.player)));assert(restored.worldMemory.stones[b.id]);assert(Object.keys(restored.worldMemory.harvests).length);assert.equal(save.worldObjects,null);

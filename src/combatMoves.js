@@ -1,4 +1,5 @@
 import {vampireOutsideHealing} from './vampireRules.js';
+import {isBossEnemy} from './enemyControl.js';
 import {onVampireMelee} from './vampireSystem.js';
 import {vampireMeleeSpeed,vampireMeleeReach,royalActive} from './vampireRules.js';
 import {prepareVeyreignTransformation} from './veyreignTransformation.js';
@@ -1731,7 +1732,7 @@ function applyEnemyDamage(player, world, enemy, damagePacket, move, state, log) 
   const dirY = state.attackDirY ?? 1;
   const knockback = move.knockback || 0;
 
-  if (knockback > 0) {
+  if (knockback > 0 && !isBossEnemy(enemy)) {
     moveActorWithCollision(enemy, world, dirX * knockback, dirY * knockback);
   }
 
@@ -1761,7 +1762,7 @@ function applyEnemyDamage(player, world, enemy, damagePacket, move, state, log) 
     throttle: adjustedPacket.crit ? 0.02 : 0.035
   });
 
-  if (move.stagger && move.stagger > 0) {
+  if (move.stagger && move.stagger > 0 && !isBossEnemy(enemy)) {
     const staggerResistance = Math.max(0, Math.min(0.85, Number(enemy.staggerResistance || 0)));
     const staggerDuration = Math.max(0.04, move.stagger * (1 - staggerResistance));
     enemy.slowTimer = Math.max(enemy.slowTimer || 0, staggerDuration);

@@ -1,4 +1,5 @@
 import {selectBossAttackTarget} from './bossCombatTargets.js';
+import {updateBossPressure,updateBossBasicAttack} from './bossPressure.js';
 import {damageNearbyParty} from './bossSystem.js';
 import {malakarShapeHits} from './malakarCombat.js';
 import {beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
@@ -19,7 +20,8 @@ export function beginFeralVeyreignMove(e,w,p,key){
 const angleDistance=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
 export function updateFeralVeyreign(e,w,p,dt,now,game){
  const phase=e.hp/e.maxHp<=.35?3:e.hp/e.maxHp<=.7?2:1;e.veyreignPhase=phase;e.arenaDormant=false;e.speed=100;
- if(e.veyreignRecovery>0){e.veyreignRecovery=Math.max(0,e.veyreignRecovery-dt);const targets=veyreignParty(p).filter(t=>t.hp>0),t=targets.reduce((a,b)=>!a||Math.hypot(b.x-e.x,b.y-e.y)<Math.hypot(a.x-e.x,a.y-e.y)?b:a,null);if(t){const d=Math.hypot(t.x-e.x,t.y-e.y);if(d>220){const x=e.x+(t.x-e.x)/d*100*dt,y=e.y+(t.y-e.y)/d*100*dt;if(isActorPositionPassable(w,x,y,34)){e.x=x;e.y=y;}}}return true;}
+ if(updateBossBasicAttack(e,w,p,dt,now)){e.veyreignRecovery=Math.max(0,(e.veyreignRecovery||0)-dt);return true;}
+ if(e.veyreignRecovery>0){e.veyreignRecovery=Math.max(0,e.veyreignRecovery-dt);updateBossPressure(e,w,p,dt,now,e.veyreignRecovery>.45);return true;}
  const cycle=['surge','dive','talons','rain','surge','eclipse'];const a=e.veyreignAttack||beginFeralVeyreignMove(e,w,p,cycle[(e.veyreignTurn||0)%cycle.length]);a.elapsed+=dt;
  syncEnemyAttackPresentation(e,{kind:'royal-'+a.key,maxTime:a.tell,time:Math.max(0,a.tell-a.elapsed)},now);
  if(a.elapsed<a.tell)return true;

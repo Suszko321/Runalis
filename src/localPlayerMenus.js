@@ -14,11 +14,11 @@ export function createLocalPlayerMenus(game) {
       if(s.ui&&!s.frame.contentDocument.querySelector('.panel.open'))close(actor);
     }
   }
-  function open(actor){
+  function open(actor,tabId=null){
     if(game.trading?.isBusy(actor)||game.banking?.isBusy(actor))return false;
     if(!eligible(actor))return false;
-    if(sessions.has(actor))return true;
-    const frame=document.createElement('iframe'),s={frame,world:game.world};sessions.set(actor,s);
+    if(sessions.has(actor)){const existing=sessions.get(actor);existing.tabId=tabId;if(tabId&&existing.ui)existing.ui.openGameMenuTab(existing.view,tabId);return true;}
+    const frame=document.createElement('iframe'),s={frame,world:game.world,tabId};sessions.set(actor,s);
     frame.className='local-player-menu';frame.dataset.ownerSlot=actor.slot||1;frame.title=`Player ${actor.slot||1} menu`;
     Object.assign(frame.style,{position:'fixed',border:'0',zIndex:'150',background:'#151411',boxSizing:'border-box'});
     const links=[...document.querySelectorAll('link[rel="stylesheet"]')].map(l=>`<link rel="stylesheet" href="${l.href}">`).join('');
@@ -40,7 +40,8 @@ export function createLocalPlayerMenus(game) {
         };
         Object.defineProperty(view,'world',{get:()=>game.world,set:world=>{game.world=world;}});
         s.view=view;s.ui=w.localMenuUI;
-        s.ui.initUI(view);s.ui.renderUI(actor,game.logLines,view);s.ui.toggleGameMenuChooser(view);
+        s.ui.initUI(view);s.ui.renderUI(actor,game.logLines,view);
+        if(s.tabId)s.ui.openGameMenuTab(view,s.tabId);else s.ui.toggleGameMenuChooser(view);
         d.getElementById('localMenuClose').onclick=()=>close(actor);
         d.getElementById('localMenuSections').onclick=()=>{if(!d.querySelector('.panel.menu-chooser'))s.ui.toggleGameMenuChooser(view);};
         const label=d.getElementById('localMenuHeader').querySelector('b');label.textContent=`P${actor.slot||1} · ${actor.name||'Player'}`;
