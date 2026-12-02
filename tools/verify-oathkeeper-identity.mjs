@@ -132,22 +132,24 @@ test('fields replace rather than stack; channels pay upkeep and release; transie
   const d=fixture(['oathkeeperJudgmentSmite'],family);assert(d.cast());updateCombat(d.p,{...d.w,enemies:[]},{},.025,d.now()+1,()=>{});assert.notEqual(s(d)?.world,d.w);
  }
 });
-test('the streamlined tree has no dangling prerequisites and either doctrine reaches healing, mobility and conjurations',()=>{
+test('the streamlined tree has no dangling prerequisites and either doctrine reaches mobility training and conjurations',()=>{
  assert(!SKILL_TREE_NODES.blade_execution&&!SKILL_TREE_NODES.blade_guardian_oath);
  const nodes=Object.values(SKILL_TREE_NODES).filter(n=>n.tree==='blade');for(const n of nodes)for(const id of n.requires||[])assert(SKILL_TREE_NODES[id],n.id+' '+id);
  for(const opening of ['blade_combo','blade_oathguard']){
   const c=fixture(['oathkeeperOathStrike']);c.p.skillTree.bloodlineBonusPoints=1000;
   const buy=id=>{if(c.p.skillTree.spent[id])return;const n=SKILL_TREE_NODES[id];for(const r of n.requirementMode==='any'?[n.requires[0]]:n.requires||[])buy(r);assert(spendSkillTreeNode(c.p,id).ok,id);};
-  buy(opening);buy('blade_last_rite');buy('blade_divine_leap');buy('technique_oathkeeperHallowedBlades');
-  assert(c.p.knownAbilities.includes('oathkeeperLastRite'));
+  buy(opening);buy('blade_divine_leap');buy('technique_oathkeeperHallowedBlades');
+  assert(!c.p.knownAbilities.includes('oathkeeperLastRite'));
+  assert(c.p.knownAbilities.includes('oathkeeperHallowedBlades'));
  }
 });
 test('old removed passive investments migrate once, preserve learned skills and return the unused points',()=>{
  const c=fixture(['oathkeeperLastRite'],'sinner'),p=c.p;
  p.skillTree={version:13,spent:{blade_root:1,blade_combo:1,blade_execution:1,blade_oathguard:1,blade_bastion:1,blade_guardian_oath:1,blade_living_bastion:1},respecVersion:1,bluntMasteryVersion:1};
  p.skillTreeProgress=p.skillTree.spent;p.unlockedPassives.push('blade_execution','blade_guardian_oath');
- const oldCost=12;normalizeSkillTreeState(p);assert.equal(getSpentSkillTreePoints(p),oldCost-2);
- assert(p.skillTree.spent.blade_last_rite);assert(!p.unlockedPassives.includes('blade_execution'));assert(!p.unlockedPassives.includes('blade_guardian_oath'));
+ const oldCost=12;normalizeSkillTreeState(p);assert.equal(getSpentSkillTreePoints(p),oldCost-4);
+ assert(!p.skillTree.spent.blade_last_rite);assert(p.knownAbilities.includes('oathkeeperLastRite'));
+ assert(!p.unlockedPassives.includes('blade_execution'));assert(!p.unlockedPassives.includes('blade_guardian_oath'));
  const points=getAvailableSkillTreePoints(p),bonuses=getSkillTreeBonuses(p),saved=sanitizeForSave(p),loaded=normalizeProfileSave(saved);
  assert.equal(getAvailableSkillTreePoints(loaded),points);assert.deepEqual(getSkillTreeBonuses(loaded),bonuses);
  assert.equal(loaded.abilityMorphs.oathkeeperLastRite,'sinner');assert.equal(loaded.abilityMastery.oathkeeperLastRite.level,20);

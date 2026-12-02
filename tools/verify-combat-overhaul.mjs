@@ -4,7 +4,7 @@ import { createPlayer,chooseClass,migratePlayer } from '../src/player.js';
 import { ABILITIES,ITEMS,getAbilityById } from '../src/data.js';
 import {requestBasicAttack,requestHeavyAttack,updateWeaponCombat } from '../src/combatMoves.js';
 import {weaponSpiritRecoveryAmount} from '../src/weaponSpiritRecovery.js';
-import { RUNALIS_CLASSES,normalizeAbilitySlots } from '../src/classData.js';
+import { RUNALIS_CLASSES,getLevelingSkills,normalizeAbilitySlots } from '../src/classData.js';
 import { COMBAT_EXPANSION_ABILITIES } from '../src/combatExpansionData.js';
 import { HOTBAR_SLOT_COUNT,normalizeAbilityManagementState,unlockActiveAbility,assignAbilityToSlot,clearAbilitySlot,getAbilityAvailability } from '../src/abilityLoadoutSystem.js';
 import { getAbilityMastery,applyAbilityMastery,grantAbilityMasteryXp,getMasteryBonuses,rewardMobilityMastery,normalizeAbilityMastery,registerAbilitySupport,rewardAbilitySupport } from '../src/abilityMasterySystem.js';
@@ -185,7 +185,11 @@ test('every canonical live class has four new techniques, mobility and acquisiti
  for(const c of Object.values(RUNALIS_CLASSES).filter(c=>!c.aliasFor&&c.id!=='classless')) {
    const additions=COMBAT_EXPANSION_ABILITIES.filter(a=>a.classId===c.id);assert.ok(additions.length>=4,c.id);
    assert.ok(ABILITIES.some(a=>a.classId===c.id&&(a.mobilityProfile||/DivineLeap|GrapplingHook|RiptideStep|voidstepBurst/.test(a.id))),c.id+' mobility');
-   for(const a of additions)assert.ok(SKILL_TREE_NODES['technique_'+a.id]?.unlocksAbility===a.id);
+   for(const a of additions){
+     const node=SKILL_TREE_NODES['technique_'+a.id];
+     if(getLevelingSkills(c.id).includes(a.id))assert.equal(node,undefined);
+     else assert.equal(node?.unlocksAbility,a.id);
+   }
  }
 });
 
@@ -204,12 +208,13 @@ test('class changes preserve learned mastery and deactivate incompatible assignm
 
 test('tree purchase respects prerequisites and unlocks a technique without replacing slots',()=>{
  const p=actor('gravecaller');p.skillTree.bloodlineBonusPoints=100;
- assert.equal(spendSkillTreeNode(p,'technique_gravecallerGhostwalk').ok,false);
+ assert.equal(spendSkillTreeNode(p,'technique_gravecallerDeathEcho').ok,false);
  assert.ok(spendSkillTreeNode(p,'spirit_root').ok);
  const slots=[...p.loadout.abilitySlots];assert.ok(spendSkillTreeNode(p,'technique_gravecallerMurmuringHost').ok);
  assert.ok(p.knownAbilities.includes('gravecallerMurmuringHost'));
  for(let i=0;i<HOTBAR_SLOT_COUNT;i++)if(slots[i])assert.equal(p.loadout.abilitySlots[i],slots[i]);
- assert.ok(spendSkillTreeNode(p,'technique_gravecallerGhostwalk').ok);
+ assert.ok(spendSkillTreeNode(p,'technique_gravecallerDeathEcho').ok);
+ assert.equal(spendSkillTreeNode(p,'technique_gravecallerGhostwalk').ok,false);
 });
 
 test('effective shielding qualifies its caster for shared XP without awarding direct mastery',()=>{

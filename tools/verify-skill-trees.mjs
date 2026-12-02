@@ -4,6 +4,7 @@ import {SKILL_TREE_NODES,SKILL_TREE_ORDER,CORE_SKILL_TREE_ORDER,BLOODLINE_SKILL_
   getSkillTreeLayout,normalizeSkillTreeState,canSpendSkillTreeNode,spendSkillTreeNode,getSkillTreeBonuses,getAvailableSkillTreePoints,describeSkillTreeBonuses} from '../src/skillTreeSystem.js';
 import {getPower,getArmour,calculateMaxHp,calculateMaxStamina,calculateMaxSpirit,createPlayer} from '../src/player.js';
 import {getClassSubclasses,getSubclassPassiveBonuses} from '../src/subclassSystem.js';
+import {getLevelingSkills} from '../src/classData.js';
 
 const classes={blade:'oathkeeper',archery:'fellhunter',spirit:'gravecaller',warding:'thornbinder',hydromancy:'waverider',lightbringer:'lightbringer',eldritch:'eldritch'};
 function fixture(tree){
@@ -30,8 +31,11 @@ function routes(id,chosen=new Set()){
 
 let nodes=0,passives=0,purchases=0,bonusChecks=0;
 const original=JSON.stringify(SKILL_TREE_NODES);
-for(const tree of SKILL_TREE_ORDER){
+const trees=process.env.RUNALIS_CLASS_TREES_ONLY ? CORE_SKILL_TREE_ORDER : SKILL_TREE_ORDER;
+for(const tree of trees){
   const layout=getSkillTreeLayout(tree),byId=new Map(layout.nodes.map(n=>[n.id,n]));
+  const grants=getLevelingSkills(classes[tree]);
+  assert(!layout.nodes.some(node=>grants.includes(node.unlocksAbility)),`${tree}: level-up skill is for sale`);
   assert.deepEqual(layout,getSkillTreeLayout(tree),'Layout must be deterministic');
   const foundations=layout.nodes.filter(n=>n.foundationTier);
   assert.equal(foundations.length,4,`${tree}: four new passives`);passives+=foundations.length;
@@ -78,6 +82,8 @@ for(const [tree,tier,stat] of [['blade',1,calculateMaxHp],['blade',3,getArmour],
   assert(stat(p)>before,`${tree}: live derived stat did not improve`);
 }
 assert.equal(JSON.stringify(SKILL_TREE_NODES),original,'Rendering/progression must not rewrite tree definitions');
-const result={trees:SKILL_TREE_ORDER.length,nodes,newPassives:passives,purchases,bonusChecks,prerequisiteOrder:'passed',allNodesReachable:'passed',exclusiveChoices:'passed',savedPurchases:'preserved',derivedStats:'passed'};
-fs.mkdirSync('docs/skill-trees',{recursive:true});fs.writeFileSync('docs/skill-trees/progression-checks.json',JSON.stringify(result,null,2)+'\n');
+const result={trees:trees.length,nodes,newPassives:passives,purchases,bonusChecks,prerequisiteOrder:'passed',allNodesReachable:'passed',exclusiveChoices:'passed',savedPurchases:'preserved',derivedStats:'passed'};
+if(trees===SKILL_TREE_ORDER){
+  fs.mkdirSync('docs/skill-trees',{recursive:true});fs.writeFileSync('docs/skill-trees/progression-checks.json',JSON.stringify(result,null,2)+'\n');
+}
 console.log(result);

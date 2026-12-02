@@ -170,6 +170,15 @@ async function touch(browser){
   }
   await page.locator('#caravanCinematic').waitFor({state:'detached'});
   await page.locator('#mobileStick').waitFor();
+  const tutorial=page.locator('#trackedQuestHud.caravan-objective');
+  await tutorial.waitFor();
+  const placement=await tutorial.evaluate(banner=>{
+    const stats=banner.previousElementSibling?.getBoundingClientRect();
+    const box=banner.getBoundingClientRect();
+    const attack=document.querySelector('.mobile-attack').getBoundingClientRect();
+    return !!stats&&Math.abs(box.left-stats.left)<=1&&box.top>=stats.bottom&&box.top-stats.bottom<=12&&box.right<attack.left;
+  });
+  assert(placement,'Opening instructions must sit directly below the stats and clear the attack controls');
   await page.evaluate(()=>{
     const {player,world}=caravanGame();
     const raider=world.enemies.find(enemy=>enemy.caravanStage==='weapon');

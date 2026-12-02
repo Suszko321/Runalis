@@ -16,8 +16,15 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
   const client=await context.newCDPSession(page);
   const touch=(type,points)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:points});
   async function point(selector,id){const b=await page.locator(selector).boundingBox();assert(b,selector);return{x:b.x+b.width/2,y:b.y+b.height/2,id};}
+  const attackButton=page.locator('[data-hold="attack"]');
   const attack=await point('[data-hold="attack"]',1);
-  await touch('touchStart',[attack]);await page.waitForFunction(()=>hudGame().player.combatState?.heavyChargeActive);
+  const attackBounds=await attackButton.boundingBox();
+  const attackIcon=await attackButton.locator('svg').boundingBox();
+  assert(attackBounds.width>=66&&attackBounds.height>=66,'Attack must have the larger touch target');
+  assert(attackIcon.width>=40&&attackIcon.height>=40,'Attack sword must fill more of the button');
+  const attackEdge={...attack,x:attackBounds.x+3};
+  assert(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('.mobile-attack'),attackEdge));
+  await touch('touchStart',[attackEdge]);await page.waitForFunction(()=>hudGame().player.combatState?.heavyChargeActive);
   await touch('touchEnd',[]);await page.waitForFunction(()=>hudGame().player.combatState?.attackMove?.comboType==='light');
   await page.waitForFunction(()=>!hudGame().player.combatState.attacking);
   await touch('touchStart',[attack]);await page.waitForFunction(()=>hudGame().player.combatState.heavyChargeReady);

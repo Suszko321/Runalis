@@ -8,7 +8,7 @@ import {clearAbilitySlot,assignAbilityToSlot,unlockActiveAbility} from '../src/a
 import {canUseAbility,useAbility,updateEnemies} from '../src/combat.js';
 import {applyEnemyHealthDamage} from '../src/combatPower.js';
 import {subscribeAbilityAudio} from '../src/abilityAudio.js';
-import {getAvailableSkillTreePoints,getSpentSkillTreePoints,respecSkillTree,spendSkillTreeNode} from '../src/skillTreeSystem.js';
+import {SKILL_TREE_NODES,getAvailableSkillTreePoints,getSpentSkillTreePoints,respecSkillTree,spendSkillTreeNode} from '../src/skillTreeSystem.js';
 import {advanceCaravanCinematic,beginCaravanCinematic,caravanCinematicScene,createCaravanOpeningWorld,updateAct1Opening} from '../src/act1OpeningSystem.js';
 import {caravanRallies,fallAtCaravan} from '../src/caravanAssault.js';
 import {createSaveState,migrateSaveState} from '../src/gameSave.js';
@@ -25,12 +25,15 @@ for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
   Object.assign(player,world.spawn,{dirX:1,dirY:0});
   const kit=getLevelingSkills(cls.id);
   assert.equal(kit.length,4);
+  assert.equal(new Set(kit).size,4);
+  assert(!Object.values(SKILL_TREE_NODES).some(node=>kit.includes(node.unlocksAbility)),cls.id+' automatic skills must not be sold');
   assert.deepEqual(player.loadout.abilitySlots,[null,null,null,null,'block']);
   for (let level=2;level<=5;level++) {
     const reward=getCombatLevelProgress(player.skillState).next;
     const enemy={...world.enemies[0],id:'fixture'+level,baseCombatXp:reward};
     victory(player,enemy,reward);
     assert.equal(player.combatLevel,level);
+    assert.deepEqual(player.knownAbilities.filter(id=>kit.includes(id)),kit.slice(0,level-1));
     assert.equal(player.loadout.abilitySlots[level-2],kit[level-2]);
     assert.equal(getSpentSkillTreePoints(player),0);
     assert(getAvailableSkillTreePoints(player)>=level-1);
@@ -76,6 +79,36 @@ for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
   }
   console.log('PASS',cls.name,kit.map(id=>getAbilityById(id).name).join(' / '));
 }
+
+const fresh=createPlayer('Fresh Oathkeeper');
+fresh.caravanTraining=true;
+chooseClass(fresh,'oathkeeper');
+fresh.skillTree.bloodlineBonusPoints=10;
+assert(spendSkillTreeNode(fresh,'blade_root').ok);
+assert(spendSkillTreeNode(fresh,'blade_divine_leap').ok);
+assert(!fresh.knownAbilities.includes('oathkeeperDivineLeap'),'Mobility passive must never teach Divine Leap');
+assert(!spendSkillTreeNode(fresh,'blade_last_rite').ok);
+const reopened=JSON.parse(JSON.stringify(fresh));
+migratePlayer(reopened);
+assert(!reopened.knownAbilities.includes('oathkeeperDivineLeap'),'New passive purchases must stay passive on reload');
+
+const legacy=createPlayer('Legacy Oathkeeper');
+legacy.caravanTraining=true;
+chooseClass(legacy,'oathkeeper');
+legacy.skillTree={version:17,spent:{blade_root:1,blade_divine_leap:1,blade_last_rite:1},bloodlineBonusPoints:10};
+legacy.skillTreeProgress=legacy.skillTree.spent;
+legacy.abilityMastery={oathkeeperLastRite:{level:4,xp:25}};
+migratePlayer(legacy);
+assert.equal(legacy.combatLevel,1);
+assert(legacy.knownAbilities.includes('oathkeeperLastRite')&&legacy.knownAbilities.includes('oathkeeperDivineLeap'));
+assert.equal(legacy.abilityMastery.oathkeeperLastRite.level,4);
+assert.equal(legacy.skillTree.spent.blade_last_rite,undefined);
+assert.equal(getSpentSkillTreePoints(legacy),3,'Retire the unlock-only cost and keep the existing passive investment');
+assert.equal(getAvailableSkillTreePoints(legacy),7);
+legacy.gold=5;
+assert(respecSkillTree(legacy).ok);
+assert(legacy.knownAbilities.includes('oathkeeperLastRite')&&legacy.knownAbilities.includes('oathkeeperDivineLeap'));
+console.log('PASS exclusive level-up unlocks, passive purchase/reload, legacy refunds and respec.');
 
 const veteran=createPlayer('Returning Fellhunter');
 chooseClass(veteran,'mercenary');

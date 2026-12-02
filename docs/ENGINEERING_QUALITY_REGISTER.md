@@ -1,5 +1,16 @@
 # RUNALIS engineering quality register
 
+## Automatic class skills and skill-tree purchases
+
+- Each of the seven playable classes grants four active skills through the existing level-up schedule. The tree catalogue strips duplicate unlocks before building the purchase graph. Eleven nodes retain their passive bonuses and original saved IDs and get passive icons. Six unlock-only nodes are removed. Techniques downstream of removed nodes use their surviving prerequisites.
+- Tree version 18 preserves skills learned from legacy purchases, including early purchases, along with mastery and existing assignments. Removing unlock-only purchases restores their skill points through the existing spent-points calculation. New passive purchases grant bonuses only.
+- The caravan leveling suite verifies the four grants per class, passive purchase and reload, legacy refunds, and respec. Class-tree verification passed all 149 nodes across seven class trees and 552 purchase steps. The browser suite passed 120 tree and viewport checks, including purchase, keyboard and controller. Waverider summon tests, engineering 13/13 and the build passed. The broader Vampire foundations, Oathkeeper protected-form hash, Combat Overhaul Orvane Peal, and Expertise morph assertions also fail on the starting revision.
+
+## Mobile attack target and caravan instructions
+
+- The circular Attack button now scales to 165% of a skill button, and the centered sword glyph fills 70% of its diameter. The caravan tutorial sits in the HUD stack between player stats and party frames. The regular quest tracker retains its existing placement.
+- The native touch check verifies that a tap near the enlarged Attack rim performs a light strike, holding still releases a heavy strike, and the joystick and skills remain usable. The WebKit caravan check verifies that the banner is aligned beneath the stats and clears the attack controls. Engineering 13/13 and the production build passed.
+
 ## Unified Character Creator
 
 - New profiles now choose a class and appearance together. The Class control uses the current class availability and Eldritch unlock rules. Class changes restart the demonstration. Appearance changes keep its timeline and update the staged actor. The new podium depicts one arch and one continuous dais.

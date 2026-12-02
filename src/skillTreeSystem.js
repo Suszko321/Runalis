@@ -3,7 +3,7 @@ import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {endVampireForm} from './vampireSystem.js';
 import { COMBAT_EXPANSION_ABILITIES } from './combatExpansionData.js';
 import {getSubclassPassiveBonuses} from './subclassSystem.js';
-import {getClassDefinition,isGravecallerClassId} from './classData.js';
+import {getClassDefinition,getLevelingSkills,isGravecallerClassId,RUNALIS_CLASSES} from './classData.js';
 import {createExpertiseNodes,normalizeExpertisePurchases} from './skillExpertiseSystem.js';
 import {SUBCLASS_CLASS_TREES} from './subclassData.js';
 // skillTreeSystem.js
@@ -18,7 +18,7 @@ import { ITEMS, getAbilityById, normalizeAbilityId } from './data.js';
 import {createDisciplinePassives} from './skillTreePassives.js';
 import {getCombatLevel} from './skills.js';
 
-export const SKILL_TREE_VERSION = 17;
+export const SKILL_TREE_VERSION = 18;
 const removedOathNodes=new Set(['blade_execution','blade_guardian_oath']);
 
 export const SKILL_TREE_NODES = {
@@ -66,8 +66,8 @@ export const SKILL_TREE_NODES = {
     id: 'blade_divine_leap',
     tree: 'blade',
     role: 'Mobility',
-    name: 'Divine Leap',
-    desc: 'Unlocks Divine Leap: crash forward with holy force, damaging and staggering enemies near the landing point.',
+    name: 'Vanguard Footwork',
+    desc: 'Improves leap range, stagger power, and movement speed.',
     cost: 2,
     requires: ['blade_root'],
     bonuses: { cleavingStepRangePct: 12, staggerPowerPct: 6, moveSpeedPct: 3 },
@@ -77,8 +77,8 @@ export const SKILL_TREE_NODES = {
     id: 'blade_radiant_smite',
     tree: 'blade',
     role: 'Smite / AoE',
-    name: 'Judgment Smite',
-    desc: 'Unlocks Judgment Smite: a holy burst, a Holyknight single-target hammer, or a Sinner sword impalement. +8% holy and necrotic damage and +5% ability damage.',
+    name: 'Weight of Judgment',
+    desc: 'Widens Judgment Smite and increases holy, necrotic, and ability damage.',
     cost: 2,
     requires: ['blade_combo'],
     bonuses: { holyDamagePct: 8, necroticDamagePct: 8, abilityDamagePct: 5, judgmentSmiteRadiusPct: 8 },
@@ -200,7 +200,7 @@ export const SKILL_TREE_NODES = {
     tree: 'archery',
     role: 'Mobility',
     name: 'Hookline Training',
-    desc: 'Unlocks Grappling Hook and improves repositioning after using practical tools.',
+    desc: 'Extends Grappling Hook range, increases movement speed, and reduces dodge cost.',
     cost: 2,
     requires: ['archery_root'],
     bonuses: { moveSpeedPct: 4, grapplingHookRangePct: 12, dodgeCostReductionPct: 6 },
@@ -278,7 +278,7 @@ export const SKILL_TREE_NODES = {
     tree: 'archery',
     role: 'Gadget Belt',
     name: 'Quick Fuse Kit',
-    desc: 'Unlocks Bomb Toss. Bomb Toss and Smoke Bomb gain extra readiness through better-packed tools and quick fuses.',
+    desc: 'Bomb Toss and Smoke Bomb gain an extra charge, and gadgets recharge faster.',
     cost: 2,
     requires: ['archery_trick_arrows'],
     bonuses: { gadgetCooldownPct: 8, abilityCharge_fellhunterBombToss: 1, abilityCharge_fellhunterSmokeBomb: 1 },
@@ -504,8 +504,8 @@ export const SKILL_TREE_NODES = {
     id: 'warding_wild_bloom',
     tree: 'warding',
     role: 'Living Briar',
-    name: 'Living Briar',
-    desc: 'Unlock Living Briar: an active, modest regeneration aura that stacks with the passive Briar Bloom rhythm.',
+    name: 'Briar Cultivation',
+    desc: 'Strengthens Briar Bloom and increases support healing.',
     cost: 2,
     requires: ['warding_block'],
     bonuses: { briarBloomHealingPct: 10, supportHealingPct: 8 },
@@ -539,7 +539,7 @@ export const SKILL_TREE_NODES = {
     tree: 'warding',
     role: 'AoE Control',
     name: 'Rosebite Growth',
-    desc: 'Unlock Thorn Burst, widen its eruptions, and grant another Root Prison use charge.',
+    desc: 'Widens Thorn Burst, improves area and nature damage and root duration, and grants another Root Prison charge.',
     cost: 3,
     requires: ['warding_overgrowth', 'warding_wild_bloom'],
     requirementMode: 'any',
@@ -799,7 +799,7 @@ export const SKILL_TREE_NODES = {
     tree: 'hydromancy',
     role: 'Branch Merge',
     name: 'Flow Discipline',
-    desc: 'Unlocks Bubble Ward. Either first current deepens Living Water and improves charge recovery.',
+    desc: 'Increases maximum Spirit and speeds up Water Torrent recharge.',
     cost: 2,
     requires: ['hydromancy_torrent_initiate', 'hydromancy_bubble_adept'],
     requirementMode: 'any',
@@ -822,7 +822,7 @@ export const SKILL_TREE_NODES = {
     tree: 'hydromancy',
     role: 'Restoration',
     name: 'Mending Tide',
-    desc: 'Unlock Mending Current and improve support healing.',
+    desc: 'Increases healing power and support healing.',
     cost: 2,
     requires: ['hydromancy_flow_discipline'],
     bonuses: { healingPower: 5, supportHealingPct: 8 },
@@ -845,7 +845,7 @@ export const SKILL_TREE_NODES = {
     tree: 'hydromancy',
     role: 'Mobile Duelist',
     name: 'Riptide Duelist',
-    desc: 'Unlock Riptide Step. Improve movement, focused damage, and its recharge speed by 16%; works with all movement morphs.',
+    desc: 'Improves movement and focused damage. Riptide Step and its morphs recharge 16% faster.',
     cost: 2,
     requires: ['hydromancy_tideglass_form'],
     bonuses: { moveSpeedPct: 5, singleTargetDamagePct: 7, abilityRechargePct_hydromancerRiptideStep: 16 },
@@ -945,7 +945,7 @@ export const SKILL_TREE_NODES = {
     tree: 'lightbringer',
     role: 'Beam DPS',
     name: 'Dawncarver Focus',
-    desc: 'Unlocks Dawncarver. The beam hits harder and steers more comfortably while channeling.',
+    desc: 'Dawncarver hits harder and turns faster while channeling.',
     cost: 2,
     requires: ['lightbringer_lumen_vessel'],
     choiceGroup: 'lightbringer_second_dawn',
@@ -1059,7 +1059,7 @@ export const SKILL_TREE_NODES = {
     tree: 'eldritch',
     role: 'Summon Core',
     name: 'Thing That Answers',
-    desc: 'Unlocks Summon Eldritch Horror, grants +8% summon damage and +10% summon health, and opens horror evolution choices.',
+    desc: 'Grants +8% summon damage and +10% summon health and opens horror evolution choices.',
     cost: 1,
     requires: ['eldritch_root'],
     bonuses: { summonDamagePct: 8, summonHealthPct: 10 },
@@ -1289,6 +1289,29 @@ for (const tree of ['blade','archery','spirit','warding','hydromancy','lightbrin
 // Either early melee doctrine may unlock the swords; no subclass commitment.
 Object.assign(SKILL_TREE_NODES.technique_oathkeeperHallowedBlades,{cost:2,requires:['blade_combo','blade_bastion'],requirementMode:'any'});
 Object.assign(SKILL_TREE_NODES, Object.fromEntries(Object.entries(createDisciplinePassives(describeSkillTreeBonuses)).filter(([,n])=>n.tree!=='vampire')));
+
+// Level-up owns these active unlocks. Keep the stat upgrades and their saved
+// IDs, and let descendants of unlock-only nodes use the earlier prerequisite.
+const levelingAbilityIds = new Set(Object.keys(RUNALIS_CLASSES).flatMap(getLevelingSkills));
+const legacyLevelingPurchases = new Map();
+const retiredLevelingRequirements = new Map();
+for (const node of Object.values(SKILL_TREE_NODES)) {
+  const id = normalizeAbilityId(node.unlocksAbility);
+  if (!levelingAbilityIds.has(id)) continue;
+  legacyLevelingPurchases.set(node.id, id);
+  if (Object.keys(node.bonuses).length) {
+    delete node.unlocksAbility;
+  } else {
+    retiredLevelingRequirements.set(node.id, node.requires);
+    delete SKILL_TREE_NODES[node.id];
+  }
+}
+for (const node of Object.values(SKILL_TREE_NODES)) {
+  if (node.requires?.some(id => retiredLevelingRequirements.has(id))) {
+    node.requires = [...new Set(node.requires.flatMap(id => retiredLevelingRequirements.get(id) || [id]))];
+  }
+}
+
 Object.assign(SKILL_TREE_NODES, createExpertiseNodes(SKILL_TREE_NODES));
 
 // Preserve the first-match behavior of the legacy migration without scanning
@@ -1341,7 +1364,7 @@ export function normalizeSkillTreeState(player) {
     ? player.skillTree
     : {};
 
-  state.version = SKILL_TREE_VERSION;
+  const previousVersion = Number(state.version) || 0;
   const legacySpent = player.skillTreeProgress && typeof player.skillTreeProgress === 'object'
     ? player.skillTreeProgress
     : {};
@@ -1354,10 +1377,10 @@ export function normalizeSkillTreeState(player) {
   };
 
   // Collapse the two former stat-only gates. Their missing costs naturally
-  // return to the available pool. A purchased Living Bastion keeps its heal
-  // unlock by moving the old Guardian Oath investment into the recovery node.
+  // return to the available pool. Keep the old Living Bastion heal unlock
+  // through the migration for the former Last Rite purchase below.
   if(!state.oathIdentityVersion&&['oathkeeper','templar'].includes(player.classId)){
-    if(state.spent.blade_living_bastion)state.spent.blade_last_rite=1;
+    if(previousVersion < 18 && state.spent.blade_living_bastion)state.spent.blade_last_rite=1;
     state.oathIdentityVersion=1;
   }
   if(player.unlockedPassives?.some(id=>removedOathNodes.has(id)))player.unlockedPassives=player.unlockedPassives.filter(id=>!removedOathNodes.has(id));
@@ -1392,6 +1415,20 @@ export function normalizeSkillTreeState(player) {
     state.lockedClassId = player.classId;
     state.lockedTree = CLASS_SKILL_TREE_LOCKS[player.classId];
   }
+
+  // Keep an active skill that a legacy character bought ahead of its grant level.
+  // A new purchase of the same passive must never grant that active.
+  if (previousVersion < 18) {
+    const classGrants = getLevelingSkills(player.classId);
+    for (const [nodeId, abilityId] of legacyLevelingPurchases) {
+      if (!(state.spent[nodeId] > 0) || !classGrants.includes(abilityId)) continue;
+      unlockActiveAbility(player, abilityId, { autoAssignEmpty: false });
+      if (!player.independentAbilityUnlocks?.includes(abilityId)) {
+        player.independentAbilityUnlocks = [...(player.independentAbilityUnlocks || []), abilityId];
+      }
+    }
+  }
+  state.version = SKILL_TREE_VERSION;
 
   for (const nodeId of Object.keys(state.spent)) {
     if (!SKILL_TREE_NODES[nodeId]) delete state.spent[nodeId];

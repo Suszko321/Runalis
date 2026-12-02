@@ -2629,6 +2629,7 @@ function renderUnitFrames(player,world,notice) {
     ...activeSummons.map(summon => summonUnitFrame(summon,player))
   ];
 
+  const tutorial = frame.querySelector('#trackedQuestHud');
   frame.innerHTML = `
     ${playerUnitFrame(player,notice)}
 
@@ -2639,6 +2640,7 @@ function renderUnitFrames(player,world,notice) {
       }
     </div>
   `;
+  if (tutorial) frame.firstElementChild.after(tutorial);
 }
 
 function playerUnitFrame(player,notice) {
@@ -2891,10 +2893,16 @@ function renderTrackedQuestHud(player,game) {
   if (!hud) {
     hud = document.createElement('div');
     hud.id = 'trackedQuestHud';
-    document.body.appendChild(hud);
   }
 
   hud.classList.toggle('caravan-objective', !!opening);
+  const stats = opening && document.querySelector('#unitFramesHud .player-unit-frame');
+  if (stats && hud.previousElementSibling !== stats) {
+    stats.after(hud);
+  } else if (!stats && hud.parentElement !== document.body) {
+    document.body.appendChild(hud);
+  }
+
   if (opening) {
     const signature = getLevelingSkills(player.classId)[0];
     const slot = signature ? player.loadout.abilitySlots.indexOf(signature) : -1;

@@ -16,6 +16,7 @@ const fs=require('node:fs');
       const ui=await import('/src/ui.js'),p=await import('/src/player.js'),tree=await import('/src/skillTreeSystem.js');
       const {createWorld}=await import('/src/world.js');
       const game={player:p.createPlayer('Tree review'),world:createWorld(),camera:{x:0,y:0},logLines:[],log(t){this.logLines.push(t);},save(){},keys:{},input:{},canvas:document.querySelector('#game')};
+      document.querySelector('#startupStatus')?.remove();
       document.querySelector('#mainMenu').classList.remove('active');document.querySelector('#app').classList.add('active');
       ui.initUI(game);game.renderOwnedUI=()=>ui.renderUI(game.player,game.logLines,game);
       window.treeReview={game,ui,p,tree};game.renderOwnedUI();

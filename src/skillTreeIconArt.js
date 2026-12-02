@@ -15,7 +15,7 @@ const primary={
  blunt_merge:'M22 42H26V23L32 20L35 13L30 6H18L13 13L16 20L22 23ZM19 10H29M4 27L9 22M39 22L44 27M9 37L15 33M33 33L39 37',
  blunt_second_a:'M12 42L26 23L21 16L25 8L34 6L41 13L40 21L32 26L26 23ZM7 10L13 15L9 22M36 32L31 36L37 42M14 27L18 30',
  blunt_second_merge:'M7 8L18 8L21 18L16 24L13 24L32 43M30 8L41 8L44 18L39 24L36 24L17 43M9 13H17M32 13H40',
- blade_bastion:'oathkeeperBastionBash',blade_last_rite:'oathkeeperLastRite',archery_rapid_reload:'fellhunterBearTrap',
+ blade_bastion:'oathkeeperBastionBash',archery_rapid_reload:'fellhunterBearTrap',
  spirit_lich_ascension:'gravecallerSummonLich',spirit_bone_coterie:TECHNIQUE_ICON_PATHS.host,warding_living_battlefield:'thornbinderBramblePatch',
  cambion_chain:TECHNIQUE_ICON_PATHS.chain,cambion_heart:TECHNIQUE_ICON_PATHS.debt,cambion_tempered:'ironOath',
  nephilim_lantern:'M16 13L32 13L35 34L13 34ZM24 5L24 13M18 5L30 5M18 39L30 39M24 18L27 25L24 30L21 25Z',
