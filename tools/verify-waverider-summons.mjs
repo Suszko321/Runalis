@@ -139,6 +139,7 @@ for(const morph of ['base','sunken','cryomancer']){
   const foe=enemy(s.x+130,s.y);w.enemies=[foe];
   updateSummons(0,p,w,log,now);
   assert(ally.hp>4);assert.equal(foe.hp,foe.maxHp,'healing takes precedence over offense');
+  assert(!(s.nymphFrostCooldown>0),'healing does not trigger Frostbloom');
   ally.hp=ally.maxHp;ally.buffs={bubbleWard:{until:now+12,flatAbsorb:9}};
   p.buffs={bubbleWard:{until:now+12,flatAbsorb:9}};
   s.attackCooldown=0;updateSummons(0,p,w,log,now);
@@ -162,6 +163,52 @@ for(const morph of ['base','sunken','cryomancer']){
 }
 console.log('PASS Sea Nymph triage, allied summons, priority casts, ranged evasion and both offensive morphs');
 
+{
+  const p=actor(),w=world(),s=ready(p,w,nymph,'cryomancer');
+  Object.assign(s,{x:400,y:400,attackCooldown:0});
+  p.buffs={bubbleWard:{until:now+100,flatAbsorb:10}};
+  const foe={...enemy(560,400),id:'primary',slowTimer:8};
+  const nearby={...enemy(580,410),id:'nearby'};
+  const elite={...enemy(575,380),id:'elite',eliteModifier:'armoured'};
+  const boss={...enemy(580,370),id:'boss',isBoss:true};
+  const excluded=[
+    {...enemy(651,400),id:'outside'},
+    {...enemy(640,400),id:'blocked'},
+    {...enemy(580,420),id:'friendly',friendly:true},
+    {...enemy(580,420),id:'dormant',arenaDormant:true},
+    {...enemy(580,420),id:'invulnerable',invulnerable:true},
+    {...enemy(580,420),id:'temporary-immunity',invulnerableUntil:now+100},
+    {...enemy(580,420),id:'transforming',veyreignTransform:0},
+    {...enemy(580,420),id:'dead',dead:true},
+    {...enemy(580,420),id:'removed',remove:true}
+  ];
+  w.encounterBarriers=[{x:608,y:388,w:12,h:24}];
+  w.enemies=[foe,nearby,elite,boss,...excluded];
+  const bursts=()=>w.effects.filter(f=>f.subclassId==='cryomancer'&&f.geometry==='burst');
+  updateSummons(0,p,w,log,now);
+  assert.equal(bursts().length,1);
+  assert.deepEqual([bursts()[0].x,bursts()[0].y,bursts()[0].radius],[560,400,90]);
+  assert.equal(foe.slowTimer,8,'a stronger existing slow is preserved');
+  assert.equal(nearby.slowTimer,3);assert.equal(nearby.hp,nearby.maxHp,'Frostbloom spreads control, not an extra damage award');
+  assert.equal(elite.slowTimer,3*.58);assert.equal(boss.slowTimer,3*.28);
+  for(const target of excluded)assert(!(target.slowTimer>0),`${target.id} must not be chilled by the area burst`);
+  assert.equal(s.nymphFrostCooldown,7);
+  const saved=normalizeProfileSave(sanitizeForSave(p));
+  assert.equal(saved.summons[0].nymphFrostCooldown,7,'remaining relative cooldown survives reload');
+  const reloadedWorld=world();reloadedWorld.enemies=[{...enemy(560,400),id:'reload-target'}];
+  saved.buffs={bubbleWard:{until:now+100,flatAbsorb:10}};saved.summons[0].attackCooldown=0;
+  updateSummons(0,saved,reloadedWorld,log,now);
+  assert(!reloadedWorld.effects.some(f=>f.subclassId==='cryomancer'&&f.geometry==='burst'),'reloading cannot bypass the frost cooldown');
+  updateSummons(0,p,w,log,now);assert.equal(s.nymphFrostCooldown,7,'zero simulation time cannot advance the cooldown');
+  s.attackCooldown=0;nearby.slowTimer=0;now+=1;
+  updateSummons(1,p,w,log,now);
+  assert.equal(bursts().length,1);assert.equal(nearby.slowTimer,0,'ordinary bolts cannot bypass the frost cooldown');
+  s.attackCooldown=0;now+=6;updateSummons(6,p,w,log,now);
+  assert.equal(bursts().length,2);assert.equal(nearby.slowTimer,3,'area frost returns after seven simulation seconds');
+  assert.match(getAbilityMorphOptions(p,nymph.id).find(m=>m.id==='cryomancer').ability.desc,/Frostbloom/);
+}
+console.log('PASS Glacial Frostbloom area slow, independent target resistance, walls and exclusions, support priority, cooldown and save');
+
 for(const spec of [reef,nymph])for(const morph of ['base','sunken','cryomancer']){
   for(const [tier,level] of SUMMON_VISUAL_MILESTONES.entries()){
     if(level<({base:1,sunken:5,cryomancer:10})[morph])continue;
@@ -173,6 +220,7 @@ for(const spec of [reef,nymph])for(const morph of ['base','sunken','cryomancer']
     assert.equal(s.summonVisualTier,tier);assert(foe.hp<foe.maxHp,`${spec.name}/${morph} at Mastery ${level} must attack`);
     assert.equal(!!getSunkenPressureState(p)?.targets.has(foe),morph==='sunken');
     assert.equal((foe.slowTimer||0)>0,morph==='cryomancer');
+    assert.equal(w.effects.some(f=>f.subclassId==='cryomancer'&&f.geometry==='burst'),spec===nymph&&morph==='cryomancer');
   }
 }
 {

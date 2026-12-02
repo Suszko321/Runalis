@@ -1,3 +1,5 @@
+export const GLACIAL_NYMPH_FROST = Object.freeze({radius:90,slowDuration:3,cooldown:7});
+
 export const WAVERIDER_SUMMONS = Object.freeze({
   reefGolem: {id:'waveriderSummonReefGolem',node:'hydromancy_reef_pact',name:'Reef Golem',hp:1.85,damage:1.2,armour:23,speed:145,range:46,rate:1.45,radius:22,
     desc:'Call a durable frontline construct with heavy melee attacks. When destroyed, it breaks into two weaker Reef Golems that cannot split again. Use again to dismiss the group.'},

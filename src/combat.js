@@ -6327,6 +6327,7 @@ function updateSummon(summon, player, world, dt, now, log) {
   if(summon.kind==='seaNymph'){
     summon.nymphHealCooldown=Math.max(0,(summon.nymphHealCooldown||0)-dt);
     summon.nymphWardCooldown=Math.max(0,(summon.nymphWardCooldown||0)-dt);
+    summon.nymphFrostCooldown=Math.max(0,(summon.nymphFrostCooldown||0)-dt);
     const healPower=healingProgressionMultiplier(player,getSkillTreeBonuses(player))*effectiveness;
     if(supportSeaNymph(summon,player,world,now,source,fx=>spawnWorldEffect(world,fx),healPower))return;
   }
@@ -6538,7 +6539,7 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
     const heavy=elderDevour||summon.kind==='reefGolem'&&!summon.reefFragment;
     recordEnemyHitReaction(target,{heavy,magic:['greaterLich','seaNymph'].includes(summon.kind),dirX:target.x-summon.x,dirY:target.y-summon.y});
     recordEnemyContactImpact(target,summon,world,{heavy,skill:'summoning'});
-    if(WAVERIDER_SUMMONS[summon.kind])onWaveriderSummonHit(summon,player,world,target,actualDamage,now,getEnemyControlScalar(target),fx=>spawnWorldEffect(world,fx));
+    if(WAVERIDER_SUMMONS[summon.kind])onWaveriderSummonHit(summon,player,world,target,actualDamage,now,getEnemyControlScalar,fx=>spawnWorldEffect(world,fx));
   }
   recordEnemyCombatContribution(target, player, summonSkill, actualDamage, {
     source: 'summon',

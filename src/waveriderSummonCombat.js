@@ -1,4 +1,4 @@
-import {WAVERIDER_SUMMONS,waveriderSummonName,waveriderSummonSlots,isSplittableReef} from './waveriderSummonData.js';
+import {WAVERIDER_SUMMONS,GLACIAL_NYMPH_FROST,waveriderSummonName,waveriderSummonSlots,isSplittableReef} from './waveriderSummonData.js';
 import {getLivingPartyMembers} from './partySupport.js';
 import {hasLineOfSight} from './world.js';
 import {vampireOutsideHealing} from './vampireRules.js';
@@ -82,8 +82,9 @@ export function supportSeaNymph(s,p,w,now,source,effect,healPower){
   return true;
 }
 
-export function onWaveriderSummonHit(s,p,w,e,power,now,controlScalar,effect){
+export function onWaveriderSummonHit(s,p,w,e,power,now,controlScale,effect){
   if(!WAVERIDER_SUMMONS[s.kind])return;
+  const controlScalar=controlScale(e);
   const golem=s.kind==='reefGolem',color=colors[s.summonMorph]||colors.base;
   if(golem&&living(e)){
     e.targetSummonId=s.id;e.summonThreatUntil=now+2.6;
@@ -94,6 +95,17 @@ export function onWaveriderSummonHit(s,p,w,e,power,now,controlScalar,effect){
     channelTick:true,sunkenCadence:s.attackRate,element:'water'
   },now);
   if(s.summonMorph==='cryomancer')e.slowTimer=Math.max(e.slowTimer||0,(golem?1.9:2.5)*controlScalar);
+  if(s.kind==='seaNymph'&&s.summonMorph==='cryomancer'&&!(s.nymphFrostCooldown>0)){
+    const frost=GLACIAL_NYMPH_FROST;
+    for(const target of w.enemies||[]){
+      if(!living(target)||target.remove||target.friendly||target.arenaDormant||target.invulnerable||target.invulnerableUntil>now||target.veyreignTransform!=null)continue;
+      if(distance(e,target)>frost.radius||!sight(w,e,target))continue;
+      target.slowTimer=Math.max(target.slowTimer||0,frost.slowDuration*controlScale(target));
+    }
+    s.nymphFrostCooldown=frost.cooldown;
+    effect({kind:'subclassAbility',subclassId:'cryomancer',geometry:'burst',abilityId:s.sourceAbilityId,
+      x:e.x,y:e.y,radius:frost.radius,ttl:.65});
+  }
   effect({kind:golem?'hitSpark':'waveriderSummonBolt',x:golem?e.x:s.x,y:(golem?e.y:s.y)-15,
     targetX:e.x,targetY:e.y-10,radius:20,color,ttl:.28});
 }

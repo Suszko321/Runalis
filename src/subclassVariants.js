@@ -1,5 +1,5 @@
 import {resolveVampireMorph} from './vampireData.js';
-import {waveriderSummonName} from './waveriderSummonData.js';
+import {waveriderSummonName,GLACIAL_NYMPH_FROST} from './waveriderSummonData.js';
 import {describeTankTaunt} from './tankTaunt.js';
 import {getAbilityById} from './data.js';
 import {LICH_FORMS,LICH_ABILITY_ID,BOUND_DEAD_FORMS,BOUND_DEAD_ABILITY_ID} from './lichSummonSystem.js';
@@ -138,9 +138,12 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   const key=`${original.id}:${sub.id}`;
   if(original===getAbilityById(original.id)&&cache.has(key))return cache.get(key);
   if(original.waveriderSummon){
+    const morphEffect=sub.id==='sunken'?'Offensive hits apply or refresh a non-stacking abyssal pressure burn.'
+      :original.summonType==='seaNymph'?`Offensive hits chill and slow enemies. Every ${GLACIAL_NYMPH_FROST.cooldown} seconds, an offensive bolt releases Frostbloom, slowing nearby visible enemies for ${GLACIAL_NYMPH_FROST.slowDuration} seconds. Elites and bosses recover sooner.`
+      :'Offensive hits chill and slow enemies.';
     const ability={...original,subclassId:sub.id,subclassName:sub.name,baseName:original.name,colors:sub.colors,
       subclassMode:'summon',element:'water',name:`Summon ${waveriderSummonName(original.summonType,sub.id)}`,
-      desc:`${original.desc} ${sub.id==='sunken'?'Offensive hits apply or refresh a non-stacking abyssal pressure burn.':'Offensive hits chill and slow enemies.'}`};
+      desc:`${original.desc} ${morphEffect}`};
     if(original===getAbilityById(original.id))cache.set(key,Object.freeze(ability));
     return ability;
   }

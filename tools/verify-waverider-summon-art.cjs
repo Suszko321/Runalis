@@ -62,13 +62,11 @@ async function verify({engine,launch,page:settings}) {
             ctx.clearRect(0,0,160,160);drawSummonAsset(ctx,actor,{},80,128);
             check(before===JSON.stringify(actor),'Art must not mutate summon');
             const pixels=ctx.getImageData(0,0,160,160).data;
-            if(kind==='nymph'){
-              mirrorCtx.clearRect(0,0,160,160);
-              drawSummonAsset(mirrorCtx,{...actor,dirX:-1},{},80,128);
-              const left=mirrorCtx.getImageData(0,0,160,160).data;
-              for(let y=0;y<160;y++)for(let x=0;x<160;x++)for(let channel=0;channel<4;channel++){
-                check(left[(y*160+x)*4+channel]===pixels[(y*160+159-x)*4+channel],`${name} stage ${tier+1} frame ${frame} facing registration`);
-              }
+            mirrorCtx.clearRect(0,0,160,160);
+            drawSummonAsset(mirrorCtx,{...actor,dirX:-1},{},80,128);
+            const left=mirrorCtx.getImageData(0,0,160,160).data;
+            for(let y=0;y<160;y++)for(let x=0;x<160;x++)for(let channel=0;channel<4;channel++){
+              check(left[(y*160+x)*4+channel]===pixels[(y*160+159-x)*4+channel],`${name} stage ${tier+1} frame ${frame} facing registration`);
             }
             let hash=2166136261,top=160,bottom=0,count=0;
             for(let i=0;i<pixels.length;i+=4){
@@ -109,13 +107,54 @@ async function verify({engine,launch,page:settings}) {
           check(form.summonType===base.summonType&&abilitySummary(form)===form.desc,'Morph tooltip describes the summoned form');
         }
       }
-      return {frames,forms:variants.size,sheet:capture?collage.toDataURL():null};
+      const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js');
+      const {spendSkillTreeNode}=await import('/src/skillTreeSystem.js');
+      const {assignAbilityToSlot}=await import('/src/abilityLoadoutSystem.js');
+      const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');
+      const {selectAbilityMorph}=await import('/src/abilityMorphSystem.js');
+      const {useAbility,updateSummons}=await import('/src/combat.js');
+      const {drawWorldEffects}=await import('/src/combatVisualsRenderer.js');
+      const player=createPlayer('Glacial art review');chooseClass(player,'waverider');
+      player.skillState.combat.level=40;for(const skill of Object.values(player.skillState.skills))skill.level=40;
+      migratePlayer(player);Object.assign(player,{x:400,y:400,spiritAwakened:true,spirit:1000,maxSpirit:1000});
+      for(const id of ['hydromancy_root','hydromancy_torrent_initiate','hydromancy_flow_discipline','hydromancy_nymph_pact'])check(spendSkillTreeNode(player,id).ok,'Learn nymph pact');
+      const abilityId='waveriderSummonSeaNymph',now=performance.now()/1000;
+      getAbilityMastery(player,abilityId,true).level=10;
+      check(selectAbilityMorph(player,abilityId,'cryomancer',now).ok,'Glacial morph');
+      check(assignAbilityToSlot(player,0,abilityId).ok,'Assign nymph');
+      const world={mode:'dungeon',width:40,height:40,tiles:Array.from({length:40},()=>Array.from({length:40},()=>({passable:true,biome:'grass'}))),objects:[],enemies:[],effects:[],drops:[]};
+      check(useAbility(0,player,world,()=>{},now,{combatAimX:1,combatAimY:0,hasAim:true}),'Summon glacial nymph');
+      const summon=player.summons[0];Object.assign(summon,{x:400,y:400});
+      player.buffs={bubbleWard:{until:now+100,flatAbsorb:10}};
+      world.enemies=[{id:'primary',kind:'rat',x:560,y:400,hp:10000,maxHp:10000,radius:11,aggro:3},
+        {id:'secondary',kind:'rat',x:580,y:420,hp:10000,maxHp:10000,radius:11,aggro:3}];
+      updateSummons(0,player,world,()=>{},now);
+      check(world.enemies.every(e=>e.slowTimer===3),'Live Glacial bolt applies area frost');
+      const frost=world.effects.find(f=>f.subclassId==='cryomancer'&&f.geometry==='burst');
+      check(frost?.radius===90,'Live burst uses its gameplay radius');
+      const frostCanvas=document.createElement('canvas');frostCanvas.width=frostCanvas.height=320;
+      const fc=frostCanvas.getContext('2d',{willReadFrequently:true}),frostReview=document.createElement('canvas');
+      frostReview.width=960;frostReview.height=320;
+      const fr=frostReview.getContext('2d');fr.fillStyle='#283436';fr.fillRect(0,0,960,320);
+      const frostHashes=new Set();
+      for(const [index,age] of [0,.25,.5].entries()){
+        const effect={...frost,age},before=JSON.stringify(effect);
+        fc.clearRect(0,0,320,320);drawWorldEffects(fc,{effects:[effect]},{x:frost.x-160,y:frost.y-160},'front');
+        check(JSON.stringify(effect)===before,'Frost rendering must not advance combat');
+        const pixels=fc.getImageData(0,0,320,320).data;let count=0,hash=2166136261;
+        for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]){count++;hash=Math.imul(hash^i^pixels[i]^pixels[i+3],16777619);}
+        check(count>200,'Frost burst must remain visible');frostHashes.add(hash);
+        fr.drawImage(frostCanvas,index*320,0);
+      }
+      check(frostHashes.size===3,'Frost burst has distinct impact and fading frames');
+      return {frames,forms:variants.size,sheet:capture?collage.toDataURL():null,frost:capture?frostReview.toDataURL():null};
     },!!process.env.RUNALIS_WAVERIDER_REVIEW);
     assert.deepEqual(errors,[]);
     assert.equal(result.frames,270);
     assert.equal(result.forms,45);
     if(result.sheet)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW,Buffer.from(result.sheet.split(',')[1],'base64'));
-    console.log(`PASS ${engine.name()} ${result.frames} runtime art crops, 90 mirrored nymph poses, ${result.forms} independent forms and stages, matching icons and tooltips`);
+    if(result.frost)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW.replace(/\.png$/,'.frost.png'),Buffer.from(result.frost.split(',')[1],'base64'));
+    console.log(`PASS ${engine.name()} ${result.frames} runtime art crops and mirrored poses, ${result.forms} forms and stages, icons/tooltips, live Glacial AoE and three frost effect frames`);
   } finally { await browser.close(); }
 }
 
