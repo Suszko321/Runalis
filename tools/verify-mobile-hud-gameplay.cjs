@@ -1,3 +1,4 @@
+const {chooseCreatorClass}=require('./creator-browser-controls.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
@@ -41,7 +42,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
   await page.screenshot({path:'tmp/mobile-hud/in-game-portrait.png'});
   await page.setViewportSize({width:844,height:390});
   await page.locator('[data-action="pause"]').tap();await page.locator('#saveQuitBtn').tap();
-  await page.locator('#createProfileBtn').tap();await page.locator('[data-creator-class="oathkeeper"]').tap();await page.locator('[data-creator-proceed]').tap();
+  await page.locator('#createProfileBtn').tap();await chooseCreatorClass(page, 'oathkeeper', 'tap');
   // Reproduce the legacy smoke failure with and without the new stylesheet.
   const withHud=await page.locator('[data-creator-next]').first().evaluate(el=>el.getBoundingClientRect().height);
   await page.evaluate(()=>document.querySelector('link[href*="mobile-gameplay.css"]').disabled=true);

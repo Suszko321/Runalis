@@ -1,3 +1,4 @@
+const {chooseCreatorClass,listCreatorClasses}=require('./creator-browser-controls.cjs');
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const dir='docs/ui-information-review';fs.mkdirSync(dir,{recursive:true});
@@ -15,10 +16,10 @@ const dir='docs/ui-information-review';fs.mkdirSync(dir,{recursive:true});
  const screenshot=async(name)=>page.screenshot({path:`${dir}/${name}.png`});
  // All class selection information is derived from actual starter gear and skills.
  await page.evaluate(()=>{const {game,creator}=infoReview;game.player.hiddenClassUnlocks={eldritch:true};creator.openCharacterCreator(game);});
- const classIds=await page.locator('[data-creator-class]').evaluateAll(els=>els.map(e=>e.dataset.creatorClass));assert.equal(classIds.length,8);
- for(const id of classIds){await page.locator(`[data-creator-class="${id}"]`).evaluate(e=>e.click());const copy=await page.locator('[data-creator-class-detail]').innerText();assert.match(copy,/Starts with/i);assert.match(copy,/25% XP/);assert.doesNotMatch(copy,/\bundefined\b|\bNaN\b|visual readability|anti-corruption theme/i);report.classes.push({id,copy});}
+ const classIds=await listCreatorClasses(page);assert.equal(classIds.length,7);
+ for(const id of classIds){await chooseCreatorClass(page,id);const copy=await page.locator('[data-creator-class-detail]').innerText();assert.match(copy,/Starts with/i);assert.match(copy,/25% XP/);assert.doesNotMatch(copy,/\bundefined\b|\bNaN\b|visual readability|anti-corruption theme/i);report.classes.push({id,copy});}
  await screenshot('class-selection');
- for(const [width,height] of [[1280,720],[800,700]]){await page.setViewportSize({width,height});await page.evaluate(()=>new Promise(requestAnimationFrame));const fit=await page.evaluate(()=>{const pane=document.querySelector('.creator-class-summary'),footer=document.querySelector('.creator-action-row'),bounds=document.querySelector('.creator-info-panel').getBoundingClientRect();pane.scrollTop=pane.scrollHeight;return {onePage:!(/auto|scroll/.test(getComputedStyle(pane).overflowY)),noVerticalClip:pane.scrollHeight<=pane.clientHeight+2,noHorizontalClip:pane.scrollWidth<=pane.clientWidth+1,footerFits:footer.getBoundingClientRect().bottom<=bounds.bottom+1};});assert(Object.values(fit).every(Boolean),`Class details must fit without scrolling at ${width}: ${JSON.stringify(fit)}`);await screenshot('class-selection-'+width);}
+ for(const [width,height] of [[1280,720],[800,700]]){await page.setViewportSize({width,height});await page.evaluate(()=>new Promise(requestAnimationFrame));const fit=await page.evaluate(()=>{const pane=document.querySelector('.creator-details'),footer=document.querySelector('.creator-actions'),bounds=document.querySelector('.creator-controls').getBoundingClientRect();return {noVerticalClip:pane.scrollHeight<=pane.clientHeight+2,noHorizontalClip:pane.scrollWidth<=pane.clientWidth+1,footerFits:footer.getBoundingClientRect().bottom<=bounds.bottom+1};});assert(Object.values(fit).every(Boolean),`Class details must fit without scrolling at ${width}: ${JSON.stringify(fit)}`);await screenshot('class-selection-'+width);}
  await page.setViewportSize({width:1440,height:900});await page.evaluate(()=>infoReview.creator.closeCharacterCreator());
  // New players see only what they know, across every playable class.
  await tab('skills');

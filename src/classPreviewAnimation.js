@@ -3,6 +3,7 @@ import {drawOathkeeperEffect} from './oathkeeperArt.js';
 import {drawSkillPresentation} from './skillPresentationRenderer.js';
 import {drawSkillReleaseArt} from './combatArt.js';
 import {drawSummonArt} from './summonArt.js';
+import {drawWaveriderSummon} from './waveriderSummonArt.js';
 import {getSignatureAbilityProfile} from './animationProfiles.js';
 
 // A miniature, cosmetic stage. Never cast real abilities or use the game player.
@@ -11,7 +12,7 @@ export const CLASS_PREVIEW_DEMOS = Object.freeze({
   classless: {caption:'Practice a three-strike sword combo.', color:'#e2d6b9', actions:['sword','sword','sword']},
   gravecaller: {caption:'Raise the Bound Dead / Necrotic Bolt', color:'#b4a0ed', actions:['summonLich','graveSpark'], summon:'skeletonServant', kind:'skeleton'},
   thornbinder: {caption:'Summon Thornlings / Thorn Lash', color:'#88c984', actions:['thornbinderSummonThornlings','thornbinderThornLash'], summon:'thornling', kind:'thornbeast'},
-  waverider: {caption:'Water Torrent / Bubble Ward', color:'#83e6f5', actions:['hydromancerWaterTorrent','hydromancerBubbleWard']},
+  waverider: {caption:'Water Torrent / Bubble Ward / Reef Golem', color:'#83e6f5', actions:['hydromancerWaterTorrent','hydromancerBubbleWard'], summon:'reefGolem', kind:'reefGolem'},
   lightbringer: {caption:'Gleam Bolt / Dawncarver', color:'#ffe6a4', actions:['lightbringerGleamBolt','lightbringerDawncarver']},
   oathkeeper: {caption:'Oath Strike / Shield guard', color:'#ffe6a4', actions:['oathkeeperOathStrike','guard']},
   fellhunter: {caption:'Bear Trap / Throwing Daggers', color:'#d9d5ba', actions:['fellhunterBearTrap','fellhunterThrowingDaggers']},
@@ -39,7 +40,7 @@ export function sampleClassPreviewDemo(classId, elapsed) {
 export function drawClassPreviewDemo(ctx, actor, demo, now, appearanceOptions) {
   const sample=sampleClassPreviewDemo(demo.classId,now-demo.startedAt);
   const {profile,time,action}=sample;
-  actor.x=122;actor.y=326;actor.isMoving=false;
+  actor.x=profile.summon?122:149;actor.y=337;actor.isMoving=false;
   actor.dirX=action&&!['summonLich','thornbinderSummonThornlings','summonEldritchHorror','guard'].includes(action.id)?1:0;
   actor.dirY=actor.dirX?0:1;
   if(action?.id==='sword'){
@@ -48,11 +49,11 @@ export function drawClassPreviewDemo(ctx, actor, demo, now, appearanceOptions) {
       duration:action.duration,activeStart:.18,activeEnd:.34
     }};
   }else if(action?.id==='guard')actor.actionState={blocking:true};
-  else if(action)actor.visualAction={abilityId:action.id,startedAt:action.startedAt,duration:action.duration,kind:profile.summon&&action.index===0?'summon':'cast'};
+  else if(action)actor.visualAction={abilityId:action.id,startedAt:action.startedAt,duration:action.duration,kind:profile.summon&&profile.kind!=='reefGolem'&&action.index===0?'summon':'cast'};
 
   if(!demo.effects){demo.effects=document.createElement('canvas');demo.effects.width=190;demo.effects.height=220;}
   const fx=demo.effects.getContext('2d');fx.clearRect(0,0,190,220);
-  fx.save();fx.scale(.5,.5);fx.translate(0,14);
+  fx.save();fx.scale(.5,.5);fx.translate(0,25);
   drawSceneEffects(fx,demo.classId,profile,time,actor);
   fx.restore();
   // Explicit nearest-neighbour enlargement keeps all spell geometry pixel art.
@@ -61,12 +62,14 @@ export function drawClassPreviewDemo(ctx, actor, demo, now, appearanceOptions) {
 
   if(profile.summon&&time>.85&&time<4.1){
     const emerge=Math.min(1,(time-.85)/.45),fade=Math.min(1,(4.1-time)/.45);
-    const x=240+Math.min(18,Math.max(0,time-1.8)*12),y=350;
+    const x=240+Math.min(18,Math.max(0,time-1.8)*12),y=356;
     const summon=demo.summon;summon.x=x;summon.y=y;
     summon.attackCooldown=time>2.3&&time<2.6?1:0;
-    ctx.save();ctx.beginPath();ctx.rect(175,180,140,205);ctx.clip();
-    ctx.globalAlpha=emerge*fade;ctx.translate(Math.round(x),Math.round(y+(1-emerge)*45));ctx.scale(1.7,1.7);
-    drawSummonArt(ctx,summon,profile.summon,0,0);ctx.restore();
+    ctx.save();ctx.beginPath();ctx.rect(170,180,157,218);ctx.clip();
+    ctx.globalAlpha=emerge*fade;ctx.translate(Math.round(x),Math.round(y+(1-emerge)*30));
+    if(profile.kind==='reefGolem')drawWaveriderSummon(ctx,summon,{tier:0},0,0);
+    else {ctx.scale(1.7,1.7);drawSummonArt(ctx,summon,profile.summon,0,0);}
+    ctx.restore();
   }
   return sample;
 }
@@ -103,7 +106,7 @@ function drawSceneEffects(ctx,id,profile,time,actor){
       ctx.beginPath();ctx.arc(140,260,55,i===1?.5:-1.15,i===1?2.5:1.15);ctx.stroke();
       pixels(ctx,[[200,255],[212,245]],profile.color,4);
     });
-  }else if(profile.summon){
+  }else if(profile.summon&&id!=='waverider'){
     presentation(ctx,profile.actions[0],240,350,time-.55,1,38);
     release(ctx,id==='gravecaller'?'bone':id==='thornbinder'?'root':'void',240,293,time-.75,.8,48);
     if(id==='gravecaller'){

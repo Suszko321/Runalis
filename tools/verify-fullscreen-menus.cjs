@@ -1,3 +1,4 @@
+const {listCreatorClasses}=require('./creator-browser-controls.cjs');
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const out='docs/fullscreen-menus';fs.mkdirSync(out,{recursive:true});
@@ -143,11 +144,10 @@ const out='docs/fullscreen-menus';fs.mkdirSync(out,{recursive:true});
    });assert(marketReach.count>20&&marketReach.visible);
    await page.locator('[data-market-close]').click();
    await page.evaluate(async()=>{const {game,players}=menuReview;game.player=players.createPlayer('New adventurer');game.player.hiddenClassUnlocks={eldritch:true};(await import('/src/characterCreator.js')).openCharacterCreator(game);});
-   await overlayFit('.character-creator-panel','class-selection');
+   await overlayFit('.character-creator-panel','character-creator');
    // Six standard classes plus the explicitly unlocked hidden Eldritch class.
-   assert.equal(await page.locator('[data-creator-class]').count(),7);
-   await page.locator('[data-creator-proceed]').click();await overlayFit('.character-creator-panel','appearance');
-   assert.equal(await page.locator('[data-creator-row]').count(),11);
+   assert.equal((await listCreatorClasses(page)).length,7);
+   assert.equal(await page.locator('[data-creator-row]').count(),9);
    await page.evaluate(async()=>(await import('/src/characterCreator.js')).closeCharacterCreator());
    await page.evaluate(async()=>{(await import('/src/pauseMenu.js')).ensurePauseOverlay(menuReview.game);document.querySelector('#pauseOverlay').classList.add('active');});
    await overlayFit('.pause-panel','pause');await page.evaluate(()=>document.querySelector('#pauseOverlay').classList.remove('active'));

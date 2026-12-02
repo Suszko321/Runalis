@@ -1,3 +1,4 @@
+const {chooseCreatorClass}=require('./creator-browser-controls.cjs');
 const {chromium,webkit,devices}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -64,8 +65,7 @@ const server=http.createServer((req,res)=>{
       assert.equal(scripts.length,2,'Startup must only download the loader and bundled game');
       assert.equal(await page.locator('#profileName').count(),0);
       await page.locator(engine===webkit?'#createProfileBtn':'#newGameBtn').tap();
-      await page.locator('[data-creator-class="oathkeeper"]').tap();
-      await page.locator('[data-creator-proceed]').tap();
+      await chooseCreatorClass(page, 'oathkeeper', 'tap');
       await page.locator('[data-creator-name]').fill('Startup Hero');
       await page.locator('[data-creator-start]').tap();
       await page.waitForFunction(()=>!document.querySelector('#characterCreatorOverlay').classList.contains('active'));

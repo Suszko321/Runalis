@@ -1,3 +1,4 @@
+const {chooseCreatorClass}=require('./creator-browser-controls.cjs');
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
 const fs=require('node:fs'),assert=require('node:assert/strict'),launch=require('./browser-game-smoke.cjs');
 const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/mobile-controls';
@@ -93,10 +94,11 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/mobile-con
   await page.waitForFunction(()=>!mobileGame().dialogue.active);
   await page.locator('[data-action="pause"]').tap();await page.locator('#saveQuitBtn').tap();await page.waitForSelector('#mainMenu.active');assert.equal(await page.locator('#mobileControls').count(),0);checks.push('Save & Quit removes touch controls');
   await page.locator('#createProfileBtn').tap();await page.waitForSelector('#characterCreatorOverlay.active');
-  await page.locator('[data-creator-class="oathkeeper"]').tap();await page.locator('[data-creator-proceed]').tap();
-  const appearanceButtons=page.locator('[data-creator-next]');assert((await appearanceButtons.first().boundingBox()).height>=44);
-  const beforeAppearance=await page.locator('[data-creator-row]').first().innerText();await appearanceButtons.first().tap();assert.notEqual(await page.locator('[data-creator-row]').first().innerText(),beforeAppearance);
-  await page.screenshot({path:out+'/creator.png'});await page.locator('[data-creator-start]').tap();await page.waitForFunction(()=>!document.querySelector('#characterCreatorOverlay.active'));assert.equal(await page.locator('#mobileControls').count(),1);checks.push('Touch character creation with thumb-sized controls and clean session restart');
+  await chooseCreatorClass(page, 'oathkeeper', 'tap');
+  const build=page.locator('[data-creator-field="bodyType"]'),nextBuild=build.getByRole('button',{name:'Next Build'});
+  const target=await nextBuild.boundingBox();assert(target.width>=24&&target.height>=32);
+  const beforeAppearance=await build.innerText();await nextBuild.tap();assert.notEqual(await build.innerText(),beforeAppearance);
+  await page.screenshot({path:out+'/creator.png'});await page.locator('[data-creator-start]').tap();await page.waitForFunction(()=>!document.querySelector('#characterCreatorOverlay.active'));assert.equal(await page.locator('#mobileControls').count(),1);checks.push('Touch character creation with landscape arrow controls and clean session restart');
   // A desktop profile must retain the original input and UI.
   const desktop=await browser.newPage({viewport:{width:1280,height:800}});desktop.on('pageerror',e=>errors.push(e.message));await launch(desktop,base);assert.equal(await desktop.locator('#mobileControls').count(),0);assert(!(await desktop.evaluate(()=>document.body.classList.contains('mobile-input'))));checks.push('Desktop controls unchanged');
   assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);

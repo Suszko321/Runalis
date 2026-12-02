@@ -1,3 +1,4 @@
+const {chooseCreatorClass}=require('./creator-browser-controls.cjs');
 // Smoke-test the actual staged package at both root and a Pages project path.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,11 +28,10 @@ async function smoke(browser, url, label) {
   page.on('requestfailed', r => failures.push(`${r.failure()?.errorText} ${r.url()}`));
   await page.goto(url);
   await page.locator('#createProfileBtn').click();
-  await page.locator('[data-creator-class]').first().waitFor({ timeout: 30000 });
+  await page.locator('[data-creator-field="class"]').first().waitFor({ timeout: 30000 });
   const creator = page.locator('#characterCreatorOverlay');
   const game = await creator.evaluate(e => { window.__pagesGame = e.__runalisGame; return { renderer: !!e.__runalisGame?.ctx, world: e.__runalisGame?.world?.name }; });
-  await page.locator('[data-creator-class="oathkeeper"]').click();
-  await page.locator('[data-creator-proceed]').click();
+  await chooseCreatorClass(page, 'oathkeeper');
   await page.locator('[data-creator-start]').click();
   await page.waitForFunction(() => !document.querySelector('#characterCreatorOverlay').classList.contains('active'));
   await page.waitForTimeout(1500);

@@ -63,7 +63,7 @@ const MORPH_COPY={
 };
 
 export function creatorClassEmblem(id){
-  return `<svg class="creator-class-emblem" viewBox="0 0 32 32" aria-hidden="true"><path d="${EMBLEMS[id]||EMBLEMS.classless}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/></svg>`;
+  return `<svg class="creator-insight-class-emblem" viewBox="0 0 32 32" aria-hidden="true"><path d="${EMBLEMS[id]||EMBLEMS.classless}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/></svg>`;
 }
 export function creatorClassInformationHtml(option,gear={}){
   if(!option)return '';
@@ -76,31 +76,31 @@ export function creatorClassInformationHtml(option,gear={}){
   const passive=definition?.passive;
   const [strength,tradeoff]=PLAYSTYLE[option.id];
   return `
-    <header class="creator-detail-title creator-dossier-header" style="--class-color:${html(option.color)}">
-      <div class="creator-class-seal">${creatorClassEmblem(option.id)}</div>
+    <header class="creator-insight-dossier-header" style="--class-color:${html(option.color)}">
+      <div class="creator-insight-class-seal">${creatorClassEmblem(option.id)}</div>
       <div><h2>${html(option.name)}</h2><p>${html(option.role)}</p></div>
     </header>
-    <div class="creator-detail-sheet creator-class-summary creator-dossier" aria-label="Class details" style="--class-color:${html(option.color)}">
-      <section class="creator-core-info">
-        <p class="creator-class-identity">${html(STYLE[option.id])}</p>
-        <div class="creator-facts-grid">
-          <section class="creator-fact creator-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p>${signature ? `<p>First level-up · ${html(signature.name)}</p>` : ''}</section>
-          <section class="creator-fact creator-passive-card"><h3>${passive?html(passive.name):'Classless'}</h3><p>${html(PASSIVES[option.id]||'No class passive. Train ordinary disciplines and learn scroll skills freely.')}</p></section>
-          <section class="creator-fact creator-training"><h3>+25% XP</h3><p>${html(affinities)}</p><small>Training bonus only.</small>${health?`<p class="creator-health-note">${html(health)}</p>`:''}</section>
+    <div class="creator-insight-dossier" aria-label="Class details" style="--class-color:${html(option.color)}">
+      <section class="creator-insight-core-info">
+        <p class="creator-insight-class-identity">${html(STYLE[option.id])}</p>
+        <div class="creator-insight-facts-grid">
+          <section class="creator-insight-fact creator-insight-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p>${signature ? `<p>First level-up · ${html(signature.name)}</p>` : ''}</section>
+          <section class="creator-insight-fact creator-insight-passive-card"><h3>${passive?html(passive.name):'Classless'}</h3><p>${html(PASSIVES[option.id]||'No class passive. Train ordinary disciplines and learn scroll skills freely.')}</p></section>
+          <section class="creator-insight-fact creator-insight-training"><h3>+25% XP</h3><p>${html(affinities)}</p><small>Training bonus only.</small>${health?`<p class="creator-insight-health-note">${html(health)}</p>`:''}</section>
         </div>
-        <div class="creator-playstyle-row"><p><b>Strengths</b> ${html(strength)}</p><p><b>Tradeoffs</b> ${html(tradeoff)}</p></div>
+        <div class="creator-insight-playstyle-row"><p><b>Strengths</b> ${html(strength)}</p><p><b>Tradeoffs</b> ${html(tradeoff)}</p></div>
       </section>
-      <section class="creator-morph-overview" aria-label="Subclass themes and skill morphs">
-        <div class="creator-morph-heading"><h3>Subclass morphs</h3><p class="creator-morph-explainer">${morphs.length?"Each skill's mastery unlocks forms in Abilities. Specialize at the tree's end.":'Original skills'}</p></div>
+      <section class="creator-insight-morph-overview" aria-label="Subclass themes and skill morphs">
+        <div class="creator-insight-morph-heading"><h3>Subclass morphs</h3><p class="creator-insight-morph-explainer">${morphs.length?"Each skill's mastery unlocks forms in Abilities. Specialize at the tree's end.":'Original skills'}</p></div>
         ${morphs.length?`
-        <div class="creator-morph-cards">${morphs.map((id,index)=>{
+        <div class="creator-insight-morph-cards">${morphs.map((id,index)=>{
           const family=SUBCLASSES[id];
-          return `<article class="creator-morph-card" data-creator-morph-theme="${html(id)}" style="--morph-color:${family.colors[0]}">
-            <div class="creator-morph-emblem">${subclassIconMarkup(id)}</div>
-            <div class="creator-morph-title"><h4>${html(family.name)}</h4><span class="creator-mastery-badge">Mastery ${MORPH_MASTERY_LEVELS[index]}</span></div>
-            <p class="creator-morph-description">${html(MORPH_COPY[id])}</p>
+          return `<article class="creator-insight-morph-card" data-creator-morph-theme="${html(id)}" style="--morph-color:${family.colors[0]}">
+            <div class="creator-insight-morph-emblem">${subclassIconMarkup(id)}</div>
+            <div class="creator-insight-morph-title"><h4>${html(family.name)}</h4><span class="creator-insight-mastery-badge">Mastery ${MORPH_MASTERY_LEVELS[index]}</span></div>
+            <p class="creator-insight-morph-description">${html(MORPH_COPY[id])}</p>
           </article>`;
-        }).join('')}</div>`:`<p class="creator-morph-explainer">${option.id==='classless'?'No subclass morphs. Build your playstyle with weapons, gear and learned scrolls.':'No subclass morphs. Eldritch uses its original lightning, void and horror skills.'}</p>`}
+        }).join('')}</div>`:`<p class="creator-insight-morph-explainer">${option.id==='classless'?'No subclass morphs. Build your playstyle with weapons, gear and learned scrolls.':'No subclass morphs. Eldritch uses its original lightning, void and horror skills.'}</p>`}
       </section>
     </div>`;
 }

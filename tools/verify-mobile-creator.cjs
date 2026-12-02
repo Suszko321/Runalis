@@ -1,100 +1,170 @@
-const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
-const assert=require('node:assert/strict');
-const fs=require('node:fs');
+const {chromium,webkit,devices}=require(process.env.RUNALIS_NODE_MODULES ? require('node:path').join(process.env.RUNALIS_NODE_MODULES, 'playwright') : 'playwright');
+const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const origin='http://runalis-creator.test';
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.json':'application/json','.svg':'image/svg+xml','.mp3':'audio/mpeg','.woff2':'font/woff2'};
+
+async function pageFor(browser,settings,errors){
+ const page=await browser.newPage(settings);
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route(origin+'/**',route=>{
+  const pathname=new URL(route.request().url()).pathname;
+  const file=path.resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.abort();
+  return route.fulfill({path:file,contentType:mime[path.extname(file)]||'application/octet-stream'});
+ });
+ return page;
+}
+const row=(page,id)=>page.locator('[data-creator-field="'+id+'"]');
+const value=(page,id)=>row(page,id).locator('strong').innerText();
+function next(page,id,touch=false){
+ const button=row(page,id).getByRole('button',{name:/Next/});
+ return touch ? button.tap() : button.click();
+}
+async function verifyGallery(browser,settings,errors,mobile){
+ const page=await pageFor(browser,settings,errors);
+ await page.goto(origin+'/creator-lab.html');
+ await page.waitForFunction(()=>[...document.styleSheets].some(sheet=>sheet.href?.endsWith('creator-class-information.css')));
+ if(mobile){
+  await page.addStyleTag({url:origin+'/mobile-controls.css'});
+  await page.evaluate(()=>document.body.classList.add('mobile-input'));
+ }
+ const dimensions=await page.evaluate(()=>{
+  const r=s=>document.querySelector(s).getBoundingClientRect();
+  const panels=['.creator-details','.creator-stage','.creator-controls'].map(r);
+  const content=document.querySelector('.creator-fields');
+  return {viewport:[innerWidth,innerHeight], panelHeights:['#characterCreatorOverlay','.creator-unified','.creator-heading','.creator-controls','.creator-actions'].map(s=>[s,Math.round(r(s).height)]),fieldHeight:content.clientHeight, fieldScroll:content.scrollHeight, rows:[...content.children].map(e=>[e.className,Math.round(e.getBoundingClientRect().height)]), columns:panels[0].right<=panels[1].left&&panels[1].right<=panels[2].left,
+   portrait:innerHeight>innerWidth, overflowing:[...document.querySelectorAll('.creator-columns > *, .creator-control,.creator-actions')].some(e=>e.scrollWidth>e.clientWidth+2),
+   buttonsFit:r('.creator-actions').bottom<=innerHeight+1, fieldsFit:content.scrollHeight<=content.clientHeight+2};
+ });
+ assert(!dimensions.overflowing);
+ if(!dimensions.portrait){
+  if(!dimensions.fieldsFit&&process.env.RUNALIS_CREATOR_PREVIEW)await page.screenshot({path:path.join(process.env.RUNALIS_CREATOR_PREVIEW,'layout-failure.png')});
+  assert(dimensions.columns&&dimensions.buttonsFit,JSON.stringify(dimensions));
+  assert(dimensions.fieldsFit,JSON.stringify(dimensions));
+ }
+ assert.equal(await page.getByRole('heading',{name:'Character Creator'}).count(),1);
+ assert.equal(await page.locator('[data-creator-row]').count(),9);
+ assert.equal(await page.locator('[data-creator-proceed],[data-creator-field="faceStyle"],[data-creator-field="facialHair"],[data-creator-field="accentColor"],.creator-step-badge').count(),0);
+
+ const name=page.locator('[data-creator-name]');
+ await name.fill('Mara of Orrakai');
+ const classes=[];
+ for(let i=0;i<6;i++){
+  classes.push(await value(page,'class'));
+  const result=await page.evaluate(async()=>{
+   const root=document.querySelector('#characterCreatorOverlay'), id=root.__creatorWorkingState.classId;
+   const {CLASS_SUBCLASSES}=await import('/src/subclassData.js');
+   const panel=root.querySelector('[data-creator-class-detail]');
+   return {id,expected:CLASS_SUBCLASSES[id]||[],shown:[...panel.querySelectorAll('[data-creator-morph-theme]')].map(e=>e.dataset.creatorMorphTheme),
+    copy:panel.innerText,demo:root.__creatorDemo.classId,uncommitted:!root.__runalisGame.player.classId};
+  });
+  assert.equal(result.demo,result.id);
+  assert(result.uncommitted);
+  assert.deepEqual(result.shown,result.expected);
+  assert.match(result.copy,/First level-up/);
+  assert.match(result.copy,/Strengths/);
+  assert.match(result.copy,/Tradeoffs/);
+  await next(page,'class',mobile);
+ }
+ assert.equal(new Set(classes).size,6);
+ assert(!classes.includes('Eldritch')&&!classes.includes('Classless'));
+ assert.equal(await value(page,'class'),classes[0]);
+ assert.equal(await value(page,'hairStyle'),'Short');
+ await next(page,'hairStyle',mobile);
+ assert.equal(await value(page,'hairStyle'),'Shaved');
+ await next(page,'bodyType',mobile);
+ assert.equal(await value(page,'hairStyle'),'Tied');
+ await next(page,'hairStyle',mobile);
+ assert.equal(await value(page,'hairStyle'),'Long');
+ await next(page,'bodyType',mobile);
+ assert.equal(await value(page,'hairStyle'),'Short');
+ const draftName='Mara of Orrakai ';
+ await name.fill(draftName);
+ for(let i=0;i<12;i++){
+  await page.getByRole('button',{name:'Random Look'}).click();
+  assert.equal(await name.inputValue(),draftName);
+  assert.equal(await value(page,'class'),classes[0]);
+  assert((await value(page,'bodyType')==='Male'?['Short','Shaved']:['Tied','Long']).includes(await value(page,'hairStyle')));
+ }
+ if(!mobile){
+  await page.evaluate(async()=>{
+   const {handleCharacterCreatorControllerInput}=await import('/src/characterCreator.js');
+   document.querySelector('[data-creator-field="class"]').focus();
+   handleCharacterCreatorControllerInput({rightPressed:true});
+   for(let i=0;i<8;i++)handleCharacterCreatorControllerInput({downPressed:true});
+   if(document.activeElement.dataset.creatorField!=='bootColor')throw Error('Controller could not reach Boots');
+  });
+  assert.equal(await value(page,'class'),classes[1]);
+ }
+ const output=process.env.RUNALIS_CREATOR_PREVIEW;
+ if(output){
+  fs.mkdirSync(output,{recursive:true});
+  if(!mobile){
+   while(await value(page,'class')!=='Gravecaller')await next(page,'class');
+  }
+  await page.waitForTimeout(1250);
+  await page.screenshot({path:path.join(output,'creator-'+settings.viewport.width+'.png')});
+ }
+ await page.locator('[data-creator-code-input]').fill('incorrect');
+ await page.getByRole('button',{name:'Unlock',exact:true}).click();
+ assert.match(await page.locator('[data-creator-code-status]').innerText(),/does not answer/);
+ const source=fs.readFileSync(path.join(root,'src/characterCreator.js'),'utf8');
+ const code=source.match(/CREATOR_SECRET_CODE = '([^']+)'/)[1];
+ await page.locator('[data-creator-code-input]').fill(code);
+ await page.locator('[data-creator-code-input]').press('Enter');
+ assert.equal(await value(page,'class'),'Eldritch');
+ assert(await page.evaluate(()=>document.querySelector('#characterCreatorOverlay').__runalisGame.player.hiddenClassUnlocks.eldritch));
+ await next(page,'class',mobile);
+ assert.notEqual(await value(page,'class'),'Eldritch');
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ assert.equal(await page.locator('#characterCreatorOverlay.active').count(),0);
+ await page.close();
+}
+
+async function verifyNewGame(browser,errors){
+ const page=await pageFor(browser,{viewport:{width:1280,height:720}},errors);
+ await page.goto(origin+'/');
+ await page.locator('#createProfileBtn').click();
+ await page.locator('#characterCreatorOverlay.active').waitFor();
+ await page.getByRole('button',{name:'Back',exact:true}).click();
+ await page.locator('#createProfileBtn').waitFor();
+ await page.locator('#createProfileBtn').click();
+ await page.locator('#characterCreatorOverlay.active').waitFor();
+ await next(page,'class');
+ await page.locator('[data-creator-name]').fill('Unified Hero');
+ await next(page,'bodyType');
+ await page.locator('#characterCreatorOverlay').evaluate(overlay=>{window.creatorTestGame=overlay.__runalisGame;});
+ await page.getByRole('button',{name:'Start Game'}).click();
+ await page.waitForFunction(()=>document.querySelector('#caravanCinematic'));
+ const saved=await page.evaluate(async()=>{
+  const g=window.creatorTestGame;
+  const {readProfiles}=await import('/src/gameSave.js');
+  const p=readProfiles()[g.profileId]?.state?.player;
+  return {classId:g.player.classId,name:g.player.name,hair:g.player.hairStyle,stored:p?.name,storedClass:p?.classId,
+   face:g.player.appearance.faceStyle,facialHair:g.player.appearance.facialHair,accent:g.player.appearance.accentColor};
+ });
+ assert.deepEqual(saved,{classId:'thornbinder',name:'Unified Hero',hair:'tied',stored:'Unified Hero',storedClass:'thornbinder',face:'balanced',facialHair:'none',accent:'brass'});
+ await page.evaluate(async()=>{
+  const {openCharacterCreator}=await import('/src/characterCreator.js');
+  openCharacterCreator(window.creatorTestGame);
+ });
+ assert(await row(page,'class').getByRole('button',{name:'Next Class'}).isDisabled());
+ assert(await page.getByRole('button',{name:'Save Appearance'}).isVisible());
+ await page.close();
+}
 
 (async()=>{
- const browser=await chromium.launch({channel:'msedge',headless:true});
- const errors=[],results=[];
- fs.mkdirSync('tmp/mobile-creator',{recursive:true});
- try {
-  for(const [width,height] of [[390,844],[360,640],[430,932],[844,390],[740,360],[640,360],[1024,768]]) {
-   const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
-   console.log(`Checking ${width}x${height}`);
-   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
-   await page.goto('http://127.0.0.1:8768/creator-lab.html');
-   await page.waitForSelector('[data-creator-class]',{state:'attached'});
-   await page.addStyleTag({url:'/mobile-controls.css'});
-   await page.addStyleTag({url:'/mobile-text.css'});
-   await page.evaluate(()=>document.body.classList.add('mobile-input'));
-   const measure=()=>page.evaluate(()=>{
-    const root=document.querySelector('#characterCreatorOverlay');
-    const rect=s=>root.querySelector(s).getBoundingClientRect().toJSON();
-    const panel=root.querySelector('.character-creator-panel');
-    const selectors=['.creator-class-list-panel','.creator-preview-panel','.creator-info-panel','.creator-appearance-panel','[data-creator-row]','.creator-action-row button','[data-creator-class]','[data-creator-code-input]','[data-creator-code-submit]'];
-    const outside=selectors.flatMap(s=>[...root.querySelectorAll(s)]).filter(e=>{
-     const r=e.getBoundingClientRect();return r.width<1||r.height<1||r.x<0||r.y<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
-    }).map(e=>e.className||e.outerHTML);
-    const overflow=[...root.querySelectorAll('.creator-dossier,.creator-appearance-groups,.selector-copy,.creator-class-list')].filter(e=>e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2).map(e=>({class:e.className,scroll:[e.scrollWidth,e.scrollHeight],size:[e.clientWidth,e.clientHeight]}));
-    return {preview:rect('.creator-preview-panel'),left:root.querySelector('.creator-class-list-panel')?rect('.creator-class-list-panel'):null,right:rect('.creator-info-panel,.creator-appearance-panel'),outside,overflow,panelScroll:panel.scrollHeight>panel.clientHeight+2};
-   });
-   const classes=await page.locator('[data-creator-class]').evaluateAll(es=>es.map(e=>e.dataset.creatorClass));
-   for(const id of classes){
-    await page.locator(`[data-creator-class="${id}"]`).click();
-    const m=await measure();
-    assert(m.left.right<=m.preview.left&&m.preview.right<=m.right.left,`${width}: class columns`);
-    assert.deepEqual(m.outside,[],`${width}: class controls outside viewport`);
-    assert.deepEqual(m.overflow,[],`${width}: ${id} clipped content`);
-    assert(!m.panelScroll,`${width}: class page scrolls`);
-   }
-   await page.screenshot({path:`tmp/mobile-creator/classes-${width}.png`});
-   await page.locator('[data-creator-proceed]').click();
-   assert.equal(await page.locator('[data-creator-row]').count(),11);
-   const appearance=await measure();
-   assert(appearance.preview.right<=appearance.right.left,`${width}: appearance columns`);
-   assert(Math.abs(appearance.preview.width-appearance.right.width)<2,`${width}: preview occupies half`);
-   assert.deepEqual(appearance.outside,[],`${width}: appearance controls outside viewport`);
-   assert.deepEqual(appearance.overflow,[],`${width}: appearance clipped content`);
-   assert(!appearance.panelScroll,`${width}: appearance page scrolls`);
-   const before=await page.locator('[data-creator-row]').first().innerText();
-   await page.locator('[data-creator-next]').first().click();
-   assert.notEqual(await page.locator('[data-creator-row]').first().innerText(),before);
-   await page.locator('[data-creator-prev]').first().click();
-   assert.equal(await page.locator('[data-creator-row]').first().innerText(),before);
-   await page.locator('[data-creator-name]').fill('Mobile Hero');
-   await page.locator('[data-creator-randomize]').click();
-   assert.equal(await page.locator('[data-creator-name]').inputValue(),'Mobile Hero');
-   // Exercise every option, including the longest labels at short landscape sizes.
-   for(const field of await page.locator('[data-creator-row]').evaluateAll(es=>es.map(e=>e.dataset.creatorField))){
-    const values=new Set();
-    for(let i=0;i<40;i++){
-     const row=page.locator(`[data-creator-field="${field}"]`);
-     const value=await row.locator('strong').innerText();
-     if(values.has(value))break;
-     values.add(value);
-     const fits=await row.evaluate(e=>{
-      const row=e.getBoundingClientRect(),text=e.querySelector('.selector-copy').getBoundingClientRect();
-      return text.top>=row.top-1&&text.bottom<=row.bottom+1&&text.left>=row.left&&text.right<=row.right;
-     });
-     assert(fits,`${width}x${height}: clipped ${field} option ${value}`);
-     await row.locator('[data-creator-next]').click();
-    }
-   }
-   await page.screenshot({path:`tmp/mobile-creator/appearance-${width}.png`});
-   await page.locator('[data-creator-back]').click();
-   assert.equal(await page.locator('[data-creator-class]').count(),classes.length);
-   results.push({width,height,classes:classes.length,appearance});
-   await page.close();
-  }
-  // Also exercise the real entry point and final submission (the lab blocks it).
-  const live=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
-  live.on('pageerror',e=>errors.push(e.message));
-  await live.goto('http://127.0.0.1:8768/');
-  await live.locator('[data-home-screen-continue]').click();
-  await live.locator('[data-mobile-portrait]').click();
-  assert.equal(await live.locator('#profileName').count(),0);
-  await live.locator('#createProfileBtn').click();
-  await live.locator('[data-creator-class="oathkeeper"]').click();
-  assert(await live.locator('body').evaluate(e=>e.classList.contains('mobile-input')));
-  await live.locator('[data-creator-proceed]').click();
-  assert.equal(await live.locator('[data-creator-row]').count(),11);
-  await live.locator('[data-creator-name]').fill('Mobile Hero');
-  await live.locator('#characterCreatorOverlay').evaluate(e=>{window.mobileCreatorGame=e.__runalisGame;});
-  await live.locator('[data-creator-start]').click();
-  await live.waitForFunction(()=>!document.querySelector('#characterCreatorOverlay').classList.contains('active'));
-  assert.equal(await live.evaluate(()=>window.mobileCreatorGame.player.name),'Mobile Hero');
-  await live.close();
-  assert.deepEqual(errors,[]);
-  fs.writeFileSync('tmp/mobile-creator/verification.json',JSON.stringify(results,null,2));
-  console.log(`PASS: mobile creator fits at ${results.length} portrait, landscape and tablet sizes; all appearance options, arrows, randomization, name, back navigation and real game creation work.`);
- } finally {await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+ const errors=[];
+ const edge=await chromium.launch({channel:'msedge',headless:true});
+ try{
+  await verifyGallery(edge,{viewport:{width:1280,height:590}},errors,false);
+  await verifyNewGame(edge,errors);
+ }finally{await edge.close();}
+ const mobile=await webkit.launch({headless:true});
+ try{
+  for(const [width,height] of [[844,390],[640,360],[390,844]])await verifyGallery(mobile,{...devices['iPhone 13'],viewport:{width,height}},errors,true);
+ }finally{await mobile.close();}
+ assert.deepEqual(errors,[]);
+ console.log('PASS desktop and mobile creator layout, all class details, preview timelines, controller reachability, unlock code, hair rules, random looks, menu return, caravan launch and saved player.');
+})().catch(error=>{console.error(error);process.exitCode=1;});

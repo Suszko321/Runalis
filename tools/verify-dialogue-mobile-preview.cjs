@@ -41,11 +41,11 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/dialogue-m
    if(config.touch){
     await page.locator('[data-action="menu"]').tap();await page.locator('.tab[data-tab="character"]').tap();await page.locator('[data-open-character-creator]').tap();await page.waitForSelector('#characterCreatorOverlay.active');
     const canvas=page.locator('[data-creator-preview]');await canvas.scrollIntoViewIfNeeded();assert(await canvas.isVisible());
-    assert(await page.evaluate(()=>{const p=document.querySelector('.creator-preview-panel'),groups=document.querySelector('.creator-appearance-groups');return !!(groups.compareDocumentPosition(p)&Node.DOCUMENT_POSITION_FOLLOWING);}));
-    const start=page.locator('[data-creator-start]');assert(await start.isVisible());const bounds=await start.boundingBox();assert(bounds.y>=0&&bounds.y+bounds.height<=config.height+1);
+    assert(await page.evaluate(()=>{const p=document.querySelector('.creator-stage').getBoundingClientRect(),controls=document.querySelector('.creator-controls').getBoundingClientRect();return innerWidth>innerHeight?p.right<=controls.left:p.bottom<=controls.top;}));
+    const start=page.locator('[data-creator-start]');await start.scrollIntoViewIfNeeded();assert(await start.isVisible());const bounds=await start.boundingBox();assert(bounds.y>=0&&bounds.y+bounds.height<=config.height+1);
     await page.waitForTimeout(250);await page.screenshot({path:`${out}/${config.name}-preview.png`});
-    const before=await canvas.evaluate(c=>c.toDataURL());await page.locator('[data-creator-next]').first().tap();await page.waitForTimeout(150);await canvas.scrollIntoViewIfNeeded();assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before);
-    await start.tap();await page.waitForFunction(()=>!document.querySelector('#characterCreatorOverlay.active'));checks.push(`${config.name}: existing character customization has live preview below options and usable Start Game`);
+    const before=await canvas.evaluate(c=>c.toDataURL());await page.locator('[data-creator-next="bodyType"]').tap();await page.waitForTimeout(150);await canvas.scrollIntoViewIfNeeded();assert.notEqual(await canvas.evaluate(c=>c.toDataURL()),before);
+    await start.tap();await page.waitForFunction(()=>!document.querySelector('#characterCreatorOverlay.active'));checks.push(`${config.name}: existing character customization has live preview and a usable Save Appearance action`);
    }
    await page.close();
   }

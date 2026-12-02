@@ -1,151 +1,281 @@
-/* A single open Lexicon page. Every selected-class fact and morph stays visible. */
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-layout {
- grid-template-columns:minmax(175px,.55fr) minmax(230px,.8fr) minmax(0,1.85fr)!important;
- gap:12px!important;
+/* Shared game materials frame the single-page character creator. */
+#characterCreatorOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  place-items: center;
+  box-sizing: border-box;
+  padding: clamp(8px, 2vw, 28px);
+  background: #070605d9;
+  backdrop-filter: blur(4px);
+  color: #f0e7d7;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-info-panel {
- display:grid!important;grid-template-rows:auto minmax(0,1fr) auto!important;gap:16px!important;
- padding:20px!important;background:#171510 url('assets/ui/leather.webp') repeat!important;
- color:#f0e7d7!important;border:1px solid #a08758!important;border-image:none!important;
- box-shadow:inset 0 0 0 3px #100f0c,inset 0 0 0 4px #4b3c29!important;
- --menu-text:#f0e7d7;--menu-muted:#c9bda5;--text:#f0e7d7;--muted:#c9bda5;
+#characterCreatorOverlay.active { display: grid; }
+#characterCreatorOverlay[data-compact-viewport="true"],
+body.couch-coop-active #characterCreatorOverlay[data-owner-slot] {
+  inset: var(--owner-viewport-top, 0) auto auto var(--owner-viewport-left, 0);
+  width: var(--owner-viewport-width, 100vw);
+  height: var(--owner-viewport-height, 100dvh);
+  padding: 6px;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header {
- display:grid!important;grid-template-columns:48px minmax(0,1fr)!important;gap:12px!important;
- align-items:center;padding-bottom:12px;border-bottom:1px solid #735e3c;
+html:root body #characterCreatorOverlay .creator-unified {
+  --creator-gold: #b89a61;
+  --creator-line: #6e5735;
+  --creator-muted: #c8bda9;
+  --creator-space: clamp(7px, 1.15vw, 17px);
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 1480px !important;
+  max-height: 780px !important;
+  min-height: 0 !important;
+  box-sizing: border-box;
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) !important;
+  gap: var(--creator-space) !important;
+  padding: var(--creator-space) !important;
+  overflow: hidden !important;
+  background: #191714 url('assets/ui/leather.webp') repeat !important;
+  border: 1px solid var(--creator-gold) !important;
+  color: #f0e7d7;
+  box-shadow: inset 0 0 0 3px #15110c, inset 0 0 0 4px #4d3b22, 0 20px 60px #0008;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-seal {
- width:46px;height:46px;display:grid;place-items:center;background:#12100d;
- border:1px solid #9d8355;color:#edcf91;box-shadow:inset 0 0 16px #80623420;
+.creator-heading { border-bottom: 1px solid var(--creator-line); }
+.creator-heading h1 {
+  margin: 0 0 8px;
+  color: #efdfbe;
+  font: 600 clamp(19px, 2.1vw, 34px)/1.1 Georgia, serif;
+  letter-spacing: .075em;
+  font-variant: small-caps;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-emblem {width:30px;height:30px;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header h2 {
- color:#f0d69d!important;font-size:30px!important;line-height:1.1!important;margin:0 0 5px!important;letter-spacing:.045em!important;
+.creator-columns {
+  display: grid;
+  grid-template-columns: minmax(0, .94fr) minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: var(--creator-space);
+  min-width: 0;
+  min-height: 0;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header p {
- color:#d7cab2!important;font:14px/1.3 'Segoe UI',sans-serif!important;margin:0!important;
+.creator-columns > * {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--creator-space);
+  box-sizing: border-box;
+  border: 1px solid var(--creator-line);
+  box-shadow: inset 0 0 0 2px #10100d, inset 0 0 0 3px #483822;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier {
- display:grid!important;grid-template-columns:minmax(0,1fr)!important;
- grid-template-rows:auto minmax(0,1fr)!important;gap:20px!important;
- min-height:0!important;overflow:visible!important;align-content:start;font-family:'Segoe UI',sans-serif;
+.creator-details, .creator-controls { background: #141310b8; }
+.creator-details, .creator-fields {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #816940 #1a1610;
+  scrollbar-width: thin !important;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier :is(p,ul,li) {
- color:#f0e7d7!important;font:15px/1.4 'Segoe UI',sans-serif!important;margin:0!important;
- text-transform:none!important;letter-spacing:normal!important;text-shadow:none!important;
+.creator-unified .creator-insight-dossier-header {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--creator-line);
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier :is(h3,h4) {
- color:#edcf91!important;font:600 14px/1.3 'Segoe UI',sans-serif!important;margin:0!important;
- text-transform:none!important;letter-spacing:.01em!important;
+.creator-unified .creator-insight-class-seal {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--creator-line);
+  background: #12100d;
+  color: #e1bb74;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier small {
- color:#c9bda5!important;font:12px/1.3 'Segoe UI',sans-serif!important;letter-spacing:normal!important;
+.creator-unified .creator-insight-class-emblem { width: 23px; height: 23px; }
+.creator-unified .creator-insight-dossier-header h2 {
+  margin: 0;
+  color: #f0d69d;
+  font: 600 clamp(17px, 2vw, 27px)/1.05 Georgia, serif;
+  font-variant: small-caps;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-core-info {display:grid;gap:14px;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-facts-grid {display:grid;grid-template-columns:1.15fr 1.2fr 1fr;gap:14px;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-fact {
- min-width:0;padding:12px;background:#211c15;border:1px solid #665237;display:grid;align-content:start;gap:5px;
+.creator-unified .creator-insight-dossier-header p {
+  color: var(--creator-muted);
+  font: 13px/1.25 Georgia, serif;
+  margin: 4px 0 0;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-training .creator-health-note {color:#edcf91!important;font-weight:600!important;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-playstyle-row {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-playstyle-row b {color:#edcf91!important;font-weight:600;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-overview {
- display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;padding-top:14px;border-top:1px solid #735e3c;
+.creator-unified .creator-insight-dossier {
+  padding-top: 9px;
+  font: 14px/1.35 'Segoe UI', sans-serif;
+  color: #f0e7d7;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-heading {display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-heading > h3 {font-size:18px!important;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier .creator-morph-explainer {color:#d7cab2!important;font-size:14px!important;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-height:0;align-content:start;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-card {
- display:grid;grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto auto;align-content:start;
- gap:10px;padding:14px;background:#211c15;border:1px solid #806842;border-top:3px solid #b39459;min-width:0;
- box-shadow:inset 0 0 14px #100c0766;
+.creator-unified .creator-insight-dossier :is(p, h3, h4) { margin: 0; }
+.creator-unified .creator-insight-dossier p { color: inherit; }
+.creator-unified .creator-insight-dossier :is(h3, h4, b) { color: #eacb8e; font-size: inherit; }
+.creator-unified .creator-insight-dossier small { color: var(--creator-muted); }
+.creator-unified .creator-insight-core-info, .creator-unified .creator-insight-dossier { display: grid; gap: 10px; }
+.creator-unified .creator-insight-facts-grid, .creator-unified .creator-insight-playstyle-row, .creator-unified .creator-insight-morph-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
 }
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-emblem {width:30px;height:30px;display:grid;place-items:center;background:#12100d;border:1px solid #806842;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-emblem svg {width:24px;height:24px;color:#e4c98d!important;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-title {display:flex;align-items:flex-start;flex-direction:column;gap:4px;min-width:0;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-title h4 {color:#f0d69d!important;font-size:17px!important;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-mastery-badge {color:#d7cab2!important;font:12px/1.2 'Segoe UI',sans-serif!important;white-space:nowrap;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-description {grid-column:1/-1;}
-html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-action-row {border-top:1px solid #735e3c;padding-top:10px!important;background:transparent!important;}
-@media(max-width:1400px), (max-height:850px) {
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-layout {grid-template-columns:minmax(160px,.5fr) minmax(180px,.65fr) minmax(0,1.85fr)!important;gap:8px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-info-panel {padding:12px!important;gap:10px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier {gap:12px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-core-info {gap:10px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier :is(p,ul,li) {font-size:14px!important;line-height:1.3!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-facts-grid {gap:8px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-fact {padding:9px;gap:4px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-card {padding:10px;gap:8px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-overview {gap:8px;padding-top:10px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header h2 {font-size:25px!important;}
+.creator-unified .creator-insight-starting-kit { grid-column: 1/-1; }
+.creator-unified .creator-insight-fact, .creator-unified .creator-insight-morph-card {
+  min-width: 0;
+  padding: 7px;
+  background: #221d15;
+  border: 1px solid #604e32;
 }
-@media(max-width:1000px), (max-height:580px) {
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-layout {grid-template-columns:160px minmax(0,1fr)!important;grid-template-rows:minmax(0,1.35fr) minmax(0,.85fr)!important;gap:6px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-list-panel {grid-column:1!important;grid-row:1!important;padding:6px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-preview-panel {grid-column:1!important;grid-row:2!important;padding:4px!important;gap:3px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-info-panel {grid-column:2!important;grid-row:1/3!important;padding:10px!important;gap:8px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-preview-heading h2 {font-size:13px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-preview-heading span,
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-preview-footer {display:none!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-card small {display:none!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-card {padding:2px 4px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header {grid-template-columns:30px minmax(0,1fr)!important;gap:8px!important;padding-bottom:8px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-seal {width:28px;height:28px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-emblem {width:22px;height:22px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header h2 {font-size:22px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header > div:last-child {display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header h2 {margin:0!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header p {font-size:12px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier :is(p,ul,li) {line-height:1.25!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-core-info {gap:3px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-fact {padding:4px;gap:2px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-card {padding:4px;gap:4px;grid-template-columns:24px minmax(0,1fr);}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-emblem {width:22px;height:22px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-emblem svg {width:18px;height:18px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-title h4 {font-size:14px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-cards {gap:7px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-overview {gap:4px;padding-top:4px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-heading > h3 {font-size:16px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier {gap:4px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-info-panel {gap:6px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-action-row {padding:4px 0!important;}
+.creator-unified .creator-insight-morph-card { border-top: 2px solid #9c8050; }
+.creator-unified .creator-insight-morph-title { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: baseline; }
+.creator-unified .creator-insight-mastery-badge, .creator-unified .creator-insight-morph-explainer { color: var(--creator-muted); font-size: .85em; }
+.creator-unified .creator-insight-morph-heading { margin-bottom: 7px; }
+.creator-unified .creator-insight-morph-emblem { display: none; }
+.creator-unified .creator-insight-morph-overview { border-top: 1px solid var(--creator-line); padding-top: 8px; }
+.creator-stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 7px;
+  background: #0d0b09;
+  padding: 5px;
 }
-@media(max-height:420px) {
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-layout {grid-template-columns:140px minmax(0,1fr)!important;grid-template-rows:minmax(0,1.15fr) minmax(0,.85fr)!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-list {grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-card {min-height:18px!important;padding:1px 2px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-secret {margin-top:2px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-secret p:empty {display:none!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-card strong {font-size:10px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-preview-heading {display:none!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-preview-panel {grid-template-rows:minmax(0,1fr)!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-section-kicker {font-size:10px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-info-panel {padding:4px!important;gap:3px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header {padding-bottom:3px;grid-template-columns:24px minmax(0,1fr)!important;gap:6px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-seal {width:22px;height:22px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-class-emblem {width:18px;height:18px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header h2 {font-size:17px!important;margin-bottom:1px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier-header p {font-size:10px!important;line-height:1.1!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier {gap:3px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-core-info {gap:2px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier :is(p,ul,li) {font-size:11px!important;line-height:1.18!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier :is(h3,h4) {font-size:11px!important;line-height:1.2!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier small,
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-mastery-badge {font-size:10px!important;line-height:1.15!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-facts-grid {gap:4px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-fact {padding:1px;gap:0;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-playstyle-row {gap:5px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-overview {gap:2px;padding-top:3px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-heading {gap:8px;flex-wrap:nowrap;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-heading > h3 {font-size:12px!important;white-space:nowrap;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-dossier .creator-morph-explainer {font-size:11px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-cards {gap:4px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-card {padding:2px;gap:2px;grid-template-columns:12px minmax(0,1fr);border-top-width:2px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-emblem {width:12px;height:12px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-emblem svg {width:10px;height:10px;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-title {gap:2px;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-morph-title h4 {font-size:11px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-step-class .creator-action-row {padding-top:4px!important;}
- html:root body.fullscreen-menu-design #characterCreatorOverlay .creator-action-row button {min-height:25px!important;font-size:11px!important;padding:3px 8px!important;}
+.creator-stage-frame { display: grid; min-height: 0; min-width: 0; overflow: hidden; background: #100e0c; }
+.creator-stage canvas { display: block; width: 100%; height: 100%; object-fit: contain; background: #100e0c; }
+.creator-stage figcaption {
+  color: var(--creator-muted);
+  font: 12px/1.2 Georgia, serif;
+  text-align: center;
+  padding: 3px 4px;
 }
+.creator-controls { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 9px; }
+.creator-fields { display: grid; align-content: start; gap: 7px; padding: 2px; }
+.creator-name {
+  display: grid;
+  gap: 4px;
+  color: #ddc38f;
+  font: 600 13px/1.15 Georgia, serif;
+}
+.creator-unified input, .creator-unified button {
+  min-width: 0;
+  box-sizing: border-box;
+  color: #f6e9ce;
+  font: 600 14px/1.05 Georgia, serif;
+}
+.creator-unified input {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  background: #110f0d;
+  border: 1px solid #806641;
+  border-radius: 2px;
+}
+.creator-unified button {
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid #aa8955;
+  border-radius: 2px;
+  background: linear-gradient(#201b1277,#0d0b08b8), url('assets/ui/leather.webp') repeat;
+  box-shadow: inset 0 0 0 2px #18130c, inset 0 0 0 3px #554326;
+  cursor: pointer;
+}
+.creator-unified button:disabled { opacity: .4; cursor: default; }
+.creator-unified button:hover:not(:disabled), .creator-unified .creator-start {
+  border-color: #e2bf76;
+  background-image: linear-gradient(#49351999,#211407bb), url('assets/ui/leather.webp');
+}
+.creator-unified :is(button,input,.creator-control):focus-visible,
+.creator-unified .controller-focus { outline: 2px solid #e8c784; outline-offset: -2px; }
+.creator-control {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) 35px;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 36px;
+  background: #12110e;
+  border: 1px solid #5c4a31;
+}
+.creator-control button { padding: 0; min-height: 100%; font-size: 23px; }
+.creator-class-control { min-height: 42px; border-color: #a68952; }
+.creator-value {
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 3px;
+  text-align: center;
+  font: 13px/1.1 Georgia, serif;
+}
+.creator-value span { color: var(--creator-muted); font: 10px/1.1 'Segoe UI', sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+.creator-value strong { overflow-wrap: anywhere; }
+.creator-value i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border: 1px solid #ffffff50; border-radius: 50%; background: var(--swatch); }
+.creator-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+.creator-unlock { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px; }
+.creator-unlock p { grid-column: 1/-1; margin: 0; color: #e8b899; font-size: 12px; }
+.creator-unlock p:empty { display: none; }
+.creator-actions { position: relative; display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1.2fr); gap: 5px; padding-top: 7px; border-top: 1px solid var(--creator-line); }
+.creator-hold { position: absolute; inset: auto 0 -5px; height: 2px; opacity: 0; }
+.creator-hold.active { opacity: 1; }
+.creator-hold i { display: block; height: 100%; background: #eacd90; }
+
+@media (max-width: 1030px), (max-height: 650px) {
+  html:root body #characterCreatorOverlay .creator-unified { --creator-space: 8px; }
+  .creator-unified .creator-insight-dossier { font-size: 12px; gap: 6px; padding-top: 6px; }
+  .creator-unified .creator-insight-core-info { gap: 6px; }
+  .creator-unified .creator-insight-fact, .creator-unified .creator-insight-morph-card { padding: 4px; }
+  .creator-unified .creator-insight-morph-overview { padding-top: 5px; }
+  .creator-unified .creator-insight-morph-heading { margin-bottom: 4px; }
+  .creator-unified .creator-insight-passive-card, .creator-unified .creator-insight-training { display: none; }
+  .creator-unified .creator-insight-dossier-header p { font-size: 11px; }
+  .creator-options { gap: 4px; }
+  .creator-control { grid-template-columns: 24px minmax(0,1fr) 24px; }
+  .creator-control button { font-size: 20px; }
+  .creator-value { font-size: 12px; }
+  .creator-value i { display: none; }
+  .creator-actions button { padding-inline: 4px; font-size: 12px; }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  html:root body #characterCreatorOverlay .creator-unified { --creator-space: 6px; }
+  html:root body #characterCreatorOverlay { padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); }
+  html:root body.mobile-input #characterCreatorOverlay .creator-unified { padding: 8px !important; height: 100% !important; }
+  .creator-heading h1 { margin-bottom: 5px; }
+  .creator-columns { grid-template-columns: minmax(0,.91fr) minmax(0,.84fr) minmax(0,1.3fr); }
+  .creator-unified .creator-insight-dossier-header { grid-template-columns: 25px minmax(0,1fr); padding-bottom: 4px; gap: 4px; }
+  .creator-unified .creator-insight-class-seal { width: 22px; height: 22px; }
+  .creator-unified .creator-insight-class-emblem { width: 16px; height: 16px; }
+  .creator-unified .creator-insight-dossier { font-size: 11px; line-height: 1.22; }
+  .creator-unified .creator-insight-morph-description,
+  .creator-unified .creator-insight-morph-heading:has(+ .creator-insight-morph-cards) .creator-insight-morph-explainer { display: none; }
+  .creator-unified .creator-fields { gap: 4px; }
+  .creator-name { grid-template-columns: auto minmax(0,1fr); align-items: center; }
+  .creator-control { min-height: 34px; }
+  .creator-class-control { min-height: 34px; }
+  .creator-controls { gap: 4px; }
+  .creator-actions { padding-top: 4px; }
+  html:root body #characterCreatorOverlay .creator-unified :is(button,input) { min-height: 30px !important; line-height: 1.05 !important; }
+  html:root body #characterCreatorOverlay .creator-unified .creator-control button { height: 100% !important; padding: 0 !important; }
+  .creator-unified input { font-size: 16px; }
+  .creator-stage figcaption { font-size: 10px; }
+}
+@media (max-height: 375px) and (orientation: landscape) {
+  html:root body.mobile-input #characterCreatorOverlay .creator-unified { padding: 6px !important; }
+  .creator-unified .creator-fields, .creator-options { gap: 2px; }
+  .creator-unified .creator-name { font-size: 11px; }
+  .creator-control, .creator-class-control { min-height: 30px; grid-template-columns: 20px minmax(0,1fr) 20px; }
+  .creator-unified .creator-value { padding: 1px; font-size: 11px; }
+  .creator-value span { font-size: 9px; }
+  .creator-unified .creator-actions { grid-template-columns: auto minmax(0,1fr) minmax(0,1fr); }
+  .creator-unified .creator-actions button { white-space: nowrap; font-size: 11px; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  html:root body #characterCreatorOverlay .creator-unified {
+    display: flex !important;
+    flex-direction: column;
+    overflow-y: auto !important;
+  }
+  .creator-heading, .creator-columns { flex: none; }
+  .creator-columns { display: flex; flex-direction: column; }
+  .creator-columns > * { flex: none; }
+  .creator-stage { order: -2; height: min(45vh, 300px); }
+  .creator-controls { order: -1; grid-template-rows: auto auto; }
+  .creator-fields { overflow: visible; }
+  .creator-control { min-height: 46px; grid-template-columns: 32px minmax(0,1fr) 32px; }
+}
+#characterCreatorOverlay[data-compact-viewport="true"] .creator-options { grid-template-columns: repeat(2,minmax(0,1fr)); }

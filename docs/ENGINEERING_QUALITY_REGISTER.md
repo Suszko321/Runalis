@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Unified Character Creator
+
+- New profiles now choose a class and appearance together. The Class control uses the current class availability and Eldritch unlock rules. Class changes restart the demonstration. Appearance changes keep its timeline and update the staged actor. The new podium depicts one arch and one continuous dais.
+- The creator constrains hairstyles to the selected build, including Random Look. New profiles use the existing face, facial hair and accent defaults. Saved profiles can update their appearance with the existing class locked. Back from an unstarted primary profile returns to the main menu. Start Game still creates and saves the chosen character and begins the caravan cinematic.
+- Browser verification covers seven selectable classes across 42 class-detail layouts, contrast of at least 4.5:1, controller reachability, unlock codes, legacy saves, appearance restrictions, and creation into the caravan. The preview suite verifies distinct animated frames and timeline cleanup. The caravan suite covers desktop keyboard and controller, mobile WebKit touch, defeat and recovery. See [Character Creator](creator-class-information/README.md) for the podium art reference.
+- The broader phone dialogue smoke check stopped on the Leave button's touch-target size before reaching the creator. The dedicated creator and caravan checks passed.
+
 ## Seamless overworld road junctions
 
 - Source inspection found that the Act I ground renderer painted each road and its outline separately. A branch drawn later could put its verge across a through road. The continental renderer also picked one road per collision tile, leaving gaps where roads met, and changed the whole view's ground pass as the camera crossed Eastwatch.

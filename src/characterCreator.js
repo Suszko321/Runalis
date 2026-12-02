@@ -1,30 +1,28 @@
-import {ITEMS} from './data.js';
 import {creatorClassInformationHtml} from './creatorClassInformation.js';
 import {isClassAvailable} from './classData.js';
-import {menuDirection,directionalMenuItem} from './menuNavigation.js';
+import {directionalMenuItem} from './menuNavigation.js';
 // characterCreator.js
 // Runalis character creation flow.
 //
 // Responsibilities:
 // - Keep character appearance options data-driven.
-// - Present a two-step creator: class identity first, appearance second.
 // - Apply selected class and appearance to the player without changing the
 //   public hooks used by the rest of the game.
 
 import { renderUI } from './ui.js';
 import {installMenuSheets,captureTouchMenuScroll} from './menuSheets.js';
-import { drawLexiconShrine } from './lexiconPresentation.js';
 import {
   chooseClass as chooseGameClass,
   CLASS_STARTER_GEAR
 } from './gameInteraction.js';
-import { drawHumanActor } from './humanRenderer.js?v=20260924b';
 import {CLASS_PREVIEW_DEMOS,createClassPreviewDemo,drawClassPreviewDemo} from './classPreviewAnimation.js';
 
 const CREATOR_SECRET_CODE = 'Sylvester11062';
 const DEFAULT_CLASS_ID = 'gravecaller';
 const CREATOR_HOLD_SECONDS = 0.85;
 const CREATOR_HOLD_RESET_MS = 260;
+const creatorShrineUrl=new URL('../assets/ui/creator-shrine.webp',import.meta.url).href;
+let creatorShrine;
 
 const CREATOR_CLASS_DEFINITIONS = [
     {
@@ -340,44 +338,26 @@ export const DEFAULT_APPEARANCE = {
   accentColor: 'brass'
 };
 
-const APPEARANCE_GROUPS = [
-  {
-    id: 'identity',
-    title: 'Identity',
-    fields: [
-      { id: 'bodyType', label: 'Build', groupId: 'bodyTypes' },
-      { id: 'skinColor', label: 'Complexion', groupId: 'skinColors', color: true },
-      { id: 'faceStyle', label: 'Face', groupId: 'faceStyles' },
-      { id: 'eyeColor', label: 'Eyes', groupId: 'eyeColors', color: true }
-    ]
-  },
-  {
-    id: 'hair',
-    title: 'Hair',
-    fields: [
-      { id: 'hairStyle', label: 'Hair Style', groupId: 'hairStyles' },
-      { id: 'hairColor', label: 'Hair Color', groupId: 'hairColors', color: true },
-      { id: 'facialHair', label: 'Facial Hair', groupId: 'facialHair' }
-    ]
-  },
-  {
-    id: 'outfit',
-    title: 'Outfit',
-    fields: [
-      { id: 'shirtColor', label: 'Tunic', groupId: 'shirtColors', color: true },
-      { id: 'pantsColor', label: 'Legwear', groupId: 'pantsColors', color: true },
-      { id: 'bootColor', label: 'Boots', groupId: 'bootColors', color: true },
-      { id: 'accentColor', label: 'Accent', groupId: 'accentColors', color: true }
-    ]
-  }
+const APPEARANCE_FIELDS=[
+  {id:'bodyType',label:'Build',groupId:'bodyTypes'},
+  {id:'skinColor',label:'Complexion',groupId:'skinColors',color:true},
+  {id:'eyeColor',label:'Eyes',groupId:'eyeColors',color:true},
+  {id:'hairStyle',label:'Hair Style',groupId:'hairStyles'},
+  {id:'hairColor',label:'Hair Color',groupId:'hairColors',color:true},
+  {id:'shirtColor',label:'Tunic',groupId:'shirtColors',color:true},
+  {id:'pantsColor',label:'Legwear',groupId:'pantsColors',color:true},
+  {id:'bootColor',label:'Boots',groupId:'bootColors',color:true}
 ];
-
-const APPEARANCE_FIELD_BY_ID = APPEARANCE_GROUPS
-  .flatMap(group => group.fields.map(field => ({ ...field, sectionId: group.id })))
-  .reduce((map, field) => {
-    map[field.id] = field;
-    return map;
-  }, {});
+const HIDDEN_APPEARANCE_FIELDS=['faceStyle','facialHair','accentColor'];
+function hairStylesFor(bodyType){
+  const valid=bodyType==='female'?['tied','long']:['short','shaved'];
+  return CHARACTER_CREATOR_OPTIONS.hairStyles.filter(option=>valid.includes(option.id));
+}
+function ensureCreatorHair(appearance){
+  const options=hairStylesFor(appearance.bodyType);
+  if(!options.some(option=>option.id===appearance.hairStyle))appearance.hairStyle=options[0].id;
+  return appearance;
+}
 
 export function ensurePlayerAppearance(player) {
   if (!player) return DEFAULT_APPEARANCE;
@@ -451,30 +431,28 @@ export function openCharacterCreator(game) {
 
   const classLocked = !!game.player.classId;
   const state = {
-    currentStep: classLocked ? 'appearance' : 'class',
     classId: normalizeCreatorClassId(game.player.classId) || DEFAULT_CLASS_ID,
     classLocked,
     eldritchUnlocked: isEldritchClassUnlocked(game.player),
-    focusedId: '',
-    holdYProgress: 0,
-    statusText: classLocked
-      ? `${game.player.className || selectedClassName(game.player.classId)} is already chosen.`
-      : 'Choose the path your character starts with.'
+    focusedId: classLocked ? 'appearance-name' : 'appearance-class',
+    holdYProgress: 0
   };
 
   if (!classLocked&&!getAvailableClassOptions(state).some(option => option.id === state.classId)) {
     state.classId = DEFAULT_CLASS_ID;
   }
 
-  state.focusedId = classLocked ? firstAppearanceFocusId() : `class-${state.classId}`;
-
   overlay.__runalisGame = game;
   overlay.__creatorWorkingState = state;
   overlay.__creatorDemo = createClassPreviewDemo(state.classId, getNow() / 1000);
-  overlay.__creatorWorkingAppearance = normalizeAppearance({
+  const draft = {
     ...game.player.appearance,
     name: game.player.appearance?.name || game.player.name || game.profileName || ''
-  });
+  };
+  if (!classLocked) {
+    for (const field of HIDDEN_APPEARANCE_FIELDS) draft[field] = DEFAULT_APPEARANCE[field];
+  }
+  overlay.__creatorWorkingAppearance = ensureCreatorHair(normalizeAppearance(draft));
 
   overlay.dataset.requiresClassChoice = classLocked ? 'false' : 'true';
   overlay.dataset.ownerSlot = String(game.player.slot || game.player.playerNumber || 1);
@@ -532,16 +510,8 @@ export function handleCharacterCreatorControllerInput(input) {
 
   if (!overlay?.classList.contains('active')) return false;
 
-
   updateCreatorHold(overlay, !!(input?.yHeld || input?.ability1Held));
-
-  if (input?.lbPressed) {
-    handleCreatorBackStep(overlay, 'lb');
-  }
-
-  if (input?.rbPressed) {
-    handleCreatorForwardStep(overlay, 'rb');
-  }
+  if (!overlay.classList.contains('active')) return true;
 
   if (input?.upPressed) moveCreatorFocus(overlay, 'up');
   if (input?.downPressed) moveCreatorFocus(overlay, 'down');
@@ -562,31 +532,26 @@ export function handleCharacterCreatorControllerInput(input) {
   }
 
   if (input?.xPressed) {
-    randomizeCreatorFocusedSection(overlay);
+    randomizeCreatorLook(overlay);
   }
 
   if (input?.cancelPressed || input?.backPressed) {
-    handleCreatorBackStep(overlay, 'b');
+    handleCreatorBack(overlay);
   }
 
   return true;
 }
 
-function renderCharacterCreator(overlay, options = {}) {
+function renderCharacterCreator(overlay) {
   if (!overlay?.classList.contains('active')) return;
 
   const state = getCreatorState(overlay);
   const appearance = getCreatorAppearance(overlay);
-  const game = overlay.__runalisGame;
   const selectedClass = getClassOption(state.classId);
-  const restoreScroll=overlay.dataset.creatorStep===state.currentStep?captureTouchMenuScroll(overlay):()=>{};
+  const restoreScroll=captureTouchMenuScroll(overlay);
 
   stopCreatorPreview(overlay);
-  overlay.dataset.creatorStep = state.currentStep;
-
-  overlay.innerHTML = state.currentStep === 'class'
-    ? classStepHtml(state, selectedClass)
-    : appearanceStepHtml(state, appearance, selectedClass, game);
+  overlay.innerHTML = creatorHtml(state, appearance, selectedClass);
 
   bindCharacterCreatorEvents(overlay);
   startCreatorPreview(overlay);
@@ -596,418 +561,156 @@ function renderCharacterCreator(overlay, options = {}) {
   requestAnimationFrame(() => {
     if (!overlay.classList.contains('active')) return;
 
-    if (!options.keepFocus && state.currentStep === 'appearance' && !state.focusedId) {
-      state.focusedId = firstAppearanceFocusId();
-    }
-
     applyCreatorFocus(overlay, state.focusedId);
   });
 }
 
-function classStepHtml(state, selectedClass) {
-  const availableClasses = getAvailableClassOptions(state);
-
+function creatorHtml(state, appearance, selectedClass) {
+  const classRow=appearanceFieldRowHtml({id:'class',label:'Class'},appearance,selectedClass,state.classLocked);
+  const caption=CLASS_PREVIEW_DEMOS[state.classId]?.caption;
   return `
-    <div class="character-creator-panel creator-step-class" role="dialog" aria-modal="true" aria-label="Character creation class selection">
-      ${creatorHeaderHtml('Class Selection', 'Step 1 of 2', state.statusText)}
-      <div class="creator-class-layout">
-        <section class="creator-class-list-panel">
-          <div class="creator-section-kicker">Choose Class</div>
-          <div class="creator-class-list" aria-label="Playable classes">
-            ${availableClasses.map((option, index) => classCardHtml(option, state, index)).join('')}
-          </div>
-          ${classUnlockHtml(state)}
+    <div class="character-creator-panel creator-unified" role="dialog" aria-modal="true" aria-labelledby="creatorTitle">
+      <header class="creator-heading"><h1 id="creatorTitle">Character Creator</h1></header>
+      <div class="creator-columns">
+        <section class="creator-details" aria-label="Class details" data-creator-class-detail>
+          ${creatorClassInformationHtml(selectedClass, CLASS_STARTER_GEAR[state.classId] || {})}
         </section>
-        ${previewPanelHtml(selectedClass, state, CLASS_PREVIEW_DEMOS[state.classId]?.caption || 'Your starting appearance and weapon.')}
-        <section class="creator-info-panel" data-creator-class-detail>
-          ${classDetailHtml(selectedClass,state)}
-          <div class="creator-action-row">
-            <button type="button" class="creator-secondary" data-creator-back data-focus-id="class-back" data-focus-kind="button" data-focus-row="90" data-focus-col="1">Back</button>
-            <button type="button" class="creator-primary" data-creator-proceed data-focus-id="class-next" data-focus-kind="button" data-focus-row="90" data-focus-col="2">Continue</button>
+        <figure class="creator-stage" style="--class-color:${escapeHtml(selectedClass.color)}">
+          <div class="creator-stage-frame">
+            <canvas width="380" height="440" data-creator-preview aria-label="${escapeHtml(selectedClass.name)} character preview" role="img"></canvas>
           </div>
-        </section>
-      </div>
-      ${creatorHelpBarHtml(state, 'class')}
-    </div>
-  `;
-}
-
-function appearanceStepHtml(state, appearance, selectedClass, game) {
-  return `
-    <div class="character-creator-panel creator-step-appearance" role="dialog" aria-modal="true" aria-label="Character appearance creator">
-      ${creatorHeaderHtml('Appearance Creator', 'Step 2 of 2', state.statusText)}
-      <div class="creator-appearance-layout">
-        ${previewPanelHtml(selectedClass, state, 'Tune the character model before the journey begins.')}
-        <section class="creator-appearance-panel">
-          <div class="creator-name-card">
-            <label for="creatorNameInput">Name</label>
-            <input
-              id="creatorNameInput"
-              type="text"
-              maxlength="22"
-              value="${escapeHtml(appearance.name || game?.player?.name || '')}"
-              autocomplete="off"
-              spellcheck="false"
-              data-creator-name
-              data-focus-id="appearance-name"
-              data-focus-kind="name-field"
-              data-focus-row="0"
-              data-focus-col="1"
-            />
+          ${caption ? `<figcaption>${escapeHtml(caption)}</figcaption>` : ''}
+        </figure>
+        <section class="creator-controls" aria-label="Character customization">
+          <div class="creator-fields">
+            <label class="creator-name" for="creatorNameInput">
+              <span>Character Name</span>
+              <input id="creatorNameInput" type="text" maxlength="22" value="${escapeHtml(appearance.name)}"
+                placeholder="Wayfarer" autocomplete="off" spellcheck="false" data-creator-name data-focus-id="appearance-name" data-focus-kind="text">
+            </label>
+            ${classRow}
+            <div class="creator-options">${APPEARANCE_FIELDS.map(field=>appearanceFieldRowHtml(field,appearance)).join('')}</div>
+            ${state.classLocked ? '' : classUnlockHtml(state)}
           </div>
-          <div class="creator-appearance-groups">
-            ${appearanceGroupsHtml(appearance)}
-          </div>
-          <div class="creator-action-row appearance-actions">
-            <button type="button" class="creator-secondary" data-creator-back data-focus-id="appearance-back" data-focus-kind="button" data-focus-row="90" data-focus-col="1">Back</button>
-            <button type="button" class="creator-secondary" data-creator-randomize data-focus-id="appearance-randomize" data-focus-kind="button" data-focus-row="90" data-focus-col="2">Random Look</button>
-            <button type="button" class="creator-primary" data-creator-start data-focus-id="appearance-start" data-focus-kind="button" data-focus-row="90" data-focus-col="3">Start Game</button>
-          </div>
+          <footer class="creator-actions">
+            <button type="button" data-creator-back data-focus-id="appearance-back">Back</button>
+            <button type="button" data-creator-randomize data-focus-id="appearance-randomize">Random Look</button>
+            <button type="button" class="creator-start" data-creator-start data-focus-id="appearance-start">${state.classLocked ? 'Save Appearance' : 'Start Game'}</button>
+            <div class="creator-hold" data-creator-hold aria-hidden="true"><i data-creator-hold-fill></i></div>
+          </footer>
         </section>
       </div>
-      ${creatorHelpBarHtml(state, 'appearance')}
-    </div>
-  `;
-}
-
-function creatorHeaderHtml(title, stepLabel, statusText) {
-  return `
-    <header class="creator-topbar">
-      <div>
-        <span class="creator-eyebrow">Runalis</span>
-        <h1>${escapeHtml(title)}</h1>
-      </div>
-      <div class="creator-step-badge">${escapeHtml(stepLabel)}</div>
-      <p class="creator-status" data-creator-status>${escapeHtml(statusText || '')}</p>
-    </header>
-  `;
-}
-
-function classCardHtml(option, state, index) {
-  const active = option.id === state.classId;
-  const locked = state.classLocked && !active;
-
-  return `
-    <button
-      type="button"
-      class="creator-class-card ${active ? 'active' : ''}"
-      style="--class-color:${escapeHtml(option.color || '#cdb9ff')}"
-      data-creator-class="${escapeHtml(option.id)}"
-      data-focus-id="class-${escapeHtml(option.id)}"
-      data-focus-kind="class-card"
-      data-focus-row="${index}"
-      data-focus-col="0"
-      ${locked ? 'disabled' : ''}
-    >
-      <span>
-        <strong>${escapeHtml(option.name)}</strong>
-        <small>${escapeHtml(option.role)}</small>
-      </span>
-      <i>${escapeHtml(option.difficulty || 'Normal')}</i>
-    </button>
-  `;
+    </div>`;
 }
 
 function classUnlockHtml(state) {
-  if (state.eldritchUnlocked) {
-    return '<p class="creator-secret-status">Hidden class unlocked.</p>';
-  }
-
+  if (state.eldritchUnlocked) return '';
   return `
-    <div class="creator-secret">
-      <input type="password" placeholder="Unlock code" autocomplete="off" data-creator-code-input />
-      <button type="button" data-creator-code-submit>Unlock</button>
-      <p data-creator-code-status></p>
-    </div>
-  `;
+    <div class="creator-unlock">
+      <input type="password" aria-label="Class unlock code" placeholder="Unlock code" autocomplete="off"
+        data-creator-code-input data-focus-id="creator-code" data-focus-kind="text">
+      <button type="button" data-creator-code-submit data-focus-id="creator-unlock">Unlock</button>
+      <p data-creator-code-status role="status"></p>
+    </div>`;
 }
 
-function previewPanelHtml(selectedClass, state, caption) {
+function appearanceFieldRowHtml(field, appearance, selected=null, locked=false) {
+  const option=selected || getOption(field.groupId,appearance[field.id]);
+  const id=escapeHtml(field.id), label=escapeHtml(field.label);
+  const value=escapeHtml(option?.name || 'None');
   return `
-    <section class="creator-preview-panel" style="--class-color:${escapeHtml(selectedClass?.color || '#cdb9ff')}">
-      <div class="creator-preview-heading">
-        <span>${escapeHtml(selectedClass?.role || 'Class Preview')}</span>
-        <h2>${escapeHtml(selectedClass?.name || 'Wayfarer')}</h2>
+    <div class="creator-control${field.id==='class'?' creator-class-control':''}"
+      role="group" tabindex="0" aria-label="${label}: ${value}${locked?', locked':''}"
+      data-creator-row data-creator-field="${id}" data-focus-id="appearance-${id}" data-focus-kind="appearance-row">
+      <button type="button" tabindex="-1" aria-label="Previous ${label}" data-creator-prev="${id}" ${locked?'disabled':''}>‹</button>
+      <div class="creator-value">
+        <span>${label}${locked?' · Locked':''}</span>
+        <strong>${field.color?`<i style="--swatch:${escapeHtml(option.value)}"></i>`:''}${value}</strong>
       </div>
-      <div class="creator-canvas-shell">
-        <canvas width="380" height="440" data-creator-preview aria-label="Character appearance preview" role="img"></canvas>
-      </div>
-      <div class="creator-preview-footer">
-        <b>${escapeHtml(ITEMS[CLASS_STARTER_GEAR[selectedClass?.id]?.weapon]?.name || selectedClass?.startingGear || 'Starter Gear')}</b>
-        <span>${escapeHtml(caption || '')}</span>
-      </div>
-      ${state.classLocked ? '<p class="creator-lock-note">Class is locked for existing characters. Appearance can still be changed.</p>' : ''}
-    </section>
-  `;
-}
-
-function classDetailHtml(option) {
-  return creatorClassInformationHtml(option, CLASS_STARTER_GEAR[option?.id] || {});
-}
-
-function appearanceGroupsHtml(appearance) {
-  return APPEARANCE_GROUPS.flatMap(group=>group.fields)
-    .map((field,index)=>appearanceFieldRowHtml(field,appearance,index+1)).join('');
-}
-
-function appearanceFieldRowHtml(field, appearance, row) {
-  const option = getOption(field.groupId, appearance[field.id]);
-
-  return `
-    <div
-      class="creator-selector-row"
-      role="button"
-      tabindex="0"
-      data-creator-row
-      data-creator-field="${escapeHtml(field.id)}"
-      data-focus-id="appearance-${escapeHtml(field.id)}"
-      data-focus-kind="appearance-row"
-      data-focus-row="${row}"
-      data-focus-col="1"
-    >
-      <button type="button" tabindex="-1" aria-label="Previous ${escapeHtml(field.label)}" data-creator-prev="${escapeHtml(field.id)}">&lt;</button>
-      <div class="selector-copy">
-        <span>${escapeHtml(field.label)}</span>
-        <strong>
-          ${field.color ? `<i class="creator-color-dot" style="--dot:${escapeHtml(option?.value || '#fff')}"></i>` : ''}
-          ${escapeHtml(option?.name || 'None')}
-        </strong>
-      </div>
-      <button type="button" tabindex="-1" aria-label="Next ${escapeHtml(field.label)}" data-creator-next="${escapeHtml(field.id)}">&gt;</button>
-    </div>
-  `;
-}
-
-function creatorHelpBarHtml(state, step) {
-  const holdLabel = step === 'class' ? 'Continue' : 'Start Game';
-  const hints = step === 'class'
-    ? ['D-pad Choose Class', 'B Back', `Hold Y ${holdLabel}`]
-    : ['D-pad Up/Down Rows', 'D-pad Left/Right Change', 'LB Class', 'RB Section', 'B Back', `Hold Y ${holdLabel}`];
-
-  return `
-    <footer class="creator-helpbar">
-      <div class="creator-hint-row">
-        ${hints.map(hint => `<span>${escapeHtml(hint)}</span>`).join('')}
-      </div>
-      <div class="creator-hold-meter" data-creator-hold>
-        <div><i data-creator-hold-fill style="width:${Math.round((state.holdYProgress || 0) * 100)}%"></i></div>
-        <b>${escapeHtml(`Hold Y - ${holdLabel}`)}</b>
-      </div>
-    </footer>
-  `;
+      <button type="button" tabindex="-1" aria-label="Next ${label}" data-creator-next="${id}" ${locked?'disabled':''}>›</button>
+    </div>`;
 }
 
 function bindCharacterCreatorEvents(overlay) {
-  installMenuSheets();
-  const game = overlay.__runalisGame;
-  const state = getCreatorState(overlay);
-  const appearance = getCreatorAppearance(overlay);
+  const game=overlay.__runalisGame;
+  const state=getCreatorState(overlay);
+  const nameInput=overlay.querySelector('[data-creator-name]');
+  const codeInput=overlay.querySelector('[data-creator-code-input]');
+  const codeStatus=overlay.querySelector('[data-creator-code-status]');
+  const submitCode=()=>{
+    if (String(codeInput?.value || '').trim() !== CREATOR_SECRET_CODE) {
+      if (codeStatus) codeStatus.textContent='The code does not answer.';
+      return;
+    }
+    unlockEldritchClass(game.player);
+    state.eldritchUnlocked=true;
+    game.log?.('A hidden path opened: Eldritch.');
+    selectCreatorClass(overlay,'eldritch');
+  };
 
-  overlay.tabIndex = -1;
-  overlay.focus({ preventScroll: true });
-
-  overlay.querySelectorAll('[data-creator-class]').forEach(button => {
-    button.onpointermove = () => selectCreatorClass(overlay, button.dataset.creatorClass, { render: true });
-    button.onclick = () => selectCreatorClass(overlay, button.dataset.creatorClass, { render: true });
-    button.ondblclick = () => goToAppearanceStep(overlay);
-  });
-
-  overlay.querySelector('[data-creator-proceed]')?.addEventListener('click', () => goToAppearanceStep(overlay));
-  overlay.querySelector('[data-creator-start]')?.addEventListener('click', () => finishCharacterCreation(overlay));
-  overlay.querySelectorAll('[data-creator-back]').forEach(button => {
-    button.onclick = () => handleCreatorBackStep(overlay, 'button');
-  });
-
-  overlay.querySelectorAll('[data-creator-prev]').forEach(button => {
-    button.onclick = event => {
-      event.stopPropagation();
-      changeAppearanceField(overlay, button.dataset.creatorPrev, -1);
+  nameInput.oninput=()=>{overlay.__creatorWorkingAppearance.name=nameInput.value;};
+  overlay.querySelector('[data-creator-code-submit]')?.addEventListener('click',submitCode);
+  overlay.querySelector('[data-creator-start]').onclick=()=>finishCharacterCreation(overlay);
+  overlay.querySelector('[data-creator-back]').onclick=()=>handleCreatorBack(overlay);
+  overlay.querySelector('[data-creator-randomize]').onclick=()=>randomizeCreatorLook(overlay);
+  for(const button of overlay.querySelectorAll('[data-creator-prev],[data-creator-next]')){
+    button.onclick=()=>{
+      const field=button.dataset.creatorPrev||button.dataset.creatorNext;
+      changeAppearanceField(overlay,field,button.hasAttribute('data-creator-prev')?-1:1);
     };
-  });
-
-  overlay.querySelectorAll('[data-creator-next]').forEach(button => {
-    if (!button.dataset.creatorNext) return;
-    button.onclick = event => {
-      event.stopPropagation();
-      changeAppearanceField(overlay, button.dataset.creatorNext, 1);
-    };
-  });
-
-  overlay.querySelectorAll('[data-creator-row]').forEach(row => {
-    row.onclick = event => {
-      if (event.target?.matches?.('button')) return;
-      changeAppearanceField(overlay, row.dataset.creatorField, 1);
-    };
-  });
-
-  const nameInput = overlay.querySelector('[data-creator-name]');
-  if (nameInput) {
-    nameInput.oninput = () => {
-      appearance.name = sanitizeCharacterName(nameInput.value);
-      overlay.__creatorWorkingAppearance = normalizeAppearance(appearance);
-    };
-    nameInput.onfocus = () => setCreatorFocusedId(overlay, 'appearance-name');
+  }
+  for(const control of overlay.querySelectorAll('[data-focus-id]')){
+    control.onfocus=()=>setCreatorFocusedId(overlay,control.dataset.focusId);
   }
 
-  overlay.querySelector('[data-creator-randomize]')?.addEventListener('click', () => {
-    overlay.__creatorWorkingAppearance = normalizeAppearance({
-      ...overlay.__creatorWorkingAppearance,
-      ...randomAppearance(),
-      name: overlay.__creatorWorkingAppearance?.name || game?.player?.name || ''
-    });
-    state.statusText = 'New look rolled. Adjust any row before starting.';
-    renderCharacterCreator(overlay, { keepFocus: true });
-  });
-
-  const codeInput = overlay.querySelector('[data-creator-code-input]');
-  const codeSubmit = overlay.querySelector('[data-creator-code-submit]');
-  const codeStatus = overlay.querySelector('[data-creator-code-status]');
-
-  if (codeInput && codeSubmit) {
-    const submitSecretCode = () => {
-      const code = String(codeInput.value || '').trim();
-
-      if (code !== CREATOR_SECRET_CODE) {
-        if (codeStatus) codeStatus.textContent = 'The code does not answer.';
-        return;
-      }
-
-      unlockEldritchClass(game.player);
-      state.eldritchUnlocked = true;
-      state.classId = 'eldritch';
-      state.focusedId = 'class-eldritch';
-      state.statusText = 'A hidden path opened: Eldritch.';
-      game.log?.('A hidden path opened: Eldritch.');
-      renderCharacterCreator(overlay);
-    };
-
-    codeSubmit.onclick = submitSecretCode;
-    codeInput.onkeydown = event => {
-      if (event.key === 'Enter') {
+  overlay.onkeydown=event=>{
+    if(event.key==='Escape'){
+      event.preventDefault();
+      handleCreatorBack(overlay);
+      return;
+    }
+    const focused=getFocusedCreatorItem(overlay);
+    if(focused?.kind==='text'){
+      if(event.key==='Enter'&&event.target===codeInput){
         event.preventDefault();
-        submitSecretCode();
+        submitCode();
       }
-    };
-  }
-
-  overlay.querySelectorAll('[data-focus-id]').forEach(control => {
-    control.onfocus = () => {
-      setCreatorFocusedId(overlay, control.dataset.focusId);
-      if (control.dataset.creatorClass) selectCreatorClass(overlay, control.dataset.creatorClass, { render: true });
-    };
-  });
-
-  overlay.onkeydown = event => {
-    if (state.currentStep === 'class' && ['PageDown', 'PageUp'].includes(event.key)) {
-      event.preventDefault();
       return;
     }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      handleCreatorBackStep(overlay, 'keyboard');
-      return;
-    }
-
-    if (event.key === 'Enter') {
+    if(event.key==='Enter'&&focused?.kind==='appearance-row'){
       event.preventDefault();
       confirmCreatorFocus(overlay);
-      return;
     }
-
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown' || event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if(event.key.startsWith('Arrow')){
       event.preventDefault();
-      const direction = event.key.replace('Arrow', '').toLowerCase();
-      if ((direction === 'left' || direction === 'right') && getFocusedCreatorItem(overlay)?.kind === 'appearance-row') {
-        changeAppearanceField(overlay, getFocusedCreatorItem(overlay)?.el?.dataset?.creatorField, direction === 'left' ? -1 : 1);
-      } else {
-        moveCreatorFocus(overlay, direction);
-      }
+      const direction=event.key.slice(5).toLowerCase();
+      if(['left','right'].includes(direction)&&focused?.kind==='appearance-row'){
+        changeAppearanceField(overlay,focused.el.dataset.creatorField,direction==='left'?-1:1);
+      }else moveCreatorFocus(overlay,direction);
     }
   };
 }
 
-
-function selectCreatorClass(overlay, classId, options = {}) {
-  const state = getCreatorState(overlay);
-  const nextClassId = normalizeCreatorClassId(classId);
-
-  if (!nextClassId || state.classLocked) return;
-  if (!getAvailableClassOptions(state).some(option => option.id === nextClassId)) return;
-
-  // Hovering or confirming the current card must not continually reset its cast.
-  if (state.classId === nextClassId) {
-    if (options.advance) goToAppearanceStep(overlay);
-    return;
-  }
-  overlay.__creatorDemo = createClassPreviewDemo(nextClassId, getNow() / 1000);
-  state.classId = nextClassId;
-  state.focusedId = `class-${nextClassId}`;
-  state.statusText = `${selectedClassName(nextClassId)} selected.`;
-  state.holdYProgress = 0;
-
-  if (options.advance) {
-    goToAppearanceStep(overlay);
-  } else if (options.render) {
-    renderCharacterCreator(overlay, { keepFocus: true });
-  }
-}
-
-function goToAppearanceStep(overlay) {
-  const state = getCreatorState(overlay);
-
-  state.currentStep = 'appearance';
-  state.focusedId = firstAppearanceFocusId();
-  state.statusText = 'Choose a name and appearance details.';
-  state.holdYProgress = 0;
+function selectCreatorClass(overlay, classId) {
+  const state=getCreatorState(overlay);
+  if(state.classLocked||state.classId===classId||!getAvailableClassOptions(state).some(option=>option.id===classId))return;
+  state.classId=classId;
+  state.focusedId='appearance-class';
+  state.holdYProgress=0;
+  overlay.__creatorDemo=createClassPreviewDemo(classId,getNow()/1000);
   renderCharacterCreator(overlay);
 }
 
-function handleCreatorForwardStep(overlay, source) {
-  const state = getCreatorState(overlay);
-
-  if (state.currentStep === 'class') {
-    goToAppearanceStep(overlay);
-    return;
-  }
-
-  if (state.currentStep === 'appearance' && source === 'rb') {
-    focusNextAppearanceSection(overlay);
-  }
-}
-
-function handleCreatorBackStep(overlay) {
-  const state = getCreatorState(overlay);
-
-  state.holdYProgress = 0;
-
-  if (state.currentStep === 'appearance') {
-    if (state.classLocked) {
-      state.statusText = 'Class is locked, but appearance can still be changed.';
-      closeCharacterCreator();
-      return;
-    }
-
-    state.currentStep = 'class';
-    overlay.__creatorDemo = createClassPreviewDemo(state.classId, getNow() / 1000);
-    state.focusedId = `class-${state.classId || DEFAULT_CLASS_ID}`;
-    state.statusText = 'Back to class selection.';
-    renderCharacterCreator(overlay);
-    return;
-  }
-
-  if (state.classLocked) {
-    closeCharacterCreator();
-    return;
-  }
-
-  state.statusText = 'Choose a class before starting the journey.';
-  renderCharacterCreator(overlay, { keepFocus: true });
+function handleCreatorBack(overlay) {
+  const game=overlay.__runalisGame;
+  closeCharacterCreator();
+  if(!game?.player?.classId)game?.cancelCharacterCreation?.();
 }
 
 function finishCharacterCreation(overlay) {
   const game = overlay.__runalisGame;
   const state = getCreatorState(overlay);
-  const appearance = normalizeAppearance(getCreatorAppearance(overlay));
+  const appearance = ensureCreatorHair(normalizeAppearance(getCreatorAppearance(overlay)));
 
   if (!game?.player) return;
 
@@ -1030,67 +733,33 @@ function finishCharacterCreation(overlay) {
   renderUI(game.player, game.logLines || [], game);
 }
 
-function changeAppearanceField(overlay, fieldId, direction = 1) {
-  const field = APPEARANCE_FIELD_BY_ID[fieldId];
-  const appearance = getCreatorAppearance(overlay);
-  const state = getCreatorState(overlay);
-
-  if (!field) return;
-
-  const options = CHARACTER_CREATOR_OPTIONS[field.groupId] || [];
-  const currentIndex = Math.max(0, options.findIndex(option => option.id === appearance[field.id]));
-  const nextIndex = (currentIndex + direction + options.length) % options.length;
-  const nextOption = options[nextIndex];
-
-  if (!nextOption) return;
-
-  appearance[field.id] = nextOption.id;
-  overlay.__creatorWorkingAppearance = normalizeAppearance(appearance);
-  state.focusedId = `appearance-${field.id}`;
-  state.statusText = `${field.label}: ${nextOption.name}`;
-  state.holdYProgress = 0;
-  renderCharacterCreator(overlay, { keepFocus: true });
-}
-
-function randomizeCreatorFocusedSection(overlay) {
-  const state = getCreatorState(overlay);
-  const focused = getFocusedCreatorItem(overlay);
-  const appearance = getCreatorAppearance(overlay);
-
-  if (focused?.kind === 'appearance-row') {
-    const fieldId = focused.el.dataset.creatorField;
-    const field = APPEARANCE_FIELD_BY_ID[fieldId];
-    if (!field) return;
-
-    appearance[fieldId] = randomOptionId(field.groupId);
-    overlay.__creatorWorkingAppearance = normalizeAppearance(appearance);
-    state.statusText = `${field.label} randomized.`;
-    renderCharacterCreator(overlay, { keepFocus: true });
+function changeAppearanceField(overlay, fieldId, direction=1) {
+  const state=getCreatorState(overlay);
+  if(fieldId==='class'){
+    const options=getAvailableClassOptions(state);
+    const index=options.findIndex(option=>option.id===state.classId);
+    selectCreatorClass(overlay,options[(index+direction+options.length)%options.length]?.id);
     return;
   }
-
-  if (state.currentStep === 'class' && !state.classLocked) {
-    const classes = getAvailableClassOptions(state);
-    const option = classes[Math.floor(Math.random() * classes.length)];
-    if (option) selectCreatorClass(overlay, option.id, { render: true });
-  }
+  const field=APPEARANCE_FIELDS.find(entry=>entry.id===fieldId);
+  if(!field)return;
+  const appearance=getCreatorAppearance(overlay);
+  const options=fieldId==='hairStyle'?hairStylesFor(appearance.bodyType):CHARACTER_CREATOR_OPTIONS[field.groupId];
+  const index=options.findIndex(option=>option.id===appearance[fieldId]);
+  appearance[fieldId]=options[(index+direction+options.length)%options.length].id;
+  if(fieldId==='bodyType')ensureCreatorHair(appearance);
+  state.focusedId=`appearance-${fieldId}`;
+  state.holdYProgress=0;
+  renderCharacterCreator(overlay);
 }
 
-function focusNextAppearanceSection(overlay) {
-  const state = getCreatorState(overlay);
-  const current = getFocusedCreatorItem(overlay);
-  const fieldId = current?.el?.dataset?.creatorField;
-  const currentSection = APPEARANCE_FIELD_BY_ID[fieldId]?.sectionId || 'identity';
-  const sectionIds = APPEARANCE_GROUPS.map(group => group.id);
-  const currentIndex = Math.max(0, sectionIds.indexOf(currentSection));
-  const nextSection = sectionIds[(currentIndex + 1) % sectionIds.length];
-  const nextField = APPEARANCE_GROUPS.find(group => group.id === nextSection)?.fields?.[0];
-
-  if (nextField) {
-    state.focusedId = `appearance-${nextField.id}`;
-    state.statusText = `${APPEARANCE_GROUPS.find(group => group.id === nextSection)?.title || 'Appearance'} selected.`;
-    applyCreatorFocus(overlay, state.focusedId);
+function randomizeCreatorLook(overlay) {
+  const appearance=getCreatorAppearance(overlay);
+  for(const field of APPEARANCE_FIELDS){
+    const options=field.id==='hairStyle'?hairStylesFor(appearance.bodyType):CHARACTER_CREATOR_OPTIONS[field.groupId];
+    appearance[field.id]=options[Math.floor(Math.random()*options.length)].id;
   }
+  renderCharacterCreator(overlay);
 }
 
 function confirmCreatorFocus(overlay) {
@@ -1102,17 +771,12 @@ function confirmCreatorFocus(overlay) {
     return;
   }
 
-  if (item.kind === 'class-card') {
-    selectCreatorClass(overlay, item.el.dataset.creatorClass, { render: true });
-    return;
-  }
-
   if (item.kind === 'appearance-row') {
     changeAppearanceField(overlay, item.el.dataset.creatorField, 1);
     return;
   }
 
-  if (item.kind === 'name-field') {
+  if (item.kind === 'text') {
     item.el.focus({ preventScroll: true });
     return;
   }
@@ -1125,31 +789,16 @@ function moveCreatorFocus(overlay, direction) {
   if (!items.length) return;
 
   const current = getFocusedCreatorItem(overlay) || items[0];
-  const vertical=getCreatorState(overlay).currentStep==='appearance'&&['up','down'].includes(direction);
-  const next = vertical
-    ? items[Math.max(0,Math.min(items.length-1,items.findIndex(item=>item.id===current.id)+(direction==='down'?1:-1)))]
-    : findDirectionalCreatorItem(items, current, direction) || current;
+  const index=items.findIndex(item=>item.id===current.id);
+  const next = direction==='up'||direction==='down'
+    ? items[Math.max(0,Math.min(items.length-1,index+(direction==='down'?1:-1)))]
+    : findDirectionalCreatorItem(items,current,direction);
 
   applyCreatorFocus(overlay, next.id);
-  syncClassSelectionToFocusedCard(overlay, next);
-}
-
-function syncClassSelectionToFocusedCard(overlay, item) {
-  const state = getCreatorState(overlay);
-
-  if (state.currentStep !== 'class') return;
-  if (state.classLocked) return;
-  if (item?.kind !== 'class-card') return;
-
-  const classId = item.el?.dataset?.creatorClass;
-  if (!classId || classId === state.classId) return;
-
-  selectCreatorClass(overlay, classId, { render: true });
 }
 
 function getCreatorFocusItems(overlay) {
-  const selector=getCreatorState(overlay).currentStep==='class'?'[data-creator-class][data-focus-id]':'[data-focus-id]';
-  return Array.from(overlay.querySelectorAll(selector))
+  return Array.from(overlay.querySelectorAll('[data-focus-id]'))
     .filter(el => {
       if (el.disabled) return false;
       const rect = el.getBoundingClientRect();
@@ -1158,10 +807,7 @@ function getCreatorFocusItems(overlay) {
     .map(el => ({
       id: el.dataset.focusId,
       kind: el.dataset.focusKind || 'button',
-      row: Number(el.dataset.focusRow || 0),
-      col: Number(el.dataset.focusCol || 0),
-      el,
-      rect: el.getBoundingClientRect()
+      el
     }));
 }
 
@@ -1229,11 +875,7 @@ function updateCreatorHold(overlay, held) {
 
   if (state.holdYProgress >= 1) {
     state.holdYProgress = 0;
-    if (state.currentStep === 'class') {
-      goToAppearanceStep(overlay);
-    } else {
-      finishCharacterCreation(overlay);
-    }
+    finishCharacterCreation(overlay);
   }
 }
 
@@ -1283,14 +925,20 @@ function drawCreatorModelPreview(overlay) {
 
   ctx.clearRect(0, 0, width, height);
 
-  drawLexiconShrine(ctx, width, height);
+  if(!creatorShrine){
+    creatorShrine=new Image();
+    creatorShrine.src=creatorShrineUrl;
+  }
+  ctx.fillStyle='#110e0b';
+  ctx.fillRect(0,0,width,height);
+  if(creatorShrine.complete&&creatorShrine.naturalWidth){
+    const scaledHeight=width*creatorShrine.naturalHeight/creatorShrine.naturalWidth;
+    ctx.drawImage(creatorShrine,0,(height-scaledHeight)/2,width,scaledHeight);
+  }
 
   drawPreviewBackdrop(ctx, width, height, classColor, state.classId, time);
 
   const actor = {
-    // Center the full silhouette, leaving room for the Gravecaller's wide scythe.
-    x: width / 2 - (state.classId === 'gravecaller' ? 64 : 0),
-    y: height * 0.70,
     dirX: 0,
     dirY: 1,
     classId: state.classId,
@@ -1314,36 +962,22 @@ function drawCreatorModelPreview(overlay) {
     hairStyle: appearance.hairStyle, skin: colors.skin, hair: colors.hair,
     shirt: colors.shirt, pants: colors.pants, boots: colors.boots
   };
-  if (state.currentStep === 'class') {
-    if (overlay.__creatorDemo?.classId !== state.classId) overlay.__creatorDemo = createClassPreviewDemo(state.classId, time);
-    const demo = overlay.__creatorDemo;
-    drawClassPreviewDemo(ctx, actor, demo, time, appearanceOptions);
-    return;
-  }
-
-  drawHumanActor(ctx, actor, { x: 0, y: 0 }, {
-    scale: 4.2,
-    classId: state.classId,
-    isPlayer: true,
-    bodyType: appearance.bodyType,
-    hairStyle: appearance.hairStyle,
-    skin: colors.skin,
-    hair: colors.hair,
-    shirt: colors.shirt,
-    pants: colors.pants,
-    boots: colors.boots
-  });
+  drawClassPreviewDemo(ctx, actor, overlay.__creatorDemo, time, appearanceOptions);
 }
 
 function drawPreviewBackdrop(ctx, width, height, classColor, classId, time) {
   ctx.save();
-  ctx.globalAlpha = 0.32;
+  const glow=ctx.createRadialGradient(width/2,height*.58,18,width/2,height*.58,145);
+  glow.addColorStop(0,classColor+'26');
+  glow.addColorStop(1,classColor+'00');
+  ctx.fillStyle=glow;
+  ctx.fillRect(0,0,width,height);
   ctx.strokeStyle = classColor;
   ctx.lineWidth = 2;
 
-  for (let i = 0; i < 5; i += 1) {
-    const radius = 44 + i * 30 + Math.sin(time * 1.2 + i) * 2;
-    ctx.globalAlpha = 0.18 - i * 0.02;
+  for (let i = 0; i < 3; i += 1) {
+    const radius = 44 + i * 24 + Math.sin(time * 1.2 + i) * 2;
+    ctx.globalAlpha = 0.14 - i * 0.025;
     ctx.beginPath();
     ctx.ellipse(width / 2, height * 0.54, radius * 1.45, radius * 0.52, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -1361,187 +995,29 @@ function drawPreviewBackdrop(ctx, width, height, classColor, classId, time) {
     for (let i = 0; i < 9; i += 1) {
       ctx.fillRect(40 + i * 36, height - 60 - Math.sin(time + i) * 7, 3, 28);
     }
-  } else if (classId === 'gravecaller') {
-    ctx.font = '28px serif';
-    ctx.fillText('x', width / 2 - 95, height * 0.33);
-    ctx.fillText('x', width / 2 + 78, height * 0.42);
   }
 
   ctx.restore();
-}
-
-function drawPreviewBackCosmetics(ctx, actor, appearance, colors, classColor) {
-  if (!appearance.cloak || appearance.cloak === 'none') return;
-
-  ctx.save();
-  ctx.translate(actor.x, actor.y);
-  ctx.scale(3.15, 3.15);
-  ctx.globalAlpha = 0.88;
-  ctx.fillStyle = mix(colors.shirt, '#07080d', 0.42);
-  ctx.strokeStyle = classColor;
-  ctx.lineWidth = 1;
-
-  if (appearance.cloak === 'shortCape') {
-    roundedPreviewPath(ctx, [[-14, -26], [14, -26], [11, 5], [-11, 5]], 4);
-  } else if (appearance.cloak === 'shoulderMantle') {
-    roundedPreviewPath(ctx, [[-18, -27], [18, -27], [13, -12], [-13, -12]], 5);
-  } else {
-    roundedPreviewPath(ctx, [[-17, -27], [17, -27], [15, 14], [-15, 14]], 5);
-  }
-
-  ctx.fill();
-  ctx.globalAlpha = 0.45;
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawPreviewFrontCosmetics(ctx, actor, appearance, colors, classColor) {
-  ctx.save();
-  ctx.translate(actor.x, actor.y);
-  ctx.scale(3.15, 3.15);
-
-  const accent = colors.accent || classColor;
-
-  ctx.fillStyle = accent;
-  ctx.globalAlpha = 0.9;
-  ctx.fillRect(-2, -7, 4, 3);
-
-  if (appearance.eyeColor) {
-    ctx.fillStyle = colors.eyes;
-    ctx.globalAlpha = 0.92;
-    ctx.fillRect(-5, -35, 2, 1.4);
-    ctx.fillRect(3, -35, 2, 1.4);
-  }
-
-  drawPreviewMarking(ctx, appearance.marking, classColor, accent);
-  drawPreviewFacialHair(ctx, appearance.facialHair, colors.hair);
-  drawPreviewAccessory(ctx, appearance.accessory, accent, classColor);
-  ctx.restore();
-}
-
-function drawPreviewMarking(ctx, marking, classColor, accent) {
-  if (!marking || marking === 'none') return;
-
-  ctx.save();
-  ctx.globalAlpha = 0.72;
-  ctx.strokeStyle = marking === 'scar' ? '#e7c0aa' : accent;
-  ctx.fillStyle = accent;
-  ctx.lineWidth = 1;
-
-  if (marking === 'scar') {
-    ctx.beginPath();
-    ctx.moveTo(5, -39);
-    ctx.lineTo(-1, -31);
-    ctx.stroke();
-  } else if (marking === 'freckles') {
-    [-5, -2, 3, 6].forEach((x, index) => ctx.fillRect(x, -33 + (index % 2), 1, 1));
-  } else if (marking === 'briarMark') {
-    ctx.strokeStyle = '#6fae72';
-    ctx.beginPath();
-    ctx.moveTo(-6, -37);
-    ctx.quadraticCurveTo(-10, -34, -7, -30);
-    ctx.stroke();
-  } else if (marking === 'sunMark') {
-    ctx.strokeStyle = classColor;
-    ctx.beginPath();
-    ctx.arc(0, -39, 3, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (marking === 'tideMark') {
-    ctx.strokeStyle = '#59d7e8';
-    ctx.beginPath();
-    ctx.moveTo(-6, -32);
-    ctx.quadraticCurveTo(0, -36, 6, -32);
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
-function drawPreviewFacialHair(ctx, facialHair, hairColor) {
-  if (!facialHair || facialHair === 'none') return;
-
-  ctx.save();
-  ctx.fillStyle = hairColor;
-  ctx.globalAlpha = facialHair === 'stubble' ? 0.42 : 0.82;
-
-  if (facialHair === 'stubble') {
-    ctx.fillRect(-5, -30, 10, 2);
-  } else if (facialHair === 'shortBeard') {
-    ctx.fillRect(-5, -30, 10, 4);
-    ctx.fillRect(-3, -27, 6, 2);
-  } else if (facialHair === 'fullBeard') {
-    ctx.fillRect(-6, -31, 12, 6);
-    ctx.fillRect(-4, -25, 8, 4);
-  }
-
-  ctx.restore();
-}
-
-function drawPreviewAccessory(ctx, accessory, accent, classColor) {
-  if (!accessory || accessory === 'none') return;
-
-  ctx.save();
-  ctx.strokeStyle = accent;
-  ctx.fillStyle = accent;
-  ctx.globalAlpha = 0.9;
-  ctx.lineWidth = 1;
-
-  if (accessory === 'earring') {
-    ctx.beginPath();
-    ctx.arc(9, -31, 2, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (accessory === 'amulet') {
-    ctx.beginPath();
-    ctx.moveTo(-5, -20);
-    ctx.lineTo(0, -14);
-    ctx.lineTo(5, -20);
-    ctx.stroke();
-    ctx.fillRect(-2, -15, 4, 4);
-  } else if (accessory === 'mask') {
-    ctx.fillStyle = mix(classColor, '#06070a', 0.55);
-    ctx.fillRect(-8, -37, 16, 4);
-  } else if (accessory === 'headband') {
-    ctx.fillRect(-8, -40, 16, 2);
-  }
-
-  ctx.restore();
-}
-
-function roundedPreviewPath(ctx, points) {
-  if (!points.length) return;
-  ctx.beginPath();
-  ctx.moveTo(points[0][0], points[0][1]);
-  for (let i = 1; i < points.length; i += 1) {
-    ctx.lineTo(points[i][0], points[i][1]);
-  }
-  ctx.closePath();
 }
 
 function getCreatorState(overlay) {
   overlay.__creatorWorkingState = overlay.__creatorWorkingState || {
-    currentStep: 'class',
     classId: DEFAULT_CLASS_ID,
     classLocked: false,
     eldritchUnlocked: false,
-    focusedId: `class-${DEFAULT_CLASS_ID}`,
-    holdYProgress: 0,
-    statusText: ''
+    focusedId: 'appearance-class',
+    holdYProgress: 0
   };
 
   return overlay.__creatorWorkingState;
 }
 
 function getCreatorAppearance(overlay) {
-  overlay.__creatorWorkingAppearance = normalizeAppearance(overlay.__creatorWorkingAppearance || DEFAULT_APPEARANCE);
-  return overlay.__creatorWorkingAppearance;
+  return overlay.__creatorWorkingAppearance ??= {...DEFAULT_APPEARANCE};
 }
 
 function firstCreatorFocusId(overlay) {
   return getCreatorFocusItems(overlay)[0]?.id || '';
-}
-
-function firstAppearanceFocusId() {
-  return 'appearance-name';
 }
 
 function getAvailableClassOptions(state) {
@@ -1554,10 +1030,6 @@ function getClassOption(classId) {
   const normalized = normalizeCreatorClassId(classId) || DEFAULT_CLASS_ID;
   return CREATOR_CLASS_DEFINITIONS.find(option => option.id === normalized)
     || CREATOR_CLASS_DEFINITIONS.find(option => option.id === DEFAULT_CLASS_ID);
-}
-
-function selectedClassName(classId) {
-  return getClassOption(classId)?.name || 'Class';
 }
 
 function normalizeCreatorClassId(classId) {
@@ -1579,8 +1051,11 @@ function normalizeAppearance(appearance = {}) {
   normalized.marking='none';
   normalized.cloak='none';
 
-  for (const field of Object.values(APPEARANCE_FIELD_BY_ID)) {
+  for (const field of APPEARANCE_FIELDS) {
     normalized[field.id] = validOptionId(field.groupId, normalized[field.id], DEFAULT_APPEARANCE[field.id]);
+  }
+  for (const [id,group] of Object.entries(HIDDEN_APPEARANCE_FIELDS)) {
+    normalized[id]=validOptionId(group,normalized[id],DEFAULT_APPEARANCE[id]);
   }
 
   return normalized;
@@ -1600,22 +1075,6 @@ function getOption(groupId, optionId) {
 function getOptionValue(groupId, optionId) {
   const option = getOption(groupId, optionId);
   return option?.value || '#ffffff';
-}
-
-function randomAppearance() {
-  const appearance = {};
-
-  for (const field of Object.values(APPEARANCE_FIELD_BY_ID)) {
-    appearance[field.id] = randomOptionId(field.groupId);
-  }
-
-  return appearance;
-}
-
-function randomOptionId(groupId) {
-  const group = CHARACTER_CREATOR_OPTIONS[groupId] || [];
-  const index = Math.floor(Math.random() * group.length);
-  return group[index]?.id || '';
 }
 
 function sanitizeCharacterName(name) {
@@ -1640,44 +1099,6 @@ function unlockEldritchClass(player) {
   player.hiddenClassUnlocks.eldritch = true;
 }
 
-function classGlyph(classId) {
-  const glyphs = {
-    classless: 'CL',
-    gravecaller: 'GC',
-    thornbinder: 'TB',
-    waverider: 'WR',
-    lightbringer: 'LB',
-    oathkeeper: 'OK',
-    fellhunter: 'FH',
-    eldritch: 'ED'
-  };
-
-  return glyphs[classId] || 'RW';
-}
-
-function mix(a, b, amount = 0.5) {
-  const colorA = hexToRgb(a);
-  const colorB = hexToRgb(b);
-  const t = Math.max(0, Math.min(1, amount));
-  const r = Math.round(colorA.r + (colorB.r - colorA.r) * t);
-  const g = Math.round(colorA.g + (colorB.g - colorA.g) * t);
-  const blue = Math.round(colorA.b + (colorB.b - colorA.b) * t);
-  return `rgb(${r}, ${g}, ${blue})`;
-}
-
-function hexToRgb(hex) {
-  const safe = String(hex || '#ffffff').replace('#', '');
-  const full = safe.length === 3
-    ? safe.split('').map(char => char + char).join('')
-    : safe.padEnd(6, 'f').slice(0, 6);
-
-  return {
-    r: Number.parseInt(full.slice(0, 2), 16) || 255,
-    g: Number.parseInt(full.slice(2, 4), 16) || 255,
-    b: Number.parseInt(full.slice(4, 6), 16) || 255
-  };
-}
-
 function getNow() {
   return typeof performance !== 'undefined' && performance.now
     ? performance.now()
@@ -1695,743 +1116,5 @@ function escapeHtml(str) {
 }
 
 export function ensureCharacterCreatorStyles() {
-  if (document.getElementById('runalisCharacterCreatorStyles')) return;
-
-  const style = document.createElement('style');
-  style.id = 'runalisCharacterCreatorStyles';
-  style.textContent = `
-    .character-creator-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 10000;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 18px;
-      background: rgba(3, 4, 8, 0.78);
-      backdrop-filter: blur(5px);
-      color: #f7edf8;
-      font-family: inherit;
-    }
-
-    .character-creator-overlay.active {
-      display: flex;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"],
-    body.couch-coop-active .character-creator-overlay[data-owner-slot] {
-      left: var(--owner-viewport-left, 0vw) !important;
-      top: var(--owner-viewport-top, 0vh) !important;
-      right: auto !important;
-      bottom: auto !important;
-      width: var(--owner-viewport-width, 100vw) !important;
-      height: var(--owner-viewport-height, 100vh) !important;
-      padding: 8px !important;
-      align-items: stretch;
-      justify-content: stretch;
-    }
-
-    .character-creator-panel {
-      width: min(1480px, 98vw);
-      height: min(880px, 96vh);
-      overflow: hidden;
-      display: grid;
-      grid-template-rows: auto 1fr auto;
-      gap: 14px;
-      border: 1px solid rgba(192, 126, 255, 0.46);
-      background:
-        linear-gradient(135deg, rgba(20, 17, 29, 0.98), rgba(8, 10, 15, 0.98)),
-        #11131a;
-      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.58);
-      padding: 18px;
-    }
-
-    .creator-topbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(280px, 0.8fr);
-      gap: 14px;
-      align-items: center;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      padding-bottom: 12px;
-    }
-
-    .creator-eyebrow,
-    .creator-section-kicker {
-      display: block;
-      color: #c9b0dc;
-      font-weight: 900;
-      font-size: 11px;
-      letter-spacing: 0;
-      text-transform: uppercase;
-    }
-
-    .creator-topbar h1 {
-      margin: 2px 0 0;
-      font-size: 28px;
-      line-height: 1.05;
-    }
-
-    .creator-step-badge {
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.07);
-      padding: 8px 12px;
-      font-weight: 900;
-      color: #f4dfff;
-      white-space: nowrap;
-    }
-
-    .creator-status {
-      margin: 0;
-      color: #c4bbc9;
-      font-size: 14px;
-      text-align: right;
-    }
-
-    .creator-class-layout {
-      min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(250px, 0.82fr) minmax(360px, 1fr) minmax(420px, 1.28fr);
-      gap: 14px;
-    }
-
-    .creator-appearance-layout {
-      min-height: 0;
-      display: grid;
-      grid-template-columns: minmax(390px, 0.9fr) minmax(650px, 1.35fr);
-      gap: 14px;
-    }
-
-    .creator-class-list-panel,
-    .creator-preview-panel,
-    .creator-info-panel,
-    .creator-appearance-panel {
-      min-height: 0;
-      background: rgba(5, 7, 12, 0.64);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      padding: 14px;
-    }
-
-    .creator-class-list-panel,
-    .creator-info-panel,
-    .creator-appearance-panel {
-      overflow: hidden;
-    }
-
-    .creator-class-list {
-      display: grid;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .creator-class-card {
-      width: 100%;
-      min-height: 78px;
-      display: grid;
-      grid-template-columns: 42px minmax(0, 1fr) auto;
-      gap: 11px;
-      align-items: center;
-      text-align: left;
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      background: rgba(255, 255, 255, 0.04);
-      color: #eee8f1;
-      padding: 10px;
-      cursor: pointer;
-    }
-
-    .creator-class-card.active,
-    .creator-class-card.controller-focus,
-    .creator-selector-row.controller-focus,
-    .creator-name-card input.controller-focus,
-    .creator-action-row button.controller-focus {
-      border-color: var(--class-color, #bd7cff);
-      box-shadow: 0 0 0 2px rgba(188, 117, 255, 0.24), inset 0 0 22px rgba(188, 117, 255, 0.12);
-      outline: none;
-    }
-
-    .class-card-glyph {
-      width: 38px;
-      height: 38px;
-      display: grid;
-      place-items: center;
-      border: 1px solid color-mix(in srgb, var(--class-color, #bd7cff), white 20%);
-      color: var(--class-color, #bd7cff);
-      background: color-mix(in srgb, var(--class-color, #bd7cff), transparent 84%);
-      font-weight: 1000;
-      font-size: 12px;
-    }
-
-    .creator-class-card strong,
-    .creator-preview-footer b {
-      display: block;
-      color: #fff8f2;
-      font-size: 15px;
-    }
-
-    .creator-class-card small {
-      display: block;
-      color: #bcb4c4;
-      line-height: 1.25;
-      margin-top: 3px;
-    }
-
-    .creator-class-card i {
-      font-style: normal;
-      color: #d9c0e8;
-      font-size: 11px;
-      font-weight: 900;
-      text-transform: uppercase;
-      text-align: right;
-    }
-
-    .creator-secret {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .creator-secret input,
-    .creator-name-card input {
-      min-width: 0;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      background: rgba(0, 0, 0, 0.28);
-      color: #fff;
-      padding: 10px;
-      font: inherit;
-    }
-
-    .creator-secret button,
-    .creator-action-row button,
-    .creator-selector-row button {
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #f4edf8;
-      background: rgba(255, 255, 255, 0.07);
-      font: inherit;
-      font-weight: 900;
-      cursor: pointer;
-    }
-
-    .creator-secret button {
-      padding: 0 12px;
-    }
-
-    .creator-secret-status,
-    .creator-secret p {
-      grid-column: 1 / -1;
-      margin: 0;
-      color: #bfb4c7;
-      font-size: 12px;
-    }
-
-    .creator-preview-panel {
-      display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto auto;
-      gap: 10px;
-      overflow: hidden;
-    }
-
-    .creator-preview-heading {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      align-items: end;
-    }
-
-    .creator-preview-heading span {
-      color: var(--class-color, #d5adff);
-      font-weight: 900;
-      font-size: 12px;
-    }
-
-    .creator-preview-heading h2 {
-      margin: 0;
-      font-size: 24px;
-      color: #fff7f0;
-    }
-
-    .creator-canvas-shell {
-      min-height: 0;
-      display: grid;
-      place-items: center;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--class-color, #d5adff), transparent 80%), rgba(0, 0, 0, 0.25));
-    }
-
-    .creator-canvas-shell canvas {
-      width: min(100%, 390px);
-      height: auto;
-      image-rendering: pixelated;
-    }
-
-    .creator-preview-footer {
-      display: grid;
-      gap: 4px;
-      color: #bdb3c4;
-      font-size: 13px;
-    }
-
-    .creator-lock-note {
-      margin: 0;
-      color: #d2c2da;
-      font-size: 12px;
-    }
-
-    .creator-info-panel {
-      display: grid;
-      grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-      gap: 12px;
-    }
-
-    .creator-detail-title {
-      display: grid;
-      grid-template-columns: 54px minmax(0, 1fr);
-      gap: 12px;
-      align-items: center;
-    }
-
-    .creator-detail-title > span {
-      width: 50px;
-      height: 50px;
-      display: grid;
-      place-items: center;
-      border: 1px solid var(--class-color, #d5adff);
-      color: var(--class-color, #d5adff);
-      font-weight: 1000;
-      background: color-mix(in srgb, var(--class-color, #d5adff), transparent 84%);
-    }
-
-    .creator-detail-title h2 {
-      margin: 0;
-      font-size: 26px;
-    }
-
-    .creator-detail-title p,
-    .creator-class-identity {
-      margin: 0;
-      color: #c7bfca;
-      line-height: 1.45;
-    }
-
-    .creator-class-identity {
-      font-size: 15px;
-      color: #eee6f0;
-    }
-
-    .creator-detail-grid {
-      min-height: 0;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    .creator-detail-block,
-    .creator-list-block {
-      border-top: 1px solid rgba(255, 255, 255, 0.11);
-      padding-top: 9px;
-    }
-
-    .creator-detail-block span,
-    .creator-list-block span {
-      display: block;
-      color: #d9c2ec;
-      font-size: 12px;
-      font-weight: 1000;
-      text-transform: uppercase;
-      margin-bottom: 4px;
-    }
-
-    .creator-detail-block p,
-    .creator-list-block ul {
-      margin: 0;
-      color: #c9c1ca;
-      line-height: 1.38;
-      font-size: 13px;
-    }
-
-    .creator-strength-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    .creator-list-block ul {
-      padding-left: 18px;
-    }
-
-    .creator-action-row {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      align-items: center;
-    }
-
-    .creator-action-row button {
-      min-height: 42px;
-      padding: 0 16px;
-    }
-
-    .creator-action-row .creator-primary {
-      border-color: rgba(255, 228, 165, 0.45);
-      color: #1b1410;
-      background: linear-gradient(180deg, #ffe7a6, #c99042);
-    }
-
-    .creator-appearance-panel {
-      display: grid;
-      grid-template-rows: auto minmax(0, 1fr) auto;
-      gap: 12px;
-    }
-
-    .creator-name-card {
-      display: grid;
-      grid-template-columns: 84px minmax(0, 1fr);
-      gap: 10px;
-      align-items: center;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.04);
-      padding: 10px;
-    }
-
-    .creator-name-card label {
-      color: #d9c2ec;
-      font-weight: 1000;
-      text-transform: uppercase;
-      font-size: 12px;
-    }
-
-    .creator-appearance-groups {
-      min-height: 0;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      align-content: start;
-      overflow: hidden;
-    }
-
-    .creator-appearance-group {
-      display: grid;
-      gap: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.035);
-      padding: 10px;
-    }
-
-    .creator-appearance-group h3 {
-      margin: 0;
-      color: #f0e5f6;
-      font-size: 14px;
-    }
-
-    .creator-selector-row {
-      min-height: 48px;
-      display: grid;
-      grid-template-columns: 38px minmax(0, 1fr) 38px;
-      gap: 8px;
-      align-items: center;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(0, 0, 0, 0.18);
-      padding: 5px;
-      cursor: pointer;
-    }
-
-    .creator-selector-row button {
-      height: 36px;
-      padding: 0;
-    }
-
-    .selector-copy {
-      min-width: 0;
-      display: grid;
-      gap: 2px;
-    }
-
-    .selector-copy span {
-      color: #a9a0b0;
-      font-size: 11px;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-
-    .selector-copy strong {
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: #fff7ef;
-      font-size: 14px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .creator-color-dot {
-      width: 14px;
-      height: 14px;
-      flex: 0 0 14px;
-      display: inline-block;
-      border: 1px solid rgba(255, 255, 255, 0.55);
-      background: var(--dot, #fff);
-    }
-
-    .creator-helpbar {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
-      gap: 14px;
-      align-items: center;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
-      padding-top: 12px;
-    }
-
-    .creator-hint-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .creator-hint-row span {
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(255, 255, 255, 0.055);
-      color: #ded4e4;
-      padding: 6px 9px;
-      font-size: 12px;
-      font-weight: 900;
-    }
-
-    .creator-hold-meter {
-      display: grid;
-      grid-template-columns: minmax(80px, 1fr) auto;
-      gap: 10px;
-      align-items: center;
-      color: #e8d8f3;
-      font-size: 12px;
-      font-weight: 1000;
-    }
-
-    .creator-hold-meter > div {
-      height: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(0, 0, 0, 0.3);
-      overflow: hidden;
-    }
-
-    .creator-hold-meter i {
-      display: block;
-      height: 100%;
-      background: linear-gradient(90deg, #c07dff, #ffe7a6);
-      transition: width 60ms linear;
-    }
-
-    .creator-hold-meter.active {
-      color: #fff4c2;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .character-creator-panel {
-      width: 100%;
-      height: 100%;
-      max-width: none;
-      max-height: none;
-      gap: 8px;
-      padding: 10px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-topbar {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 8px;
-      padding-bottom: 8px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-topbar h1 {
-      font-size: 20px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-status {
-      grid-column: 1 / -1;
-      text-align: left;
-      font-size: 11px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-class-layout {
-      grid-template-columns: minmax(210px, 0.82fr) minmax(0, 1.18fr);
-      grid-template-rows: minmax(0, 1fr) minmax(112px, 0.45fr);
-      gap: 8px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-appearance-layout {
-      grid-template-columns: minmax(230px, 0.78fr) minmax(0, 1.22fr);
-      gap: 8px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-class-list-panel,
-    .character-creator-overlay[data-compact-viewport="true"] .creator-preview-panel,
-    .character-creator-overlay[data-compact-viewport="true"] .creator-info-panel,
-    .character-creator-overlay[data-compact-viewport="true"] .creator-appearance-panel {
-      padding: 9px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-info-panel {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      display: grid;
-      grid-template-columns: minmax(210px, 0.78fr) minmax(0, 1.22fr) auto;
-      grid-template-rows: auto minmax(0, 1fr);
-      gap: 8px 12px;
-      overflow: hidden;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-info-panel .creator-detail-title {
-      grid-row: 1 / -1;
-      grid-template-columns: 36px minmax(0, 1fr);
-      gap: 8px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-detail-title > span {
-      width: 34px;
-      height: 34px;
-      font-size: 11px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-detail-title h2 {
-      font-size: 17px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-class-identity {
-      grid-column: 2;
-      font-size: 12px;
-      line-height: 1.3;
-      overflow: hidden;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-detail-grid,
-    .character-creator-overlay[data-compact-viewport="true"] .creator-strength-grid {
-      display: none;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-action-row {
-      grid-column: 3;
-      grid-row: 1 / -1;
-      align-self: center;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-action-row button {
-      min-height: 34px;
-      padding: 0 10px;
-      font-size: 13px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-class-card {
-      min-height: 52px;
-      grid-template-columns: 34px minmax(0, 1fr);
-      gap: 8px;
-      padding: 7px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-class-card i {
-      display: none;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .class-card-glyph {
-      width: 30px;
-      height: 30px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-class-card strong,
-    .character-creator-overlay[data-compact-viewport="true"] .creator-preview-footer b {
-      font-size: 14px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-class-card small,
-    .character-creator-overlay[data-compact-viewport="true"] .creator-preview-footer {
-      font-size: 12px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-preview-heading h2 {
-      font-size: 18px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-canvas-shell canvas {
-      width: min(100%, 260px);
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-helpbar {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 6px;
-      padding-top: 8px;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-hold-meter {
-      display: none;
-    }
-
-    .character-creator-overlay[data-compact-viewport="true"] .creator-hint-row span {
-      padding: 4px 6px;
-      font-size: 12px;
-    }
-
-    @media (max-width: 1180px) {
-      .character-creator-panel {
-        height: min(940px, 96vh);
-      }
-
-      .creator-class-layout,
-      .creator-appearance-layout {
-        grid-template-columns: minmax(300px, 0.85fr) minmax(420px, 1fr);
-      }
-
-      .creator-info-panel {
-        grid-column: 1 / -1;
-        grid-template-rows: auto auto auto auto;
-      }
-
-      .creator-detail-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 860px) {
-      .character-creator-overlay {
-        padding: 8px;
-      }
-
-      .character-creator-panel {
-        width: 100vw;
-        height: 100vh;
-        padding: 10px;
-        gap: 10px;
-      }
-
-      .creator-topbar {
-        grid-template-columns: 1fr;
-        gap: 8px;
-      }
-
-      .creator-status {
-        text-align: left;
-      }
-
-      .creator-class-layout,
-      .creator-appearance-layout,
-      .creator-appearance-groups,
-      .creator-detail-grid,
-      .creator-strength-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .creator-preview-panel {
-        min-height: 280px;
-      }
-
-      .creator-helpbar {
-        grid-template-columns: 1fr;
-      }
-
-      .creator-hint-row span {
-        font-size: 11px;
-        padding: 5px 7px;
-      }
-    }
-  `;
-
-  document.head.appendChild(style);
+  installMenuSheets();
 }
-

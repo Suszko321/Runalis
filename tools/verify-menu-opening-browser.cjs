@@ -1,3 +1,4 @@
+const {chooseCreatorClass}=require('./creator-browser-controls.cjs');
 const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
@@ -14,8 +15,7 @@ const assert = require('node:assert/strict');
     }));
     await page.goto(process.env.RUNALIS_URL || 'http://127.0.0.1:8774');
     await page.locator('#newGameBtn').click();
-    await page.locator('[data-creator-class="oathkeeper"]').click();
-    await page.locator('[data-creator-proceed]').click();
+    await chooseCreatorClass(page, 'oathkeeper');
     await page.locator('[data-creator-start]').click();
     for(const scene of ['journey','ambush'])await page.locator(`#caravanCinematic[data-scene="${scene}"] [data-caravan-continue]`).click();
     await page.locator('#caravanCinematic').waitFor({state:'detached'});

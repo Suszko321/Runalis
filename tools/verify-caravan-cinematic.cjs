@@ -1,3 +1,4 @@
+const {chooseCreatorClass}=require('./creator-browser-controls.cjs');
 const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
 const {resolve,extname,sep}=require('node:path');
@@ -67,8 +68,7 @@ async function desktop(browser){
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=await openPage(page);
   await page.locator('#newGameBtn').click();
-  await page.locator('[data-creator-class="gravecaller"]').click();
-  await page.locator('[data-creator-proceed]').click();
+  await chooseCreatorClass(page, 'gravecaller');
   await page.locator('[data-creator-name]').fill('Aster of Echoryn');
   await page.locator('[data-creator-start]').click();
 
@@ -157,8 +157,7 @@ async function touch(browser){
   await page.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{value:5}));
   const errors=await openPage(page);
   await page.locator('#createProfileBtn').tap();
-  await page.locator('[data-creator-class="oathkeeper"]').tap();
-  await page.locator('[data-creator-proceed]').tap();
+  await chooseCreatorClass(page, 'oathkeeper', 'tap');
   await page.locator('[data-creator-name]').fill('Aster');
   await page.locator('[data-creator-start]').tap();
   for(const id of ['journey','ambush']){

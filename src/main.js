@@ -606,6 +606,14 @@ class RunalisGame {
     if (!this.hostGame && this.isNewProfile && beginCaravanCinematic(this)) updateCaravanCinematic(this, 0);
   }
 
+  cancelCharacterCreation() {
+    if (this!==currentGame || !this.isNewProfile || this.player.classId) return;
+    this.destroy();
+    currentGame=null;
+    showMenu(startProfile);
+    startMenuMusicLoop();
+  }
+
   placeNewProfileInSafeHub() {
     const frontier = createWorld();
     const hub = createCapitalHubWorld();
