@@ -70,11 +70,18 @@ export function ensureHumanoidEnemyEquipment(enemy) {
 export function getHumanoidEnemyActor(enemy, now=performance.now()/1000) {
   ensureHumanoidEnemyEquipment(enemy);
   let sample=movementSamples.get(enemy);
-  if (!sample) {sample={x:enemy.x,y:enemy.y,dirX:enemy.dirX ?? 0,dirY:enemy.dirY ?? 1,movingUntil:0,attackCooldown:enemy.attackCooldown || 0,attackUntil:0};movementSamples.set(enemy,sample);}
-  sample.attackCooldown=Number(enemy.attackCooldown || 0);
+  if (!sample) {sample={x:enemy.x,y:enemy.y,dirX:enemy.dirX ?? 0,dirY:enemy.dirY ?? 1,movingUntil:0,walkTime:0,observedAt:now};movementSamples.set(enemy,sample);}
   const tell=enemy.bossTell || enemy.telegraph;
   const dx=enemy.x-sample.x,dy=enemy.y-sample.y,distance=Math.hypot(dx,dy);
-  if (distance>.02) {sample.movingUntil=now+.15;sample.dirX=dx/distance;sample.dirY=dy/distance;}
+  const elapsed=Math.max(0,Math.min(.1,now-sample.observedAt));
+  if(distance>Math.max(48,elapsed*2000)){
+    sample.movingUntil=0;sample.walkTime=0;sample.observedAt=now;
+  }else if(distance>.02){
+    sample.movingUntil=now+.15;sample.dirX=dx/distance;sample.dirY=dy/distance;
+    // Match the player and friendly NPC clock: nine rig ticks per second.
+    // Advance only when travel is observed, once regardless of viewport count.
+    sample.walkTime=(sample.walkTime+elapsed*9)%10000;sample.observedAt=now;
+  }else if(now>=sample.movingUntil)sample.observedAt=now;
   sample.x=enemy.x;sample.y=enemy.y;
   const targetX=Number(tell?.x)-enemy.x,targetY=Number(tell?.y)-enemy.y;
   const targetDistance=Math.hypot(targetX,targetY);
@@ -84,7 +91,7 @@ export function getHumanoidEnemyActor(enemy, now=performance.now()/1000) {
   const presentation=sampleEnemyAttackPresentation(enemy,now);
   const attacking=!!presentation||!!tell && tell.time>0;
   const ranged=enemy.kind==='archer',caster=['cultist','demonCultist'].includes(enemy.kind);
-  return {...enemy,name:null,scale:1,walkTime:now,isMoving:!attacking && (now<sample.movingUntil || ['walk','run'].includes(enemy.reviewAnimation)),
+  return {...enemy,name:null,scale:1,walkTime:enemy.reviewAnimation?Number(enemy.reviewAnimationTime??now)*9:sample.walkTime,isMoving:!attacking && (now<sample.movingUntil || ['walk','run'].includes(enemy.reviewAnimation)),
     dirX:presentation?.dirX??dirX,dirY:presentation?.dirY??dirY,
     visualAction:attacking&&caster?{kind:'cast',animationFamily:'magic',abilityId:'enemyRitual',duration:presentation?.duration??duration,
       releasePoint:presentation?presentation.windup/presentation.duration:.65,startedAt:now-(presentation?.elapsed??Math.max(0,duration-tell.time))}:undefined,

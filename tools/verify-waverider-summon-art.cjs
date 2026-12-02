@@ -39,7 +39,7 @@ async function verify({engine,launch,page:settings}) {
       const check=(value,message)=>{if(!value)throw Error(message);};
       const all=()=>WAVERIDER_SUMMON_ATLASES.map(asset);
       for(let i=0;i<150&&all().some(a=>!a.ready);i++)await new Promise(resolve=>setTimeout(resolve,20));
-      check(all().every(a=>a.ready&&a.image.width===768&&a.image.height===720),'Atlas dimensions and decoding');
+      check(all().every((a,i)=>a.ready&&a.image.width===(WAVERIDER_SUMMON_ATLASES[i].includes('-nymph-')?768:1024)&&a.image.height===720),'Atlas dimensions and decoding');
       const canvas=document.createElement('canvas');canvas.width=canvas.height=160;
       const ctx=canvas.getContext('2d',{willReadFrequently:true});
       const mirror=document.createElement('canvas');mirror.width=mirror.height=160;
@@ -52,10 +52,12 @@ async function verify({engine,launch,page:settings}) {
       let frames=0;
       for(const [index,name] of WAVERIDER_SUMMON_ATLASES.entries()){
         const [,kind,morph]=name.split('-');
+        const rate=kind==='fragment'?1.2:.9;
+        const samples=kind==='nymph'?poses:[...poses,['walk',3.5/12/rate],['walk',5.5/12/rate]];
         let previousHeight=0;
         for(const [tier,mastery] of rows.entries()){
           const hashes=new Set();
-          for(const [frame,[reviewAnimation,reviewAnimationTime]] of poses.entries()){
+          for(const [frame,[reviewAnimation,reviewAnimationTime]] of samples.entries()){
             const actor={kind:kind==='nymph'?'seaNymph':'reefGolem',reefFragment:kind==='fragment',summonMorph:morph,
               summonVisualMastery:mastery,reviewAnimation,reviewAnimationTime,dirX:1};
             const before=JSON.stringify(actor);
@@ -89,7 +91,7 @@ async function verify({engine,launch,page:settings}) {
               if(tier===0){sheet.fillStyle='#e6dfc9';sheet.font='12px sans-serif';sheet.fillText(`${kind} · ${morph}`,12,index*114+75);}
             }
           }
-          check(hashes.size===6,`${name} stage ${tier+1} has a duplicate pose`);
+          check(hashes.size===samples.length,`${name} stage ${tier+1} has a duplicate pose`);
         }
       }
       check(variants.size===45,'All family, morph and mastery silhouettes must have distinct artwork');
@@ -120,7 +122,9 @@ async function verify({engine,launch,page:settings}) {
             }
             if(kind!=='nymph'){
               const changes=sequence.filter((frame,i)=>!i||frame!==sequence[i-1]);
-              check(changes.length-1>=6&&changes.length-1<=(kind==='fragment'?11:9),'Runtime golem walk cadence must remain deliberate');
+              const footfalls=changes.filter(frame=>frame===1||frame===2).length;
+              check(footfalls>=3&&footfalls<=(kind==='fragment'?6:5),'Additional passing frames must not speed up the footfalls');
+              check(sequence.includes(6)&&sequence.includes(7),'Both new passing-step sprites must play during travel');
               for(let i=1;i<changes.length;i++)check(!(changes[i-1]===1&&changes[i]===2||changes[i-1]===2&&changes[i]===1),'Runtime opposite steps need planted passing poses');
             }
             actor.moving=false;
@@ -192,7 +196,7 @@ async function verify({engine,launch,page:settings}) {
       return {frames,forms:variants.size,sheet:capture?collage.toDataURL():null,frost:capture?frostReview.toDataURL():null,motion:capture?motionReview.toDataURL():null};
     },!!process.env.RUNALIS_WAVERIDER_REVIEW);
     assert.deepEqual(errors,[]);
-    assert.equal(result.frames,270);
+    assert.equal(result.frames,330);
     assert.equal(result.forms,45);
     if(result.sheet)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW,Buffer.from(result.sheet.split(',')[1],'base64'));
     if(result.frost)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW.replace(/\.png$/,'.frost.png'),Buffer.from(result.frost.split(',')[1],'base64'));

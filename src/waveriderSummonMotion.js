@@ -1,7 +1,9 @@
 // Transient presentation only. The simulation samples travel once; rendering
 // never advances a gait or changes an actor, including in split-screen views.
 const motions=new WeakMap();
-const gait=[0,1,1,0,0,2,2,0];
+// Contact holds retain their quarter-cycle weight; new passing steps fill the
+// transition on each side. Adding detail never increases the footfall rate.
+const gait=[0,6,1,1,1,6,0,7,2,2,2,7];
 const floating=[0,1,0,2];
 const wrap=n=>((n%1)+1)%1;
 const supported=s=>s?.kind==='reefGolem'||s?.kind==='seaNymph';
@@ -58,7 +60,7 @@ export function waveriderMotionPose(s,now=performance.now()/1000){
   }else if(moving){
     // Network projections may have only the legacy clock. Convert its five
     // ticks per second back to seconds; local actors use measured travel.
-    const phase=review?wrap(.125+time*(s.reefFragment?1.2:.9))
+    const phase=review?wrap(2/12+time*(s.reefFragment?1.2:.9))
       :m?m.phase:wrap((Number(s.walkTime)||0)/5*(s.reefFragment?1.2:.9));
     frame=gait[Math.floor(phase*gait.length)];
   }

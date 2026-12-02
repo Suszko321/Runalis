@@ -1,5 +1,18 @@
 # RUNALIS engineering quality register
 
+## Hostile human walking
+
+- Source observation found that the hostile human adapter supplied seconds directly to a rig whose player and friendly-NPC clocks advance nine ticks per second. Hostiles therefore held each authored walk pose much longer. Their adapter now accumulates the matching clock only when displacement is observed; stationary/blocked actors settle, recall-sized jumps reset it, and additional views cannot advance it. The state remains transient and retains existing attack/cast priority.
+- Act II human troops carrying bespoke Seraph sprite tags now delegate to the shared fitted human renderer. Nonhuman/spectral troops retain their own art. Kaedros retains his bespoke guardian body but uses the shared human locomotion sampler for active leg strides/lifts and movement-facing, replacing a zero-valued legacy walk clock. Stats, AI, equipment, saved IDs and other bosses' anatomy are retained.
+- Edge and mobile WebKit passed the new hostile-human suite: eight human kind aliases at four frame rates, 224 body/faction/direction cases, 2,016 exact shared-foot rendering comparisons per engine, movement/idle/recall/view invariance, Act II routing, guardian steps and five production enemy-AI pursuit fixtures. Enemy combat 16/16, pursuit, Act II campaign and browser checks, engineering 13/13 and build passed. Reviewed the faction walking gallery. Physical handheld and live online play were not tested. Details are in [HOSTILE_HUMAN_WALK.md](HOSTILE_HUMAN_WALK.md).
+- The older `verify-enemy-overhaul.mjs` stops at its line-54 collectible loot-delivery assertion (zero drops versus one expected), before its movement checks. The same failure was reproduced using an isolated archive of the unchanged starting revision; it is not counted as passing coverage here.
+
+## Additional Reef Golem walking frames
+
+- Appended two generated passing-step poses to all three parent and fragment forms at each of five mastery stages: 60 new runtime frames. The six atlases now have eight columns (1024 × 720). Pixel comparisons against the starting atlases passed for all 180 original frames, including idle and combat. New frames use each existing atlas's palette, native-sized sampling and foot registration. Source column gutters are normalized separately to avoid shrinking a passing pose because of uneven transparent margins.
+- The travel-based gait now inserts frames 6 and 7 while retaining the prior stride length, cycle-speed caps and quarter-cycle footfall holds. Tests count contacts rather than raw pose changes, and require both additional frames in every parent/fragment walk. Sea Nymph playback is retained.
+- Edge and mobile WebKit passed 330 crops/mirrors and 45 movement timelines with both additional poses and unchanged action priority. Motion tests pass all forms/stages/fragments across 20/30/60/120 simulation FPS. Waverider combat, engineering 13/13 and build passed. The complete authoring pipeline reproduced all six final PNGs byte-for-byte. Reviewed the production-render movement contact sheet. Physical handheld play remains untested. Details and built-in imagegen prompts are in [REEF_GOLEM_WALK_FRAMES.md](REEF_GOLEM_WALK_FRAMES.md).
+
 ## Waverider summon movement playback
 
 - Source observation traced the rapid stride playback to the shared `walkTime += dt * 5` clock multiplied by 1.6 in the Waverider renderer, producing eight pose changes per second. That clock also advanced while idle and the moving flag could be set even without successful travel.

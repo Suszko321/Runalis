@@ -18,13 +18,14 @@ before companion separation. Its transient WeakMap stores gait phase and facing,
 not persistent gameplay state. Rendering only reads the result, so another view,
 camera movement or repeated draw cannot advance the feet.
 
-The eight-slot sequence `0, 1, 1, 0, 0, 2, 2, 0` holds each contact/stride pose
-and includes planted passing poses between opposite legs. A parent completes
+The sequence `0, 6, 1, 1, 1, 6, 0, 7, 2, 2, 2, 7` holds each contact/stride pose
+for a quarter-cycle and adds two separately authored passing steps (6 and 7).
+Planted neutral poses still separate the two sides. A parent completes
 a cycle over 164 world units of travel, capped at 1.1 cycles per second.
-Fragments use 144 units and a 1.35-cycle cap. At ordinary speeds this gives
-roughly seven parent pose changes over two seconds and a slightly quicker
-fragment gait. The legacy playback gave approximately sixteen changes in the
-same interval with abrupt alternating legs.
+Fragments use 144 units and a 1.35-cycle cap. At ordinary speeds a parent makes
+roughly four footfalls over two seconds, with a slightly quicker fragment gait.
+The two added transition poses provide more detail within that same stride
+duration. They do not increase the footfall rate.
 
 Small corrections do not count as strides. A 0.1-second settle window prevents
 movement-intent flicker; a collision stall returns to planted feet. Recall
@@ -33,8 +34,9 @@ corrections are filtered and newly started attacks face their target immediately
 Network projections with no local presentation state convert the existing walk
 clock back to seconds and use the slower planted sequence.
 
-The sprites, native pivot, scaling, idle appearances, collision, navigation,
-travel speeds, AI, damage, cooldowns, mastery and saved IDs are retained.
+The original six sprite columns, native pivot, scaling, idle appearances,
+collision, navigation, travel speeds, AI, damage, cooldowns, mastery and saved
+IDs are retained. See [walking frame exports](REEF_GOLEM_WALK_FRAMES.md).
 
 ## Verification
 
@@ -45,7 +47,7 @@ travel speeds, AI, damage, cooldowns, mastery and saved IDs are retained.
   It also uses real summon creation and the production follow loop for all
   six parent/morph combinations.
 - `tools/verify-waverider-summon-art.cjs` passes in Edge and emulated mobile
-  WebKit. It checks 270 source crops and mirrored poses, 45 two-second runtime
+  WebKit. It checks 330 source crops and mirrored poses, 45 two-second runtime
   movement timelines, unchanged nymph floating frames, stop settling and
   attack/hurt priority. It continues to cover the Glacial area slow and effects.
   With `RUNALIS_WAVERIDER_REVIEW` set, it emits a `.motion.png` contact sheet

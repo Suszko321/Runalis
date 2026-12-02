@@ -20,9 +20,11 @@ own compact split-fragment design with the same materials and silhouette cues.
 - `assets/art/sprites/waverider-fragment-sunken.png`
 - `assets/art/sprites/waverider-fragment-cryomancer.png`
 
-Every atlas remains 768 × 720. Six 128 × 144 cells across contain idle, stride A,
-stride B, windup, punch and recoil. Five rows retain the mastery milestones
-1, 5, 10, 20 and 50. These are 180 updated runtime frame exports. Parent stages
+Each atlas is now 1024 × 720. The first six 128 × 144 cells across retain idle,
+stride A, stride B, windup, punch and recoil; columns 6 and 7 add two new passing
+steps. Five rows retain the mastery milestones 1, 5, 10, 20 and 50. All 180
+original frames were retained pixel-for-pixel and 60 new frames appended.
+See [the walking extension](REEF_GOLEM_WALK_FRAMES.md). Parent stages
 use different designs; the dedicated fragment's six poses are exported at five
 sizes. The existing renderer, stats, collision, splitting and combat logic remain
 in use. The nymph atlases retain their previous bytes.
@@ -41,6 +43,12 @@ The existing Git ignore policy keeps authoring masters local. The six runtime
 PNGs are the portable final assets. With those local masters present, set
 `RUNALIS_CANVAS_MODULE` to the installed `@napi-rs/canvas` module, then run
 `node tools/pack-reef-golem.cjs`.
+
+The full command first exports the original six columns, then invokes
+`tools/pack-reef-golem-walk.cjs` to append the additional generated poses.
+That extension requires the three `*-walking-master.png` sources described in
+the walking notes. Repeating the complete command reproduced all six final
+atlases byte-for-byte.
 
 The mechanical exporter detects transparent row gutters, samples with nearest
 neighbour, reduces to 32 source-derived colours per morph and thresholds alpha

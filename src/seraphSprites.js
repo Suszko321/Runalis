@@ -1,4 +1,6 @@
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
+import {getHumanoidEnemyActor,isHumanoidEnemy} from './humanoidEnemies.js';
+import {getHumanAnimationPose} from './playerAnimationController.js';
 
 // Indexed pixel sprites. Silhouettes and equipment are separate layers so each
 // body can use its own anticipation, contact and recovery poses.
@@ -62,9 +64,11 @@ function pose(actor){
   const tell=actor.bossTell||actor.boss?.pendingSpecial||actor.telegraph;
   const p=tell?.maxTime?1-Math.max(0,tell.time)/tell.maxTime:0;
   const action=sampleEnemyAttackPresentation(actor);
+  const human=actor.kind!=='npc'&&isHumanoidEnemy(actor)?getHumanoidEnemyActor(actor):null;
+  const locomotion=human?getHumanAnimationPose(human):null;
   return {anticipation:tell?Math.max(0,p):action?.phase==='anticipation'?action.progress:0,
     release:action?.phase==='execution'?1:action?.phase==='recovery'?.34:0,
-    move:actor.walkTime||0,technique:tell?.label||''};
+    move:actor.walkTime||0,technique:tell?.label||'',locomotion,dirX:human?.dirX};
 }
 
 export function drawSeraphActor(ctx,actor,camera,{guardianOnly=false,showLabel=true}={}){
@@ -72,8 +76,11 @@ export function drawSeraphActor(ctx,actor,camera,{guardianOnly=false,showLabel=t
   const palette=guardian?.palette||mobPalette[id];
   if(!palette||guardianOnly&&!guardian)return false;
   if(actor.arenaDormant||actor.dead||actor.hp<=0)return true;
+  // Living human troops use the same body, fitted gear and walking rig as the
+  // player. Keep the bespoke guardians and genuinely nonhuman silhouettes.
+  if(!guardian&&isHumanoidEnemy(actor))return false;
   const x=Math.round(actor.x-camera.x),y=Math.round(actor.y-camera.y);
-  const motion=pose(actor),side=actor.dirX<-.06?-1:1;
+  const motion=pose(actor),side=(motion.dirX??actor.dirX)<-.06?-1:1;
   const tick=Math.floor(performance.now()/130);
   ctx.save();ctx.translate(x,y);
   ctx.globalAlpha=.34;tile(ctx,'#090913',guardian?-24:-13,-4,guardian?48:26,8);ctx.globalAlpha=1;
@@ -81,12 +88,15 @@ export function drawSeraphActor(ctx,actor,camera,{guardianOnly=false,showLabel=t
   if(guardian){
     const phase=actor.boss?.phase||1;
     const anticip=motion.anticipation,release=motion.release;
-    const bob=id==='lastStandBastion'?Math.round(Math.sin(motion.move*9)*2):Math.round(Math.sin(tick*.54)*3);
+    const bob=id==='lastStandBastion'?Math.round(motion.locomotion?.bob||0):Math.round(Math.sin(tick*.54)*3);
     const top=-62+bob;
     if(id==='lastStandBastion'){
-      const stride=Math.round(Math.sin(motion.move*10)*4);
-      tile(ctx,palette[0],-16,-14+stride,12,16);tile(ctx,palette[0],5,-14-stride,12,16);
-      tile(ctx,palette[2],-14,-13+stride,8,11);tile(ctx,palette[2],7,-13-stride,8,11);
+      const walk=motion.locomotion,state=walk?.state;
+      const walking=state==='walk'||state==='run';
+      const front=walking?Math.round(walk.frontLegStride*2):0,back=walking?Math.round(walk.backLegStride*2):0;
+      const frontLift=walking?Math.round(walk.frontFootLift*2):0,backLift=walking?Math.round(walk.backFootLift*2):0;
+      tile(ctx,palette[0],-16+front,-14-frontLift,12,16);tile(ctx,palette[0],5+back,-14-backLift,12,16);
+      tile(ctx,palette[2],-14+front,-13-frontLift,8,11);tile(ctx,palette[2],7+back,-13-backLift,8,11);
       tile(ctx,palette[6],-22,top+17,11,41);tile(ctx,palette[2],15,top+19,8,30);
       const shield=motion.technique==='Shield Reversal';
       angle(ctx,-23+(shield?Math.round(anticip*10):0),top+30,shield?-.3*anticip:-.08,()=>{

@@ -50,4 +50,5 @@ const forms=['base','sunken','cryomancer'];
       console.log(`Packed ${output}: 30 frames, 32 colours, native heights ${heights.map(h=>Math.round(h*fit)).join('/')}`);
     }
   }
+  await require('./pack-reef-golem-walk.cjs').packReefWalkingFrames();
 })().catch(error=>{console.error(error);process.exitCode=1;});

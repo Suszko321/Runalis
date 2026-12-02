@@ -19,7 +19,7 @@ const changes=frames=>frames.filter((v,i)=>!i||v!==frames[i-1]);
 function planted(frames){
   const distinct=changes(frames);
   for(let i=1;i<distinct.length;i++)assert(!(distinct[i-1]===1&&distinct[i]===2||distinct[i-1]===2&&distinct[i]===1),'opposite strides need a planted passing pose');
-  return distinct.length-1;
+  return distinct.filter(frame=>frame===1||frame===2).length;
 }
 
 for(const morph of morphs)for(const tier of [1,5,10,20,50])for(const fragment of [false,true]){
@@ -31,8 +31,8 @@ for(const morph of morphs)for(const tier of [1,5,10,20,50])for(const fragment of
       step(s,speed/fps,0,1/fps);frames.push(waveriderMotionPose(s,tick/fps).frame);
     }
     const count=planted(frames);rates.push(count);
-    assert(count>=6&&count<=(fragment?11:9),`deliberate gait expected, got ${count} changes in two seconds`);
-    assert.deepEqual([...new Set(frames)].sort(),[0,1,2]);
+    assert(count>=3&&count<=(fragment?6:5),`deliberate gait expected, got ${count} footfalls in two seconds`);
+    assert.deepEqual([...new Set(frames)].sort(),[0,1,2,6,7],'both newly authored passing steps must appear in every gait');
     const pose=waveriderMotionPose(s,2),snapshot=JSON.stringify(s);
     for(let view=0;view<8;view++)assert.deepEqual(waveriderMotionPose(s,200+view),pose,'render calls and wall time must not advance local feet');
     assert.equal(JSON.stringify(s),snapshot);
@@ -45,7 +45,7 @@ for(const morph of morphs)for(const tier of [1,5,10,20,50])for(const fragment of
     step(s,1200,0);assert.equal(waveriderMotionPose(s).frame,0,'recall teleports reset the gait');
     const burst=[];
     for(let i=0;i<120;i++){step(s,20,0);burst.push(waveriderMotionPose(s).frame);}
-    assert(planted(burst)<=(fragment?11:9),'catch-up travel must not create frantic steps');
+    assert(planted(burst)<=(fragment?6:5),'catch-up travel must not create frantic footfalls');
   }
   assert(Math.max(...rates)-Math.min(...rates)<=1,'cadence must be stable across simulation frame rates');
 }
@@ -70,7 +70,7 @@ for(const morph of morphs)for(const tier of [1,5,10,20,50]){
   assert.equal(waveriderMotionPose(s).facing,1,'attacks face their target immediately');
   const projection={...actor(),moving:true};
   const frames=Array.from({length:121},(_,tick)=>{projection.walkTime=tick/60*5;return waveriderMotionPose(projection).frame;});
-  assert(planted(frames)<=9,'unstamped network projections convert the legacy fivefold walk clock');
+  assert(planted(frames)<=5,'unstamped network projections convert the legacy fivefold walk clock');
 }
 console.log('PASS nymph glides retain the idle cycle at every morph/stage; stable turns, immediate attack facing and network clock fallback');
 
@@ -93,7 +93,7 @@ for(const kind of ['reefGolem','seaNymph'])for(const morph of morphs){
     frames.push(waveriderMotionPose(s,i/60).frame);
   }
   assert(s.x>start+100,'production companion AI actually travelled');
-  if(kind==='reefGolem'){assert(frames.includes(1)&&frames.includes(2));assert(planted(frames)<=13);}
+  if(kind==='reefGolem'){assert([1,2,6,7].every(frame=>frames.includes(frame)));assert(planted(frames)<=7);}
   else for(let i=0;i<frames.length;i++)assert.equal(frames[i],[0,1,0,2][Math.floor(i/60*4)%4]);
 }
 console.log('PASS real summon creation and follow updates drive all six parent morphs through the new presentation sampling');
