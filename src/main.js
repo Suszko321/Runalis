@@ -30,7 +30,7 @@ import {migrateEchorynPosition} from './echorynLayout.js';
 import { handleMenuSheetInput, menuSheetItemVisible,noteControllerMenuInput } from './menuSheets.js';
 import { cameraAxisPosition } from './cameraBounds.js';
 import { showLexiconMessage } from './lexiconPresentation.js';
-import {updateWorldExploration,discoverStone} from './worldExploration.js';
+import {updateWorldExploration} from './worldExploration.js';
 import {placeAtNavStone} from './navStoneNetwork.js';
 import {updateContinentalWorld} from './continentStreaming.js';
 import {prepareWorldArt} from './worldArtLoading.js';
@@ -2267,15 +2267,15 @@ class RunalisGame {
     if(this.world?.mode==='dungeon')returnDungeonToNavStone(this);
     this.restorePlayerVitalsAfterDefeat(this.player);
     this.clearDefeatCombatState(this.player);
-    this.respawnAtLastSafeLocation();
+    const stone=this.respawnAtLastSafeLocation();
     this.keys?.clear();
     this.clearAbilityInputEdges(true);
 
     if (lostGold > 0) this.log(`Death penalty: lost ${lostGold} gold.`);
-    this.log('You were returned to the nearest Nav Stone.');
+    this.log(stone?'You were returned to the nearest discovered Nav Stone.':'You were returned to the surface starting point.');
     this.shake(8, 0.18);
 
-    addSpiritText(this.player, 'Returned to Nav Stone', {
+    addSpiritText(this.player, stone?'Returned to Nav Stone':'Returned to safety', {
       ttl: 1.2,
       size: 14
     });
@@ -2390,7 +2390,7 @@ class RunalisGame {
     this.placeCoopPlayersNearHost();
     this.rememberSafeLocation('respawn');
     this.world.continentRuntime?.refresh?.(this);
-    if(stone)discoverStone(this,stone);
+    return stone;
   }
 
   respawnActorAtNavStone(actor) {
@@ -2398,8 +2398,7 @@ class RunalisGame {
       this.respawnAtLastSafeLocation();
       return;
     }
-    const stone=placeAtNavStone(this,actor);
-    if(stone)discoverStone(this,stone);
+    return placeAtNavStone(this,actor);
   }
 
   placeCoopPlayersNearHost() {

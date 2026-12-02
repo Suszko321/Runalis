@@ -43,13 +43,16 @@ export function spaceNavStoneNetwork(objects) {
 export function nearestNavStone(world,actor,owner=actor) {
   const stones=world.navStones?.length?world.navStones:(world.objects||[]).filter(o=>o.kind==='navStone');
   const restricted=world.continentId==='runalis'&&!hasEastwatchPassage(owner);
-  return stones.filter(stone=>!restricted||insideActOne(stone.x,stone.y)).reduce((best,stone)=>!best||Math.hypot(stone.x-actor.x,stone.y-actor.y)<Math.hypot(best.x-actor.x,best.y-actor.y)?stone:best,null);
+  return stones.filter(stone=>owner?.worldMemory?.stones?.[stone.id]&&(!restricted||insideActOne(stone.x,stone.y))).reduce((best,stone)=>!best||Math.hypot(stone.x-actor.x,stone.y-actor.y)<Math.hypot(best.x-actor.x,best.y-actor.y)?stone:best,null);
 }
 
 export function placeAtNavStone(game,actor) {
   const stone=nearestNavStone(game.world,actor,(game.hostGame||game).player||actor);
-  if(!stone)return false;
-  Object.assign(actor,{x:stone.x,y:stone.y,vx:0,vy:0,dirX:0,dirY:1,currentZone:game.world.name,currentPosition:{x:stone.x,y:stone.y}});
+  // A fresh/legacy profile may have no eligible discoveries. Never unlock a
+  // destination through death; use the world's ordinary starting point instead.
+  const destination=stone||game.world.spawn;
+  if(!destination)return false;
+  Object.assign(actor,{x:destination.x,y:destination.y,vx:0,vy:0,dirX:0,dirY:1,currentZone:game.world.name,currentPosition:{x:destination.x,y:destination.y}});
   game.world.continentRuntime?.refresh?.(game);
-  return stone;
+  return stone||false;
 }

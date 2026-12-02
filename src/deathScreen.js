@@ -26,6 +26,7 @@ export function createDeathScreen(game){
   start(){
    if(active)return;
    active=true;ready=false;startedAt=performance.now()/1000;lastCount=3;
+   button.textContent=Object.values(game.player.worldMemory?.stones||{}).some(Boolean)?'Respawn at nearest discovered Nav Stone':'Respawn at surface starting point';
    countdown.textContent='3';countdown.hidden=false;button.hidden=true;button.disabled=true;
    overlay.classList.add('active');document.body.classList.add('death-screen-active');overlay.focus({preventScroll:true});
   },

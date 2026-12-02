@@ -117,6 +117,11 @@ caravan, capital/interiors, continent, travel, dungeon, tower, side zone and PvP
 `gameSave.applySaveToGame` reconstructs destinations. `overworldState`, instance
 memory and continent persistence retain return/progression state.
 
+Death recovery in `main`, `dungeonSystem` and `coopReviveSystem` uses
+`navStoneNetwork` to select only live NavStones recorded in the shared party
+owner's `worldMemory.stones`, subject to Eastwatch access. With no eligible
+discovery it uses the surface spawn and does not grant a stone discovery.
+
 ### Entities, player, progression and inventory
 
 Entities are plain records with stable content/entity IDs and kind/mode fields,

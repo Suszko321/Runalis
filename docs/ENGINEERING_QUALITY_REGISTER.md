@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Discovered NavStone death respawns
+
+- Source inspection found that nearest-stone selection ignored saved discovery, and respawn attempted to discover the destination after arrival. Selection now requires the shared party owner's `worldMemory.stones` entry and still respects Eastwatch access. Retired saved IDs and saved coordinates cannot create destinations. Respawn no longer calls discovery.
+- If no discovered stone is eligible, recovery uses the surface world's ordinary spawn without unlocking a stone. The legacy dungeon entrance shortcut also requires discovery. Death prompts and recovery messages describe the discovered-stone route or starting-point fallback.
+- `verify-discovered-nav-respawns.cjs` passed 29 production browser contracts: a nearer unknown versus farther discovered stone, saved discoveries, locked eastern destinations, all four player slots, P4 bleedout, four-player wipe, dungeon/side-zone/tower deaths, legacy dungeon recovery, unchanged discovery IDs and a walkable no-discovery fallback. These use isolated Edge fixtures; live online sessions and physical handheld play were not tested.
+- Existing desktop keyboard, controller and mobile touch death-screen checks, Castle human/feral and co-op retry contracts, Eastwatch border checks, engineering 13/13 and the build passed. Death-screen and Castle retry fixtures now explicitly seed their expected destination as discovered.
+
 ## Reef Golem model replacement
 
 - Replaced base, Sunken and Glacial parent and fragment atlases with pixel art following the three supplied concepts. Each parent has five separately drawn evolution designs and six poses per stage. Each morph has a dedicated compact fragment design exported at five native sizes. Shell plates, barnacles, kelp and a starfish define the base; abyssal fins, coral, teeth, jellyfish motifs and a cyan lure define Sunken; ice plates, frozen coral and icicles define Glacial. The existing 128 × 144 cell layout and frame selection are retained.

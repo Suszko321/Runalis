@@ -300,7 +300,7 @@ export function returnDungeonToNavStone(game){
  if(!exitDungeon(host,{force:true}))return false;
  if(!w.dungeonState?.surfaceReturnPoint){
   const stone=host.world.navStones?.find(s=>s.id===`nav-hearthmereFrontier-${w.dungeonId}`);
-  if(stone)Object.assign(host.player,{x:stone.x,y:stone.y});
+  if(stone&&host.player.worldMemory?.stones?.[stone.id])Object.assign(host.player,{x:stone.x,y:stone.y});
  }
  placeAtNavStone(host,host.player);
  return true;

@@ -9,7 +9,7 @@ import {updateVeyreignCombat} from '../src/veyreignCombat.js';
 import {answerPartyEntry} from '../src/partyEntrySystem.js';
 import {createSaveState,applySaveToGame} from '../src/gameSave.js';
 const entrance={id:'castleVeyrOverworldEntrance',dungeonId:'castleVeyr',name:'Castle Veyreign',x:18096,y:3376};
-function game(){const player=createPlayer('Retry');chooseClass(player,'oathkeeper');const world=createWorld();Object.assign(player,world.spawn);return {player,world,dialogue:createDialogueState(),canvas:{width:1280,height:800},camera:{x:0,y:0},log(){},shake(){}};}
+function game(){const player=createPlayer('Retry');chooseClass(player,'oathkeeper');const world=createWorld();Object.assign(player,world.spawn);const stone=world.navStones.find(s=>s.id==='nav-hearthmereFrontier-castleVeyr');player.worldMemory={stones:{[stone.id]:{...stone}}};return {player,world,dialogue:createDialogueState(),canvas:{width:1280,height:800},camera:{x:0,y:0},log(){},shake(){}};}
 const outside=(w,p)=>{const a=w.bossArena;return p.x<a.x||p.y<a.y||p.x>a.x+a.w||p.y>a.y+a.h;};
 for(const feral of [false,true]){
  const g=game();assert(enterDungeon(g,entrance));
