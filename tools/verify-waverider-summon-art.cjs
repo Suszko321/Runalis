@@ -47,7 +47,7 @@ async function verify({engine,launch,page:settings}) {
       const collage=document.createElement('canvas');collage.width=800;collage.height=1072;
       const sheet=collage.getContext('2d');sheet.fillStyle='#283436';sheet.fillRect(0,0,800,1072);
       const rows=Array.from({length:5},(_,i)=>SUMMON_VISUAL_MILESTONES[i]);
-      const poses=[['idle',0],['walk',0],['walk',1],['attack',0],['cast',.16],['hurt',0]];
+      const poses=[['idle',0],['walk',0],['walk',.6],['attack',0],['cast',.16],['hurt',0]];
       const variants=new Set();
       let frames=0;
       for(const [index,name] of WAVERIDER_SUMMON_ATLASES.entries()){
@@ -93,6 +93,48 @@ async function verify({engine,launch,page:settings}) {
         }
       }
       check(variants.size===45,'All family, morph and mastery silhouettes must have distinct artwork');
+      const {beginWaveriderMotion,finishWaveriderMotion}=await import('/src/waveriderSummonMotion.js');
+      const motionReview=document.createElement('canvas');motionReview.width=1280;motionReview.height=1440;
+      const motionSheet=motionReview.getContext('2d');motionSheet.fillStyle='#283436';motionSheet.fillRect(0,0,1280,1440);
+      const nativeNow=performance.now.bind(performance),nativeDraw=ctx.drawImage.bind(ctx);
+      let clock=100,drawnFrame=-1;
+      Object.defineProperty(performance,'now',{configurable:true,value:()=>clock*1000});
+      ctx.drawImage=(...args)=>{drawnFrame=args[1]/128;return nativeDraw(...args);};
+      const paint=actor=>{drawnFrame=-1;ctx.clearRect(0,0,160,160);drawSummonAsset(ctx,actor,{},80,128);return drawnFrame;};
+      try{
+        for(const [index,name] of WAVERIDER_SUMMON_ATLASES.entries()){
+          const [,kind,morph]=name.split('-');
+          for(const mastery of rows){
+            const actor={kind:kind==='nymph'?'seaNymph':'reefGolem',reefFragment:kind==='fragment',summonMorph:morph,
+              summonVisualMastery:mastery,x:300,y:300,dirX:1,dirY:0,moving:true};
+            const sequence=[];
+            for(let tick=0;tick<120;tick++){
+              clock=100+tick/60;
+              const before=beginWaveriderMotion(actor);actor.x+=(kind==='nymph'?175:kind==='fragment'?170:145)/60;
+              actor.walkTime=(tick+1)/60*5;finishWaveriderMotion(actor,before,1/60);
+              const snapshot=JSON.stringify(actor),frame=paint(actor);sequence.push(frame);
+              check(JSON.stringify(actor)===snapshot,'Runtime movement painting must not mutate actors');
+              check(paint(actor)===frame,'A second viewport must not advance the gait');
+              if(kind==='nymph')check(frame===[0,1,0,2][Math.floor(clock*4)%4],'Nymph movement must preserve the idle float');
+              if(mastery===50&&tick%15===0)motionSheet.drawImage(canvas,tick/15*160,index*160);
+            }
+            if(kind!=='nymph'){
+              const changes=sequence.filter((frame,i)=>!i||frame!==sequence[i-1]);
+              check(changes.length-1>=6&&changes.length-1<=(kind==='fragment'?11:9),'Runtime golem walk cadence must remain deliberate');
+              for(let i=1;i<changes.length;i++)check(!(changes[i-1]===1&&changes[i]===2||changes[i-1]===2&&changes[i]===1),'Runtime opposite steps need planted passing poses');
+            }
+            actor.moving=false;
+            for(let tick=0;tick<4;tick++){
+              const before=beginWaveriderMotion(actor);finishWaveriderMotion(actor,before,.05);clock+=.05;
+            }
+            if(kind!=='nymph')check(paint(actor)===0,'Stopped golem feet must settle');
+            actor.attackAnimationUntil=clock+.22;check(paint(actor)===3,'Attack windup overrides locomotion');
+            clock+=.12;check(paint(actor)===4,'Attack release overrides locomotion');
+            actor.lastHitAt=clock;check(paint(actor)===5,'Hurt reaction overrides locomotion');
+          }
+          motionSheet.fillStyle='#e6dfc9';motionSheet.font='11px sans-serif';motionSheet.fillText(`${name} · quarter-second samples`,8,index*160+14);
+        }
+      }finally{Object.defineProperty(performance,'now',{configurable:true,value:nativeNow});ctx.drawImage=nativeDraw;}
       const ids=['hydromancy_reef_pact','hydromancy_nymph_pact'];
       const icons=ids.map(id=>skillTreeIconMarkup(SKILL_TREE_NODES[id]));
       check(icons.every(icon=>icon.includes('combat-icons/'))&&icons[0]!==icons[1],'Pacts need separate icons');
@@ -147,14 +189,15 @@ async function verify({engine,launch,page:settings}) {
         fr.drawImage(frostCanvas,index*320,0);
       }
       check(frostHashes.size===3,'Frost burst has distinct impact and fading frames');
-      return {frames,forms:variants.size,sheet:capture?collage.toDataURL():null,frost:capture?frostReview.toDataURL():null};
+      return {frames,forms:variants.size,sheet:capture?collage.toDataURL():null,frost:capture?frostReview.toDataURL():null,motion:capture?motionReview.toDataURL():null};
     },!!process.env.RUNALIS_WAVERIDER_REVIEW);
     assert.deepEqual(errors,[]);
     assert.equal(result.frames,270);
     assert.equal(result.forms,45);
     if(result.sheet)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW,Buffer.from(result.sheet.split(',')[1],'base64'));
     if(result.frost)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW.replace(/\.png$/,'.frost.png'),Buffer.from(result.frost.split(',')[1],'base64'));
-    console.log(`PASS ${engine.name()} ${result.frames} runtime art crops and mirrored poses, ${result.forms} forms and stages, icons/tooltips, live Glacial AoE and three frost effect frames`);
+    if(result.motion)await writeFile(process.env.RUNALIS_WAVERIDER_REVIEW.replace(/\.png$/,'.motion.png'),Buffer.from(result.motion.split(',')[1],'base64'));
+    console.log(`PASS ${engine.name()} ${result.frames} crops and mirrors, ${result.forms} movement timelines and action priorities, icons/tooltips, live Glacial AoE and frost effect frames`);
   } finally { await browser.close(); }
 }
 

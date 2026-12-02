@@ -1,5 +1,11 @@
 # RUNALIS engineering quality register
 
+## Waverider summon movement playback
+
+- Source observation traced the rapid stride playback to the shared `walkTime += dt * 5` clock multiplied by 1.6 in the Waverider renderer, producing eight pose changes per second. That clock also advanced while idle and the moving flag could be set even without successful travel.
+- Sea Nymph movement now retains its approved four-beat idle float across starting and stopping. Reef Golems and their fragments use travel sampled once per simulation update, before separation nudges, with planted passing poses between opposite strides. Parent cadence is slower than fragment cadence; sprint catch-up is capped, stopped/blocked travel settles, recalls reset feet and short sideways corrections do not flip the whole body. The existing attack/hurt selection keeps priority. All sprite bytes and gameplay movement rules are retained.
+- `verify-waverider-motion.mjs` passes every morph, five mastery stages and fragments at 20/30/60/120 simulation FPS; it covers blocked travel, small corrections, recall, catch-up, stable facing, pause, repeated views, legacy-clock network projections and real summon follow updates. The Edge/mobile WebKit art suite passes all 270 crops/mirrors and 45 timed movement sequences, preserving nymph floating frames and attack/hurt priority. Reviewed the quarter-second production-render contact sheet. Waverider combat, summon positioning/recovery, engineering 13/13 and build passed. Physical handheld play and live online movement were not tested. See [WAVERIDER_SUMMON_MOTION.md](WAVERIDER_SUMMON_MOTION.md).
+
 ## Discovered NavStone death respawns
 
 - Source inspection found that nearest-stone selection ignored saved discovery, and respawn attempted to discover the destination after arrival. Selection now requires the shared party owner's `worldMemory.stones` entry and still respects Eastwatch access. Retired saved IDs and saved coordinates cannot create destinations. Respawn no longer calls discovery.
