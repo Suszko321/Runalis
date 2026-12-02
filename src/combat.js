@@ -6,7 +6,7 @@ import {synchronizeSummonEvolution} from './summonEvolution.js';
 import {instanceGearItem} from './gearRarity.js';
 import {vampireActionCommitted,prepareVampireCombat,executeVampireAbility,updateVampire,endVampireForm,onVampireBatHit,vampireKill} from './vampireSystem.js';
 import {vampireHealthCost,vampireAbilityMultiplier,royalActive,vampirePerk,vampireOutsideHealing} from './vampireRules.js';
-import {getLivingPartyMembers} from './partySupport.js';
+import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
 import {applyTankTaunt,getTauntTarget} from './tankTaunt.js';
 import {assistAbilityAim,usesAbilityAimAssist} from './abilityAimAssist.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
@@ -1186,7 +1186,9 @@ export function useAbility(index, player, world, log, now = performance.now() / 
 
   const beforeUse = {x:player.x,y:player.y,hp:player.hp};
   const controls=(world.enemies||[]).filter(e=>e.hp>0&&!e.trainingDummy&&!e.friendly).map(e=>({e,root:Math.max(e.rootUntil||0,e.rootTimer||0),slow:e.slowTimer||0,exposed:e.fellhunterExposedUntil||0}));
-  const partyHealth = getLivingPartyMembers(player).map(actor=>({actor,hp:actor.hp,buffs:{...actor.buffs}}));
+  const supportTargets=['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(ability.id)
+    ?getLivingPartySupportTargets(player):getLivingPartyMembers(player);
+  const partyHealth = supportTargets.map(actor=>({actor,hp:actor.hp,buffs:{...actor.buffs}}));
   const effectStart=world.effects?.length||0;
   if(ability.vampire){
     used=executeVampireAbility(player,world,ability,index,combatTechniqueHooks(player,world,log,now,input,ability));
@@ -3462,7 +3464,7 @@ function useHydromancerBubbleWard(player, world, ability, log, now) {
     member.visuals.bubbleWardFlatAbsorb = existingVisualActive
       ? Math.max(Number(member.visuals.bubbleWardFlatAbsorb || 0), flatAbsorb)
       : flatAbsorb;
-  });
+  },getLivingPartySupportTargets(player));
 
   spawnWorldEffect(world, {
     kind: 'bubbleWard',
@@ -3497,7 +3499,7 @@ function useHydromancerMendingCurrent(player, world, ability, log, now) {
     (flow.empowered ? 1.4 : 1)
   );
 
-  healPartyNear(player, heal, radius);
+  healPartyNear(player, heal, radius,getLivingPartySupportTargets(player));
   spawnWorldEffect(world, {
     kind: 'mendingCurrent',
     layer: 'front',
@@ -5692,7 +5694,11 @@ function enemyAttackSummon(enemy, summon, player, log,world) {
 
   const rawDamage = Math.max(1, enemy.damage || enemy.dmg || 5);
   const now=performance.now()/1000;
-  const mitigated=mitigateRoseMantle(summon,Math.max(1, Math.ceil(rawDamage * (1 - Math.min(.45,(summon.armour||0)/100)))),now,world);
+  let mitigated=mitigateRoseMantle(summon,Math.max(1, Math.ceil(rawDamage * (1 - Math.min(.45,(summon.armour||0)/100)))),now,world);
+  if(summon.buffs?.defense?.timer>0){
+    const before=mitigated;mitigated=Math.ceil(mitigated*(1-Math.min(.72,summon.buffs.defense.reduction||0)));
+    rewardAbilitySupport(summon.buffs.defense,world,before-mitigated,now,log);
+  }
   const bubble=getActiveBubbleWard(summon,now);
   const absorbed=bubble?Math.min(mitigated,bubble.flatAbsorb):0;
   if(absorbed)rewardAbilitySupport(summon.buffs.bubbleWard,world,absorbed,now,log);
@@ -6296,6 +6302,7 @@ function startEndedSummonGroupCooldowns(player, log, now) {
 function updateSummon(summon, player, world, dt, now, log) {
   summonOwners.set(summon,player);
   summon.kindTag = 'summon';
+  if(summon.buffs?.defense?.timer>0)summon.buffs.defense.timer=Math.max(0,summon.buffs.defense.timer-dt);
   summon.moving=false;
   summon.attackCooldown = Math.max(0, (summon.attackCooldown || 0) - dt);
   summon.elderDevourCooldown = Math.max(0, Number(summon.elderDevourCooldown || 0) - dt);
@@ -6765,8 +6772,7 @@ function findEnemiesInRadius(world, x, y, radius, maxHits = 10) {
   return candidates.slice(0, maxHits);
 }
 
-function healPartyNear(player, amount, radius) {
-  const members = getLivingPartyMembers(player);
+function healPartyNear(player, amount, radius, members=getLivingPartyMembers(player)) {
 
   for (const member of members) {
     const distance = Math.hypot((member.x || 0) - player.x, (member.y || 0) - player.y);
@@ -6786,8 +6792,7 @@ function healPartyNear(player, amount, radius) {
   }
 }
 
-function forPartyNear(player, radius, callback) {
-  const members = getLivingPartyMembers(player);
+function forPartyNear(player, radius, callback, members=getLivingPartyMembers(player)) {
 
   for (const member of members) {
     const distance = Math.hypot((member.x || 0) - player.x, (member.y || 0) - player.y);

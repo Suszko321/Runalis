@@ -4322,7 +4322,7 @@ export const ABILITIES = [
     cost: 17,
     damage: 0,
     range: 118,
-    desc: 'Wrap yourself and nearby allies in a pressure ward that absorbs flat damage from each hit. Absorption scales with charge and Level; duration gains +1 second every 10 levels.'
+    desc: 'Wrap yourself, nearby allied players and their summons in a pressure ward that absorbs flat damage from each hit. Absorption scales with charge and Level; duration gains +1 second every 10 levels.'
   },
 
   {
@@ -4342,7 +4342,7 @@ export const ABILITIES = [
     cost: 18,
     damage: 0,
     range: 132,
-    desc: 'Send a restorative current through nearby allies, healing more strongly when fully charged.'
+    desc: 'Send a restorative current through yourself, nearby allied players and their summons, healing more strongly when fully charged.'
   },
 
   {

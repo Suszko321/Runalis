@@ -64,6 +64,7 @@ import {
   drawCombatProjectiles,
   drawAttackVisual,
   drawActionStateVisuals,
+  drawSummonSupportVisuals,
   drawWorldEffects
 } from './combatVisualsRenderer.js';
 
@@ -323,6 +324,7 @@ function drawSummons(ctx, player, camera, summons = player.summons || []) {
     if (!isOnScreen(ctx, p.x, p.y, 130)) continue;
 
     if(!drawVampireBat(ctx,summon,player,p.x,p.y))drawSummonAsset(ctx, summon, player, p.x, p.y);
+    drawSummonSupportVisuals(ctx,summon,camera);
 
     // Intentionally no summon HP bar.
   }

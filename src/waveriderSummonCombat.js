@@ -1,5 +1,5 @@
 import {WAVERIDER_SUMMONS,GLACIAL_NYMPH_FROST,waveriderSummonName,waveriderSummonSlots,isSplittableReef} from './waveriderSummonData.js';
-import {getLivingPartyMembers} from './partySupport.js';
+import {getLivingPartySupportTargets} from './partySupport.js';
 import {hasLineOfSight} from './world.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {registerAbilitySupport,rewardCombatPurpose} from './abilityMasterySystem.js';
@@ -53,8 +53,7 @@ export function splitDefeatedReefs(player,place,effect){
 
 export function supportSeaNymph(s,p,w,now,source,effect,healPower){
   if(s.kind!=='seaNymph'||s.attackCooldown>0)return false;
-  const party=getLivingPartyMembers(p);
-  const eligible=[...party,...party.flatMap(a=>a.summons||[])].filter(a=>living(a)&&distance(a,s)<=180&&sight(w,s,a))
+  const eligible=getLivingPartySupportTargets(p).filter(a=>distance(a,s)<=180&&sight(w,s,a))
     .sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp);
   const injured=eligible.find(a=>a.hp/a.maxHp<.84);
   const ward=eligible.find(a=>(!a.buffs?.bubbleWard||a.buffs.bubbleWard.until<=now)&&

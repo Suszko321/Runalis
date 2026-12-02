@@ -1030,7 +1030,13 @@ export function applyTargetDamage(enemy, target, damage, world, log, options = {
     guardBroken = !!result.guardBroken;
   }
 
-  if (targetIsSummon) hpDamage = mitigateRoseMantle(target,Math.max(1,Math.ceil(hpDamage*(1-Math.min(.45,(target.armour||0)/100)))),now,world);
+  if (targetIsSummon) {
+    hpDamage = mitigateRoseMantle(target,Math.max(1,Math.ceil(hpDamage*(1-Math.min(.45,(target.armour||0)/100)))),now,world);
+    if(target.buffs?.defense?.timer>0){
+      const before=hpDamage;hpDamage=Math.ceil(hpDamage*(1-Math.min(.72,target.buffs.defense.reduction||0)));
+      rewardAbilitySupport(target.buffs.defense,world,before-hpDamage,now,log);
+    }
+  }
   else {
     if(target.buffs?.defense?.timer>0) {
       const before=hpDamage;hpDamage=Math.ceil(hpDamage*(1-Math.min(.72,target.buffs.defense.reduction||0)));

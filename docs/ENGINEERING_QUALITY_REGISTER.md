@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Waverider support includes allied summons
+
+- Mending Current and Bubble Ward now include living party summons in original, Sunken and Cryomancer support. The shared resolver deduplicates references and rejects dead, removed, dismissed and inactive recipients. Sea Nymph triage uses the same eligibility while preserving its range, line of sight, single-target priority and cooldowns. Player discovery/ownership and other classes' support target lists are unchanged.
+- Summons receive the caster's support scaling. Cryomancer defense now mitigates basic and advanced enemy damage, expires in simulation and clears on reload without mutating live shields. Bubble Ward renders on summons. Skill and morph descriptions name player/summon recipients.
+- Passing: `verify-waverider-party-support.mjs` (P1–P4 casts and nymphs, all forms, all eight player/summon recipients, exclusions, duplicate protection, real hits, expiry and save cleanup); `verify-summon-ward-visuals.cjs` (Edge and mobile WebKit); existing party support/taunts, Waverider summons, Sunken, Bubble Ward save and 152 morphs/456 casts; engineering 13/13 and build. Live online and physical handheld sessions were not tested.
+- Existing `verify-support-progression.mjs` fails at line 65's no-Warding-award assertion. Reproduced unchanged in an isolated archive of starting commit `0e50de6`; it is not attributed to this support change or counted as passing.
+
 ## Hostile human walking
 
 - Source observation found that the hostile human adapter supplied seconds directly to a rig whose player and friendly-NPC clocks advance nine ticks per second. Hostiles therefore held each authored walk pose much longer. Their adapter now accumulates the matching clock only when displacement is observed; stationary/blocked actors settle, recall-sized jumps reset it, and additional views cannot advance it. The state remains transient and retains existing attack/cast priority.

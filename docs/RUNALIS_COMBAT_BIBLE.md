@@ -15,6 +15,22 @@ Companion records:
 - [Validation evidence and reproduction commands](combat-audit/VALIDATION.md).
 - [Art Bible](RUNALIS_ART_BIBLE.md), for visual identity and asset contracts.
 
+## Waverider party and summon support
+
+Mending Current and Bubble Ward affect the caster, nearby living allied players,
+and living summons owned by that party. Original and Sunken forms retain their
+132-unit healing and 118-unit ward radii before Living Water bonuses. Cryomancer
+forms use their authored ranges and line-of-sight checks, including restorative
+frost's cleanse and short ward. Each recipient is processed once; costs,
+cooldowns, support scaling and useful-support credit belong to the caster.
+
+Sea Nymphs of every form use the same party and summon eligibility, with their
+existing 180-unit range, line of sight, injury triage, threat-triggered wards and
+support cooldowns. They support one recipient per action and prioritize support
+over attacking. Dead, downed, inactive, removed and dismissed recipients are
+excluded. Temporary summon wards absorb incoming hits and expire in simulation;
+they cannot survive profile reload. Bubble shields also render around summons.
+
 ## 1. Protected combat identity
 
 Combat combines responsive action, committed powerful attacks, readable enemy

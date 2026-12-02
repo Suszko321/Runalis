@@ -1,5 +1,28 @@
 # RUNALIS combat quality and balance audit
 
+## Waverider support for allied summons — implemented
+
+The original Mending Current and Bubble Ward helpers enumerated players, so
+nearby allied summons were skipped. Both skills and their Sunken/Cryomancer
+forms now resolve party players and their living summons through `partySupport`.
+Sea Nymph triage uses the same deduplicated eligibility. Cryomancer defense
+reduces actual summon damage in both basic and advanced enemy hit paths and
+expires during summon updates; reload clears temporary protection without
+changing the live actor. Bubble visuals are drawn around protected summons.
+
+`verify-waverider-party-support.mjs` passes casts from P1–P4 in all three forms,
+each player's own and allied summons, range/lifecycle exclusions, scaling,
+overhealing, duplicate references, resource ownership, damage absorption,
+expiration and save cleanup. `verify-summon-ward-visuals.cjs` passes nine bubble
+size/form cases in Edge and mobile WebKit, including repeated views and expiry.
+Existing party support/taunt, Waverider summons, Sunken, Bubble Ward save and
+152-morph/456-cast suites pass, as do engineering 13/13 and build. Physical
+handheld play and a live online session were not tested.
+
+`verify-support-progression.mjs` still stops at line 65's assertion that a heal
+encounter grants no Warding award. The identical failure was reproduced from
+an isolated archive of starting commit `0e50de6`; this is not passing coverage.
+
 Initial assessment — October 31, 2026. Production combat code and tuning remain
 unchanged. The [Combat Bible](RUNALIS_COMBAT_BIBLE.md) establishes the current
 rules and future standards. The [complete generated inventory](combat-audit/INVENTORY.md)

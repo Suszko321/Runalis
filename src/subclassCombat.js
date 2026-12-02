@@ -1,6 +1,6 @@
 import {registerBleedPool} from './bleedingSystem.js';
 import {vampireOutsideHealing} from './vampireRules.js';
-import {getLivingPartyMembers} from './partySupport.js';
+import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
 import {mythicalChannelGeometry} from './mythicalEquipmentSystem.js';
 import {attackProjectileSpeed} from './combatTempo.js';
 import {getSubclassPassiveBonuses} from './subclassSystem.js';
@@ -35,6 +35,8 @@ const elite=e=>!!(e.elite||e.isElite||e.eliteModifier);
 const supportParties=new WeakMap();
 export function setSubclassSupportParty(p,party){supportParties.set(p,party||[]);}
 const validParty=p=>getLivingPartyMembers(p,supportParties.get(p)||[]);
+const supportTargets=(p,a)=>['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(a.id)
+  ?getLivingPartySupportTargets(p,supportParties.get(p)||[]):validParty(p);
 export function getSubclassCombatState(p){return p?.networkPresentation?p.networkPresentation.subclassState:states.get(p)||null;}
 export function clearSubclassCombatState(p,reason='cancelled'){
   if(reason!=='worldChanged')clearSunkenPressure(p);
@@ -125,7 +127,7 @@ function emit(h,p,a,geometry,extra={}){h.effect({kind:'subclassAbility',abilityI
 function heal(p,w,a,amount,x,y,r,h,healingBonusMultiplier=1){
   const bonuses=morphBonuses(p,a,h),scalar=(1+(bonuses.supportHealingPct||0)/100)*healingProgressionMultiplier(p,bonuses);
   let total=0;
-  for(const ally of a.oathMorph?[p]:validParty(p))if(Math.hypot(ally.x-x,ally.y-y)<=r&&sight(w,x,y,ally)){
+  for(const ally of a.oathMorph?[p]:supportTargets(p,a))if(Math.hypot(ally.x-x,ally.y-y)<=r&&sight(w,x,y,ally)){
     const value=Math.max(1,Math.round((amount+(bonuses.healingPower||0)*healingBonusMultiplier)*scalar*getAbilityEffectiveness(p,a))),before=ally.hp;
     ally.hp=Math.min(ally.maxHp,ally.hp+vampireOutsideHealing(ally,value));
     total+=ally.hp-before;
@@ -136,7 +138,7 @@ function heal(p,w,a,amount,x,y,r,h,healingBonusMultiplier=1){
 }
 function ward(p,w,a,h,strength=.22,duration=3,x=p.x,y=p.y,r=a.subclassRadius){
   const bonuses=morphBonuses(p,a,h);strength*=(1+Math.min(40,bonuses.subclassWardPct||0)/100)*getAbilityEffectiveness(p,a);duration*=1+Math.min(50,bonuses.subclassDurationPct||0)/100;
-  for(const ally of a.oathMorph?[p]:validParty(p))if(Math.hypot(ally.x-x,ally.y-y)<=r&&sight(w,x,y,ally)){
+  for(const ally of a.oathMorph?[p]:supportTargets(p,a))if(Math.hypot(ally.x-x,ally.y-y)<=r&&sight(w,x,y,ally)){
     ally.buffs=ally.buffs||{};
     const prior=ally.buffs.defense;
     const buff={expertiseScaled:true,timer:Math.max(prior?.timer||0,duration),reduction:Math.min(.55,Math.max(prior?.reduction||0,strength)),sourceAbilityId:a.id};
@@ -379,7 +381,7 @@ function emitSoulField(p,h,f){
     ttl:Math.max(.01,f.until-h.now),soulAge:h.now-f.startedAt,soulVisual:f.soulVisual});
 }
 function cleanseCryoAllies(p,w,a,h,x,y,r){
-  for(const ally of validParty(p))if(Math.hypot(ally.x-x,ally.y-y)<=r&&sight(w,x,y,ally)){
+  for(const ally of supportTargets(p,a))if(Math.hypot(ally.x-x,ally.y-y)<=r&&sight(w,x,y,ally)){
     const affected=ally.slowTimer>0||ally.slowUntil>h.now||ally.eliteFrost>0||ally.eliteFrozenUntil>h.now;
     ally.slowTimer=0;ally.slowUntil=0;clearEliteFrost(ally,h.now);
     if(affected){emit(h,p,a,'thaw',{x:ally.x,y:ally.y-8,radius:30,ttl:.4});rewardCombatPurpose(p,w,a.id,2,h.now,h.log);}

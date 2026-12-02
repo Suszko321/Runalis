@@ -123,8 +123,11 @@ export function normalizeProfileSave(profile, options = {}) {
   player.skillTreeProgress = normalizeRecordMap(player.skillTreeProgress || player.skillTree?.spent);
 
   player.summons = Array.isArray(player.summons) ? player.summons.map(summon=>{
-    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil)return summon;
-    const copy={...summon};clearSessionBubbleWard(copy);return copy;
+    const waterDefense=['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(summon?.buffs?.defense?.sourceAbilityId);
+    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil&&!waterDefense)return summon;
+    const copy={...summon};clearSessionBubbleWard(copy);
+    if(waterDefense)delete copy.buffs.defense;
+    return copy;
   }) : [];
   player.traps = Array.isArray(player.traps) ? player.traps : [];
   player.combatEffects = Array.isArray(player.combatEffects) ? player.combatEffects : [];

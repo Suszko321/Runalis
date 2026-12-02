@@ -780,6 +780,14 @@ function hasActiveHydromancerBubbleWard(player) {
   return getBubbleWardTimeRemaining(player) > 0;
 }
 
+export function drawSummonSupportVisuals(ctx,summon,camera){
+  if(!hasActiveHydromancerBubbleWard(summon))return;
+  const p=screen(summon,camera),scale=clamp((summon.radius||14)/14,.75,1.8);
+  ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale,scale);
+  drawHydromancerBubbleWardVisual(ctx,summon,0,0);
+  ctx.restore();
+}
+
 function drawHydromancerBubbleWardVisual(ctx, player, x, y) {
   if(player.visuals?.bubbleWardMorph==='sunken'){drawSunkenWard(ctx,x,y,performance.now()/1000,clamp(getBubbleWardTimeRemaining(player)/.75,.22,1));return;}
   const timer = getBubbleWardTimeRemaining(player);
