@@ -12,6 +12,7 @@ import { retireRemovedQuestState } from './questRoster.js';
 import { rebaseCooldownMap } from './cooldownClock.js';
 import { migrateLastDawnDisplayText } from './humanoidEnemies.js';
 import { ACT1_OVERWORLD_DISPLAY_NAME, normalizePlayerFacingWorldName } from './worldNames.js';
+import {GUILD_HUNT_BY_ID,GUILD_RANKS} from './guildHuntData.js';
 
 export const SAVE_SCHEMA_VERSION = 18;
 
@@ -84,6 +85,16 @@ export function normalizeProfileSave(profile, options = {}) {
 
   player.quests = normalizeQuestLog(player.quests);
   player.questState = normalizeQuestState(player.questState);
+  if (player.guildHunting && typeof player.guildHunting === 'object') {
+    const guild=player.guildHunting;
+    player.guildHunting={
+      joined:guild.joined===true,
+      passage:guild.passage===true,
+      rank:Object.hasOwn(GUILD_RANKS,guild.rank)?guild.rank:'F',
+      kills:Object.fromEntries(Object.entries(guild.kills||{}).filter(([id])=>Object.hasOwn(GUILD_HUNT_BY_ID,id))
+        .map(([id,kills])=>[id,Math.min(999999,Math.max(0,Math.floor(Number(kills)||0)))]))
+    };
+  }
   retireRemovedQuestState(player);
   player.questProgress = player.questProgress && typeof player.questProgress === 'object'
     ? player.questProgress

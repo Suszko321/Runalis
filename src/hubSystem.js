@@ -397,7 +397,7 @@ export function useMaraApothecary(game,npc){
   return useAlchemist(game);
 }
 
-export function useGuildClerk(game,legacyBounties=true) {
+export function useGuildClerk(game) {
   const player = game.player;
   player.guildBounties = player.guildBounties || {};
   player.flags = player.flags || {};
@@ -413,28 +413,12 @@ export function useGuildClerk(game,legacyBounties=true) {
     return true;
   }
 
-  if (legacyBounties && player.bossKills?.theVeyrWarden && !player.guildBounties.veyrWardenPaid) {
+  if (player.bossKills?.theVeyrWarden && !player.guildBounties.veyrWardenPaid && !player.guildBounties.contracts?.warden?.paid) {
     player.guildBounties.veyrWardenPaid = true;
     player.gold += 160;
     addItem(player, 'veyrglassShard', 2);
     game.log?.('Guild Clerk: Castle Veyreign proof accepted. 160 gold and Veyrglass Shard x2.');
     addLootText(player, 'Veyr Bounty Paid', { color: '#66f0ff' });
-    return true;
-  }
-
-  if (legacyBounties && !player.guildBounties.hollowElkPosted) {
-    player.guildBounties.hollowElkPosted = true;
-    game.log?.('Guild Clerk: bounty posted - The Blighted Elk stalks Mirror Grove.');
-    addQuestText(player, 'Bounty: The Blighted Elk', { color: '#73d18a' });
-    return true;
-  }
-
-  if (legacyBounties && player.bossKills?.theHollowElk && !player.guildBounties.hollowElkPaid) {
-    player.guildBounties.hollowElkPaid = true;
-    player.gold += 120;
-    addItem(player, 'briarRoot', 3);
-    game.log?.('Guild Clerk: Blighted Elk bounty paid. 120 gold and Briar Root x3.');
-    addLootText(player, 'Bounty Paid', { color: '#73d18a' });
     return true;
   }
 
@@ -444,15 +428,6 @@ export function useGuildClerk(game,legacyBounties=true) {
     addItem(player, 'towerFragment', 1);
     game.log?.('Guild Clerk: Tower floor 10 milestone recorded. 90 gold and Tower Fragment x1.');
     addLootText(player, 'Tower Milestone Paid', { color: '#66f0ff' });
-    return true;
-  }
-
-  if (legacyBounties && player.bossKills?.malakarSolgateDemonLord && !player.guildBounties.redSealPaid) {
-    player.guildBounties.redSealPaid = true;
-    player.gold += 300;
-    addItem(player, 'bossCore', 1);
-    game.log?.('Guild Clerk: Malakar is dead? Then the council owes the frontier more than coin. Take 300 gold and a Boss Core.');
-    addLootText(player, 'Last Dawn Bounty Paid', { color: '#ef6f6c' });
     return true;
   }
 

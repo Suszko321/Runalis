@@ -1,4 +1,4 @@
-import {guildContractChoices} from './adventurersGuildContracts.js';
+import {guildDialoguePage} from './adventurersGuildContracts.js';
 // dialogueSystem.js
 // Runalis dialogue system.
 //
@@ -115,7 +115,7 @@ export function createDialogueState() {
   };
 }
 
-export function openDialogue(dialogueState, npcObject, player, world) {
+export function openDialogue(dialogueState, npcObject, player, world, guildPage='home') {
   if (!dialogueState || !npcObject) return false;
   if(npcObject.openGateTalk&&world?.eastwatchOpen)npcObject={...npcObject,talk:npcObject.openGateTalk};
 
@@ -124,7 +124,7 @@ export function openDialogue(dialogueState, npcObject, player, world) {
     getNpcByObjectId(npcObject.npcId) ||
     null;
 
-  const commission = npcObject.npcId==='wardenMael' && act2CommissionDialogue(player,world);
+  const commission = ['wardenMael','act2-examiner'].includes(npcObject.npcId)&&act2CommissionDialogue(player,world);
   const campaign = commission ? getDialogue(commission) : getCampaignConversation(npcObject,player,world);
   const contextual = campaign;
   const dialogueId = contextual?.id ||
@@ -137,7 +137,7 @@ export function openDialogue(dialogueState, npcObject, player, world) {
     dialogueState.npcObjectId = npcObject.id;
     dialogueState.npcId = npcObject.npcId || npcObject.id;
     dialogueState.dialogueId = `fallback:${dialogueState.npcId}`;
-    openFallbackDialogue(dialogueState, npcObject, player);
+    openFallbackDialogue(dialogueState, npcObject, player, guildPage);
     return true;
   }
 
@@ -148,7 +148,7 @@ export function openDialogue(dialogueState, npcObject, player, world) {
     dialogueState.npcObjectId = npcObject.id;
     dialogueState.npcId = npcObject.npcId || npcObject.id;
     dialogueState.dialogueId = `fallback:${dialogueState.npcId}`;
-    openFallbackDialogue(dialogueState, npcObject, player);
+    openFallbackDialogue(dialogueState, npcObject, player, guildPage);
     return true;
   }
 
@@ -793,6 +793,7 @@ function applyDialogueNode(dialogueState, dialogueNode, player = null, nodeId = 
     speakerId,
     speakerName,
     speechProfile: dialogueNode.speechProfile || null,
+    guildTarget: dialogueNode.guildTarget || null,
     text: resolveDialogueText(dialogueNode.text || '', player),
     nextNodeId: dialogueNode.nextNodeId || dialogueNode.next || null,
     closeAfterCurrent: dialogueNode.closeAfterCurrent || (!choices.length && !(dialogueNode.nextNodeId || dialogueNode.next)),
@@ -1548,7 +1549,7 @@ export function getQuestOwner(player) {
 export function getQuestProgressOwner(player, questOrId) {
   const quest = typeof questOrId === 'string' ? getQuest(questOrId) : questOrId;
 
-  if (quest?.type === 'bloodline') return player || null;
+  if (quest?.type === 'bloodline'||quest?.type==='guild') return player || null;
 
   return getQuestOwner(player);
 }
@@ -1557,7 +1558,7 @@ function questMatchesProgressScope(questState, scope) {
   if (scope === 'all') return true;
 
   const quest = getQuest(questState?.id);
-  const personal = quest?.type === 'bloodline';
+  const personal = quest?.type === 'bloodline'||quest?.type==='guild';
 
   if (scope === 'personal') return personal;
   if (scope === 'shared') return !personal;
@@ -2378,13 +2379,10 @@ function syncQuestStateBridgeFromQuestLog(player) {
 // FALLBACK DIALOGUE
 // -----------------------------------------------------------------------------
 
-function openFallbackDialogue(dialogueState, npcObject, player = null) {
+function openFallbackDialogue(dialogueState, npcObject, player = null, guildPage='home') {
   const nodeId = dialogueState.dialogueId || `fallback:${npcObject.id || 'npc'}`;
-  const serviceChoices=npcObject.guildContractVendor?[
-    {id:'guild-hire',text:'Hire a new adventurer · 500 gold',action:'guildHireAdventurer'},
-    ...guildContractChoices(player),{id:'guild-services',text:'Milestones and travel permits',action:'guildServices'},
-    {id:'leave',text:'Leave',close:true}
-  ]:npcObject.livingAdventurer?[
+  const guild=npcObject.guildContractVendor&&guildDialoguePage(player,npcObject.guildChapter||1,guildPage);
+  const serviceChoices=guild?guild.choices:npcObject.livingAdventurer?[
     npcObject.hiredAdventurer
       ? {id:'dismiss-adventurer',text:'Send upstairs',action:'dismissAdventurer'}
       : {id:'hire-adventurer',text:'Bring into active party',action:'hireAdventurer'},
@@ -2395,8 +2393,9 @@ function openFallbackDialogue(dialogueState, npcObject, player = null) {
   const node = {
     id: nodeId,
     speakerId: npcObject.npcId || npcObject.id || 'npc',
-    speakerName: npcObject.name || 'Unknown',
-    text: npcObject.guildContractVendor?'Pick a hunt. Bring back proof and we’ll pay the posted reward.':npcObject.livingAdventurer ? (npcObject.hiredAdventurer?'I’ll keep pace.':'I’m available when you need me.') : npcObject.talk || `${npcObject.name || 'Someone'} has nothing else to say.`,
+    speakerName: guild?.title || npcObject.name || 'Unknown',
+    guildTarget:guild?.target,
+    text: guild?guild.text:npcObject.livingAdventurer ? (npcObject.hiredAdventurer?'I’ll keep pace.':'I’m available when you need me.') : npcObject.talk || `${npcObject.name || 'Someone'} has nothing else to say.`,
     closeAfterCurrent: !serviceChoices.length,
     runtimeChoices: serviceChoices
   };

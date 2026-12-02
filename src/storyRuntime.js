@@ -8,6 +8,7 @@ import { addQuestText, addStatusText } from './floatingText.js';
 import { applyStoryFlags, ensureStoryProgress } from './storyProgress.js';
 import { startQuest, completeQuest, markDiscoverPoiObjective } from './dialogueSystem.js';
 import { getTrainerByClass } from './trainerData.js';
+import {grantGuildPassage,hasGuildPrimordialContract} from './adventurersGuildContracts.js';
 
 export function ensureActQuest(player, actId = 'act1') {
   if (!player) return false;
@@ -74,6 +75,13 @@ export function applyBossStoryProgress(enemy, player, world, log = null) {
   if (isAct2Instance(dungeonId)) return recordAct2Kill(player,enemy,world,log);
 
   if (!enemy.miniBoss && enemy.isDungeonMainBoss && /demoncultlair|dawnspireroot|emberveil/i.test(dungeonId)) {
+    if(world.dungeonState?.malakar?.context==='guild'){
+      if(hasGuildPrimordialContract(player)){
+        grantGuildPassage(player);
+        log?.('Lesser Primordial defeated. Eastwatch passage is open. Report to the Adventurers Guild in Orrakai.');
+      }
+      return true;
+    }
     applyStoryFlags(player, [
       'story.dawnspireRootActivated',
       'story.malakarDefeated',

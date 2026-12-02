@@ -9,6 +9,8 @@ import {EASTWATCH_NOTICE,hasEastwatchPassage,insideActOne} from './eastwatchBord
 import {revealSurvey} from './mapSurvey.js';
 import {clearPartyTravelCombatState} from './hubSystem.js';
 
+export const WORLD_DAY_SECONDS=1200;
+
 export function worldMemory(player) {
   const m=player.worldMemory ||= {};
   for(const key of ['stones','locations','secrets','harvests','inscriptions','surveys'])if(!m[key]||typeof m[key]!=='object'||Array.isArray(m[key]))m[key]={};
@@ -40,7 +42,7 @@ export function updateWorldExploration(game,dt) {
   const local=ecologyAt(w,p.x,p.y),epoch=Math.floor(m.elapsed/210);
   const indoor=['dungeon','tower','sideZone'].includes(w.mode);
   const options=ECOLOGIES[local].weather;
-  w.worldAtmosphere={ecology:local,time:m.elapsed,night:(m.elapsed%1200)>780,weather:indoor?'indoor':options[Math.floor(hashWorld(`${local}:${epoch}`)*options.length)]};
+  w.worldAtmosphere={ecology:local,time:m.elapsed,night:(m.elapsed%WORLD_DAY_SECONDS)>780,weather:indoor?'indoor':options[Math.floor(hashWorld(`${local}:${epoch}`)*options.length)]};
   w.explorationTick=(w.explorationTick||0)-dt;if(w.explorationTick>0)return;w.explorationTick=.4;
   const party=[p,...(p.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false&&!a.dead)];
   revealSurvey(m,w,party.filter(a=>!a.dead&&a.hp>0));

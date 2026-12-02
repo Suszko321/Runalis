@@ -5,7 +5,7 @@ import {checkAct2Entrance,recordAct2Entrance,updateAct2Instance} from './act2Cam
 import {installIronMire,updateIronMire} from './ironMireDungeon.js';
 import {installVeyreign,updateVeyreign,leaveVeyreign} from './veyreignDungeon.js';
 import {isVeyreign} from './veyreignRules.js';
-import {installMalakarSanctum,dressMalakarApproach,isMalakarDungeon,requestMalakarEntry} from './malakarEncounter.js';
+import {installMalakarSanctum,dressMalakarApproach,isMalakarDungeon,onMalakarStory,requestMalakarEntry} from './malakarEncounter.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
 import {canReachSurfaceRoom} from './interactionTargets.js';
 import {KEEP_ENTRANCE_ID} from './lastDawnKeepLayout.js';
@@ -223,7 +223,10 @@ export function enterDungeon(game, entrance, options = {}) {
   const ledger=hostGame.player.worldMemory.dungeonRuns ||= {};
   const prior=ledger[dungeonOptions.dungeonId];
   const now=Number(hostGame.player.worldMemory.elapsed)||0;
-  const canReset=!isAct2Instance(dungeonOptions.dungeonId)&&!isMalakarDungeon({dungeonId:dungeonOptions.dungeonId})&&prior?.cleared&&now>=Number(prior.resetAt||Infinity);
+  const malakar=isMalakarDungeon(dungeonOptions);
+  const canReset=prior?.cleared&&(malakar
+    ? prior.malakar?.context==='guild'&&onMalakarStory(hostGame.player)
+    : !isAct2Instance(dungeonOptions.dungeonId)&&now>=Number(prior.resetAt||Infinity));
   const dungeonState = prior&&!canReset ? prior : createDungeonRunState({...dungeonOptions,seed:`${dungeonOptions.seed}-cycle-${prior?Number(prior.populationCycle||0)+1:0}`});
   if(!prior||canReset)dungeonState.populationCycle=prior?Number(prior.populationCycle||0)+1:0;
   dungeonOptions.seed=dungeonState.seed;

@@ -15,7 +15,7 @@ function game(floor=4,count=1){const p=createPlayer('Climax test');chooseClass(p
 function check(label,fn){fn();results.push(label);console.log('PASS',label);}
 function begin(g,branch='defy'){beginMalakarArrival(g);skipMalakarRitual(g);chooseMalakarIntroduction(g,branch);updateMalakarEncounter(g,3.1);const s=encounterState(g.world);assert.equal(s.mode,'active');return s;}
 for(let count=1;count<=4;count++)check(`${count} players: deliberate consent, synchronized arrival, triple health, save idempotence`,()=>{
- const g=game(3,count),stairs=g.world.objects.find(o=>o.malakarEntrance);assert(stairs);g.world.enemies=[];Object.assign(g.player,{x:stairs.x,y:stairs.y});updateDungeonArena(g.world,g.player);assert.equal(g.world.floor,3);
+ const g=game(3,count),stairs=g.world.objects.find(o=>o.malakarEntrance);assert(stairs);g.world.enemies=[];g.player.quests={active:{act1HearthmereAshes:{currentStageId:'malakarAndTheRoot'}},completed:{}};Object.assign(g.player,{x:stairs.x,y:stairs.y});updateDungeonArena(g.world,g.player);assert.equal(g.world.floor,3);
  assert.equal(transitionDungeonFloor(g,stairs),false);assert(g.malakarReady);answerMalakarReady(g,0,false);assert.equal(g.world.floor,3);
  transitionDungeonFloor(g,stairs);for(let i=0;i<count-1;i++){answerMalakarReady(g,i,true);assert.equal(g.world.floor,3);}answerMalakarReady(g,count-1,true);assert.equal(g.world.floor,4);assert.equal(encounterState(g.world).mode,'ritual');
  assert.equal(g.world.enemies.length,1);const b=g.world.enemies[0];assert.equal(b.maxHp,baseline[count-1].hp*3);for(const p of [g.player,...g.player.coop.players])assert(isActorPositionPassable(g.world,p.x,p.y,12));
@@ -58,7 +58,7 @@ check('stationary targets take real damage; moving melee and ranged targets can 
  const g=game(),s=begin(g),b=g.world.enemies[0];s.grace=0;g.player.x=b.x+65;g.player.y=b.y;g.player.invulnerableUntil=0;const before=g.player.hp;startMalakarMove(b,g.world,g.player,'cleave',0);for(let i=0;i<70;i++)updateMalakarCombat(b,g.world,g.player,1/60,i/60,g);assert(g.player.hp<before,'test must exercise live damage');
 });
 check('party consent belongs to actual actors and a secondary player can initiate',()=>{
- const g=game(3,3),stairs=g.world.objects.find(o=>o.malakarEntrance);g.world.enemies=[];
+ const g=game(3,3),stairs=g.world.objects.find(o=>o.malakarEntrance);g.world.enemies=[];g.player.quests={active:{act1HearthmereAshes:{currentStageId:'malakarAndTheRoot'}},completed:{}};
  transitionDungeonFloor({hostGame:g,player:g.player.coop.players[0]},stairs);assert.equal(g.malakarReady.initiator,2);answerMalakarReady(g,1,true);
  g.player.coop.players[0].active=false;answerMalakarReady(g,0,true);assert.equal(g.world.floor,3);assert.equal(g.malakarReady,null);
  transitionDungeonFloor(g,stairs);answerMalakarReady(g,0,true);answerMalakarReady(g,1,true);assert.equal(g.world.floor,4);

@@ -11,8 +11,9 @@ import {SERAPH_TRIALS,SERAPH_PROOFS,SERAPH_RESOLUTION_LINES} from './seraphTrial
 const domains=Object.values(SERAPH_DOMAINS);
 const has=(player,flag)=>!!getStoryFlag(player,flag);
 const completed=(player,id)=>!!player.quests?.completed?.[id];
-const entitled=(player)=>completed(player,'act1HearthmereAshes')||has(player,'act1Complete')||
+const storyEntitlement=(player)=>completed(player,'act1HearthmereAshes')||has(player,'act1Complete')||
   !!player.questState?.completed?.act1HearthmereAshes||completed(player,LEGACY_ACT2);
+const entitled=(player)=>player.guildHunting?.passage===true||storyEntitlement(player);
 const allRelics=(player)=>domains.every(d=>has(player,domainFlag(d.id,'relic')));
 const living=e=>e.hp>0&&!e.dead&&!e.remove;
 const guardClear=(world,group)=>!world.enemies.some(e=>e.act2Group===group&&living(e));
@@ -22,7 +23,9 @@ const relicId=id=>`concordantRelic_${id}`;
 
 export function act2CommissionDialogue(player,world) {
   const owner=ownerOf(player);
-  return owner&&world?.mode==='capital'&&entitled(owner)&&!has(owner,F.commission)?'act2MaelCommission':null;
+  const guildArrival=owner?.guildHunting?.passage===true&&!storyEntitlement(owner);
+  if(guildArrival&&world?.mode==='saintOrvane')return 'act2GuildExaminer';
+  return owner&&!guildArrival&&world?.mode==='capital'&&entitled(owner)&&!has(owner,F.commission)?'act2MaelCommission':null;
 }
 
 export function ensureAct2Campaign(player) {
@@ -97,7 +100,9 @@ function grantRelic(player,id,resolution,method) {
 export function checkAct2Entrance(player,id) {
   if (!isAct2Instance(id)) return null;
   if (id===ZARYNTH_CAPITAL&&has(player,F.admitted)) return null;
-  if (!has(player,F.ward)) return 'The Concordant Ward has no testimony for you. Speak to Mael in Orrakai and to Examiner Sera.';
+  if (!has(player,F.ward)) return player.guildHunting?.passage===true&&!storyEntitlement(player)
+    ? 'The Concordant Ward has no testimony for you. File your expedition report with Examiner Sera in Saint Orvane.'
+    : 'The Concordant Ward has no testimony for you. Speak to Mael in Orrakai and to Examiner Sera.';
   if (id===ZARYNTH_CAPITAL) {
     const missing=domains.filter(d=>!has(player,domainFlag(d.id,'relic'))||countItem(player,relicId(d.id))<1);
     if (missing.length) return 'The Concordant Ward bars passage. Missing: '+missing.map(d=>d.relic).join(', ')+'.';
@@ -274,6 +279,7 @@ export function resolveAct2Dialogue(action,actor,world,npcId) {
   if (!player||!entitled(player)) return fail();
   const condition={
     commission:()=>npcId==='wardenMael'&&world.mode==='capital'&&!has(player,F.commission),
+    guildCommission:()=>npcId==='act2-examiner'&&world.mode==='saintOrvane'&&player.guildHunting?.passage===true&&!has(player,F.commission),
     ward:()=>npcId==='act2-examiner'&&world.mode==='saintOrvane'&&has(player,F.commission)&&!has(player,F.ward),
     miracle:()=>npcId==='act2-zephyr'&&inCapital(world,1)&&has(player,F.admitted)&&!has(player,F.miracle),
     audience:()=>npcId==='act2-seraphel'&&inCapital(world,1)&&has(player,F.miracle)&&!has(player,F.seraphel),
@@ -283,9 +289,9 @@ export function resolveAct2Dialogue(action,actor,world,npcId) {
   }[verb];
   if (condition) {
     if (!condition()) return fail();
-    const flag={commission:F.commission,ward:F.ward,miracle:F.miracle,audience:F.seraphel,cassian:F.cassian,intervention:F.intervention,reports:F.reports}[verb];
+    const flag={commission:F.commission,guildCommission:F.commission,ward:F.ward,miracle:F.miracle,audience:F.seraphel,cassian:F.cassian,intervention:F.intervention,reports:F.reports}[verb];
     setStoryFlag(player,flag);
-    if (verb==='commission') {addItem(player,'fieldRations',12);addItem(player,'emberleaf',3);}
+    if (verb==='commission'||verb==='guildCommission') {addItem(player,'fieldRations',12);addItem(player,'emberleaf',3);}
     if (verb==='miracle'||verb==='intervention') {
       const speaker=world.objects.find(o=>o.npcId===npcId);
       if (speaker) world.effects.push({kind:'bossFlourish',layer:'front',x:speaker.x,y:speaker.y,radius:145,color:'#ffe2a2',ttl:2.6,age:0});

@@ -1,5 +1,5 @@
 import {DIALOGUE_PHASES,closeDialogueHistory} from './dialogueRuntime.js';
-import {resolveDialoguePortrait,drawDialoguePortrait} from './dialoguePortrait.js';
+import {resolveDialoguePortrait,drawDialoguePortrait,drawGuildTargetPortrait} from './dialoguePortrait.js';
 
 // Dialogue uses the existing state machine and online input routing. Only the
 // presentation changes: native scrolling instead of shrinking or clipping text.
@@ -19,8 +19,14 @@ export function renderMobileDialogue(game){
  }
  el.querySelector('#mobileDialogueSpeaker').textContent=d.speakerName||d.npcName||'Unknown';
  el.style.setProperty('--mobile-dialogue-size',`${20*Math.max(.8,Math.min(1.5,d.settings?.dialogueFontScale||1))}px`);
- const portrait=el.querySelector('canvas'),actor=resolveDialoguePortrait(d);portrait.hidden=!actor;
- if(actor){const ctx=portrait.getContext('2d');ctx.clearRect(0,0,104,120);ctx.imageSmoothingEnabled=false;drawDialoguePortrait(ctx,{x:0,y:0,w:104,h:120},actor,{...d,portraitZoom:1.25});}
+ const portrait=el.querySelector('canvas'),actor=resolveDialoguePortrait(d),target=d.currentNode?.guildTarget;
+ portrait.hidden=!actor&&!target;
+ if(actor||target){
+  const ctx=portrait.getContext('2d'),rect={x:0,y:0,w:104,h:120};
+  ctx.clearRect(0,0,104,120);ctx.imageSmoothingEnabled=false;
+  if(target)drawGuildTargetPortrait(ctx,rect,target);
+  else drawDialoguePortrait(ctx,rect,actor,{...d,portraitZoom:1.25});
+ }
  const text=el.querySelector('.mobile-dialogue-text'),choices=el.querySelector('.mobile-dialogue-choices'),next=el.querySelector('[data-mobile-dialogue-next]');
  const value=d.visibleText||'';
  if(text.textContent!==value)text.textContent=value;

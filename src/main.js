@@ -19,7 +19,7 @@ import {createDeathScreen} from './deathScreen.js';
 import {installReleaseUpdates} from './releaseUpdates.js';
 import {bindFullscreenButtons} from './fullscreenMenu.js';
 import { getKeyboardAbilitySlot } from './abilityBindings.js';
-import {handleGuildContract} from './adventurersGuildContracts.js';
+import {handleGuildContract,joinGuild} from './adventurersGuildContracts.js';
 import {openAdventurerChat} from './adventurerChatUi.js';
 import {openAdventurerInventory} from './adventurerGearUi.js';
 import {updateLivingAdventurers,changeAdventurerContract,hireGuildAdventurer} from './livingAdventurers.js';
@@ -133,6 +133,7 @@ import {
 
 import {
   createDialogueState,
+  openDialogue,
   closeDialogue,
   updateDialogue,
   updateDialogueInput,
@@ -142,6 +143,7 @@ import {
 } from './dialogueSystem.js';
 
 import { drawDialogueUI, getDialoguePointerTarget } from './dialogueUi.js';
+import {objectInInteractionRange} from './interactionRange.js';
 import { getPoi } from './worldContent.js';
 import { showPoiArrival } from './poiPresentationSystem.js';
 import { applyPoiEncounterState } from './poiEncounterSystem.js';
@@ -240,7 +242,7 @@ import {
 
 import {
   handleMarketShopControllerInput,
-  openMarketShop
+  openMarketShop,updateGuildMarketShop
 } from './shopSystem.js';
 import {closeTailor,isTailorBusy,handleTailorController} from './tailorService.js';
 import {openWorkshopService,closeWorkshopService,handleWorkshopControllerInput,updateWorkshopService} from './workshopService.js';
@@ -1552,6 +1554,7 @@ class RunalisGame {
     }
     this.trading?.update(this.paused?0:dt);
     this.banking?.render();
+    updateGuildMarketShop(this);
     this.onlineSession?.updateHost(dt);
 
     this.updateScreenShake(dt);
@@ -1899,9 +1902,19 @@ class RunalisGame {
     }
     this.dialogue.pendingAction = null;
     closeDialogue(this.dialogue, { immediate: true });
-    if(serviceNpc?.guildContractVendor && (action.type==='guildServices'||action.type.startsWith('guild-contract-'))){
-      if(action.type==='guildServices')useGuildClerk(this.getActorGameView(actor),false);
-      else handleGuildContract(actor,action.type,this.log);
+    if(action.type==='guildShop')return openMarketShop(this.getActorGameView(actor),serviceNpc,{guild:true});
+    if(serviceNpc?.guildContractVendor && (action.type==='guildServices'||action.type.startsWith('guild-contract-')||action.type.startsWith('guild-view-'))){
+      if(!objectInInteractionRange(actor,serviceNpc))return false;
+      const chapter=serviceNpc.guildChapter||1;
+      if(action.type==='guildServices')useGuildClerk(this.getActorGameView(actor));
+      else if(action.type.startsWith('guild-view-')){
+        const page=action.type.slice('guild-view-'.length);
+        if(page==='join'&&chapter===1){joinGuild(actor);this.save(false);}
+        openDialogue(this.dialogue,serviceNpc,actor,this.world,page==='join'?'home':page);
+      }else{
+        if(handleGuildContract(actor,action.type,this.log,chapter))this.save(false);
+        openDialogue(this.dialogue,serviceNpc,actor,this.world,'home');
+      }
       return true;
     }
     if(action.type==='guildHireAdventurer'){

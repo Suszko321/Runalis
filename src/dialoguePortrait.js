@@ -2,6 +2,39 @@ import { drawHumanActor } from './humanRenderer.js?v=20260924b';
 import { getNpcRenderActor } from './objectRenderer.js';
 import { DIALOGUE_PHASES } from './dialogueRuntime.js';
 import {drawDungeonCharacter} from './dungeonCharacterSprites.js';
+import {drawBossSprite,drawEnemySprite} from './spriteArt.js';
+import {getEnemyBossVisual} from './enemyVisualProfiles.js';
+import {getHumanoidEnemyActor,isHumanoidEnemy} from './humanoidEnemies.js';
+import {drawIronMireBoss} from './ironMireArt.js';
+import {drawAct2Enemy} from './act2Art.js';
+import {drawVeyreignBat} from './veyreignArt.js';
+
+export function drawGuildTargetPortrait(ctx,rect,target) {
+  const {x,y,w,h}=rect;
+  const bossType=getEnemyBossVisual(target);
+  const actor={...target,x:0,y:0,dirY:1,hp:1,maxHp:1};
+  const scale=w/(target.dungeonCharacter||target.ironMireForeman?245:bossType||target.seraphSprite?165:108);
+  ctx.save();
+  ctx.fillStyle='#191518';
+  ctx.fillRect(x,y,w,h);
+  ctx.beginPath();
+  ctx.rect(x,y,w,h);
+  ctx.clip();
+  ctx.translate(x+w/2,y+h*.84);
+  ctx.scale(scale,scale);
+  ctx.imageSmoothingEnabled=false;
+  const camera={x:0,y:0};
+  const drawBase=()=>{
+    const drawn=bossType?drawBossSprite(ctx,actor,0,0,bossType):drawEnemySprite(ctx,actor,0,0);
+    if(!drawn&&isHumanoidEnemy(actor))drawHumanActor(ctx,getHumanoidEnemyActor(actor),camera,{scale:1.2,animationTime:0});
+  };
+  if(target.dungeonCharacter){
+    if(!drawDungeonCharacter(ctx,target.dungeonCharacter,actor,0,0))drawBase();
+  }else if(target.ironMireForeman)drawIronMireBoss(ctx,actor,null,camera,drawBase);
+  else if(target.act2Boss)drawAct2Enemy(ctx,actor,camera,drawBase);
+  else if(!target.batBeast||!drawVeyreignBat(ctx,actor,0,0))drawBase();
+  ctx.restore();
+}
 
 // Resolve each line independently: replies can change speakers within one conversation.
 export function resolveDialoguePortrait(state) {

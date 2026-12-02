@@ -3,8 +3,10 @@ import {createSaveState,applySaveToGame,upsertProfile} from './gameSave.js';
 import {migratePlayer,getClassDefinition} from './player.js';
 import {joinOnlineCoopPlayer,leaveCouchCoopPlayer} from './couchCoop.js';
 import {updateDialogueInput,closeDialogue} from './dialogueSystem.js';
+import {GUILD_HUNT_BY_ID} from './guildHuntData.js';
 import {openWorkshopService,closeWorkshopService} from './workshopService.js';
-import {openMarketShop} from './shopSystem.js';
+import {openMarketShop,updateGuildMarketShop} from './shopSystem.js';
+import {canShopAtGuild,guildShopSnapshot,purchaseGuildOffer} from './guildShop.js';
 import {closeCharacterCreator} from './characterCreator.js';
 import {renderOnlineFishing,handleFishingMiniGameInput} from './survivalSkills.js';
 import {createOnlinePeer,bindOnlineConnection} from './onlineTransport.js';
@@ -115,6 +117,10 @@ class OnlineSession {
    record.lastSeq=packet.seq;record.lastInput=Date.now();
    if(packet.busy===true&&!record.actor.networkMenuBusy){cancelActiveAbilityCharge(record.actor);cancelActiveHeavyAttackCharge(record.actor,this.game.world);}
    record.actor.networkMenuBusy=packet.busy===true;
+   if(record.guildShopNpcId){
+    if(record.actor.networkMenuBusy)record.guildShopOpened=true;
+    else if(record.guildShopOpened)record.guildShopNpcId=null;
+   }
    record.viewWidth=Math.max(320,Math.min(4096,Number(packet.viewport?.width)||960));record.viewHeight=Math.max(240,Math.min(4096,Number(packet.viewport?.height)||600));
    record.input=mergeOnlineInput(record.input,sanitizeOnlineInput(packet.input));return;
   }
@@ -127,6 +133,14 @@ class OnlineSession {
    const character=packet.character;if(!character||JSON.stringify(character).length>256000)throw Error('Invalid character update');
    Object.assign(record.actor,pick(character,CHARACTER_FIELDS));migratePlayer(record.actor);record.wire.send({type:'character-accepted',revision:packet.revision});return;
   }
+  if(packet.type==='guildShopBuy'&&record.ready&&record.actor.networkMenuBusy&&record.guildShopNpcId){
+   const npc=this.game.world.objects.find(o=>o.id===record.guildShopNpcId);
+   const result=purchaseGuildOffer(this.game,record.actor,npc,packet.itemId,packet.day);
+   if(result.ok){record.tradeRevision=(record.tradeRevision||0)+1;this.game.save?.(false);}
+   record.wire.send({type:'guildShopResult',snapshot:guildShopSnapshot(this.game.player),message:result.message,
+    tradeRevision:record.tradeRevision||0,economy:result.ok?wireClone(pick(record.actor,['inventory','gold','gearInstanceSequence'])):null});
+   return;
+  }
   if(packet.type==='dialogue'&&this.game.dialogue?.actor===record.actor){
    if(packet.close)closeDialogue(this.game.dialogue);
    else updateDialogueInput(this.game.dialogue,pick(packet.input||{},['confirmPressed','confirmHeld','confirmReleased','cancelPressed','upPressed','downPressed','historyPressed','pointerConfirm','pointerChoiceIndex','inputDevice']),record.actor,this.game.world);
@@ -137,7 +151,7 @@ class OnlineSession {
  sendInitial(record){
   const state=createSaveState(this.game);state.player=wireClone(record.actor);delete state.player.networkRemote;delete state.player.networkId;state.player.slot=state.player.playerNumber=1;
   state.dialogueState=null;state.currentSession=null;state.lastKnownLocalPlayers=[];
-  record.scene=sceneKey(this.game.world);record.ready=false;record.caches={};record.wire.send({type:'initial',state,tradeRevision:record.tradeRevision||0,clock:performance.now(),build:ONLINE_BUILD});
+  record.scene=sceneKey(this.game.world);record.ready=false;record.caches={};record.guildShopNpcId=null;record.wire.send({type:'initial',state,tradeRevision:record.tradeRevision||0,clock:performance.now(),build:ONLINE_BUILD});
  }
  joinConnection(connection){
   this.connection=connection;this.wire=bindOnlineConnection(connection,packet=>{if(this.connection===connection)this.guestMessage(packet).catch(error=>{if(this.connection===connection)this.fail(friendlyError(error));});},error=>{if(this.connection===connection)this.fail(friendlyError(error));});
@@ -164,6 +178,16 @@ class OnlineSession {
    return;
   }
   if(packet.type==='character-accepted'){if(packet.revision===this.characterRevision)this.menuCommitPending=false;return;}
+  if(packet.type==='guildShopResult'&&this.role==='guest'){
+   if(packet.economy){
+    this.tradeRevision=packet.tradeRevision;
+    Object.assign(this.game.player,packet.economy);
+    this.saveGuest(false);
+   }
+   this.game.log(packet.message);
+   updateGuildMarketShop(this.game,packet.snapshot,true);
+   return;
+  }
   if(packet.type==='initial'){
    if(packet.build!==ONLINE_BUILD)throw Error('Refresh both games to use the same version.');
    if(!this.backup)this.backup=createSaveState(this.game);
@@ -181,6 +205,7 @@ class OnlineSession {
    if(packet.action==='tailor')openTailor(this.game,npc);
    else if(packet.action==='bank')this.game.banking?.open(this.game.player,npc);
    else if(packet.action==='shop')openMarketShop(this.game,npc);
+   else if(packet.action==='guildShop'&&npc?.guildContractVendor)openMarketShop(this.game,npc,{guild:true,snapshot:packet.snapshot});
    else if(npc)openWorkshopService(this.game,npc,packet.action==='workshopWeapons'?'weapons':packet.action==='workshopArmour'?'armour':'craft');
   }
  }
@@ -204,7 +229,9 @@ class OnlineSession {
    if(record.scene!==sceneKey(this.game.world)){this.sendInitial(record);continue;}
    if(!record.ready)continue;
    if(record.connection.bufferSize>4||record.connection.dataChannel?.bufferedAmount>256000)continue;
-   const packet=this.makeState(record);record.wire.send(packet,{state:true});
+   const packet=this.makeState(record);
+   if(record.guildShopNpcId&&record.actor.networkMenuBusy)packet.guildShop=guildShopSnapshot(this.game.player);
+   record.wire.send(packet,{state:true});
    }catch(error){record.wire.send({type:'error',message:'The world could not be synchronized. Please try joining again.'});setTimeout(()=>this.removeClient(record.connection.peer),300);}
   }
  }
@@ -260,6 +287,7 @@ class OnlineSession {
   if(this.hostPaused!==packet.paused||this.memberCount!==packet.party.length){this.hostPaused=packet.paused;this.memberCount=packet.party.length;this.menu.render();}
   renderOnlineFishing(g,packet.fishing);
   receivePartyEntry(g,packet.entryReady||null);
+  if(packet.guildShop)updateGuildMarketShop(g,packet.guildShop);
   for(const sound of packet.sounds||[])if(sound.id>(this.lastAudioId||0)){this.lastAudioId=sound.id;if(performance.now()-sound.at<1000){this.lastAudioName=sound.name;playSfx(sound.name,sound.options);}}
  }
  applyVisual(target,source,replace=false){
@@ -319,15 +347,33 @@ class OnlineSession {
  closeDialogue(){if(this.role!=='guest')return false;this.wire?.send({type:'dialogue',close:true});return true;}
  sendFishing(cancel=false){if(this.role!=='guest')return false;this.wire?.send({type:'fishing',cancel});return true;}
  cancelCharges(){if(this.role==='guest')this.wire?.send({type:'cancelCharge'});}
+ requestGuildPurchase(itemId,day){
+  if(this.role!=='guest'||!this.ready||!this.wire)return false;
+  this.wire.send({type:'guildShopBuy',itemId,day});return true;
+ }
  sendPartyEntryAnswer(id,accept){if(this.role==='guest'&&this.ready)this.wire?.send({type:'party-entry',id,accept});}
  delegateService(actor,action,npc){
-  if(!['bank','shop','tailor','workshopWeapons','workshopArmour','workshopCraft'].includes(action.type))return false;
+  if(!['bank','shop','tailor','workshopWeapons','workshopArmour','workshopCraft','guildShop'].includes(action.type))return false;
+  if(action.type==='guildShop'&&!canShopAtGuild(actor,this.game.world,npc))return false;
   const record=[...this.clients.values()].find(c=>c.actor===actor);if(!record)return false;
-  actor.networkMenuBusy=true;record.wire.send({type:'service',action:action.type,npcId:npc?.id});return true;
+  actor.networkMenuBusy=true;
+  record.guildShopNpcId=action.type==='guildShop'?npc.id:null;
+  record.guildShopOpened=false;
+  record.wire.send({type:'service',action:action.type,npcId:npc?.id,snapshot:record.guildShopNpcId?guildShopSnapshot(this.game.player):undefined});return true;
  }
  guestSaveState(){
   const original=this.backup.player,player=wireClone(this.game.player);
+  const liveQuests=player.quests;
   for(const field of ['x','y','currentZone','currentRegion','regions','story','quests','worldMemory','lastSafeLocation','act1OpeningPending'])if(original[field]!==undefined)player[field]=original[field];
+  player.quests=wireClone(player.quests||{});
+  for(const state of ['active','completed']){
+   const solo=player.quests[state]||{};
+   player.quests[state]=Object.fromEntries([
+    ...Object.entries(solo).filter(([id])=>!Object.hasOwn(GUILD_HUNT_BY_ID,id)),
+    ...Object.entries(liveQuests?.[state]||{}).filter(([id])=>Object.hasOwn(GUILD_HUNT_BY_ID,id))
+   ]);
+  }
+  for(const key of ['activeQuestId','trackedQuestId'])if(Object.hasOwn(GUILD_HUNT_BY_ID,player.quests[key])&&!player.quests.active[player.quests[key]])player.quests[key]=null;
   player.slot=player.playerNumber=1;delete player.partyMapSlot;delete player.networkRemote;delete player.networkId;delete player.networkMenuBusy;delete player.controllerSlotIndex;delete player.sessionSlot;player.cooldownClockSeconds=performance.now()/1000;
   player.profileId=original.profileId||this.game.profileId;player.origin=original.origin;if(original.id!==undefined)player.id=original.id;
   return {...this.backup,player,currentSession:null,lastKnownLocalPlayers:[],dialogueState:null};

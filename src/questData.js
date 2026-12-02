@@ -2,6 +2,7 @@
 // Implementation-ready story and companion quests for the three-act Runalis arc.
 
 import {ACT2_QUESTS} from './act2CampaignData.js';
+import {GUILD_QUESTS} from './guildHuntData.js';
 import { MERCY_ENDING, CAMPAIGN_STAGES } from './act1CampaignData.js';
 import {VEYREIGN_QUEST_DATA} from './veyreignData.js';
 import {GROVE_QUEST,GROVE_QUEST_DATA} from './blightedGroveData.js';
@@ -344,6 +345,7 @@ STORY_QUESTS.act1HearthmereAshes.stages = CAMPAIGN_STAGES;
 
 export const ALL_RUNALIS_QUESTS = {
   ...STORY_QUESTS,
+  ...GUILD_QUESTS,
   ...ACT2_QUESTS,
   vampireRedChalice: VEYREIGN_QUEST_DATA,
   [GROVE_QUEST]: GROVE_QUEST_DATA,

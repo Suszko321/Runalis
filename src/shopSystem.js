@@ -5,7 +5,9 @@ import {ORRAKAI_BEGINNER_ARMOUR_STOCK} from './beginnerArmourData.js';
 import {armourWeightLabel} from './trainingProfiles.js';
 import {itemIconMarkup} from './gearVisualStyle.js';
 import {makeGearSaleQuote,commitGearSale,isItemLocked} from './gearServices.js';
-import {GEAR_RARITIES} from './gearRarity.js';
+import {GEAR_RARITIES,canonicalGearRarity} from './gearRarity.js';
+import {guildRank} from './adventurersGuildContracts.js';
+import {canShopAtGuild,guildShopSnapshot,guildShopOffers,guildOfferBlock,purchaseGuildOffer} from './guildShop.js';
 import {calculateDisplayWeaponDamage} from './panelInventory.js';
 import {MYTHICAL_SETS} from './mythicalEquipmentData.js';
 import { SKILL_SCROLL_OFFERS, ORVANE_CANTICLES, purchaseSkillScroll } from './skillScrollSystem.js';
@@ -91,12 +93,13 @@ const MARKET_CATEGORIES = [
   { id: 'food', label: 'Food' },
   { id: 'materials', label: 'Materials' }
 ];
+const GUILD_MARKET_CATEGORIES=MARKET_CATEGORIES.filter(category=>['all','gear','materials'].includes(category.id));
 
-export function openMarketShop(game, merchant = null) {
+export function openMarketShop(game, merchant = null, {guild=false,snapshot=null}={}) {
   if (!game?.player) return false;
-  if(game.player.networkRemote&&(game.hostGame||game).onlineSession?.delegateService(game.player,{type:'shop'},merchant))return true;
-
   const hostGame = game.hostGame || game;
+  if(guild&&!snapshot&&!canShopAtGuild(game.player,hostGame.world,merchant))return false;
+  if(game.player.networkRemote&&hostGame.onlineSession?.delegateService(game.player,{type:guild?'guildShop':'shop'},merchant))return true;
   hostGame.setUiOwner?.(game.player);
 
   injectShopStyles();
@@ -118,11 +121,13 @@ export function openMarketShop(game, merchant = null) {
     selectedIndex: 0,
     categoryId: merchant?.skillMerchant ? 'skills' : 'all',
     merchantName: merchant?.skillMerchant ? 'Ilyra, Pact Scribe' : null,
-    stockId: merchant?.orvaneStock || practiceMerchantKind(merchant),
+    stockId: guild?'guild':merchant?.orvaneStock || practiceMerchantKind(merchant),
+    merchant,
+    guildSnapshot:guild?(snapshot||guildShopSnapshot(hostGame.player)):null,
     lastPurchaseAt: 0
   };
   game.marketShop = hostGame.marketShop;
-  if(hostGame.marketShop.stockId)hostGame.marketShop.merchantName=merchant.name;
+  if(hostGame.marketShop.stockId)hostGame.marketShop.merchantName=guild?'Guild Shop':merchant.name;
   overlay.__runalisGame = game;
   hostGame.applyOwnedMenuViewport?.(overlay, game.player);
   overlay.innerHTML = createMarketShopHtml(game.player, hostGame.marketShop);
@@ -154,7 +159,7 @@ export function handleMarketShopControllerInput(input) {
   }
   const game = overlay.__runalisGame;
   const state = getMarketShopState(game, overlay);
-  const offers = getFilteredMarketOffers(state.categoryId,state.stockId);
+  const offers = getFilteredMarketOffers(state);
 
   if (input?.rbPressed || input?.rightShoulderPressed || input?.tabRightPressed) {
     changeMarketCategory(game, overlay, 1);
@@ -171,7 +176,7 @@ export function handleMarketShopControllerInput(input) {
     return true;
   }
 
-  if (input?.xPressed) {
+  if (input?.xPressed&&state.stockId!=='guild') {
     sellMarketSalvage(game);
     refreshMarketShop(game, overlay);
     return true;
@@ -250,7 +255,8 @@ function createMarketShopHtml(player, state = null) {
   const categoryId = MARKET_CATEGORIES.some(category => category.id === safeState.categoryId)
     ? safeState.categoryId
     : 'all';
-  const offers = getFilteredMarketOffers(categoryId,safeState.stockId);
+  const guild=safeState.stockId==='guild';
+  const offers = getFilteredMarketOffers(safeState);
   const selectedIndex = clampIndex(safeState.selectedIndex || 0, offers.length);
   const selected = offers[selectedIndex] || offers[0] || null;
 
@@ -258,14 +264,14 @@ function createMarketShopHtml(player, state = null) {
     <div class="market-shop-panel" role="dialog" aria-modal="true" aria-label="Market shop">
       <div class="market-shop-header">
         <div>
-          <span>${safeState.stockId?.startsWith('orvane')?'Saint Orvane':safeState.stockId?'Orrakai · Common Beginner Gear':safeState.merchantName ? 'Orrakai · Skill Merchant' : 'Capital Market'}</span>
+          <span>${guild?`Rank ${guildRank(player)} · Day ${safeState.guildSnapshot.day} · Restocks at dawn`:safeState.stockId?.startsWith('orvane')?'Saint Orvane':safeState.stockId?'Orrakai · Common Beginner Gear':safeState.merchantName ? 'Orrakai · Skill Merchant' : 'Capital Market'}</span>
           <h2>${safeState.merchantName || 'Survival Goods'}</h2>
         </div>
         <p>Gold <b>${Math.max(0, Number(player.gold || 0))}</b></p>
       </div>
 
-      <div class="market-shop-tabs" role="tablist" aria-label="Market categories">
-        ${MARKET_CATEGORIES.map(category => marketCategoryButton(category, categoryId)).join('')}
+      <div class="market-shop-tabs${guild?' guild-shop-tabs':''}" role="tablist" aria-label="Market categories">
+        ${(guild?GUILD_MARKET_CATEGORIES:MARKET_CATEGORIES).map(category => marketCategoryButton(category, categoryId)).join('')}
       </div>
 
       <div class="market-shop-body">
@@ -278,12 +284,12 @@ function createMarketShopHtml(player, state = null) {
       </div>
 
       <div class="market-shop-actions">
-        <button type="button" data-market-sell>Sell Salvage</button>
-        <span class="market-shop-hint">D-pad select  A buy  X sell salvage  LB/RB category</span>
+        ${guild?'':'<button type="button" data-market-sell>Sell Salvage</button>'}
+        <span class="market-shop-hint">${guild?'One lot per offer each day':'D-pad select  A buy  X sell salvage  LB/RB category'}</span>
         <span>Gear bag: ${gearBagCount(player)} / 20</span>
         <button type="button" data-market-close>Leave</button>
       </div>
-      <section aria-label="Sell carried gear" style="max-height:180px;overflow:auto;padding:12px"><h3>Sell carried gear</h3>
+      <section ${guild?'hidden':''} aria-label="Sell carried gear" style="max-height:180px;overflow:auto;padding:12px"><h3>Sell carried gear</h3>
       ${(player.inventory||[]).map(entry=>{const q=makeGearSaleQuote(player,entry.instanceId);return q?`<button type="button" data-market-gear-sell="${escapeHtml(q.instanceId)}" style="display:block;width:100%;text-align:left;color:${GEAR_RARITIES[q.rarity].color}">${safeState.pendingGearSale?.instanceId===q.instanceId?'Confirm sale:':'Sell'} ${escapeHtml(GEAR_RARITIES[q.rarity].name+' '+ITEMS[q.itemId].name)} · Tier ${q.tier} · ${q.gold} Ash Coins</button>`:'';}).join('')||'<p>No unequipped gear to sell.</p>'}</section>
     </div>
   `);
@@ -304,14 +310,15 @@ function marketOfferRow(player, offer, index, selected) {
   const owned = countItem(player, offer.id);
   const canBuy = (player.gold || 0) >= offer.price;
   const duplicateTool = (item?.type === 'tool' && !item.stack && owned > 0) || (item?.type === 'scroll' && (owned > 0 || player.knownAbilities?.includes(item.learnsAbility)));
-  const disabled = !canBuy || duplicateTool || !!gearAcquisitionReason(player,offer.id,offer.qty);
+  const disabled = !canBuy || duplicateTool || !!(offer.rank?guildOfferBlock(player,offer):gearAcquisitionReason(player,offer.id,offer.qty));
   const meta = getMarketOfferMeta(offer);
+  const quality=offer.rank&&item.slot?GEAR_RARITIES[canonicalGearRarity(item.rarity)].color:offer.gearRarity?'#ffffff':null;
 
   return `
     <button type="button" class="market-offer-row${selected ? ' selected' : ''}" data-market-row="${index}" data-market-offer="${offer.id}" aria-selected="${selected ? 'true' : 'false'}">
-      <span class="market-offer-name" ${offer.gearRarity?'style="color:#ffffff"':''}>${escapeHtml(offer.label)}</span>
+      <span class="market-offer-name" ${quality?`style="color:${quality}"`:''}>${escapeHtml(offer.label)}</span>
       <span class="market-offer-meta">${escapeHtml(meta)}${owned ? ` - Owned ${owned}` : ''}</span>
-      <span class="market-offer-price${disabled ? ' disabled' : ''}">${duplicateTool ? 'Owned' : `${offer.price}g`}</span>
+      <span class="market-offer-price${disabled ? ' disabled' : ''}">${offer.sold?'Sold out':duplicateTool ? 'Owned' : `${offer.price}g`}</span>
     </button>
   `;
 }
@@ -325,7 +332,8 @@ function marketOfferDetail(player, offer) {
   const owned = countItem(player, offer.id);
   const canBuy = (player.gold || 0) >= offer.price;
   const duplicateTool = (item?.type === 'tool' && !item.stack && owned > 0) || (item?.type === 'scroll' && (owned > 0 || player.knownAbilities?.includes(item.learnsAbility)));
-  const disabled = !canBuy || duplicateTool || !!gearAcquisitionReason(player,offer.id,offer.qty);
+  const blocked=offer.rank?guildOfferBlock(player,offer):gearAcquisitionReason(player,offer.id,offer.qty);
+  const disabled = !canBuy || duplicateTool || !!blocked;
   const statBits = [
     item?.type==='weapon'?`Strike power ${calculateDisplayWeaponDamage(player,item,{id:item.id,upgradeTier:1})}`:null,
     item?.type==='weapon'?`Scales with ${equipmentScaling(item)}`:null,
@@ -340,16 +348,16 @@ function marketOfferDetail(player, offer) {
   return `
     <div class="market-detail-card">
       <span class="market-detail-kicker">${escapeHtml(getMarketOfferMeta(offer))}</span>
-      <h3>${offer.gearRarity?itemIconMarkup(item):''}${escapeHtml(offer.label)}</h3>
+      <h3>${offer.gearRarity||offer.rank&&item.slot?itemIconMarkup(item):''}${escapeHtml(offer.label)}</h3>
       ${offer.gearRarity?'<p style="color:#ffffff">Common · +1/20 · No class or level requirement</p>':''}
       <p>${escapeHtml(duplicateTool ? 'Already owned.' : item?.type==='scroll'?`Learn ${getAbilityById(item.learnsAbility)?.name}: ${abilitySummary(getAbilityById(item.learnsAbility))}`:item?.slot?equipmentPurpose(item):offer.detail || item?.desc || 'A practical market good.')}</p>
       <div class="market-detail-stats">
         ${statBits.map(bit => `<span>${escapeHtml(bit)}</span>`).join('')}
       </div>
       ${MYTHICAL_SETS[item?.setId]?`<p><b>${escapeHtml(MYTHICAL_SETS[item.setId].name)} · Tier 1 commission.</b> Collect three matching pieces to complete the set. ${escapeHtml(MYTHICAL_SETS[item.setId].effects[3])}</p>`:''}
-      ${gearAcquisitionReason(player,offer.id,offer.qty)?`<p role="status">${escapeHtml(gearAcquisitionReason(player,offer.id,offer.qty))}</p>`:''}
+      ${blocked?`<p role="status">${escapeHtml(blocked)}</p>`:''}
       <button type="button" class="market-buy-button" data-market-buy="${offer.id}" ${disabled ? 'disabled' : ''}>
-        ${duplicateTool ? 'Already Owned' : canBuy ? `Buy - ${offer.price} Gold` : `Need ${Math.max(0, offer.price - (player.gold || 0))} More Gold`}
+        ${offer.sold?'Sold Out':offer.rank&&blocked?.startsWith('Requires Guild Rank')?`Rank ${offer.rank} Required`:duplicateTool ? 'Already Owned' : canBuy ? `Buy - ${offer.price} Gold` : `Need ${Math.max(0, offer.price - (player.gold || 0))} More Gold`}
       </button>
     </div>
   `;
@@ -423,6 +431,18 @@ function bindMarketShopEvents(game, overlay) {
 export function buyMarketOffer(game, itemId) {
   if(!game?.player)return false;
   const state = getMarketShopState(game, document.getElementById('marketShopOverlay'));
+  if(state.stockId==='guild'){
+    const host=game.hostGame||game;
+    if(host.onlineSession?.role==='guest')return host.onlineSession.requestGuildPurchase(itemId,state.guildSnapshot.day);
+    const result=purchaseGuildOffer(host,game.player,state.merchant,itemId,state.guildSnapshot.day);
+    state.guildSnapshot=guildShopSnapshot(host.player);
+    game.log?.(result.message);
+    if(result.ok){
+      playSfx('loot',{volume:.74});
+      host.save?.(false);
+    }
+    return result.ok;
+  }
   const offer = marketOffersForStock(state.stockId).find(entry => entry.id === itemId);
   if (!offer) return false;
 
@@ -510,15 +530,17 @@ function getMarketShopState(game, overlay = null) {
 
 function changeMarketCategory(game, overlay, direction) {
   const state = getMarketShopState(game, overlay);
-  const currentIndex = Math.max(0, MARKET_CATEGORIES.findIndex(category => category.id === state.categoryId));
-  const nextIndex = (currentIndex + Math.sign(direction || 1) + MARKET_CATEGORIES.length) % MARKET_CATEGORIES.length;
+  const categories=state.stockId==='guild'?GUILD_MARKET_CATEGORIES:MARKET_CATEGORIES;
+  const currentIndex = Math.max(0, categories.findIndex(category => category.id === state.categoryId));
+  const nextIndex = (currentIndex + Math.sign(direction || 1) + categories.length) % categories.length;
 
-  state.categoryId = MARKET_CATEGORIES[nextIndex].id;
+  state.categoryId = categories[nextIndex].id;
   state.selectedIndex = 0;
   refreshMarketShop(game, overlay);
 }
 
 export function marketOffersForStock(stockId){
+  if(stockId==='guild')return [];
   if(stockId==='orvaneCanticles')return ORVANE_CANTICLES;
   if(stockId==='orvaneExchange'||stockId==='orvaneApothecary'){
     const stock=stockId==='orvaneExchange'?[['orvaneBellblade',220],['orvaneMantle',170],['fieldRations',5]]:[['orvaneSalve',44],['shrineTonic',24]];
@@ -531,8 +553,8 @@ export function marketOffersForStock(stockId){
   const gear = [...ORRAKAI_PRACTICE_OFFERS[stockId],...armour];
   return stockId==='alchemist'?[...gear,...SKILL_SCROLL_OFFERS.filter(o=>o.id==='summonWolfScroll')]:gear;
 }
-function getFilteredMarketOffers(categoryId = 'all',stockId=null) {
-  const offers=marketOffersForStock(stockId);
+function getFilteredMarketOffers({categoryId='all',stockId,merchant,guildSnapshot}) {
+  const offers=stockId==='guild'?guildShopOffers(guildSnapshot,merchant.guildChapter):marketOffersForStock(stockId);
   if (categoryId === 'all') return offers;
 
   return offers.filter(offer => getMarketOfferCategory(offer) === categoryId);
@@ -550,6 +572,7 @@ function getMarketOfferCategory(offer) {
 
 function getMarketOfferMeta(offer) {
   const item = ITEMS[offer?.id];
+  if(offer.rank)return `Rank ${offer.rank} · ${item.slot?GEAR_RARITIES[canonicalGearRarity(item.rarity)].name:formatMarketLabel(item.rarity)}`;
   const category = MARKET_CATEGORIES.find(entry => entry.id === getMarketOfferCategory(offer));
   return armourWeightLabel(item) || category?.label || formatMarketLabel(item?.type || 'Goods');
 }
@@ -571,7 +594,7 @@ function refreshMarketShop(game, overlay) {
   // would undo the selected category/row before the new ledger is rendered.
   const state = getMarketShopState(game);
   const restoreScroll=overlay.dataset.marketCategoryId===state.categoryId?captureTouchMenuScroll(overlay):()=>{};
-  const offers = getFilteredMarketOffers(state.categoryId,state.stockId);
+  const offers = getFilteredMarketOffers(state);
   state.selectedIndex = clampIndex(state.selectedIndex || 0, offers.length);
   overlay.dataset.marketSelectedIndex = String(state.selectedIndex);
   overlay.dataset.marketCategoryId = state.categoryId || 'all';
@@ -579,6 +602,20 @@ function refreshMarketShop(game, overlay) {
   bindMarketShopEvents(game, overlay);
   applyMarketShopFocus(overlay);
   restoreScroll();
+}
+
+export function updateGuildMarketShop(game,snapshot=null,force=false){
+  const state=game.marketShop;
+  if(!state?.active||state.stockId!=='guild')return;
+  if(!snapshot){
+    if(game.onlineSession?.role==='guest')return;
+    snapshot=guildShopSnapshot(game.player);
+  }
+  if(!force&&state.guildSnapshot.day===snapshot.day&&state.guildSnapshot.sold.join()===snapshot.sold.join())return;
+  if(state.guildSnapshot.day!==snapshot.day)state.selectedIndex=0;
+  state.guildSnapshot=snapshot;
+  const overlay=document.getElementById('marketShopOverlay');
+  if(overlay?.__runalisGame)refreshMarketShop(overlay.__runalisGame,overlay);
 }
 
 function closeMarketShop(game) {
@@ -779,6 +816,8 @@ function injectShopStyles() {
       gap: 6px;
       flex-shrink: 0;
     }
+
+    .market-shop-tabs.guild-shop-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
     .market-category-button {
       min-height: 32px;

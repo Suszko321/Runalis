@@ -58,6 +58,8 @@ export function createSaintOrvane(){
   npc('orvane-artisan','Fenn, Canal Craftsman',74,68,{workshopService:'craftsman',orvaneWorkshop:true});
   npc('orvane-alchemist','Alchemist Melis',64,82,{orvaneStock:'orvaneApothecary'});
   npc('saintOrvaneMarket','Aureate Quartermaster',58,85,{orvaneStock:'orvaneExchange'});
+  art('guild-register','Market',68,85,116,104);
+  npc('orvane-guild-factor','Guild Factor · Saint Orvane',67,88,{guildContractVendor:true,guildChapter:2,shirt:'#4d657a'});
   npc('orvane-scribe','Canon Iven, Canticle Scribe',65,21,{orvaneStock:'orvaneCanticles'});
   npc('continent-saint-orvane-act2-examiner','Examiner Sera',60,42,{npcId:'act2-examiner',dialogueId:'act2Examiner',shirt:'#796174'});
   npc('aureateElian','Sister Elian',58,20,{npcId:'sisterElian',companionId:'elian',dialogueId:'elianFaithCracks',factionId:'chapel'});

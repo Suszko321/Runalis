@@ -3,6 +3,7 @@ import {TILE} from './data.js';
 import {playSfx} from './audioSystem.js';
 import {cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {requestPartyEntry,answerPartyEntry,partyEntryPending} from './partyEntrySystem.js';
+import {hasGuildPrimordialContract} from './adventurersGuildContracts.js';
 export const MALAKAR_HEALTH_MULTIPLIER=3;
 export const isMalakarDungeon=w=>/^(demonCultLair|dawnspireRoot|emberveil)$/i.test(w?.dungeonId||'');
 export const isMalakarSanctum=w=>isMalakarDungeon(w)&&w.floor===w.totalFloors;
@@ -10,6 +11,8 @@ export const malakarReturnAllowed=w=>isMalakarSanctum(w)&&w.dungeonState?.cleare
  !(w.enemies||[]).some(e=>(e.malakarSolo||e.isDungeonMainBoss)&&!e.dead&&!e.remove&&e.alive!==false&&e.hp>0);
 export const encounterState=w=>w?.dungeonState?.malakar;
 export const partyMembers=p=>[p,...(p?.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)];
+export const onMalakarStory=player=>['descentBeneathHearthmere','malakarAndTheRoot'].includes(player?.quests?.active?.act1HearthmereAshes?.currentStageId);
+const encounterName=s=>s.context==='guild'?'Lesser Primordial':'The Primordial Malakar';
 export function strengthenMalakar(b){
  if(!b||b.malakarHealthVersion===1)return b;
  b.malakarPreviousMaxHp=b.maxHp;b.maxHp*=MALAKAR_HEALTH_MULTIPLIER;b.hp*=MALAKAR_HEALTH_MULTIPLIER;b.malakarHealthVersion=1;b.malakarSolo=true;
@@ -29,40 +32,51 @@ export function installMalakarSanctum(w){
  w.tiles=Array.from({length:36},(_,y)=>Array.from({length:40},(_,x)=>({biome:x>=4&&x<36&&y>=5&&y<32?'stone':'wall',passable:x>=4&&x<36&&y>=5&&y<32})));
  w.spawn={x:20*TILE,y:29*TILE};w.bossRoomCenter={x:20*TILE,y:14*TILE};
  w.rooms=[{id:'royalSanctum',role:'boss',x:4,y:5,w:32,h:27,cx:20,cy:18}];w.halls=[];w.encounterBarriers=[];
- w.enemies=[boss];boss.malakarSolo=true;boss.arenaDormant=s.mode!=='active';boss.name=boss.bossName='Malakar, Sovereign of the Broken Seal';
+ w.enemies=[boss];boss.malakarSolo=true;boss.arenaDormant=s.mode!=='active';boss.name=boss.bossName=encounterName(s);
  if(s.mode==='arrival'||s.mode==='ritual'||s.mode==='introduction'){boss.x=20*TILE;boss.y=14*TILE;}
  boss.homeX=20*TILE;boss.homeY=14*TILE;
  w.objects=[obj('malakarReturnStair','dungeonStairs',20,30,{direction:'up',targetFloor:w.floor-1,arrivalRole:'fromDownstairs',name:'Return to the Sanctum Approach',locked:!['arrival','victory'].includes(s.mode)}),
  obj('malakarRelic','poiInvestigation',20,11,{name:'Recovered Caravan Reliquary',poiId:'malakarRelic',clueId:'recoveredReliquary',message:'The sealed caravan relic lies cracked beside the royal altar. The binding has failed; its surviving cradle and Last Dawn inscriptions are evidence for Mael. The stair at the south end is open.',reviewMessage:'The reliquary is secured. Return to Mael and Mara in Orrakai.',storyFlags:['act1.relicSecured'],interactable:s.mode==='victory',hideLabel:s.mode!=='victory'})];
  const stations=[[12,14],[28,14],[12,22],[28,22]];
- if(['arrival','ritual'].includes(s.mode))for(let i=0;i<4;i++)w.objects.push(obj('malakarCelebrant'+i,'npc',...stations[i],{npcId:'lastDawnCelebrant'+i,name:['First Cantor','Seal-Keeper','Ash Marshal','Last Cantor'][i],factionId:'lastDawn',shirt:'#5e2832',equipment:{weapon:null,helm:'clothHood',chest:'patchedTunic'},interactable:false,hideLabel:true,stationary:true}));
+ if(s.context==='guild')w.objects=w.objects.filter(o=>o.id!=='malakarRelic');
+ else if(['arrival','ritual'].includes(s.mode))for(let i=0;i<4;i++)w.objects.push(obj('malakarCelebrant'+i,'npc',...stations[i],{npcId:'lastDawnCelebrant'+i,name:['First Cantor','Seal-Keeper','Ash Marshal','Last Cantor'][i],factionId:'lastDawn',shirt:'#5e2832',equipment:{weapon:null,helm:'clothHood',chest:'patchedTunic'},interactable:false,hideLabel:true,stationary:true}));
  w.dungeonState.activeEvents={};w.effects=[];w.combatEffects=[];w.arenaBarriers=[];
  if(s.sealed&&!['arrival','victory'].includes(s.mode))seal(w);
 }
 export function dressMalakarApproach(w){
  if(!isMalakarDungeon(w)||w.floor!==w.totalFloors-1)return;
  const stair=w.objects.find(o=>o.kind==='dungeonStairs'&&o.direction==='down');if(!stair)return;
- stair.name='Descend into the Ritual Sanctum';stair.malakarEntrance=true;stair.talk='Chanting carries through the sealed stair. The stolen reliquary is being opened below. Prepare before entering; the whole party must agree.';
+ stair.name='Descend into the Sanctum';stair.malakarEntrance=true;stair.talk='The sealed stair leads to the deepest vault. Prepare before entering. The whole party must agree.';
  for(const [i,dx]of [-2,2].entries())if(!w.objects.some(o=>o.id==='malakarApproach'+i))w.objects.push(obj('malakarApproach'+i,'townProp',stair.x/TILE+dx,stair.y/TILE,{propType:'purificationBrazier',decorative:true,interactable:false,hideLabel:true}));
 }
 export function requestMalakarEntry(game,stairs,commit,initiator=game.player){
  if(game.malakarReady||partyEntryPending(game))return false;
+ const owner=game.player, context=onMalakarStory(owner)?'story':hasGuildPrimordialContract(owner)?'guild':null;
+ const saved=encounterState(game.world);
+ if(!context&&saved?.mode!=='victory'){game.log?.('The sanctum opens during the Last Dawn investigation or with the Guild’s Primordial commission.');return false;}
  if(partyMembers(game.player).some(p=>p.hp<=0)){game.log?.('Revive the fallen party members before committing to the sanctum.');return false;}
  if((game.world.enemies||[]).some(e=>e.hp>0&&!e.dead&&Math.hypot(e.x-stairs.x,e.y-stairs.y)<420)){game.log?.('Clear the immediate approach before gathering the party.');return false;}
  game.malakarReady={stairs,commit,initiator:partyMembers(game.player).indexOf(initiator)+1,answers:new Set()};
- requestPartyEntry(game,{key:'malakar-sanctum',title:'the Ritual Sanctum',kind:'boss',initiator,force:true,
-  commit:()=>{game.malakarReady=null;removePanel();commit();beginMalakarArrival(game);},
+ requestPartyEntry(game,{key:'malakar-sanctum',title:'the Sanctum',kind:'boss',initiator,force:true,
+  commit:()=>{game.malakarReady=null;removePanel();commit();beginMalakarArrival(game,context);},
   onCancel:()=>{game.malakarReady=null;removePanel();}});return false;
 }
 export function answerMalakarReady(game,index,yes){
  return answerPartyEntry(game,partyMembers(game.player)[index],yes);
 }
-export function beginMalakarArrival(game){
+export function beginMalakarArrival(game,context){
  const w=game.world;if(!isMalakarSanctum(w))return;installMalakarSanctum(w);
  const s=encounterState(w);if(s.mode==='victory')return;
+ s.context=context||s.context||'story';
  s.mode=s.seenIntro?'introduction':'ritual';s.elapsed=0;s.phase=1;s.grace=2;s.attack=null;s.queue=[];
  for(const [i,p]of partyMembers(game.player).entries()){p.x=(18.5+i)*TILE;p.y=28*TILE;p.dirX=0;p.dirY=-1;p.summons=[];}
  seal(w);s.sealed=true;
+ const boss=w.enemies.find(e=>e.malakarSolo);
+ if(boss)boss.name=boss.bossName=encounterName(s);
+ if(s.context==='guild'){
+  w.objects=w.objects.filter(o=>o.id!=='malakarRelic'&&!o.id.startsWith('malakarCelebrant'));
+  activateMalakar(w,s,boss);return;
+ }
  w.bossArena&&(w.bossArena.phase='dormant');showEncounterPanel(game);
 }
 export function chooseMalakarIntroduction(game,choice){
@@ -73,6 +87,21 @@ export function chooseMalakarIntroduction(game,choice){
 export function skipMalakarRitual(game){const s=encounterState(game.world);if(!s||s.mode!=='ritual')return;s.elapsed=18;finishRitual(game);}
 function finishRitual(game){const w=game.world,s=encounterState(w);seal(w);s.sealed=true;s.seenIntro=true;s.mode='introduction';s.elapsed=0;w.objects=w.objects.filter(o=>!o.id.startsWith('malakarCelebrant'));showEncounterPanel(game);}
 function seal(w){const x=4*TILE,y=5*TILE,width=32*TILE,height=27*TILE;w.arenaBarriers=[{x,y,w:width,h:8},{x,y:y+height-8,w:width,h:8},{x,y,w:8,h:height},{x:x+width-8,y,w:8,h:height}];const stair=w.objects.find(o=>o.id==='malakarReturnStair');if(stair){stair.locked=true;stair.hideLabel=true;}}
+function activateMalakar(w,s,boss){
+ seal(w);s.mode='active';s.grace=2;s.attack=null;s.queue=[];s.recovery=0;
+ boss.x=20*TILE;boss.y=20*TILE;boss.arenaDormant=false;boss.awakened=true;boss.aggro=true;
+ boss.boss={phase:1,type:'demonLord',introShown:true};
+ if(w.bossArena)w.bossArena.phase='active';
+ removePanel();
+}
+export function finishMalakarEncounter(w,s){
+ s.mode='victory';s.attack=null;s.queue=[];w.effects=[];w.combatEffects=[];w.arenaBarriers=[];
+ for(const o of w.objects){
+  if(o.id==='malakarRelic'&&s.context!=='guild'){o.interactable=true;o.hideLabel=false;}
+  if(o.id==='malakarReturnStair'){o.locked=false;o.hideLabel=false;}
+ }
+ removePanel();
+}
 export function malakarControlsLocked(game){const s=encounterState(game?.world);return !!game?.malakarReady||['ritual','introduction','handoff','dying'].includes(s?.mode);}
 export function handleMalakarKeyboard(game,event){
  if(!malakarControlsLocked(game))return false;
@@ -101,7 +130,7 @@ export function updateMalakarEncounter(game,dt){
  const w=game.world;
  if(game.malakarReady){showEncounterPanel(game);return true;}
  const entrance=w?.objects?.find(o=>o.malakarEntrance);
- if(entrance&&Math.hypot(game.player.x-entrance.x,game.player.y-entrance.y)<420){game.malakarChantTimer=(game.malakarChantTimer||0)-dt;if(game.malakarChantTimer<=0){game.malakarChantTimer=5;playSfx('malakarChant',{volume:.4});}}
+ if(entrance&&onMalakarStory(game.player)&&Math.hypot(game.player.x-entrance.x,game.player.y-entrance.y)<420){game.malakarChantTimer=(game.malakarChantTimer||0)-dt;if(game.malakarChantTimer<=0){game.malakarChantTimer=5;playSfx('malakarChant',{volume:.4});}}
  if(!isMalakarSanctum(w)){removePanel();return false;}
  installMalakarSanctum(w);const s=encounterState(w),boss=w.enemies.find(e=>e.malakarSolo);
  if(s.mode==='arrival')beginMalakarArrival(game);
@@ -113,8 +142,8 @@ export function updateMalakarEncounter(game,dt){
   for(const o of w.objects)if(o.id.startsWith('malakarCelebrant')){o.scale=Math.max(.15,1-Math.max(0,s.elapsed-11)/3);o.depleted=s.elapsed>=14;}
   if(s.elapsed>=18)finishRitual(game);
  }else if(s.mode==='handoff'&&s.elapsed>=3){
-  seal(w);s.mode='active';s.grace=2;s.attack=null;s.queue=[];s.recovery=0;boss.x=20*TILE;boss.y=20*TILE;boss.arenaDormant=false;boss.awakened=true;boss.aggro=true;boss.boss={phase:1,type:'demonLord',introShown:true};if(w.bossArena)w.bossArena.phase='active';removePanel();return false;
- }else if(s.mode==='dying'&&s.elapsed>=4){s.mode='victory';s.attack=null;s.queue=[];w.effects=[];w.combatEffects=[];w.arenaBarriers=[];for(const o of w.objects){if(o.id==='malakarRelic'){o.interactable=true;o.hideLabel=false;}if(o.id==='malakarReturnStair'){o.locked=false;o.hideLabel=false;}}removePanel();return false;}
+  activateMalakar(w,s,boss);return false;
+ }else if(s.mode==='dying'&&s.elapsed>=4){finishMalakarEncounter(w,s);return false;}
  if(malakarControlsLocked(game)){
   if(boss)boss.arenaDormant=true;
   for(const p of partyMembers(game.player)){p.combatProjectiles=[];}

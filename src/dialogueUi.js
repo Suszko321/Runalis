@@ -1,5 +1,5 @@
 import { drawLexiconFrame } from './lexiconPresentation.js';
-import { resolveDialoguePortrait, drawDialoguePortrait } from './dialoguePortrait.js';
+import { resolveDialoguePortrait, drawDialoguePortrait,drawGuildTargetPortrait } from './dialoguePortrait.js';
 // dialogueUI.js
 // Canvas presentation for the Runalis one-utterance dialogue state machine.
 
@@ -28,7 +28,11 @@ export function drawDialogueUI(ctx, dialogueState, options = {}) {
   if (dialogueState.historyOpen) {
     drawDialogueHistory(ctx, layout, dialogueState);
   } else {
-    if (layout.portrait) drawDialoguePortrait(ctx, layout.portrait, layout.speakerActor, dialogueState);
+    if(layout.portrait){
+      const target=dialogueState.currentNode?.guildTarget;
+      if(target)drawGuildTargetPortrait(ctx,layout.portrait,target);
+      else drawDialoguePortrait(ctx,layout.portrait,layout.speakerActor,dialogueState);
+    }
     drawCurrentUtterance(ctx, layout, dialogueState);
     drawDialogueChoices(ctx, layout, dialogueState);
   }
@@ -104,7 +108,7 @@ function getDialogueLayout(box, dialogueState, contentTop = 0) {
   const dividerGap = hasChoices ? (box.compact ? 12 : 18) : 0;
   const utteranceH = availableH - preferredChoiceH - dividerGap;
   const speakerActor = !dialogueState.historyOpen && resolveDialoguePortrait(dialogueState);
-  const portraitSize = speakerActor ? Math.min(box.compact ? 72 : 124, Math.max(72, utteranceH)) : 0;
+  const portraitSize = speakerActor||dialogueState.currentNode?.guildTarget ? Math.min(box.compact ? 72 : 124, Math.max(72, utteranceH)) : 0;
   const portraitGap = portraitSize ? (box.compact ? 12 : 22) : 0;
 
   return {

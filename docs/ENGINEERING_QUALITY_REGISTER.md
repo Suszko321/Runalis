@@ -1,5 +1,16 @@
 # RUNALIS engineering quality register
 
+## Adventurers Guild and Eastwatch progression
+
+- The Guild Shop uses the existing market overlay and world day cycle. Chapter and rank access, gold, daily stock and inventory acquisition are checked at purchase. The host owns shared stock and validates remote purchase requests before sending the guest’s updated inventory.
+- Passing Guild Shop checks cover rank locks, regular-gold purchases, merchant exclusivity, shared sell-outs, reloads, dawn rollover, Mythical level requirements and the host’s remote purchase handler. Edge keyboard and mobile WebKit touch purchases passed. External peer connections were outside this check.
+
+- Orrakai and Saint Orvane use the quest log for personal Guild contracts and the existing dialogue, journal and contributor rules. Rewards are paid on claim. Reliable boss proof and prior bounty payments carry forward.
+- Last Dawn Keep chooses the story encounter or the Guild encounter at the sanctum stair. Both use the same boss identity and combat. Guild victory opens Eastwatch and allows an independent Act II commission with Examiner Sera. A later Act I story visit can run the narrative encounter without a second first-kill award.
+- The authored audit maps each current Act I overworld kind, fixed elite, world boss, dungeon guardian and boss to the Guild register. The Abandoned Mine currently exposes only its first floor through the side-zone entry point. Its contract targets the accessible wraiths. Act II Seraph accords and confirmed victories have distinct archive statuses.
+- The pre-existing Orrakai layout suite expects `orrakaiGuildClerk` to have its former `guildClerk` kind. The same assertion fails on an isolated checkout of the starting revision. The current Guild suite verifies recruitment through the actual NPC.
+- Verification coverage and the full commission roster are listed in [Adventurers Guild](ADVENTURERS_GUILD.md).
+
 ## NavStone interaction and combat-independent fast travel
 
 - NavStones now use the existing travel interaction badge with a folded-map glyph. Interacting discovers the approached stone and opens the map tab directly. `ui.openGameMenuTab` routes local co-op actors to their own iframe menu, including a tab queued while the document loads. Remote actors cannot open a menu on the host's screen; a guest's local NavStone interaction opens its local map while travel remains host-authoritative.

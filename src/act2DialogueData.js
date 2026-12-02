@@ -36,6 +36,13 @@ export const ACT2_DIALOGUES = {
       topic('map','Where are their domains?','The Bastion is above the highway west of Longwater. The Ossuary is down the burial road from the South Bank. For the Unfinished Hour, look for the observatory above Eastwind Caravan Yard.'),
       leave
     ]),
+  act2GuildExaminer: node('act2GuildExaminer','Examiner Sera',
+    'Eastwatch sent word of the Guild expedition. The Ward can still read traces of the Primordial you fought. If you intend to go to Zarynth, I can enter your account in the city register.',[
+      option('guildCommission','File my report from Last Dawn Keep.','I’ll enter the expedition under your name. Take these provisions for the highway.', 'guildCommission',[],[F.commission]),
+      option('witnesses','Explain how I can enter Zarynth.','The Concordant Ward needs three relics to vouch for your passage. Seek Kaedros’s Iron Vow, Morisyl’s Mourning Bell and Elyndra’s Lucid Mirror along the imperial highway.', 'ward',[F.commission],[F.ward]),
+      topic('map','Where are their domains?','The Bastion is above the highway west of Longwater. The Ossuary is down the burial road from the South Bank. The observatory is above Eastwind Caravan Yard.'),
+      leave
+    ]),
   [`act2-${bastion}-keeper`]: guardian(bastion,
     'Captain Iria would shelter every wagon. Marshal Denn would shut the gate. There are sick people in that caravan, and there are children inside my walls. I answer for both.',
     [

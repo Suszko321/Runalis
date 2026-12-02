@@ -1,4 +1,5 @@
 import {ensureAdventurerMind,rememberAdventurer,rollAdventurerName} from './adventurerMind.js';
+import {canUseOrvaneGuild} from './adventurersGuildContracts.js';
 import {getSummonMovementSpeed} from './combat.js';
 import {addCombatXP} from './skills.js';
 import {migratePlayer} from './player.js';
@@ -31,7 +32,8 @@ function roster(player) {
 }
 
 export function hireGuildAdventurer(game,vendor,actor,random=Math.random) {
-  if(actor!==game.player||!vendor?.guildContractVendor||game.world.mode!=='capital'||
+  if(actor!==game.player||!vendor?.guildContractVendor||
+    !(game.world.mode==='capital'||game.world.mode==='saintOrvane'&&vendor.guildChapter===2&&canUseOrvaneGuild(actor))||
     !game.world.objects.includes(vendor)||!objectInInteractionRange(actor,vendor)||
     !hasLineOfSight(game.world,actor.x,actor.y,vendor.x,vendor.y))return false;
   if(!Number.isFinite(actor.gold)||actor.gold<ADVENTURER_HIRE_PRICE){

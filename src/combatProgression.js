@@ -116,6 +116,14 @@ export function allocateEncounterMastery(contribution, budget) {
 export function resolveEnemyKillActor(enemy, fallback) {
   return Object.values(enemy?.combatContributors || {}).find(c => c.actorId === enemy.lastDamagedByActorId)?.actor || fallback;
 }
+function killContributors(enemy) {
+  return Object.values(enemy.combatContributors || {}).filter(c => c.actor &&
+    (c.damage > 0 || Object.values(c.support || {}).some(v => v > 0) || Object.keys(c.actionTraining || {}).length > 0));
+}
+export function qualifyingKillContributors(enemy, contributors=killContributors(enemy)) {
+  return contributors.filter(c => !c.actor.livingAdventurer && c.playerParticipation &&
+    Math.hypot((c.actor.x || 0) - (enemy.x || 0), (c.actor.y || 0) - (enemy.y || 0)) <= 1000);
+}
 export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
   if (!enemy || enemy.combatSkillXpAwarded) return;
   if (enemy.trainingDummy || enemy.friendly || enemy.rewardSuppressed || enemy.summonedByBoss || enemy.summonedBy) {enemy.combatSkillXpAwarded=true;return;}
@@ -125,8 +133,8 @@ export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
     recordSupportContribution(mark.owner,[enemy],mark.abilityId,Math.max(1,Number(enemy.maxHp||30)*.05),'deathTrigger');
   }
   enemy.combatSkillXpAwarded = true;
-  const contributors = Object.values(enemy.combatContributors || {}).filter(c => c.actor && (c.damage > 0 || Object.values(c.support || {}).some(v => v > 0) || Object.keys(c.actionTraining || {}).length > 0));
-  const qualifying = contributors.filter(c => !c.actor.livingAdventurer && c.playerParticipation && Math.hypot((c.actor.x || 0) - (enemy.x || 0), (c.actor.y || 0) - (enemy.y || 0)) <= 1000);
+  const contributors = killContributors(enemy);
+  const qualifying = qualifyingKillContributors(enemy, contributors);
   const credited = resolveEnemyKillActor(enemy, finalActor);
   const reward = safeXP(enemy.baseCombatXp ?? baseXp ?? enemy.xp ?? 0);
   if (!reward) return;

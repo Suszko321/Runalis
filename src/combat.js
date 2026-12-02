@@ -239,8 +239,10 @@ import {
   recordEnemyContactImpact,
   SOUND_EVENT_KEYS
 } from './combatFeedbackProfiles.js';
+import {recordGuildHuntKill} from './adventurersGuildContracts.js';
 import {
   grantSharedCombatKillXp,
+  qualifyingKillContributors,
   resolveEnemyKillActor,
   recordEnemyCombatContribution
 } from './combatProgression.js';
@@ -5793,6 +5795,12 @@ function handleEnemyDeath(enemy, player, world, log) {
   });
 
   if(enemy.rewardSuppressed||enemy.summonedBy||enemy.summonedByBoss)return;
+  const hunters=new Set(qualifyingKillContributors(enemy).map(entry=>entry.actor));
+  if(!player.livingAdventurer)hunters.add(player);
+  for(const hunter of hunters)recordGuildHuntKill(hunter,enemy,world);
+  // A companion can finish an engaged player's capstone without losing the
+  // shared dungeon clear. Standalone companion kills keep their existing rules.
+  if(player.livingAdventurer&&(enemy.malakarSolo||enemy.veyreignLord)&&hunters.size)player=hunters.values().next().value;
   if(player.livingAdventurer){
     grantSharedCombatKillXp(player,enemy,enemy.xp ?? defaultEnemyXp(enemy),()=>{});
     return;

@@ -59,7 +59,7 @@ export function drawMalakarTelegraphs(c,w,camera){
   }c.globalAlpha=1;
  }
  if(s?.transition>0){c.fillStyle='#f3c790';c.font='bold 24px Georgia';c.textAlign='center';c.fillText(s.phase===2?'WRATH':'RUIN',c.canvas.width/2,140);}
- if(s?.mode==='active'&&s.grace>0){c.fillStyle='#f3d4a1';c.font='18px Georgia';c.textAlign='center';c.fillText('The seal holds. Move — Malakar is gathering his strength.',c.canvas.width/2,140);}
+ if(s?.mode==='active'&&s.grace>0){c.fillStyle='#f3d4a1';c.font='18px Georgia';c.textAlign='center';c.fillText(s.context==='guild'?'The Lesser Primordial is gathering its strength.':'The seal holds. Move — Malakar is gathering his strength.',c.canvas.width/2,140);}
  c.restore();
 }
 export function drawMalakarActor(c,e,w,draw,camera={x:0,y:0}){

@@ -2,11 +2,11 @@ import {TILE} from './data.js';
 
 export const EASTWATCH = Object.freeze({east:640,south:480,thickness:4,gateNorth:396,gateSouth:402});
 export const EASTWATCH_GATE_Y = (EASTWATCH.gateNorth+EASTWATCH.gateSouth)/2;
-export const EASTWATCH_NOTICE = 'Eastwatch Gate is sealed until Malakar falls in Last Dawn Keep.';
+export const EASTWATCH_NOTICE = 'Eastwatch Gate stays sealed until the Primordial in Last Dawn Keep falls through the main story or the Adventurers Guild commission.';
 export const EASTWATCH_ROADS = ['eastwatch-road','veyreign-eastwatch-road'];
 
 export function hasEastwatchPassage(player){
-  return player?.story?.flags?.malakarDefeated===true||player?.completedBossFirstKills?.malakar===true;
+  return player?.guildHunting?.passage===true||player?.story?.flags?.malakarDefeated===true||player?.completedBossFirstKills?.malakar===true;
 }
 
 export function insideActOne(x,y){
@@ -64,7 +64,7 @@ export function createEastwatchResidents(){
   return [
     ...signs,...lamps,
     {...guard('eastwatch-sergeant','Sergeant Rell · Eastwatch Gate',west-3.4,395.4,1,EASTWATCH_NOTICE),
-      openGateTalk:'Word reached us that Malakar fell. Eastwatch is open. Take the Pilgrim Road north once you’re through.'},
+      openGateTalk:'Word from the Keep confirms the Primordial has fallen. Eastwatch is open. Take the Pilgrim Road north once you’re through.'},
     guard('eastwatch-sentry','Eastwatch Sentry',west-3.4,402.6,-1,'The Pilgrim Road runs north from the far side of this gate. Take the lower road for Blackfen.')
   ].map(o=>({sourceRegionId:'hearthmereFrontier',...o}));
 }

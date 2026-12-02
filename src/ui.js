@@ -4346,16 +4346,16 @@ function getQuestJournalPlayer(player, game) {
   if (!host || host === player) return player;
 
   const hostActive = Object.fromEntries(
-    Object.entries(host.quests?.active || {}).filter(([, quest]) => quest?.type !== 'bloodline')
+    Object.entries(host.quests?.active || {}).filter(([, quest]) => !['bloodline','guild'].includes(quest?.type))
   );
   const hostCompleted = Object.fromEntries(
-    Object.entries(host.quests?.completed || {}).filter(([, quest]) => quest?.type !== 'bloodline')
+    Object.entries(host.quests?.completed || {}).filter(([id, quest]) => quest?.type !== 'bloodline'&&!id.startsWith('guild-hunt-'))
   );
   const personalActive = Object.fromEntries(
-    Object.entries(player.quests?.active || {}).filter(([, quest]) => quest?.type === 'bloodline')
+    Object.entries(player.quests?.active || {}).filter(([, quest]) => ['bloodline','guild'].includes(quest?.type))
   );
   const personalCompleted = Object.fromEntries(
-    Object.entries(player.quests?.completed || {}).filter(([, quest]) => quest?.type === 'bloodline')
+    Object.entries(player.quests?.completed || {}).filter(([id, quest]) => quest?.type === 'bloodline'||id.startsWith('guild-hunt-'))
   );
 
   return {
@@ -4413,8 +4413,8 @@ function renderConnectedQuestLog(player, game) {
 function createQuestMenuEntries(mainQuests, sideQuests, completed) {
   return [
     ...mainQuests.map(quest => ({ key: `active:${quest.id}`, section: 'Main', quest, completed: false })),
-    ...sideQuests.map(quest => ({ key: `active:${quest.id}`, section: quest.type === 'bloodline' ? 'Bloodline' : 'Side', quest, completed: false })),
-    ...completed.map(quest => ({ key: `done:${quest.id}`, section: 'Completed', quest, completed: true }))
+    ...sideQuests.map(quest => ({ key: `active:${quest.id}`, section: quest.type === 'guild'?'Guild':quest.type === 'bloodline' ? 'Bloodline' : 'Side', quest, completed: false })),
+    ...completed.map(quest => ({ key: `done:${quest.id}`, section: quest.id?.startsWith('guild-hunt-')?'Guild · Claimed':'Completed', quest, completed: true }))
   ];
 }
 
