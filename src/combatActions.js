@@ -1,6 +1,7 @@
 import {armourHandling} from './trainingProfiles.js';
 import {recordDefensiveTraining} from './encounterLedger.js';
 import {isBlockSkillHeld,hasEquippedBlock} from './hotbarConfig.js';
+import {wantsConjuredThornGuard,onThornGuard,isPetalWildshapeActive} from './thornbinderForms.js';
 import { attributeHandling } from './combatPower.js';
 import {getEquipmentStatBonuses} from './setBonusSystem.js';
 // combatActions.js
@@ -118,7 +119,8 @@ export function updateStaminaActions(player, input, dt, now, log) {
     state.guardBroken = false;
   }
 
-  const wantsBlock = isBlockSkillHeld(player,input)&&!player.activeChannel&&!player.abilityCharge?.active&&player.hp>0;
+  state.conjuredThornGuard = !player.activeChannel && wantsConjuredThornGuard(player,input,now);
+  const wantsBlock = state.conjuredThornGuard || isBlockSkillHeld(player,input)&&!player.activeChannel&&!player.abilityCharge?.active&&player.hp>0;
   const wantsSprint = Boolean(input?.sprintHeld);
   const wantsDash = Boolean(input?.dashPressed);
 
@@ -180,7 +182,7 @@ export function getDashVelocity(player) {
 
 export function isBlocking(player) {
   const state = ensureActionState(player);
-  return hasEquippedBlock(player) && state.blocking && !state.guardBroken && player.stamina > 0;
+  return (hasEquippedBlock(player) || state.conjuredThornGuard) && state.blocking && !state.guardBroken && player.stamina > 0;
 }
 
 export function isDashing(player) {
@@ -256,7 +258,8 @@ export function applyDefensiveDamage(player, incomingDamage, log, attacker = nul
 
   onPlayerBlockedDamage(player, result, attacker, world, log, now);
   recordDefensiveTraining(attacker,player,'block',damage-result.hpDamage);
-  applyBlockReflect(player, result, attacker, world, log, now);
+  onThornGuard(player,attacker,world,now,damage-result.hpDamage);
+  if(!isPetalWildshapeActive(player,now))applyBlockReflect(player, result, attacker, world, log, now);
 
   return result;
 }

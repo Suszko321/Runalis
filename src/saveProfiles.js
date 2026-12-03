@@ -160,6 +160,7 @@ export function normalizeProfileSave(profile, options = {}) {
 
   // Render-only action cues must never survive a save/load boundary.
   delete migrated.visualAction;
+  delete migrated.thornbinderFormVisual;
   delete migrated.visualHitUntil;
   delete migrated.combatAim;
   delete migrated.activeChannel;

@@ -1,6 +1,7 @@
 import {vampireOutsideHealing} from './vampireRules.js';
 import {getPlayerSubclass} from './subclassSystem.js';
 import {fellhunterTrainingLevel} from './fellhunterWeapons.js';
+import {isPetalWildshapeActive} from './thornbinderForms.js';
 import {onSubclassKill,onSubclassDamaged,onSubclassBlocked,subclassWeaponDamage,getSubclassResourceLabel} from './subclassCombat.js';
 // classPassives.js
 // Runalis class passive system.
@@ -194,7 +195,8 @@ export function onPlayerDash(player, now = performance.now() / 1000) {
 }
 
 export function onPlayerBlockedDamage(player, result, attacker = null, world = null, log = null, now = performance.now() / 1000) {
-  onSubclassBlocked(player,result,attacker,world,now);
+  const roseForm=isPetalWildshapeActive(player,now);
+  if(!roseForm)onSubclassBlocked(player,result,attacker,world,now);
   const state = ensurePassiveState(player);
   if (!state) return;
 
@@ -217,7 +219,7 @@ export function onPlayerBlockedDamage(player, result, attacker = null, world = n
   }
 
   if (player?.classId === 'thornbinder') {
-    triggerLivingBulwark(player, attacker, world, log, now);
+    triggerLivingBulwark(player, roseForm?null:attacker, world, log, now);
   }
 
   syncPassiveFlags(player);
@@ -226,11 +228,12 @@ export function onPlayerBlockedDamage(player, result, attacker = null, world = n
 export function onPlayerTookDamage(player, amount, attacker = null, world = null, log = null, now = performance.now() / 1000) {
   const damage = Math.max(0, Math.floor(amount || 0));
   if (damage <= 0) return;
-  onSubclassDamaged(player,damage,attacker,world,now);
+  const roseForm=isPetalWildshapeActive(player,now);
+  if(!roseForm)onSubclassDamaged(player,damage,attacker,world,now);
 
   if (player?.classId !== 'thornbinder') return;
 
-  triggerLivingBulwark(player, attacker, world, log, now);
+  triggerLivingBulwark(player, roseForm?null:attacker, world, log, now);
 }
 
 // -----------------------------------------------------------------------------

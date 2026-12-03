@@ -8,6 +8,8 @@ import {vampireActionCommitted,prepareVampireCombat,executeVampireAbility,update
 import {vampireHealthCost,vampireAbilityMultiplier,royalActive,vampirePerk,vampireOutsideHealing} from './vampireRules.js';
 import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
 import {isBossEnemy,clearBossDisablingConditions} from './enemyControl.js';
+import {IRONROOT_SLAM,isThornbinderForm} from './thornbinderFormProfiles.js';
+import {castThornbinderForm,clearThornbinderForms,hasWildshape,ironrootGuardIsReady,openThornGuardWindow,requestWildshapeAttack,updateThornbinderForms,wildshapeGuardSlot} from './thornbinderForms.js';
 import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {applyTankTaunt,getTauntTarget} from './tankTaunt.js';
 import {assistAbilityAim,usesAbilityAimAssist} from './abilityAimAssist.js';
@@ -111,6 +113,8 @@ import {
 import {
   ensureCombatState,
   requestBasicAttack,
+  consumeAttackPressed,
+  consumeAttackReleased,
   updateBasicAttackInput,
   updateWeaponCombat,
   cancelHeavyAttackCharge,
@@ -323,6 +327,7 @@ export function attack(player, world, log, now, input = null) {
 
   const safeInput = input || buildFallbackInputFromPlayer(player);
 
+  if (hasWildshape(player,world,now)) return requestWildshapeAttack(player,world,thornbinderFormHooks(player,world,log,now,safeInput));
   return requestBasicAttack(player, world, safeInput, log, now);
 }
 
@@ -334,6 +339,7 @@ export function updateCombat(player, world, input, dt, now, log) {
   ensureAbilityProjectileState(player);
 
   if (isPvpActorEliminated(player, world)) {
+    clearThornbinderForms(player);
     clearSunkenPressure(player);
     clearSubclassCombatState(player,'controlLocked');
     cancelHeavyAttackCharge(player, world);
@@ -342,6 +348,7 @@ export function updateCombat(player, world, input, dt, now, log) {
   }
 
   if (isActorControlLockedByRevive(player)) {
+    clearThornbinderForms(player);
     endVampireForm(player,now);
     clearSunkenPressure(player);
     clearSubclassCombatState(player,'controlLocked');
@@ -352,12 +359,14 @@ export function updateCombat(player, world, input, dt, now, log) {
 
   const safeInput = input || buildFallbackInputFromPlayer(player);
 
+  if (player.classId==='thornbinder' || player.thornbinderFormVisual) updateThornbinderForms(player,world,thornbinderFormHooks(player,world,log,now));
   updateVampire(player,world,safeInput,dt,now,combatTechniqueHooks(player,world,log,now,safeInput));
   updateOutOfCombatRecovery(player,world,safeInput,dt,now);
   updateUniversalPlayerHeal(player, dt);
   const wasBlocking = player.actionState?.blocking;
   updateStaminaActions(player, safeInput, dt, now, log);
   if (!wasBlocking && player.actionState?.blocking) {
+    openThornGuardWindow(player,world,now);
     const block = getAbilityById('block');
     emitSkillPresentation(world,block,{x:player.x,y:player.y-9,dirX:player.dirX,dirY:player.dirY,radius:23,ttl:.32});
     playAbilityAudioEvent('cast',block);
@@ -365,7 +374,15 @@ export function updateCombat(player, world, input, dt, now, log) {
   updateClassMovement(player,world,dt,now);
 
   const abilityInput = player.activeChannel || vampireActionCommitted(player) ? {...safeInput,attackPressed:false,attackHeld:false} : safeInput;
-  updateBasicAttackInput(player, world, abilityInput, dt, now, log);
+  if (hasWildshape(player,world,now)) {
+    const pressed=consumeAttackPressed(abilityInput);
+    consumeAttackReleased(abilityInput);
+    if (pressed && !abilityInput.suppressAttackInput) {
+      requestWildshapeAttack(player,world,thornbinderFormHooks(player,world,log,now,abilityInput));
+    }
+  } else {
+    updateBasicAttackInput(player, world, abilityInput, dt, now, log);
+  }
 
   updateWeaponCombat(player, world, safeInput, dt, now, log);
   updateAbilityProjectiles(player, world, dt, now, log);
@@ -980,7 +997,7 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
       return false;
     }
 
-    updateActiveChargeAim(player, input);
+    updateActiveChargeAim(player, input, now);
 
     const slot = Math.max(0, Math.min(HOTBAR_SLOT_COUNT - 1, Number(activeCharge.slotIndex || 0)));
     const held = !!input[`ability${slot}Held`];
@@ -1003,6 +1020,7 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
 
   for (const slot of nextSlot!==undefined?[nextSlot]:slots) {
     if (!input[`ability${slot}Pressed`]) continue;
+    if (wildshapeGuardSlot(player,world,now,slot)) continue;
 
     const abilityId = resolveAbilityId(slot, player);
     const ability = abilityId ? resolveSubclassAbility(player,abilityId) : null;
@@ -1021,7 +1039,9 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
 
       const began = beginAbilityCharge(player, slot, ability, now);
       if (began) {
-        updateActiveChargeAim(player, input);
+        if(ability.id===IRONROOT_SLAM)player.abilityCharge.range=effectiveCombatAbility(player,ability).range;
+        updateActiveChargeAim(player, input, now);
+        if(ability.id===IRONROOT_SLAM && ability.subclassId==='petalknight')openThornGuardWindow(player,world,now);
         playAbilityAudioEvent('chargeStart',ability);
       }
       return began;
@@ -1033,11 +1053,12 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
   return false;
 }
 
-function updateActiveChargeAim(player, input) {
+function updateActiveChargeAim(player, input, now) {
   const charge = player?.abilityCharge;
   if (!charge?.active) return null;
 
   const aim = getSafeAimDirection(player, input);
+  if(charge.abilityId===IRONROOT_SLAM && charge.subclassId==='petalknight')charge.empowered=ironrootGuardIsReady(player,now);
   charge.aimX = aim.x;
   charge.aimY = aim.y;
   charge.aimSource = input?.rightStickActive
@@ -1166,6 +1187,11 @@ function shouldSkipFarEnemyUpdate(enemy, player) {
 
 const assistedAbilityAim = Symbol('assistedAbilityAim');
 
+function effectiveCombatAbility(player, ability, charge=null){
+  return applyMythicalAbilityModifiers(player,
+    applyEquippedChargeBonuses(player,applyAbilityMastery(player,applyAbilityCharge(getBalancedAbility(ability),charge))));
+}
+
 export function useAbility(index, player, world, log, now = performance.now() / 1000, input = null, charge = null) {
   if (!player || player.hp <= 0 || isActorControlLockedByRevive(player)) return false;
   if (world?.opening?.stage === 'weapon') return false;
@@ -1176,7 +1202,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
 
   const abilityId = resolveAbilityId(index, player);
   const baseAbility = abilityId ? resolveSubclassAbility(player,abilityId) : null;
-  const ability = applyMythicalAbilityModifiers(player,applyEquippedChargeBonuses(player, applyAbilityMastery(player, applyAbilityCharge(getBalancedAbility(baseAbility), charge))));
+  const ability = effectiveCombatAbility(player,baseAbility,charge);
   if(ability?.summonType==='reefGolem')resolveReefSplits(player,world,now);
 
   if (!ability) {
@@ -1205,7 +1231,11 @@ export function useAbility(index, player, world, log, now = performance.now() / 
     ?getLivingPartySupportTargets(player):getLivingPartyMembers(player);
   const partyHealth = supportTargets.map(actor=>({actor,hp:actor.hp,buffs:{...actor.buffs}}));
   const effectStart=world.effects?.length||0;
-  if(ability.vampire){
+  if(isThornbinderForm(ability.id)){
+    used=castThornbinderForm(player,world,ability,thornbinderFormHooks(player,world,log,now,input,ability));
+    if(used)cancelHeavyAttackCharge(player,world);
+    visualKind=ability.id===IRONROOT_SLAM && ability.subclassId==='petalknight'?'guard':'cast';
+  } else if(ability.vampire){
     used=executeVampireAbility(player,world,ability,index,combatTechniqueHooks(player,world,log,now,input,ability));
     visualKind=ability.channelProfile?'channel':ability.summonType?'summon':'cast';
   } else if(ability.oathBlades){
@@ -1275,14 +1305,14 @@ export function useAbility(index, player, world, log, now = performance.now() / 
     const effectiveHeal = partyHealth.reduce((sum,entry)=>sum+Math.max(0,entry.actor.hp-entry.hp),0);
     if (effectiveHeal&&(!ability.subclassId||ability.sunkenBase)&&supportProgression(ability)==='healing') rewardCombatPurpose(player,world,ability.id,effectiveHeal*.12,now,log,'healing');
     playAbilityAudioEvent('cast',ability);
-    if (!ability.effectProfile&&!ability.subclassId) spawnWorldEffect(world,{kind:'combatTechnique',profile:'release',abilityId:ability.id,classId:ability.classId||player.classId,colors:CLASS_COMBAT_PALETTES[ability.classId||player.classId],masteryTier:ability._mastery?.tier||0,x:player.x,y:player.y-6,radius:24+(ability._mastery?.tier||0)*2,ttl:.3});
+    if (!ability.effectProfile&&!ability.subclassId&&!isThornbinderForm(ability.id)) spawnWorldEffect(world,{kind:'combatTechnique',profile:'release',abilityId:ability.id,classId:ability.classId||player.classId,colors:CLASS_COMBAT_PALETTES[ability.classId||player.classId],masteryTier:ability._mastery?.tier||0,x:player.x,y:player.y-6,radius:24+(ability._mastery?.tier||0)*2,ttl:.3});
     if (ability.id === 'lightbringerDawncarver' && ability.channelProfile) {
       visualKind = 'channel';
     }
     startVisualAbilityAction(player, world, ability, visualKind, now, input?.[assistedAbilityAim]);
-    if(!ability.vampire&&!ability.subclassId)applyChargedClassPayoff(player, ability, now);
+    if(!ability.vampire&&!ability.subclassId&&!isThornbinderForm(ability.id))applyChargedClassPayoff(player, ability, now);
     if (ability._charge?.level > 0) {
-      spawnWorldEffect(world, {
+      if(ability.id!==IRONROOT_SLAM)spawnWorldEffect(world, {
         kind: 'chargedRelease',
         layer: 'front',
         x: player.x + (player.dirX || 0) * 10,
@@ -1538,7 +1568,7 @@ function startVisualAbilityAction(player, world, ability, kind, now, releaseAim)
   if (!player || !ability) return;
 
   const toolkitPose = ability.classId==='fellhunter' && ability.id!=='fellhunterFieldDressing';
-  const signature = toolkitPose||ability.subclassId&&!ability.sunkenBase?null:getSignatureAbilityProfile(ability.id);
+  const signature = isThornbinderForm(ability.id)||toolkitPose||ability.subclassId&&!ability.sunkenBase?null:getSignatureAbilityProfile(ability.id);
   const chargeLevel = Math.max(0, Number(ability?._charge?.level || 0));
   const channel = player.activeChannel?.abilityId === ability.id ? player.activeChannel : null;
   const baseDuration = channel
@@ -1562,6 +1592,7 @@ function startVisualAbilityAction(player, world, ability, kind, now, releaseAim)
     subclassId: ability.subclassId,
     signatureProfileId: signature?.id || null,
     toolkitPose,
+    thornForm:isThornbinderForm(ability.id),
     animationFamily: ability.classId==='fellhunter'?(fellhunterToolAnimation(player,ability)||inferAbilityAnimationFamily(player,ability,kind)):(signature?.animationFamily||ability.animationFamily||inferAbilityAnimationFamily(player,ability,kind)),
     startedAt: channel ? now : now - duration * (releasePoint + visualLead),
     duration,
@@ -1571,7 +1602,7 @@ function startVisualAbilityAction(player, world, ability, kind, now, releaseAim)
     classId: player.classId || null
   };
 
-  emitSkillPresentation(world,ability,{
+  if(!isThornbinderForm(ability.id)) emitSkillPresentation(world,ability,{
     x:player.x,y:player.y-9,dirX:releaseAim?.x??facingX,dirY:releaseAim?.y??facingY,
     ttl:Math.min(.95,Math.max(.5,duration*.85)),radius:28+chargeLevel*5,
     chargeLevel,masteryTier:ability._mastery?.tier||0
@@ -1694,17 +1725,11 @@ function useDamageAbility(player, world, ability, log, now, input = null) {
     return useThornbinderThornLash(player, world, ability, log, now, input);
   }
 
-  if (ability.id === 'thornbinderBriarHook') {
-    return useThornbinderBriarHook(player, world, ability, log, now, input);
-  }
 
   if (ability.id === 'thornbinderBramblePatch') {
     return useThornbinderBramblePatch(player, world, ability, log, now, input);
   }
 
-  if (ability.id === 'thornbinderRosebiteBurst') {
-    return useThornbinderRosebiteBurst(player, world, ability, log, now, input);
-  }
 
   if (ability.id === 'thornbinderLivingBriar' || ability.id === 'wildBloom') {
     return useThornbinderLivingBriar(player, world, ability, log, now);
@@ -3088,57 +3113,6 @@ function useThornbinderThornLash(player, world, ability, log, now, input = null)
   return true;
 }
 
-function useThornbinderBriarHook(player, world, ability, log, now, input = null) {
-  if (!payAbilityCost(player, ability)) {
-    log?.('Not enough spirit.');
-    return false;
-  }
-
-  startAbilityCooldown(player, ability, now);
-
-  const target = findTargetInDirection(player, world, ability.range || 315, input);
-  const aim = getSafeAimDirection(player, input);
-  const endX = target?.x || player.x + aim.x * (ability.range || 315);
-  const endY = target?.y || player.y + aim.y * (ability.range || 315);
-
-  spawnWorldEffect(world, {
-    kind: 'thornbinderBriarHook',
-    layer: 'front',
-    x: player.x,
-    y: player.y - 10,
-    endX,
-    endY: endY - 6,
-    dirX: aim.x,
-    dirY: aim.y,
-    ttl: 0.32
-  });
-
-  if (!target) {
-    addFloatingText(player, 'No hold', { color: '#9facbf', ttl: 0.5, size: 11 });
-
-    return true;
-  }
-
-  const scalar = getEnemyControlScalar(target);
-  const rootTime = (target.isBoss || target.worldBoss) ? 0 : 0.7 * scalar * getChargeDurationMultiplier(ability);
-  target.slowTimer = Math.max(target.slowTimer || 0, 2.4 * scalar * getChargeDurationMultiplier(ability));
-  if (rootTime > 0) target.rootUntil = Math.max(target.rootUntil || 0, now + rootTime);
-
-  const damage = Math.ceil(calculateAbilityDamage(player, ability) * (1 + Math.max(0, getSkillTreeBonuses(player).natureDamagePct || 0) / 100));
-  damageEnemyDirect(player, world, target, damage, 'warding', log, {
-    sourceAbilityId: ability.id,
-    sourceName: 'Briar Hook',
-    color: '#8aa05b',
-    xpMultiplier: 0.3,
-    singleTarget: true
-  });
-  applyVerdantWound(player, target, world, now, 2, { sourceAbilityId: ability.id, tickDamage: 2 + Math.floor(damage * 0.16) });
-  grantBriarBloom(player, world, now, 1.5);
-
-  log?.(`Briar Hook snared ${target.name || 'enemy'}.`);
-  return true;
-}
-
 function useThornbinderBramblePatch(player, world, ability, log, now, input = null) {
   if (!payAbilityCost(player, ability)) {
     log?.('Not enough spirit.');
@@ -3181,50 +3155,6 @@ function useThornbinderBramblePatch(player, world, ability, log, now, input = nu
   grantBriarBloom(player, world, now, 1.5);
 
   log?.('Bramble Patch takes root.');
-  return true;
-}
-
-function useThornbinderRosebiteBurst(player, world, ability, log, now, input = null) {
-  if (!payAbilityCost(player, ability)) {
-    log?.('Not enough spirit.');
-    return false;
-  }
-
-  startAbilityCooldown(player, ability, now);
-
-  const aim = getSafeAimDirection(player, input);
-  const bonuses = getSkillTreeBonuses(player);
-  const radius = 54 * (1 + Math.max(0, bonuses.rosebiteRadiusPct || bonuses.aoeRadiusPct || 0) / 100) * Number(ability._charge?.radiusMultiplier || 1);
-  const centerX = player.x + aim.x * Math.min(ability.range || 118, 104);
-  const centerY = player.y + aim.y * Math.min(ability.range || 118, 104);
-  const targets = findEnemiesInRadius(world, centerX, centerY, radius, 7);
-  const damage = Math.ceil(calculateAbilityDamage(player, ability) * (1 + Math.max(0, bonuses.natureDamagePct || 0) / 100 + Math.max(0, bonuses.aoeDamagePct || 0) / 100));
-
-  spawnWorldEffect(world, {
-    kind: 'thornbinderRosebiteBurst',
-    layer: 'front',
-    x: centerX,
-    y: centerY,
-    radius,
-    ttl: 0.62
-  });
-
-  for (const info of targets) {
-    const scalar = getEnemyControlScalar(info.enemy);
-    info.enemy.slowTimer = Math.max(info.enemy.slowTimer || 0, 1.35 * scalar * getChargeDurationMultiplier(ability));
-    damageEnemyDirect(player, world, info.enemy, damage, 'warding', log, {
-    sourceAbilityId: ability.id,
-      sourceName: 'Thorn Burst',
-      color: '#b5534f',
-      xpMultiplier: 0.32,
-      aoe: true
-    });
-    applyVerdantWound(player, info.enemy, world, now, 1, { sourceAbilityId: ability.id, tickDamage: 2 + Math.floor(damage * 0.14) });
-  }
-
-  grantBriarBloom(player, world, now, 1.25);
-
-  log?.(`Thorn Burst snapped at ${targets.length} target${targets.length === 1 ? '' : 's'}.`);
   return true;
 }
 
@@ -5539,7 +5469,7 @@ function enemyAttackPlayer(enemy, player, world, log) {
   };
 
   if (isBlocking(player)) {
-    result = applyDefensiveDamage(player, rawDamage, log, enemy, null);
+    result = applyDefensiveDamage(player, rawDamage, log, enemy, null, now);
   }
 
   let hpDamage = result.hpDamage;
@@ -6627,7 +6557,7 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
 
     if (world) {
       spawnWorldEffect(world, {
-        kind: summon.summonMorph==='fae'||summon.gardenSummon?'subclassAbility':'thornbinderRosebiteBurst',
+        kind: summon.summonMorph==='fae'||summon.gardenSummon?'subclassAbility':'thornbinderElderThorns',
         ...(summon.summonMorph==='fae'?{subclassId:'fae',geometry:'faerieFire'}:summon.gardenSummon?{subclassId:summon.summonMorph,geometry:'burst'}:{}),
         layer: 'front',
         x: target.x,
@@ -7354,6 +7284,41 @@ function resolveAbilitySourceName(name) {
   if(name==='Necrotic Bolt')return 'graveSpark';
   return ABILITIES.find(a=>a.name===name)?.id || null;
 }
+function thornbinderFormHooks(player,world,log,now,input=null,ability=null) {
+  const damage=(enemy,amount,skill,options)=>damageEnemyDirect(player,world,enemy,amount,skill,log,{now,...options});
+  return {
+    now,
+    get aim(){return getSafeAimDirection(player,input);},
+    get power(){return ability?calculateAbilityDamage(player,ability):0;},
+    bonuses:()=>getSkillTreeBonuses(player),
+    pay:a=>payAbilityCost(player,a),
+    cooldown:a=>startAbilityCooldown(player,a,now),
+    audio:playAbilityAudioEvent,
+    damage,
+    effect:fx=>{
+      spawnWorldEffect(world,fx);
+      return world.effects.at(-1);
+    },
+    reflect:(enemy,amount,source)=>damage(enemy,amount,source.skill,{
+      sourceAbilityId:source.id,sourceMorph:'petalknight',sourceName:'Wildshape rose guard',
+      element:'nature',proc:true,bleedSnapshot:true,quiet:true,color:'#ee7a76'
+    }),
+    heal:(target,source)=>{
+      const bonuses=getSkillTreeBonuses(player);
+      const potency=healingProgressionMultiplier(player,bonuses)*(1+(bonuses.supportHealingPct||0)/100)*
+        (source._mastery?.damage||1)*getAbilityEffectiveness(player,source);
+      const before=target.hp;
+      const amount=modifyBloodlineHealing(target,target.maxHp*.065*potency);
+      target.hp=Math.min(target.maxHp,before+Math.min(Math.ceil(target.maxHp*.12),amount));
+      const healed=target.hp-before;
+      if (healed>0) {
+        addFloatingText(target,`+${Number(healed.toFixed(1))}`,{color:'#a5f1ef',ttl:.6,size:11});
+        rewardCombatPurpose(player,world,source.id,healed*.12,now,log,'healing');
+      }
+    }
+  };
+}
+
 function combatTechniqueHooks(player,world,log,now,input=null,ability=null) {
   return {now,log,aim:getSafeAimDirection(player,input),power:ability?calculateAbilityDamage(player,ability):0,
     aid:a=>{

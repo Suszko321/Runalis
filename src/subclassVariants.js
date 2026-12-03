@@ -14,6 +14,7 @@ import {applyHellstalkerTuning,HELLSTALKER_SKILLS} from './hellstalkerSkills.js'
 import {applyFellhunterTuning,FELLHUNTER_MORPHS} from './fellhunterSkills.js';
 import {tuneOathBlades,OATH_BLADE_ID} from './oathbladeProfiles.js';
 import {applyOathkeeperTuning,OATHKEEPER_MORPHS} from './oathkeeperMorphs.js';
+import {isThornbinderForm,resolveThornbinderForm} from './thornbinderFormProfiles.js';
 
 // An explicit inventory: one row for EVERY participating class ability. Columns
 // follow PLAN_FAMILIES, independently of mastery/display order. Each row uses its own canonical ability ID.
@@ -70,9 +71,9 @@ export const SUBCLASS_SKILL_PLANS=Object.freeze({
   bloodLance:["pierce:soul","dash:weaken"],
   soulSiphon:["field:heal","auraChannel:weaken"],
   thornbinderThornLash:["projectileChannel:misdirect","burst:root"],
-  thornbinderBriarHook:["dash:misdirect","pierce:pull"],
+  thornbinderBriarHook:["pierce","burst"],
   thornbinderBramblePatch:["trap:misdirect","field:root"],
-  thornbinderRosebiteBurst:["burst:misdirect","melee:burst"],
+  thornbinderRosebiteBurst:["empower","empower"],
   thornbinderLivingBriar:["spirits:misdirect","ward"],
   thornbinderRootPrison:["mark:misdirect","burst:root"],
   thornbinderSummonThornlings:["summon:misdirect","summon"],
@@ -137,6 +138,11 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   const plan=SUBCLASS_SKILL_PLANS[original.id];if(!plan)return original;
   const key=`${original.id}:${sub.id}`;
   if(original===getAbilityById(original.id)&&cache.has(key))return cache.get(key);
+  if(isThornbinderForm(original.id)){
+    const ability=resolveThornbinderForm(getBalancedAbility(original),sub);
+    if(original===getAbilityById(original.id))cache.set(key,Object.freeze(ability));
+    return ability;
+  }
   if(original.waveriderSummon){
     const morphEffect=sub.id==='sunken'?'Offensive hits apply or refresh a non-stacking abyssal pressure burn.'
       :original.summonType==='seaNymph'?`Offensive hits chill and slow enemies. Every ${GLACIAL_NYMPH_FROST.cooldown} seconds, an offensive bolt releases Frostbloom, slowing nearby visible enemies for ${GLACIAL_NYMPH_FROST.slowDuration} seconds. Elites and bosses recover sooner.`

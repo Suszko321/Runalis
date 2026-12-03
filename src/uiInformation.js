@@ -7,6 +7,7 @@ import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {requiredSkillEquipment} from './equipmentBoundSkills.js';
 import {SUBCLASSES} from './subclassData.js';
 import {FELLHUNTER_BASE_INFO} from './fellhunterSkills.js';
+import {isThornbinderForm} from './thornbinderFormProfiles.js';
 
 export function abilityTrainingLabel(ability) {
   return Object.entries(abilityTraining(ability))
@@ -72,9 +73,7 @@ export const ABILITY_SUMMARIES = Object.freeze({
  bloodLance:'Fire a powerful necrotic lance at a target and recover health from the hit.',
  soulSiphon:'Damage nearby enemies with a necrotic pulse and turn some of that damage into healing.',
  thornbinderThornLash:'Sweep a vine in front of you to hit several enemies, slow them and leave lingering thorn wounds.',
- thornbinderBriarHook:'Fire a hooked vine that damages an enemy and strongly slows or briefly roots it.',
  thornbinderBramblePatch:'Grow a damaging thorn patch. Enemies inside are slowed and gain lingering thorn wounds.',
- thornbinderRosebiteBurst:'After a short delay, thorn mouths erupt in the aimed area to damage and slow clustered enemies.',
  thornbinderLivingBriar:'Activate a short healing aura. It adds to the smaller healing aura refreshed by your offensive thorn spells.',
  thornbinderRootPrison:'Grow roots in an aimed area to damage and hold enemies. Stronger foes resist the full root.',
  thornbinderSummonThornlings:'Call three fragile thorn creatures that slow enemies and leave lingering wounds. Use again to dismiss the group.',
@@ -111,8 +110,9 @@ export const informationLabel=id=>RUNALIS_SKILLS[id]?.name || ({spiritFocus:'Foc
 export const informationNumber=n=>Number(Number(n||0).toFixed(1));
 export function abilitySummary(ability,player=null) {
  if(!ability)return '';
+ if(isThornbinderForm(ability.id))return ability.desc;
  if(ability.waveriderSummon)return ability.desc;
- if(ability.roseEruption||ability.gardenGraveMorph&&ability.subclassId==='petalknight'&&ability.id==='thornbinderRosebiteBurst')return ability.desc+' The impact pushes surviving enemies away; heavy enemies resist and bosses hold their ground.';
+ if(ability.roseEruption)return ability.desc+' The impact pushes surviving enemies away; heavy enemies resist and bosses hold their ground.';
  if(supportProgression(ability)==='healing')return ability.summonType
   ? 'Summoning and mastery (companion); Healing proficiency and Healing tree perks (recovery)'
   : 'Healing proficiency · Healing tree perks · skill mastery · class support bonuses';

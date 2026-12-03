@@ -4,6 +4,8 @@ import {drawClassMovement} from './classMovementArt.js';
 import {drawWorkshopStrike} from './workshopArt.js';
 import {drawOathBlades} from './oathbladeArt.js';
 import {drawRoseCharge} from './roseEruptionArt.js';
+import {IRONROOT_SLAM} from './thornbinderFormProfiles.js';
+import {drawIronrootCharge,drawThornbinderFormEffect,drawThornShield} from './thornbinderFormArt.js';
 import {drawFellhunterEffect,drawFellhunterProjectile} from './fellhunterArt.js';
 import {drawOathkeeperEffect,drawBluntContact,drawBluntWeaponTrail,drawBluntGroundImpact,drawOathGuard} from './oathkeeperArt.js';
 import {enemyTelegraphGeometry,drawAttackGeometry} from './enemyTelegraphGeometry.js';
@@ -327,7 +329,12 @@ export function drawActionStateVisuals(ctx, player, camera) {
   }
 
   if (state.blocking) {
-    drawBlockVisual(ctx, player, p.x, p.y);
+    if (state.conjuredThornGuard || player.thornbinderFormVisual?.family==='petalknight') {
+      if(player.abilityCharge?.abilityId!==IRONROOT_SLAM){
+        const aim=getChargeAim(player);
+        drawThornShield(ctx,p.x+aim.x*17,p.y-19+aim.y*7,aim,true);
+      }
+    } else drawBlockVisual(ctx, player, p.x, p.y);
   }
 
   if (state.guardBroken) {
@@ -1041,6 +1048,10 @@ function drawAbilityChargeVisual(ctx, player, x, y) {
   const color = SUBCLASSES[charge.subclassId]?.colors[1] || getChargeColor(player.classId);
   const radius = 24 + level * 3;
   const aim = getChargeAim(player);
+  if(charge.abilityId===IRONROOT_SLAM){
+    drawIronrootCharge(ctx,charge,x,y,aim);
+    return;
+  }
   if(['thornbinderThornLash','thornbinderLivingBriar'].includes(charge.abilityId)&&charge.subclassId==='petalknight'){
     drawRoseCharge(ctx,charge,x,y,aim);return;
   }
@@ -1118,6 +1129,7 @@ function drawAbilityChargeVisual(ctx, player, x, y) {
 
 function drawCastBuildupVisual(ctx, player, x, y) {
   const charge = player?.abilityCharge;
+  if(charge?.abilityId===IRONROOT_SLAM || player.visualAction?.thornForm)return;
   if(charge?.active&&['thornbinderThornLash','thornbinderLivingBriar'].includes(charge.abilityId)&&charge.subclassId==='petalknight')return;
   const action = player?.visualAction;
   const now = performance.now() / 1000;
@@ -1289,6 +1301,10 @@ function drawClassMeleeReach(ctx, fx, camera) {
 }
 
 function drawEffect(ctx, fx, camera) {
+  if (fx.kind==='thornbinderForm') {
+    drawThornbinderFormEffect(ctx,fx,camera);
+    return;
+  }
   if(fx.kind==='waveriderSummonBolt'){
     const fade=1-clamp((fx.age||0)/fx.ttl,0,1);
     const x=fx.x-camera.x,y=fx.y-camera.y,tx=fx.targetX-camera.x,ty=fx.targetY-camera.y;
@@ -1346,7 +1362,7 @@ function drawEffect(ctx, fx, camera) {
     return;
   }
 
-  if (fx.kind === 'vineWhip' || fx.kind === 'thornbinderThornLash' || fx.kind === 'thornbinderBriarHook') {
+  if (fx.kind === 'vineWhip' || fx.kind === 'thornbinderThornLash') {
     drawVineWhipEffect(ctx, fx, camera, alpha, t);
     return;
   }
@@ -1356,8 +1372,8 @@ function drawEffect(ctx, fx, camera) {
     return;
   }
 
-  if (fx.kind === 'thornbinderRosebiteBurst') {
-    drawThornbinderRosebiteBurstEffect(ctx, x, y, fx, alpha, t);
+  if (fx.kind === 'thornbinderElderThorns') {
+    drawThornbinderElderThorns(ctx, x, y, fx, alpha, t);
     return;
   }
 
@@ -1919,30 +1935,28 @@ function drawVineWhipEffect(ctx, fx, camera, alpha, t) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  const isHook = fx.kind === 'thornbinderBriarHook';
   const vineDark = '#2e572f';
   const vineMid = fx.color || '#5e9b4b';
-  const thornTip = isHook ? '#a84a4a' : '#d8b86a';
 
   ctx.globalAlpha = alpha * 0.16;
   ctx.strokeStyle = 'rgba(94,155,75,0.30)';
-  ctx.lineWidth = isHook ? 14 : 16;
+  ctx.lineWidth = 16;
   drawWavyLine(ctx, sx, sy, currentEndX, currentEndY, sideX, sideY, 13, 3);
 
   ctx.globalAlpha = alpha * 0.62;
   ctx.strokeStyle = vineDark;
-  ctx.lineWidth = isHook ? 7 : 8;
+  ctx.lineWidth = 8;
   drawWavyLine(ctx, sx, sy, currentEndX, currentEndY, sideX, sideY, 10, 3);
 
   ctx.globalAlpha = alpha * 0.82;
   ctx.strokeStyle = vineMid;
-  ctx.lineWidth = isHook ? 3 : 4;
+  ctx.lineWidth = 4;
   drawWavyLine(ctx, sx, sy, currentEndX, currentEndY, sideX, sideY, 7, 3);
 
   ctx.globalAlpha = alpha * 0.62;
-  ctx.fillStyle = thornTip;
+  ctx.fillStyle = '#d8b86a';
 
-  for (let i = 1; i <= (isHook ? 4 : 5); i++) {
+  for (let i = 1; i <= 5; i++) {
     const p = i / 6;
     const wobble = Math.sin(p * Math.PI * 2.3 + t * 2) * 8;
 
@@ -1950,13 +1964,6 @@ function drawVineWhipEffect(ctx, fx, camera, alpha, t) {
     const py = sy + (currentEndY - sy) * p + sideY * wobble;
 
     leafDiamond(ctx, px, py, 5 - p * 1.4, dirX, dirY);
-  }
-
-  if (isHook) {
-    ctx.globalAlpha = alpha * 0.72;
-    ctx.strokeStyle = '#a84a4a';
-    ctx.lineWidth = 2;
-    circleStroke(ctx, currentEndX, currentEndY, 8 + 4 * Math.sin(t * Math.PI));
   }
 
   ctx.restore();
@@ -2442,7 +2449,7 @@ function drawThornbinderBramblePatchEffect(ctx, x, y, fx, alpha, t) {
   ctx.restore();
 }
 
-function drawThornbinderRosebiteBurstEffect(ctx, x, y, fx, alpha, t) {
+function drawThornbinderElderThorns(ctx, x, y, fx, alpha, t) {
   const radius = fx.radius || 54;
   const bloom = easeOutCubic(t);
   const heads = fx.elder ? 3 : 5;

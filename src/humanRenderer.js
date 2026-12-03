@@ -21,6 +21,8 @@ import {fittedChest,fittedLegs,fittedShirt,wearableId} from './playerWearableArt
 import {sampleMeleeRig} from './meleeRig.js';
 import {weaponShoulderSide,weaponBehindBody,shieldBehindBody,shieldGrip,shieldBackAnchor,shieldBackFacing,focusAtHip,focusHipBehindBody} from './handedness.js';
 import {drawSheathedWeapon} from './sheathedWeaponArt.js';
+import {drawThornArmament,drawThornShield} from './thornbinderFormArt.js';
+import {IRONROOT_SLAM} from './thornbinderFormProfiles.js';
 import {drawHandTrinketArt} from './handTrinketArt.js';
 import {drawFacialHairArt} from './facialHairArt.js';
 import {customHeadReady,drawCustomHead} from './headArt.js';
@@ -173,12 +175,18 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   const rearWeapon=weaponBehindBody(facing);
   const hipFocus=focusAtHip(animationPose);
   const rearEquipment=hipFocus?focusHipBehindBody(facing):rearWeapon;
-  const backSheathed=!!options.weaponSheathed&&!hipFocus;
+  const motionTime=Number(options.animationTime ?? performance.now()/1000);
+  const action=actor.visualAction;
+  const activeThornPose=action?.thornForm && !actor.combatState?.attacking && motionTime<=action.startedAt+action.duration;
+  const thornFamily=actor.thornbinderFormVisual?.family||(activeThornPose&&action.thornFamily);
+  const thornGuard=actor.actionState?.conjuredThornGuard||thornFamily==='petalknight';
+  const ironrootCharge=actor.abilityCharge?.active&&actor.abilityCharge.abilityId===IRONROOT_SLAM;
+  const backSheathed=!!options.weaponSheathed&&!hipFocus||!!thornFamily||activeThornPose||ironrootCharge;
   const rearArm=rearWeapon?'primary':modularArms&&facing==='left'?'support':null;
   const frontArm=rearArm==='primary'?'support':rearArm==='support'?'primary':'all';
   const armActor={...actor,skin,shirt,bodyType};
   const equippedShield=isFactionGuard(actor);
-  const shieldStowed=equippedShield&&options.shieldStowed&&!blocking;
+  const shieldStowed=equippedShield&&(thornGuard||options.shieldStowed&&!blocking);
   const rearShield=shieldStowed?facing!=='up':shieldBehindBody(facing);
   const drawShield=()=>drawFactionGuard(ctx,actor,shieldStowed?shieldBackFacing(facing):facing,shieldStowed
     ?shieldBackAnchor(facing,bob)
@@ -211,7 +219,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
       else if(useSprite)drawRestingWeaponHand(ctx,handParts);
     }
   }
-  if(blocking&&!equippedShield&&shieldBehindBody(facing))drawBlockPoseOverlay(ctx,facing,bob,classId);
+  if(blocking&&!thornGuard&&!equippedShield&&shieldBehindBody(facing))drawBlockPoseOverlay(ctx,facing,bob,classId);
   if (!useSprite) drawHumanSilhouetteOutline(ctx, {
     facing,
     bob,
@@ -383,7 +391,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   if(backSheathed&&facing==='up')drawSheathedWeapon(ctx,actor,facing,bob);
   if(modularArms)drawArms('arms',frontArm);
 
-  if (blocking && !equippedShield && !shieldBehindBody(facing)) {
+  if (blocking && !thornGuard && !equippedShield && !shieldBehindBody(facing)) {
     drawBlockPoseOverlay(ctx, facing, bob, classId);
   }
 
@@ -405,6 +413,12 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   else if(replacementGloves)drawLegwearGloves(rearWeapon?'support':facing==='left'?'primary':'all');
   else if(useSprite&&!backSheathed&&!rearWeapon&&!hipFocus)drawRestingWeaponHand(ctx,handParts);
   drawHandTrinketArt(ctx,armActor,animationPose,facing,bob);
+  if(thornFamily){
+    const aim={x:facing==='left'?-1:facing==='right'?1:0,y:facing==='up'?-1:facing==='down'?1:0};
+    const {primary,support}=sampleArmoredArms(armActor,animationPose,facing,bob);
+    drawThornArmament(ctx,primary.hand,aim,thornFamily,activeThornPose?action:null,motionTime);
+    if(thornFamily==='petalknight'&&!blocking)drawThornShield(ctx,support.hand.x,support.hand.y+3,aim);
+  }
   drawVampireFace(ctx,actor,{bodyType,hairStyle,facing,bob});
   if(equippedShield&&!rearShield)drawShield();
 

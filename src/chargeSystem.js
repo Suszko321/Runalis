@@ -1,5 +1,6 @@
 import { attributeHandling } from './combatPower.js';
 import {attackChargeTimeMultiplier} from './combatTempo.js';
+import {IRONROOT_SLAM} from './thornbinderFormProfiles.js';
 // Reusable hold-to-charge runtime for active abilities.
 // Ability definitions opt in with canCharge and multiplier arrays.
 
@@ -18,7 +19,8 @@ export function beginAbilityCharge(player, slotIndex, ability, now = performance
     abilityId: ability.id,
     abilityName: ability.name,
     subclassId: ability.subclassId,
-    animationFamily: ability.subclassId?ability.animationFamily:undefined,
+    animationFamily: ability.subclassId||ability.id===IRONROOT_SLAM?ability.animationFamily:undefined,
+    ...(ability.id===IRONROOT_SLAM&&{range:ability.range,radiusMultiplierByCharge:ability.radiusMultiplierByCharge}),
     startedAt: now,
     elapsed: 0,
     progress: 0,

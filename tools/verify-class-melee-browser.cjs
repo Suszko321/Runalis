@@ -35,7 +35,6 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
         ['waverider','hydromancerTidalCut','sunken',96],
         ['waverider','hydromancerRiptideStep','base',78,true],
         ['waverider','hydromancerRiptideStep','sunken',78,true],
-        ['thornbinder','thornbinderRosebiteBurst','petalknight',110],
         ['gravecaller','graveSpark','deathknight',102],
         ['oathkeeper','crimsonFeast','base',104]
       ];
@@ -58,8 +57,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
         const messages=[];
         check(useAbility(0,player,world,message=>messages.push(message),now,aim,charge),`${id}/${morph} failed to cast: ${messages.join(', ')}`);
         const effects=world.effects.filter(fx=>fx.kind==='classMeleeReach');
-        const hasSplash=id==='thornbinderRosebiteBurst'&&morph==='petalknight';
-        check(effects.length===(hasSplash?2:1),`${id}/${morph} must show every damage area even when it misses`);
+        check(effects.length===1,`${id}/${morph} must show the damage area even when it misses`);
         return effects;
       }
       function enemy(reach,distance,offset=0,radius=0) {
@@ -83,13 +81,12 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
       }
       for(const [classId,id,morph,minRadius,radial=false] of options) {
         const label=`${id}/${morph}`;
-        const [reach,splash]=cast(classId,id,morph);
+        const [reach]=cast(classId,id,morph);
         check(reach.radius>=minRadius && !!reach.halfAngle!==radial,`${label} has wrong reach geometry`);
         const near=enemy(reach,3,0);
         const flank=enemy(reach,reach.radius*.93,reach.halfAngle*.81);
         const overlap=enemy(reach,reach.radius+5,0,8);
-        const splashLimit=splash?Math.hypot(splash.x-reach.x,splash.y-reach.y)+splash.radius:0;
-        const far=enemy(reach,Math.max(reach.radius,splashLimit)+12,0,8);
+        const far=enemy(reach,reach.radius+12,0,8);
         for(const [target,hit] of [[near,true],[flank,true],[overlap,true],[far,false]]) {
           const [castReach]=cast(classId,id,morph,{enemies:[target]});
           check(castReach.x===reach.x&&castReach.y===reach.y&&castReach.radius===reach.radius,`${label} moved the effect away from its collision origin`);
@@ -101,12 +98,6 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
           check(rear.hp===10000,`${label} hit behind its sweep`);
         }
         checkRendered(reach,label);
-        if(splash) {
-          const splashOnly=enemy(reach,(reach.radius+splashLimit)/2);
-          cast(classId,id,morph,{enemies:[splashOnly]});
-          check(splashOnly.hp<10000,`${label} missed inside its secondary burst`);
-          checkRendered(splash,`${label} secondary burst`);
-        }
       }
       const [oath]=cast('oathkeeper','oathkeeperOathStrike','base');
       const blocked=enemy(oath,55);
@@ -128,7 +119,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
       checkRendered(tidal,'charged and empowered Tidal Cut');
       return options.length;
     });
-    assert.equal(result,17);
+    assert.equal(result,16);
     console.log(`PASS ${result} melee skill forms, actual hit/miss boundaries, enemy-radius overlap, barrier occlusion and fading Canvas reach`);
   } finally {
     await browser.close();

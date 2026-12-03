@@ -98,11 +98,10 @@ test('Rose Eruption pushes radially, heavy enemies resist, and bosses hold their
  const c=tempoFixture('thornbinderThornLash','petalknight',2),a=c.a();
  for(const [i,e]of c.w.enemies.entries()){e.x=c.p.x+a.range;e.y=c.p.y+(i?20:-20);}const ys=c.w.enemies.map(e=>e.y);assert(c.cast());assert(c.w.enemies[0].y<ys[0]&&c.w.enemies[1].y>ys[1]);
 });
-test('rose knockback stops at walls and Rosebite also pushes enemies',()=>{
+test('Thorn Lash rose knockback stops at walls',()=>{
  const c=tempoFixture('thornbinderThornLash','petalknight'),a=c.a(),e=c.w.enemies[0];
  e.x=c.p.x+a.range+12;e.y=c.p.y;const wall=Math.floor((e.x+20)/32);
  for(const row of c.w.tiles)row[wall].passable=false;assert(c.cast());assert(e.x<wall*32-(e.radius||10));
- const bite=tempoFixture('thornbinderRosebiteBurst','petalknight'),start=bite.w.enemies[0].x;assert(bite.cast());assert(bite.w.enemies[0].x>start);
 });
 test('faster legacy projectiles hit enemies crossed between frames at 10 FPS',()=>{
  const c=tempoFixture('graveSpark'),e=c.w.enemies[0];e.x=c.p.x+39;e.y=c.p.y-8;

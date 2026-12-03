@@ -4148,7 +4148,7 @@ export const ABILITIES = [
     ...SPELL_CHARGE,
     id: 'thornbinderBriarHook',
     key: null,
-    name: 'Briar Hook',
+    name: 'Ironroot Slam',
     classId: 'thornbinder',
     classSlot: 'R',
     skill: 'warding',
@@ -4158,11 +4158,16 @@ export const ABILITIES = [
     maxChargeCap: 2,
     costType: 'spirit',
     cost: 13,
-    damage: 9,
-    damageMultiplier: 0.82,
-    range: 315,
-    maxHits: 1,
-    desc: 'Shoot a hooked vine that bites into a target, dealing light damage and applying a strong slow or brief root.'
+    damage: 12,
+    damageMultiplier: 1.02,
+    range: 126,
+    maxHits: Infinity,
+    animationFamily: 'cast',
+    maxChargeTime: 1,
+    formPreview: 'Charged root wedge',
+    damageMultiplierByCharge: [1, 1.25, 1.65],
+    radiusMultiplierByCharge: [1, 1.11, 1.24],
+    desc: 'Tap to tear roots through a broad wedge ahead. Hold and release for a wider, stronger eruption that staggers ordinary enemies.'
   },
 
   {
@@ -4186,23 +4191,26 @@ export const ABILITIES = [
   },
 
   {
-    ...SPELL_CHARGE,
     id: 'thornbinderRosebiteBurst',
     key: null,
-    name: 'Thorn Burst',
+    name: 'Wildshape',
     classId: 'thornbinder',
     classSlot: 'RT Branch',
     skill: 'warding',
     tree: 'warding',
     unlockLevel: 4,
-    cd: 7.2,
-    maxChargeCap: 2,
+    cd: 12,
+    noUseCharges: true,
+    noChargeUpgrade: true,
     costType: 'spirit',
     cost: 17,
     damage: 13,
     damageMultiplier: 0.94,
-    range: 118,
-    desc: 'Raise rose-headed thorn mouths from the ground after a short snap, biting clustered enemies and slowing them.'
+    range: 88,
+    duration: 7,
+    animationFamily: 'cast',
+    formPreview: 'Three-attack briar form',
+    desc: 'Grow a living briar armament for seven seconds. Your next three basic attacks become a sweep, a backswing, and an overhead smash. Move freely between attacks.'
   },
 
   {

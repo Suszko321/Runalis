@@ -608,7 +608,7 @@ export function sanitizeForSave(value) {
     if (key === 'downedState' || key === 'reviveAction') return undefined;
     if (key === 'lifeState' && ['downed', 'beingRevived', 'dead', 'respawning'].includes(String(val))) return 'alive';
     if (['vampireForm','vampireFrenzyUntil','vampireInstinct','activeChannel','dawncarverChannel','combatContributors','techniqueMarks','verdantWound','masteryMilestoneEvent','abilityProjectiles','abilityCharge'].includes(key)) return undefined;
-    if (key === 'visualAction' || key === 'visualHitUntil') return undefined;
+    if (key === 'visualAction' || key === 'visualHitUntil' || key === 'thornbinderFormVisual') return undefined;
     if (['telegraph','bossTell','pendingSpecial','visualReaction','visualDeath'].includes(key)) return undefined;
     if (key === 'combatState' || key === 'actionState') return undefined;
 

@@ -62,7 +62,7 @@ export function wornTraining(actor) {
 const LEGACY_AREA_ABILITIES = new Set([
   'oathkeeperConsecratedGround', 'fellhunterBearTrap', 'fellhunterCaltrops',
   'fellhunterBombToss', 'fellhunterFlamingArrowVolley', 'fellhunterSmokeBomb',
-  'fellhunterKillZone', 'thornbinderBramblePatch', 'thornbinderRosebiteBurst',
+  'fellhunterKillZone', 'thornbinderBramblePatch', 'thornbinderBriarHook', 'thornbinderRosebiteBurst',
   'thornbinderRootPrison', 'hydromancerWellspring', 'hydromancerDelugeCrown',
   'lightbringerSolarVerdict', 'lightbringerFirstSunrise', 'blackStarPulse',
   'redMawRift', 'crimsonTide'

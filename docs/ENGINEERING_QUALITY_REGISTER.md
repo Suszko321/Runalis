@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Thornbinder Ironroot Slam and Wildshape
+
+- Ironroot Slam and Wildshape replace Briar Hook and Thorn Burst under their original skill IDs. The tree unlock, level-up slot, hotbar, selected morphs and mastery carry forward. Wildshape consumes basic attack presses before the weapon moveset and leaves gear and inventory intact. Its temporary combat state is excluded from saves.
+- Ironroot uses a charged wedge, a short rose-shield bash, or terrain-clipped piercing thorn spears. Wildshape's three strikes use the same authored sequence across weapon families. The Petalknight guard only reflects prevented damage into the hostile damage path, capped at 12 per hit and 30 per form. Existing reactive thorns yield to that cap during the rose form. Fae's final volley shares one hit ledger and one visible healing flight across all three lanes.
+- The effects reuse Thornbinder root and briar colors, the existing Fae butterfly wing frames, and Petalknight's pixel rose stamp. The release outline uses the same angle and range as target selection and shortens at cover. Enemy warnings render over the ground effects. The existing Elder Thornbeast keeps its separate thorn-mouth impact.
+- Passing coverage includes 36 form and weapon-family combinations, unarmed and shieldless loadouts, gear swaps, charge timing, boss resistance, terrain, guard caps, solo and co-op target selection, and a profile created by the starting revision. Browser checks cover keyboard and mouse aim, an emulated gamepad, WebKit touch, all three hits while repositioning, and visible enemy telegraphs alongside the new effects. The 456-cast morph suite, engineering 13/13 and the production build passed. The Garden/Grave protected-definition fixture and Combat Tempo catalogue count fail on the starting revision as well. Physical hardware and live online sessions were outside this run.
+
 ## Automatic class skills and skill-tree purchases
 
 - Each of the seven playable classes grants four active skills through the existing level-up schedule. The tree catalogue strips duplicate unlocks before building the purchase graph. Eleven nodes retain their passive bonuses and original saved IDs and get passive icons. Six unlock-only nodes are removed. Techniques downstream of removed nodes use their surviving prerequisites.

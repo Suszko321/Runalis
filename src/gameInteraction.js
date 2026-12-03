@@ -1835,9 +1835,9 @@ export function abilityName(abilityId) {
   if (abilityId === 'fellhunterKillZone') return 'Kill Zone';
   if (abilityId === 'graveSpark') return 'Grave Spark';
   if (abilityId === 'thornbinderThornLash' || abilityId === 'vineWhip') return 'Thorn Lash';
-  if (abilityId === 'thornbinderBriarHook') return 'Briar Hook';
+  if (abilityId === 'thornbinderBriarHook') return 'Ironroot Slam';
   if (abilityId === 'thornbinderBramblePatch' || abilityId === 'thornPatch') return 'Bramble Patch';
-  if (abilityId === 'thornbinderRosebiteBurst') return 'Thorn Burst';
+  if (abilityId === 'thornbinderRosebiteBurst') return 'Wildshape';
   if (abilityId === 'thornbinderLivingBriar' || abilityId === 'wildBloom') return 'Living Briar';
   if (abilityId === 'thornbinderRootPrison' || abilityId === 'brambleSnare') return 'Root Prison';
   if (abilityId === 'thornbinderSummonThornlings' || abilityId === 'summonThornbeast') return 'Summon Thornlings';

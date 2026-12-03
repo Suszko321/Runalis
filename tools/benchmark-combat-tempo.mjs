@@ -26,7 +26,7 @@ export function benchmarkTempo() {
   }
   const samples=[];
   for(const [id,family] of [
-    ['thornbinderThornLash','petalknight',true],['thornbinderRosebiteBurst','petalknight',true],
+    ['thornbinderThornLash','petalknight',true],['thornbinderBriarHook','petalknight',true],
     ['hydromancerWaterTorrent','base',true],['hydromancerWaterTorrent','sunken',true],
     ['oathkeeperJudgmentSmite','holyknight',true],['oathkeeperJudgmentSmite','sinner',true],
     ['fellhunterThrowingDaggers','bloodhound',false],['fellhunterThrowingDaggers','hellstalker',false],

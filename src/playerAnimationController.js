@@ -391,7 +391,7 @@ function applyChargePose(pose, charge, direction, classId) {
 
 function applyVisualActionPose(pose, visualAction, now, classId, direction) {
   pose.visualReleasePoint=Number(visualAction.releasePoint??getSignatureAbilityProfile(visualAction.abilityId)?.releasePoint??.4);
-  const signaturePose = sampleSignatureAbilityPose(visualAction, now, classId, pose.weaponType, direction);
+  const signaturePose = visualAction.thornForm ? null : sampleSignatureAbilityPose(visualAction, now, classId, pose.weaponType, direction);
   if (signaturePose) {
     Object.assign(pose, signaturePose);
     pose.state = signaturePose.state || 'signature';

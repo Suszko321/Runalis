@@ -265,9 +265,7 @@ export const ABILITY_SIGNATURE_PROFILE_IDS = Object.freeze({
   gravecallerSummonLich: 'necromancerRitualRise',
 
   thornbinderThornLash: 'thornbinderRootSweep',
-  thornbinderBriarHook: 'thornbinderRootSweep',
   thornbinderBramblePatch: 'thornbinderThornPatch',
-  thornbinderRosebiteBurst: 'thornbinderThornPatch',
   thornbinderLivingBriar: 'thornbinderThornPatch',
   thornbinderRootPrison: 'thornbinderThornPatch',
   thornbinderSummonThornlings: 'thornbinderRootSweep',

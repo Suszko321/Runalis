@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {isThornbinderForm,WILDSHAPE} from '../src/thornbinderFormProfiles.js';
 import fs from 'node:fs';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
 import {ABILITIES,getAbilityById} from '../src/data.js';
@@ -59,9 +60,13 @@ for(const [classId,families] of Object.entries(CLASS_SUBCLASSES))for(const famil
     assert.equal(a.id,base.id);assert.equal(a.subclassId,family);assert.equal(resolveSubclassAbility(p,a),a);
     const logs=[];assert(useAbility(0,p,w,m=>logs.push(m),t,aim),`${family}/${base.id}/${rank}: ${logs.join('; ')}`);
     const release=w.effects.find(f=>f.kind==='abilityPresentation'&&f.phase!=='impact'&&f.abilityId===base.id);
-    assert(release?.subclassId===family&&release.motion&&release.particleShape,`Missing release particles for ${family}/${base.id}`);
+    if(isThornbinderForm(base.id)) assert(w.effects.some(f=>f.kind==='thornbinderForm'&&f.family===family));
+    else assert(release?.subclassId===family&&release.motion&&release.particleShape,`Missing release particles for ${family}/${base.id}`);
     const paid=resource-p.spirit-p.stamina;assert(paid>0);
-    for(let step=1;step<=45;step++){updateCombat(p,w,aim,.05,t+step*.05,()=>{});if(a.summonType)updateSummons(.05,p,w,()=>{},t+step*.05);}
+    for(let step=1;step<=45;step++){
+      updateCombat(p,w,{...aim,ability0Held:base.id!==WILDSHAPE,attackPressed:base.id===WILDSHAPE&&[2,12,22].includes(step)},.05,t+step*.05,()=>{});
+      if(a.summonType)updateSummons(.05,p,w,()=>{},t+step*.05);
+    }
     const damage=w.enemies.reduce((sum,e)=>sum+e.maxHp-e.hp,0);
     const oath=getSubclassCombatState(p)?.oath;
     assert(damage>0||p.hp>hp||p.buffs?.defense||p.buffs?.bubbleWard||p.activeChannel||getSubclassCombatState(p)?.empower||getCombatTechniqueState(p)?.statuses?.mirror||
@@ -69,7 +74,7 @@ for(const [classId,families] of Object.entries(CLASS_SUBCLASSES))for(const famil
     assert(Number.isFinite(p.hp)&&p.hp>0&&p.hp<=p.maxHp);
     if(rank==='boss')for(const e of w.enemies){assert(!(e.subclassFrozenUntil>t));assert(!(e.subclassSilencedUntil>t));assert(!(e.rootUntil>t));}
     const s=getSubclassCombatState(p);if(s)assert(s.fields.length<=12&&s.shots.length<=32&&s.spirits.length<=12&&s.afflictions.size<=64);
-    assert(w.effects.some(f=>f.subclassId===family));assert.equal(getAbilityMastery(p,base.id).lifetimeSuccessfulUses,1);
+    assert(w.effects.some(f=>f.subclassId===family||f.kind==='thornbinderForm'&&f.family===family));assert.equal(getAbilityMastery(p,base.id).lifetimeSuccessfulUses,1);
     if(a.channelProfile){assert.equal(p.activeChannel?.subclassId||p.activeChannel?.ability?.subclassId,family);updateCombat(p,w,{...aim,ability0Held:false,ability0Released:true},.05,t+2.3,()=>{});assert.equal(p.activeChannel,null);}
     report.casts.push({classId,morph:family,abilityId:base.id,mode:a.subclassMode,rank,damage:Math.round(damage),resource:Math.round(paid)});
     clearSubclassCombatState(p);

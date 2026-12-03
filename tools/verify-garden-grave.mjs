@@ -12,6 +12,7 @@ import {getSubclassCombatState,applyGardenCompanionHit,onSubclassDamaged,onSubcl
 import {sanitizeForSave} from '../src/gameSave.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
 import {expertiseNodeId} from '../src/skillExpertiseSystem.js';
+import {isThornbinderForm} from '../src/thornbinderFormProfiles.js';
 let now=100;Object.defineProperty(globalThis,'performance',{value:{now:()=>now*1000},configurable:true});
 const report={checks:[],skills:[]},test=(name,fn)=>{fn();report.checks.push(name);console.log('PASS '+name);};
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -28,14 +29,15 @@ function setup(id,family,rank='normal'){
 const entry=(c,f)=>getSubclassCombatState(c.p)?.afflictions.get(c.e)?.effects.get(f);
 test('Original, Fae and other Acolyte definitions and family identities exactly match the backup',()=>{
  const saved=JSON.parse(fs.readFileSync('backups/garden-grave-2026-10-12/protected-skills.json','utf8'));
- for(const item of saved.protectedSkills){if(item.family==='acolyte'&&item.ability.id==='gravecallerFuneralUrn')continue;const a=getAbilityById(item.ability.id),actual=item.family==='base'?a:resolveAbilityMorph({classId:a.classId},a,item.family);assert.deepEqual(copy(actual),['bloodLance','summonLich'].includes(item.ability.id)&&item.family==='base'?{...item.ability,desc:actual.desc}:item.ability,item.family+' '+a.id);}
+ const protectedSkills=saved.protectedSkills.filter(item=>!isThornbinderForm(item.ability.id)&&!(item.family==='acolyte'&&item.ability.id==='gravecallerFuneralUrn'));
+ for(const item of protectedSkills){const a=getAbilityById(item.ability.id),actual=item.family==='base'?a:resolveAbilityMorph({classId:a.classId},a,item.family);assert.deepEqual(copy(actual),['bloodLance','summonLich'].includes(item.ability.id)&&item.family==='base'?{...item.ability,desc:actual.desc}:item.ability,item.family+' '+a.id);}
  for(const id of ['fae','acolyte'])assert.deepEqual(copy(SUBCLASSES[id]),saved.families[id]);
- report.protectedDefinitions=saved.protectedSkills.length-1;
- report.authorizedChanges=['Acolyte Funeral Urn: explicitly requested 2026-10-18'];
+ report.protectedDefinitions=protectedSkills.length;
+ report.authorizedChanges=['Acolyte Funeral Urn','Ironroot Slam and Wildshape replacements'];
 });
 test('all 21 retained close-combat morphs actually cast, pay resources and retain finite bounded state',()=>{
  for(const classId of ['thornbinder','gravecaller'])for(const base of ABILITIES.filter(a=>a.classId===classId))for(const family of classId==='thornbinder'?['petalknight']:['deathknight']){
-  const c=setup(base.id,family),a=resolveAbilityMorph(c.p,base,family),m=getAbilityMastery(c.p,base.id),xp=m.xp;assert(a.gardenGraveMorph);assert(a.desc.length>40);const before=c.p.spirit+c.p.stamina;assert(c.cast(),base.id+'/'+family);assert(c.p.spirit+c.p.stamina<before);
+  const c=setup(base.id,family),a=resolveAbilityMorph(c.p,base,family),m=getAbilityMastery(c.p,base.id),xp=m.xp;assert(a.gardenGraveMorph||isThornbinderForm(base.id));assert(a.desc.length>40);const before=c.p.spirit+c.p.stamina;assert(c.cast(),base.id+'/'+family);assert(c.p.spirit+c.p.stamina<before);
   const f=getSubclassCombatState(c.p)?.fields[0];if(f){c.e.x=f.x;c.e.y=f.y;}c.advance(2.5,!!a.summonType);
   const s=getSubclassCombatState(c.p);if(s){assert(s.fields.length<=12&&s.shots.length<=32&&s.afflictions.size<=64);}
   assert.equal(m.xp,xp,'Casting and damage must not award mastery XP');assert(Number.isFinite(c.p.hp)&&Number.isFinite(c.e.hp));
@@ -62,9 +64,8 @@ test('Rose pack and elder coexist, retain independent dismissal, and save their 
  const loaded=normalizeProfileSave(sanitizeForSave(c.p));migratePlayer(loaded);assert.equal(loaded.summons.length,4);assert(loaded.summons.every(s=>s.summonMorph==='petalknight'));
  c.refresh();assert(c.cast(id));c.advance(.05,true);assert.equal(c.p.summons.length,1);assert.equal(c.p.summons[0].sourceAbilityId,elder);
 });
-test('Rose Hook pulls light foes, Rosebite scatters thorns, and distant gardens do not build melee guard',()=>{
- const c=setup('thornbinderBriarHook','petalknight');c.e.x=600;const x=c.e.x;assert(c.cast());c.advance(.4);assert(c.e.x<x,'Hook must actually displace its target');
- const q=setup('thornbinderRosebiteBurst','petalknight');assert(q.cast());assert(q.w.effects.some(f=>f.geometry==='burst'));assert(q.e.hp<100000);
+test('Rose bash leaves foes in place and distant gardens do not build melee guard',()=>{
+ const c=setup('thornbinderBriarHook','petalknight');assert(c.cast());assert.equal(c.e.x,460);assert(c.e.hp<100000);
  const r=setup('thornbinderBramblePatch','petalknight');assert(r.cast());const f=getSubclassCombatState(r.p).fields[0];r.e.x=f.x+15;r.e.y=f.y;r.advance(2);assert(!getSubclassCombatState(r.p).roseGuard,'A ranged thicket must not grant guard outside melee range');
 });
 test('mixed Fae and rose groups keep their own bodies and source abilities',()=>{
