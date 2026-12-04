@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Explicit quest tracking — December 4, 2026
+
+- Source observation: clicking a quest title previously pinned it, with no untrack action. The HUD selected a story fallback when the pin was empty. A separate short-landscape CSS rule hid ordinary quest banners on mobile.
+- The Quests tab now separates browsing from its Track Quest / Untrack Quest button. Tracking replaces the single selected quest. Untracking removes the quest HUD and saves an explicit suppression flag, so story fallback and profile reload cannot restore it. Existing profiles retain their story default until they untrack. The caravan's separate instructional overlay remains active during its tutorial.
+- Short landscape screens show the ordinary tracker in the space below the minimap, with its height limited before the skill and utility controls. On the smallest safe-area layouts only the title fits; the full objective remains in the Quests tab.
+- Passing contracts: tracking defaults, exclusive switching, invalid/completed selections, independent actor state and profile normalization; desktop mouse, keyboard and controller confirmation, mobile touch, HUD removal/reappearance and untracked profile reload. Mobile HUD checks passed 168 Chromium/WebKit viewport, safe-area and skill-count combinations. Engineering 13/13 and the production build passed. Browser checks use emulation; physical phones and live online peers were not tested.
+
 ## Skill icon readability
 
 - The icon catalogue has 106 active silhouettes with individual accent strokes and 227 benefit engravings for passive, weapon, bloodline and Expertise nodes. A third chromatic swatch complements the existing class and skill-line colors over their dark ground. The duplicate Bronze Peal and Procession Vigil silhouettes now have their own artwork.

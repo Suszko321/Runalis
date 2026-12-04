@@ -370,6 +370,7 @@ function normalizeQuestState(questState) {
 
   return {
     activeQuestId: source.activeQuestId || null,
+    hudTrackingDisabled: source.hudTrackingDisabled === true,
     active: source.active && typeof source.active === 'object' ? source.active : {},
     completed: source.completed && typeof source.completed === 'object' ? source.completed : {},
     failed: source.failed && typeof source.failed === 'object' ? source.failed : {},

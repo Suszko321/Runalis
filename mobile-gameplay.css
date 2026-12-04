@@ -75,6 +75,10 @@ html body.mobile-input #trackedQuestHud {left:auto!important;right:calc(var(--mo
  body.mobile-input {--mobile-stick-size:96px;--mobile-status-width:190px}
  html body.mobile-input #unitFramesHud .party-frame-list {max-height:calc(100dvh - var(--mobile-safe-top) - var(--mobile-safe-bottom) - var(--mobile-stick-size) - 164px)}
 }
+/* Keep tracked quests visible above the utility buttons on short screens. */
+@media (max-height:430px) and (orientation:landscape) {
+ html body.mobile-input #trackedQuestHud {top:calc(var(--mobile-safe-top) + 72px + var(--mobile-map-size))!important;padding:0!important;box-sizing:border-box;max-height:min(58px,calc(100dvh - var(--mobile-safe-top) - var(--mobile-safe-bottom) - var(--mobile-map-size) - 212px))}
+}
 @media (orientation:portrait) {
  body.mobile-input {--mobile-stick-size:96px;--mobile-skill-size:40px;--mobile-map-size:76px}
 }

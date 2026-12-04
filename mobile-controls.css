@@ -57,7 +57,6 @@ body.mobile-input .pause-card {max-height:calc(100dvh - 20px);overflow:auto;box-
  .mobile-actions button {width:68px;height:48px;font-size:11px!important}
  #mobileStick {width:112px;height:112px;bottom:max(12px,env(safe-area-inset-bottom))}
  #mobileStick span {left:31px;top:31px}
- html body.mobile-input #trackedQuestHud {display:none!important}
  html body.mobile-input #runalisMinimapHud {width:64px!important;top:60px!important}
  html body.mobile-input #runalisMinimapHud #runalisMinimapCanvas {width:64px!important;height:64px!important}
 }

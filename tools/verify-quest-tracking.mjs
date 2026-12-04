@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {getTrackedQuestId,toggleQuestTracking} from '../src/questTracking.js';
+import {normalizeProfileSave} from '../src/saveProfiles.js';
+
+const mercy = 'mercy_in_orrakai', other = 'groveLastLullaby';
+const player = {quests:{active:{[mercy]:{id:mercy},[other]:{id:other}}},questState:{}};
+assert.equal(getTrackedQuestId(player),mercy,'legacy story default');
+assert(toggleQuestTracking(player,mercy));
+assert.equal(getTrackedQuestId(player),null,'untrack suppresses story fallback');
+assert.equal(getTrackedQuestId(normalizeProfileSave(structuredClone(player))),null,'untracked survives normalization');
+assert(toggleQuestTracking(player,other));
+assert.equal(getTrackedQuestId(player),other);
+assert(toggleQuestTracking(player,mercy));
+assert.equal(getTrackedQuestId(player),mercy,'switch replaces the only selection');
+assert.equal(toggleQuestTracking(player,'missing'),false);
+delete player.quests.active[mercy];
+assert(toggleQuestTracking(player,mercy),'completed selection can be untracked');
+assert.equal(getTrackedQuestId(player),null);
+assert.equal(toggleQuestTracking(player,mercy),false,'cannot newly track a completed quest');
+const ally = structuredClone(player);
+toggleQuestTracking(ally,other);
+assert.equal(getTrackedQuestId(player),null,'independent actor state');
+assert.equal(getTrackedQuestId(ally),other);
+console.log('PASS legacy defaults, untrack, exclusive switching, save normalization, invalid/completed quests and actor isolation');

@@ -6,6 +6,7 @@ import {getHiredAdventurer} from './livingAdventurers.js';
 import {TRAINING_PRIORITIES, trainingPriority} from './trainingProfiles.js';
 import {tankTauntProfile} from './tankTaunt.js';
 import {retireRemovedQuestState} from './questRoster.js';
+import {getTrackedQuestId,toggleQuestTracking} from './questTracking.js';
 import {getQuest} from './worldContent.js';
 import {getStoryFlag} from './storyProgress.js';
 import {inventoryDisposalKey} from './gearServices.js';
@@ -2262,19 +2263,18 @@ function bindSubtabs(player, game) {
       if (canMouseDriveMenuSelection(game)) selectQuest();
     };
     btn.onfocus = selectQuest;
+    btn.onclick = selectQuest;
+  });
+
+  document.querySelectorAll('[data-toggle-quest-tracking]').forEach(btn => {
     btn.onclick = () => {
-      selectQuest();
-
-      const entryKey = btn.dataset.selectQuestId || '';
-      const questId = entryKey.startsWith('active:') ? entryKey.slice(7) : null;
-      if (!questId || !journalPlayer?.quests?.active?.[questId]) return;
-
+      const journalPlayer = getQuestJournalPlayer(player, game);
+      const questId = btn.dataset.toggleQuestTracking;
       const hostPlayer = game?.hostGame?.player;
-      const trackingPlayer = hostPlayer?.quests?.active?.[questId] ? hostPlayer : player;
-      trackingPlayer.questState = trackingPlayer.questState || {};
-      trackingPlayer.questState.activeQuestId = questId;
-      game?.log?.(`Tracking quest: ${journalPlayer.quests.active[questId].title || questId}.`);
+      const trackingPlayer = hostPlayer && (hostPlayer.quests?.active?.[questId] || getTrackedQuestId(hostPlayer) === questId) ? hostPlayer : player;
+      if (!toggleQuestTracking(trackingPlayer, questId, journalPlayer)) return;
       renderUI(player, game.logLines || [], game);
+      (game?.hostGame || game).save?.(false);
     };
   });
 
@@ -2880,9 +2880,8 @@ function renderTrackedQuestHud(player,game) {
 
   const activeQuests = player?.quests?.active || {};
   const completedQuests = player?.quests?.completed || {};
-  const pinned = player?.questState?.activeQuestId;
   const mercyId = 'mercy_in_orrakai';
-  const trackedId = pinned || (activeQuests[mercyId] ? mercyId : activeQuests.act1HearthmereAshes?.currentStageId === 'aLanternInTheMud' ? 'act1HearthmereAshes' : null);
+  const trackedId = getTrackedQuestId(player);
   const quest = trackedId ? activeQuests[trackedId] : null;
   const completedQuest = trackedId
     ? completedQuests[trackedId] || player?.questState?.completed?.[trackedId] || null
@@ -4458,7 +4457,7 @@ function renderConnectedQuestLog(player, game) {
 
       </div>
       <div class="quest-detail-pane" data-quest-detail>
-        ${renderQuestDetail(selectedEntry, player?.questState?.activeQuestId)}
+        ${renderQuestDetail(selectedEntry, getTrackedQuestId(player))}
       </div>
     </div>
   `;
@@ -4519,12 +4518,9 @@ function renderQuestDetail(entry, trackedQuestId = null) {
       <b>${completed ? 'Completed' : quest.readyToTurnIn ? 'Ready' : escapeHtml(stageLabel)}</b>
     </div>
     <h3>${escapeHtml(quest.title || quest.id || 'Quest')}</h3>
-    ${quest.id && trackedQuestId === quest.id
-      ? `<p class="quest-track-hint">${completed ? 'Currently tracked (complete)' : 'Currently tracked'}</p>`
-      : !completed && quest.id
-        ? '<p class="quest-track-hint">Press A on this quest to track</p>'
-        : ''
-    }
+    ${quest.id && (!completed || trackedQuestId === quest.id)
+      ? `<button type="button" data-toggle-quest-tracking="${escapeHtml(quest.id)}">${trackedQuestId === quest.id ? 'Untrack Quest' : 'Track Quest'}</button>`
+      : ''}
     <p class="tag quest-detail-copy">${escapeHtml(!completed&&quest.currentStageText || quest.description || quest.summary || 'No description recorded yet.')}</p>
     <div class="quest-objectives compact">
       ${completed
@@ -4550,7 +4546,7 @@ function updateQuestDetailPreview(player, game) {
     btn.classList.toggle('active', btn.dataset.selectQuestId === selected?.key);
   });
 
-  pane.innerHTML = renderQuestDetail(selected, player?.questState?.activeQuestId);
+  pane.innerHTML = renderQuestDetail(selected, getTrackedQuestId(player));
   bindSubtabs(player, game);
 }
 
