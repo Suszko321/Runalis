@@ -36,14 +36,19 @@ assert.match(abilitySummary(resolved),/three violet butterflies per pulse.*curve
 assert(useAbility(0,f.p,f.w,()=>{},f.now,aim));
 tick(f,.05);
 const firstBarrage=getSubclassCombatState(f.p).shots;
-assert.equal(firstBarrage.length,3,'A pulse launches exactly three butterflies without needing a target');
-const [first,left,right]=firstBarrage;
-assert(left.y<first.y&&first.y<right.y,'Side butterflies visibly fan out');
+assert.equal(firstBarrage.length,3,'A pulse schedules exactly three butterflies without needing a target');
+const [first,second,third]=firstBarrage;
+assert.equal(firstBarrage.filter(shot=>shot.travelled>0).length,1,'Only the lead butterfly has left at 50 ms');
+assert(Math.abs(second.launchDelay-.005)<1e-8&&Math.abs(third.launchDelay-.06)<1e-8,'Followers launch 55 milliseconds apart');
 assert(first.speed>260*2);const start={x:first.x,y:first.y,aim:{...first.aim}};
 tick(f,.1);
+assert(second.travelled>0&&third.travelled===0,'The second follows the lead before the third leaves');
 assert(first.x>start.x);assert.equal(first.y,start.y);assert.deepEqual(first.aim,start.aim,'Untargeted shot continues straight');
+tick(f,.15);
+assert(first.x>second.x&&second.x>third.x,'All three are traveling with a short gap between them');
+assert(firstBarrage.every(shot=>shot.y===first.y),'The butterflies share one launch lane in empty air');
 const emitted=new Set(firstBarrage);
-for(let t=.15;t<=.5;t+=.05){tick(f,t);for(const shot of getSubclassCombatState(f.p).shots)emitted.add(shot);}
+for(let t=.2;t<=.5;t+=.05){tick(f,t);for(const shot of getSubclassCombatState(f.p).shots)emitted.add(shot);}
 assert(emitted.size>=6,'Held channel emits another full barrage');
 const existing=getSubclassCombatState(f.p).shots.map(shot=>({shot,aim:{...shot.aim}}));
 tick(f,.55,{...aim,combatAimX:0,combatAimY:1});
@@ -56,21 +61,26 @@ assert.equal(getSubclassCombatState(f.p).shots.length,0,'Released stream finishe
 const convergence=fixture(),priority=foe();convergence.w.enemies=[priority];
 assert(useAbility(0,convergence.p,convergence.w,()=>{},convergence.now,aim));tick(convergence,.05);
 const barrage=getSubclassCombatState(convergence.p).shots;
+assert(barrage.every(shot=>shot.target===priority),'All three butterflies lock the sole target');
 for(let step=2;step<=8;step++)tick(convergence,step*.05,{...aim,ability0Held:false});
 assert(barrage.every(shot=>shot.hit.has(priority)),'All three butterflies can hit the aimed target');
 assert.equal(getSubclassCombatState(convergence.p).afflictions.get(priority).effects.get('fae').stacks,1,'A barrage grants one Faerie Fire stack per target');
-const spread=fixture(),center=foe(490),upper=foe(490,248),lower=foe(490,382);
-spread.w.enemies=[center,upper,lower];
-assert(useAbility(0,spread.p,spread.w,()=>{},spread.now,aim));tick(spread,.05);
-for(let step=2;step<=12;step++)tick(spread,step*.05,{...aim,ability0Held:false});
-assert(spread.w.enemies.every(e=>e.hp<e.maxHp),'One barrage can hit three different foes across the aim lane');
+for(const count of [2,3]){
+ const spread=fixture(),center=foe(465),upper=foe(500,297),lower=foe(500,343);
+ spread.w.enemies=[center,upper,lower].slice(0,count);
+ assert(useAbility(0,spread.p,spread.w,()=>{},spread.now,aim));tick(spread,.05);
+ const shots=getSubclassCombatState(spread.p).shots;
+ assert.deepEqual(shots.map(shot=>shot.target),[center,upper,count===2?center:lower],`One barrage assigns shots to ${count} distinct foes`);
+ for(let step=2;step<=12;step++)tick(spread,step*.05,{...aim,ability0Held:false});
+ assert(shots.every((shot,i)=>shot.hit.has([center,upper,count===2?center:lower][i])),'Each butterfly reaches its assigned foe even in a tight pack');
+}
 // Off-axis aim assist tracks a moving foe at both common and slower frame rates.
 for(const dt of [1/60,.1]){
  const lock=fixture(),target=foe(440,390);lock.w.enemies=[target];
  assert(useAbility(0,lock.p,lock.w,()=>{},lock.now,aim));tick(lock,dt,aim,dt);
  const shot=getSubclassCombatState(lock.p).shots[0];assert.equal(shot.target,target,'Generous cone acquires nearby foe');
- assert(shot.aim.y>0,'Butterfly curves toward the target');
  for(let time=dt*2;time<=1;time+=dt){if(time<.4)target.y+=40*dt;tick(lock,time,aim,dt);}
+ assert(shot.aim.y>0,'Butterfly curves toward the target after launch');
  assert(target.hp<target.maxHp,'Off-axis moving target receives hits');
 }
 const selection=fixture(),aligned=foe(480,320),nearby=foe(390,365),behind=foe(150,320);

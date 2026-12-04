@@ -172,6 +172,7 @@ export function drawSubclassEntities(ctx,p,camera){
     if(drawOathProjectile(ctx,shot,camera))continue;
     if(shot.a.cryoSkill){drawCryoProjectile(ctx,shot,camera);continue;}
     if(shot.a.subclassMode==='projectileChannel'){
+      if(shot.launchDelay>0)continue;
       const x=Math.round(shot.x-camera.x),y=Math.round(shot.y-camera.y),colors=shot.a.colors;
       const trail=shot.trail||[];
       for(let i=0;i<trail.length;i++){
@@ -180,7 +181,7 @@ export function drawSubclassEntities(ctx,p,camera){
         ctx.fillRect(Math.round(point.x-camera.x),Math.round(point.y-camera.y),3,3);
         ctx.fillRect(Math.round(point.x-camera.x-shot.aim.y*offset),Math.round(point.y-camera.y+shot.aim.x*offset),1,1);
       }
-      ctx.globalAlpha=1;drawFaeButterfly(ctx,x,y,shot.aim,shot.travelled/shot.speed+(shot.wingPhase||0),['#cc91f4','#ecbeff']);
+      ctx.globalAlpha=1;drawFaeButterfly(ctx,x,y,shot.aim,shot.travelled/shot.speed+(shot.barrageIndex||0)*.08,['#cc91f4','#ecbeff']);
     }else if(shot.a.subclassId==='fae'){
       drawFaeButterfly(ctx,shot.x-camera.x,shot.y-camera.y,shot.aim,shot.travelled/shot.speed,['#c180e9','#f0d2ff'],2);
     }else motif(ctx,SUBCLASSES[shot.a.subclassId],shot.x-camera.x,shot.y-camera.y,12,0);

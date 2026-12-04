@@ -12,10 +12,27 @@ const artifacts=process.env.RUNALIS_FAE_ARTIFACTS||'docs/fae-thorn-channel';
   await page.locator('#pause').click();await page.locator('#arena').click({position:{x:250,y:300}});
   const box=await page.locator('#arena').boundingBox();
   await page.mouse.move(box.x+box.width*.58,box.y+box.height*320/600);
-  await page.keyboard.down('4');await page.waitForTimeout(700);
-  const state=await page.evaluate(async()=>{const {getSubclassCombatState}=await import('/src/subclassCombat.js');const p=combatReview.game.player;return {channel:p.activeChannel?.subclassMode,shots:getSubclassCombatState(p)?.shots.map(s=>({x:s.x,y:s.y,speed:s.speed,aim:s.aim})),spirit:p.spirit};});
-  assert.equal(state.channel,'projectileChannel');assert(state.shots.length>=3);
-  assert(new Set(state.shots.map(s=>Math.round(s.y))).size>=3,'The live barrage fans out into distinct lanes');
+  await page.evaluate(async()=>{
+   const {getSubclassCombatState}=await import('/src/subclassCombat.js');
+   window.readLashBarrage=()=>{
+    const p=combatReview.game.player,shots=getSubclassCombatState(p)?.shots||[];
+    for(const lead of shots.filter(s=>s.barrageIndex===0)){
+     const volley=shots.filter(s=>s.barrage===lead.barrage&&s.travelled>0);
+     if(volley.length===3)return {channel:p.activeChannel?.subclassMode,shots:volley.map(s=>({x:s.x,y:s.y,speed:s.speed,aim:s.aim})),spirit:p.spirit};
+    }
+    return null;
+   };
+  });
+  await page.keyboard.down('4');
+  const state=await (await page.waitForFunction(()=>window.readLashBarrage())).jsonValue();
+  assert.equal(state.channel,'projectileChannel');
+  const [lead,second,third]=state.shots;
+  for(const [ahead,behind] of [[lead,second],[second,third]]){
+   const dx=ahead.x-behind.x,dy=ahead.y-behind.y;
+   assert(Math.abs(dx*lead.aim.y-dy*lead.aim.x)<1,'Empty-air butterflies follow the same lane');
+   const gap=(dx*lead.aim.x+dy*lead.aim.y)/lead.speed;
+   assert(gap>.03&&gap<.08,`Butterflies follow each other within a frame of the intended cadence, saw ${gap}s`);
+  }
   assert(state.shots.every(s=>Math.abs(s.speed-620*1.15)<.01));
   fs.mkdirSync(artifacts,{recursive:true});await page.locator('#arena').screenshot({path:`${artifacts}/stream.png`});
   await page.keyboard.up('4');await page.waitForTimeout(100);

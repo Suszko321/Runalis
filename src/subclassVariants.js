@@ -237,7 +237,7 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   if(base.id==='thornbinderThornLash'&&sub.id==='fae'){
     const host=getAbilityById('gravecallerMurmuringHost');
     Object.assign(ability,{
-      desc:'Hold to fire three violet butterflies per pulse. They fan out and curve toward visible foes near your aim. Walk while firing. Three pulses that hit the same lesser foe briefly bind it. 3 Spirit to start, then 12.5 Spirit per second before bonuses. Release or dodge to stop. Moving between casts after a hit helps recover Spirit.',
+      desc:'Hold to fire three violet butterflies per pulse in quick succession. They curve toward up to three visible foes near your aim and converge when only one is in range. Walk while firing. Three pulses that hit the same lesser foe briefly bind it. 3 Spirit to start, then 12.5 Spirit per second before bonuses. Release or dodge to stop. Moving between casts after a hit helps recover Spirit.',
       costType:'spirit',cost:3,range:360,
       damage:host.damage,damageMultiplier:host.damageMultiplier*1.18,maxHits:1,
       projectileSpeed:620,projectileLockAngle:Math.PI/5,projectileTurnRate:5.2,
