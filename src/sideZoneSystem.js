@@ -6,6 +6,7 @@ import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 
 import {rememberRepeatableInstance,restoreRepeatableInstance} from './instanceEncounterMemory.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
+import {recoverFallenCoopActors} from './coopReviveSystem.js';
 import {syncBossReturnPortals} from './bossReturnPortals.js';
 import {createBlightedGrove,beginBlightedGrove,updateBlightedGrove,isBlightedGrove} from './blightedGrove.js';
 import {initializeDungeonArena,resetFailedDungeonArena} from './dungeonArenaSystem.js';
@@ -118,13 +119,19 @@ export function enterSideZone(game, entrance = {}, options = {}) {
   return true;
 }
 
-export function exitSideZone(game) {
+export function exitSideZone(game, options = {}) {
   const hostGame = game?.hostGame || game;
   const actor = game?.player || hostGame?.player;
   if (!hostGame?.player || hostGame.world?.mode !== 'sideZone' || !hostGame.overworldState) return false;
-  const party=[hostGame.player,...(hostGame.player.coop?.players||[]).filter(a=>a.active!==false)];
-  if(isBlightedGrove(hostGame.world)&&hostGame.world.bossArena?.phase==='active'&&party.some(p=>p.hp>0)){hostGame.log?.('The crownward roots are sealed. Defeat the Mother of Briars or fall with your party.');return false;}
-  if(isBlightedGrove(hostGame.world)&&party.every(p=>p.hp<=0))resetFailedDungeonArena(hostGame.world);
+  if (!options.force && hostGame.world.bossArena?.phase === 'active') {
+    hostGame.log?.('The boss arena is sealed.');
+    return false;
+  }
+  if (!options.force && !options.partyEntryCommitted && !requestPartyEntry(hostGame, {
+    key: 'sideZone:exit', title: hostGame.overworldState.name || 'the surface', kind: 'travel',
+    initiator: actor, allowFallen: true, commit: () => exitSideZone(game, {partyEntryCommitted: true})
+  })) return false;
+  if (options.force) resetFailedDungeonArena(hostGame.world);
 
   rememberRepeatableInstance(hostGame);
   hostGame.world = restoreOverworldFromState(hostGame.overworldState);
@@ -133,6 +140,7 @@ export function exitSideZone(game) {
   restoreContinentalState(hostGame);
   const returnPoint = findNearestActorPassablePoint(hostGame.world,requested.x,requested.y,12);
   placeHostAndParty(hostGame, returnPoint);
+  if (!options.force) recoverFallenCoopActors(hostGame);
   migrateEchorynPosition(hostGame.world,hostGame.player);
   hostGame.camera = {x:hostGame.player.x-(hostGame.canvas?.width||960)/2,y:hostGame.player.y-(hostGame.canvas?.height||600)/2};
   hostGame.overworldState = null;

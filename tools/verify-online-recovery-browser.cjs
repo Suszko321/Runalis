@@ -1,0 +1,227 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
+const launch = require('./browser-game-smoke.cjs');
+
+(async () => {
+  const browser = await chromium.launch({channel: 'msedge', headless: true});
+  try {
+    const page = await browser.newPage({viewport: {width: 960, height: 600}});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/src/main.js*', route => route.fulfill({
+      contentType: 'text/javascript',
+      body: fs.readFileSync('src/main.js', 'utf8') + '\nwindow.coopGame=()=>currentGame;'
+    }));
+    await page.route('**/src/main.js*', route => route.fulfill({
+      contentType: 'text/javascript',
+      body: fs.readFileSync('src/main.js', 'utf8') + '\nwindow.coopGame = () => currentGame;'
+    }));
+    await page.route('**/src/onlineTransport.js*', route => route.fulfill({
+      contentType: 'text/javascript',
+      body: fs.readFileSync('src/onlineTransport.js', 'utf8').replace(
+        "  library ||= import('./vendor/peerjs-1.5.5.min.js');await library;",
+        '  return new window.TestPeer(id);'
+      )
+    }));
+    await page.addInitScript(() => {
+      class Endpoint {
+        events = new Map();
+        on(type, callback) {
+          const list = this.events.get(type) || [];
+          list.push(callback);
+          this.events.set(type, list);
+        }
+        emit(type, value) {
+          for (const callback of this.events.get(type) || []) callback(value);
+        }
+      }
+      class Connection extends Endpoint {
+        send(value) {
+          queueMicrotask(() => {
+            if (this.other.open) this.other.emit('data', structuredClone(value));
+          });
+        }
+        close() {
+          if (this.closed) return;
+          this.closed = true;
+          this.other.closed = true;
+          this.open = this.other.open = false;
+          this.emit('close');
+          this.other.emit('close');
+        }
+      }
+      const peers = new Map();
+      window.TestPeer = class extends Endpoint {
+        constructor(id) {
+          super();
+          this.id = id;
+          peers.set(id, this);
+          setTimeout(() => { if (!this.destroyed&&!window.holdSignaling) this.emit('open'); }, 5);
+          window.lastTestPeer=this;
+        }
+        connect(id) {
+          const local = new Connection();
+          const remote = new Connection();
+          local.other = remote; remote.other = local;
+          local.peer = id; remote.peer = this.id;
+          const host = peers.get(id);
+          if (host) setTimeout(() => {
+            if (local.closed) return;
+            host.emit('connection', remote);
+            local.open = remote.open = true;
+            remote.emit('open');
+            local.emit('open');
+          }, 5);
+          return local;
+        }
+        destroy() { this.destroyed = true; peers.delete(this.id); }
+      };
+    });
+    await launch(page, process.env.RUNALIS_URL || 'http://127.0.0.1:18783');
+    await page.waitForFunction(() => window.coopGame?.()?.started);
+    const result = await page.evaluate(async () => {
+      const session = coopGame().onlineSession;
+      session.openMenu();
+      await session.connect('guest', 'Missing-Test-World');
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+      return {connecting: session.connecting, status: session.status};
+    });
+    assert.deepEqual(result, {connecting: false, status: 'Join canceled.'});
+    console.log('Escape cancels pending online join');
+    for (const input of ['back', 'button']) {
+      const status = await page.evaluate(async input => {
+        const session = coopGame().onlineSession;
+        await session.connect('guest', 'Missing-Test-World');
+        if (input === 'back') session.handleMenuInput({backPressed: true});
+        else document.querySelector('[data-online-leave]').click();
+        return session.status;
+      }, input);
+      assert.equal(status, 'Join canceled.');
+    }
+    await page.evaluate(async ()=>{
+      const session=coopGame().onlineSession;window.holdSignaling=true;
+      await session.connect('guest','Missing-Test-World');
+      const stale=lastTestPeer;
+      session.cancelConnection();session.menu.close();
+      stale.emit('open');
+      stale.emit('error',{type:'peer-unavailable'});
+      window.holdSignaling=false;
+    });
+    assert.deepEqual(await page.evaluate(()=>{
+      const session=coopGame().onlineSession;
+      return [session.status,session.connecting,session.role,session.connection||null,
+        !!document.querySelector('#onlineMultiplayerOverlay.active')];
+    }),['Join canceled.',false,null,null,false]);
+    console.log('Late signaling events cannot reopen a canceled attempt or attach it to a room');
+    await page.evaluate(async ()=>{
+      const session=coopGame().onlineSession,originalSetTimeout=window.setTimeout;
+      window.holdSignaling=true;
+      window.setTimeout=(run,delay,...args)=>originalSetTimeout(run,delay===25000?60:delay,...args);
+      try{await session.connect('guest','Missing-Test-World');}
+      finally{window.setTimeout=originalSetTimeout;window.holdSignaling=false;}
+    });
+    await page.waitForFunction(()=>coopGame().onlineSession.status.startsWith('Connection timed out.'));
+    assert.equal(await page.evaluate(()=>coopGame().onlineSession.role),null);
+    await page.evaluate(async () => {
+      const {createOnlineSession} = await import('/src/onlineSession.js');
+      const {createTrading} = await import('/src/tradeUi.js');
+      const {createPlayer,chooseClass} = await import('/src/player.js');
+      const {readProfiles,writeProfiles,createSaveState} = await import('/src/gameSave.js');
+      const guest = coopGame();
+      const player = createPlayer('Recovery host');
+      chooseClass(player,'oathkeeper');
+      player.profileId = 'hostRecovery';
+      Object.assign(player,guest.world.spawn,{gold:500});
+      const host = window.recoveryHost = {
+        player,world:guest.world,camera:{...guest.camera},canvas:guest.canvas,
+        log(){},logLines:[],profileId:player.profileId,profileName:player.name,
+        isActorInterfaceBusy:()=>false,getMenuViewportForActor:()=>({x:0,y:0,width:960,height:600})
+      };
+      host.trading = createTrading(host);
+      writeProfiles({...readProfiles(),hostRecovery:{id:host.profileId,name:player.name,updated:1,state:createSaveState(host)}});
+      host.onlineSession = createOnlineSession(host);
+      await host.onlineSession.connect('host','Recovery-Test-World');
+      window.pumpHost = setInterval(()=>host.onlineSession.updateHost(.05),50);
+    });
+    const join = async () => {
+      await page.evaluate(()=>coopGame().onlineSession.connect('guest','Recovery-Test-World'));
+      await page.waitForFunction(()=>coopGame().onlineSession.ready&&[...recoveryHost.onlineSession.clients.values()].some(record=>record.ready));
+    };
+    await page.waitForFunction(()=>recoveryHost.onlineSession.role==='host');
+    await page.evaluate(async()=>{
+      const {bindOnlineConnection}=await import('/src/onlineTransport.js'),host=recoveryHost.onlineSession;
+      window.originalAccept=host.acceptConnection;
+      host.acceptConnection=connection=>connection.on('open',()=>{
+        bindOnlineConnection(connection,()=>{},()=>{}).send({type:'challenge',protocol:-1,build:'old'});
+      });
+      await coopGame().onlineSession.connect('guest','Recovery-Test-World');
+    });
+    await page.waitForFunction(()=>coopGame().onlineSession.status.includes('different versions'));
+    await page.evaluate(()=>{recoveryHost.onlineSession.acceptConnection=originalAccept;});
+    console.log('Connection timeout and version mismatch produce distinct, retryable messages');
+    await join();
+    const before = await page.evaluate(async () => {
+      const host = recoveryHost;
+      const ally = window.originalGuestActor = host.player.coop.players[0];
+      const {addItem} = await import('/src/player.js');
+      Object.assign(ally,{x:host.player.x+12,y:host.player.y,gold:321});
+      addItem(ally,'cookedSunfish',2);
+      host.world.safeZone=true;
+      const system=host.trading.system, a=host.player, b=ally;
+      for(let i=0;i<45;i++)system.update(.1);
+      if(!system.interact(a))throw Error('Could not prepare trade fixture');
+      const action=(actor,type,extra={})=>{
+        const {id,revision}=system.snapshot(actor);
+        if(!system.action(actor,{id,revision,type,...extra}).ok)throw Error('Trade fixture rejected '+type);
+      };
+      action(b,'add',{key:system.snapshot(b).inventory.find(item=>item.id==='cookedSunfish').key,qty:1});
+      action(a,'gold',{gold:25});
+      action(a,'accept');action(b,'accept');action(a,'confirm');
+      const {id,revision}=system.snapshot(b);window.staleTrade={id,revision,type:'confirm'};
+      coopGame().onlineSession.connection.close();
+      return {reserved:host.onlineSession.suspendedClients.size,hostRole:host.onlineSession.role,
+        tradeActive:system.isBusy(a),hostGold:a.gold,guestGold:b.gold,hostCount:host.player.coop.players.length};
+    });
+    assert.deepEqual(before,{reserved:1,hostRole:'host',tradeActive:false,hostGold:500,guestGold:321,hostCount:1});
+    await page.waitForFunction(()=>coopGame().onlineSession.status==='Reconnected to the host’s world.');
+    assert.deepEqual(await page.evaluate(()=>{
+      const host=recoveryHost, a=host.player, b=a.coop.players[0], remote=coopGame().player;
+      return {sameActor:b===originalGuestActor,count:a.coop.players.length,guestGold:remote.gold,
+        fish:remote.inventory.find(item=>item.id==='cookedSunfish')?.qty,
+        staleAccepted:host.trading.system.action(b,staleTrade).ok,hostGold:a.gold};
+    }),{sameActor:true,count:1,guestGold:321,fish:2,staleAccepted:false,hostGold:500});
+    console.log('Guest resumes the original host actor without a password. Interrupted final confirmation transfers nothing');
+
+    assert.deepEqual(await page.evaluate(()=>{
+      const host=recoveryHost,a=host.player,b=a.coop.players[0],system=host.trading.system;
+      for(let i=0;i<45;i++)system.update(.1);
+      if(!system.interact(a))throw Error('Could not reopen trade after recovery');
+      const action=(actor,type,extra={})=>{
+        const {id,revision}=system.snapshot(actor);
+        if(!system.action(actor,{id,revision,type,...extra}).ok)throw Error('Trade fixture rejected '+type);
+      };
+      action(b,'add',{key:system.snapshot(b).inventory.find(item=>item.id==='cookedSunfish').key,qty:1});
+      action(a,'gold',{gold:25});action(a,'accept');action(b,'accept');action(a,'confirm');action(b,'confirm');
+      // Close before the fake channel delivers the host's completion message.
+      coopGame().onlineSession.connection.close();
+      return [a.gold,b.gold,a.inventory.find(item=>item.id==='cookedSunfish').qty];
+    }),[475,346,1]);
+    await page.waitForFunction(()=>coopGame().onlineSession.ready&&coopGame().player.gold===346);
+    assert.equal(await page.evaluate(()=>coopGame().player.inventory.find(item=>item.id==='cookedSunfish').qty),1);
+    console.log('Recovery restores an exchange already committed by the host when its completion message was lost');
+
+    await page.evaluate(()=>coopGame().onlineSession.leaveWorld());
+    await page.waitForFunction(()=>!coopGame().onlineSession.role&&recoveryHost.player.coop.players.length===0);
+    assert.match(await page.evaluate(()=>coopGame().onlineSession.status),/^You left the online world.*saved.*solo location/);
+    assert.equal(await page.evaluate(()=>coopGame().player.gold),346);
+    await join();
+    await page.evaluate(()=>recoveryHost.onlineSession.disconnect());
+    await page.waitForFunction(()=>!coopGame().onlineSession.role);
+    assert.match(await page.evaluate(()=>coopGame().onlineSession.status),/^The host closed the world.*saved/);
+    assert.deepEqual(errors,[]);
+    console.log('Intentional leave and host shutdown restore the solo profile and report verified saves');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -127,7 +127,9 @@ export function assignAbilityToSlot(player, slotIndex, abilityId) {
   }
 
   const previousSlot=player.loadout.abilitySlots.indexOf(abilityId);
-  player.loadout.abilitySlots=player.loadout.abilitySlots.map((id,index)=>index===slotIndex?abilityId:id===abilityId?null:id);
+  const displaced = player.loadout.abilitySlots[slotIndex];
+  player.loadout.abilitySlots[slotIndex] = abilityId;
+  if (previousSlot >= 0 && previousSlot !== slotIndex) player.loadout.abilitySlots[previousSlot] = displaced;
   return { ok: true, reason: 'Assigned', ability, slotIndex, movedFromSlot:previousSlot>=0&&previousSlot!==slotIndex?previousSlot:null };
 }
 

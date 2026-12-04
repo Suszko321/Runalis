@@ -36,7 +36,7 @@ export function createTradeSystem(game,{changed=()=>{},completed=()=>{},persist=
  const id=actor=>actor===game.player?'host':actor.networkId||actor.profileId||`local-${actor.slot}`;
  const basicPair=(a,b)=>game.world?.safeZone===true&&alive(a)&&alive(b)&&a!==b&&
   Math.hypot(a.x-b.x,a.y-b.y)<=TRADE_RANGE&&hasLineOfSight(game.world,a.x,a.y,b.x,b.y);
- const connected=actor=>actor===game.player||actor.networkRemote||!actor.controllerDisconnected;
+ const connected=actor=>actor===game.player||(!actor.networkDisconnected&&!actor.controllerDisconnected);
  const free=actor=>connected(actor)&&!current(actor)&&!actor.networkMenuBusy&&!game.isActorInterfaceBusy?.(actor)&&!game.partyEntryReady&&!game.couchCoopJoinMenu?.active;
  const stationary=actor=>{const last=positions.get(actor);return last&&Math.hypot(actor.x-last.x,actor.y-last.y)<.25&&!actor.isMoving&&!actor.activeChannel&&!actor.abilityCharge?.active&&!actor.combatState?.heavyChargeActive&&!actor.combatState?.attacking;};
  const readyFor=actor=>[...pairs.values()].filter(p=>p.time>=TRADE_WAIT_SECONDS&&p.actors.includes(actor)&&p.actors.every(free)&&basicPair(...p.actors)).map(p=>p.actors.find(a=>a!==actor));

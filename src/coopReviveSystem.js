@@ -124,10 +124,15 @@ export function enterCoopDownedState(game, actor, now = performance.now() / 1000
 }
 
 export function updateCoopReviveTimers(game, dt, now = performance.now() / 1000) {
-  if (!game) return;
+  if (!game || game.coopPartyWipe) return;
 
   const party = getActiveParty(game);
-  if (party.length <= 1) return;
+  if (party.length <= 1) {
+    if (!game.deathScreen?.active && party.some(actor => isActorDowned(actor) || isActorDeadForCoop(actor))) {
+      handleCoopPartyWipe(game);
+    }
+    return;
+  }
 
   for (const actor of party) {
     if ((actor.hp || 0) <= 0 && !isActorDowned(actor) && !isActorDeadForCoop(actor)) {
@@ -450,55 +455,63 @@ function expireDownedActor(game, actor, now) {
   actor.downedState = null;
   actor.reviveAction = null;
 
-  if (actor === game?.player) {
-    game?.handlePlayerDefeated?.();
-    clearCoopReviveState(actor);
-    return true;
+  logDefeatGoldPenalty(game, actor);
+  actor.summons = [];
+  cancelActorCombatControl(actor);
+  if (['dungeon', 'sideZone', 'tower'].includes(game.world?.mode)) {
+    game.log?.(`${actor.name || 'A player'} is spectating until the party returns to safety.`);
+  } else {
+    restoreFallenActor(game, actor);
+    placeAtNavStone(game, actor);
+    game.log?.(`${actor.name || 'A player'} returned to a Nav Stone.`);
   }
-
-  respawnCoopAllyAfterExpiredDowned(game, actor);
   return true;
 }
 
-function respawnCoopAllyAfterExpiredDowned(game, ally) {
-  if (!game || !ally) return;
-
-  const gold = Math.max(0, Math.floor(Number(ally.gold || 0)));
+export function applyDefeatGoldPenalty(actor) {
+  const gold = Math.max(0, Math.floor(Number(actor.gold || 0)));
   const lostGold = gold > 0 ? Math.min(gold, Math.max(1, Math.floor(gold * 0.12))) : 0;
-  ally.gold = gold - lostGold;
-  clearCoopReviveState(ally);
-  ally.hp = Math.max(1, Math.floor((ally.maxHp || 100) * 0.45));
-  ally.stamina = Math.max(30, Math.floor((ally.maxStamina || 100) * 0.4));
-  if (ally.spiritAwakened) {
-    ally.spirit = Math.max(0, Math.floor((ally.maxSpirit || 0) * 0.25));
-  }
-  if(game.respawnActorAtNavStone)game.respawnActorAtNavStone(ally);
-  else placeAtNavStone(game,ally);
-  ally.summons = [];
-  cancelActorCombatControl(ally);
-  game.log?.(`${ally.name || 'A co-op player'} could not be revived and returned to a Nav Stone${lostGold ? `, losing ${lostGold} gold` : ''}.`);
+  actor.gold = gold - lostGold;
+  return lostGold;
 }
 
-function handleCoopPartyWipe(game, now) {
-  if (!game || game.__coopPartyWiping) return false;
+function logDefeatGoldPenalty(game, actor) {
+  const lostGold = applyDefeatGoldPenalty(actor);
+  if (lostGold) game.log?.(`${actor.name || 'A player'} lost ${lostGold} gold.`);
+}
 
-  game.__coopPartyWiping = true;
+function restoreFallenActor(game, actor) {
+  clearCoopReviveState(actor);
+  if (game.restorePlayerVitalsAfterDefeat) {
+    game.restorePlayerVitalsAfterDefeat(actor);
+  } else {
+    actor.hp = Math.max(1, Math.floor((actor.maxHp || 100) * 0.45));
+    actor.stamina = Math.max(35, Math.floor((actor.maxStamina || 100) * 0.35));
+    if (actor.spiritAwakened) actor.spirit = Math.floor((actor.maxSpirit || 0) * 0.25);
+  }
+  cancelActorCombatControl(actor);
+}
+
+export function recoverFallenCoopActors(game) {
+  for (const actor of getActiveParty(game)) {
+    if (isActorDowned(actor) || isActorDeadForCoop(actor)) restoreFallenActor(game, actor);
+  }
+}
+
+function handleCoopPartyWipe(game) {
+  if (!game || game.coopPartyWipe) return false;
+  game.coopPartyWipe = true;
   const party = getActiveParty(game);
 
   for (const actor of party) {
-    clearCoopReviveState(actor);
-    actor.hp = 0;
+    if (!isActorDeadForCoop(actor)) logDefeatGoldPenalty(game, actor);
+    clearCoopReviveState(actor, {lifeState: 'dead'});
+    actor.summons = [];
     cancelActorCombatControl(actor);
   }
 
-  game.log?.('The party has fallen.');
-  game.handlePlayerDefeated?.();
-
-  for (const actor of getActiveParty(game)) {
-    clearCoopReviveState(actor);
-  }
-
-  game.__coopPartyWiping = false;
+  game.log?.('Party wiped.');
+  game.handlePlayerDefeated?.({partyWipe: true});
   return true;
 }
 

@@ -13,6 +13,7 @@ import {createSaveState,applySaveToGame} from '../src/gameSave.js';
 import {CONTINENT_REGIONS} from '../src/continentDefinition.js';
 import {makeEnemy} from '../src/overworldUtils.js';
 import {interact} from '../src/gameInteraction.js';
+import {answerPartyEntry} from '../src/partyEntrySystem.js';
 function game(w,p=createPlayer('Portal review')){chooseClass(p,'oathkeeper');Object.assign(p,w.spawn);p.hp=p.maxHp=100000;return {world:w,player:p,dialogue:createDialogueState(),canvas:{width:1280,height:800},camera:{x:0,y:0},log(){},logLines:[],shake(){}};}
 const portals=w=>w.objects.filter(o=>o.returnPortal);
 const kill=(g,b)=>{b.hp=0;updateEnemies(0,g.player,g.world,g.log,0,g);};
@@ -24,7 +25,11 @@ check('Grove portal appears at Mother victory with other guards alive; routes al
  kill(g,b);updateSideZoneState(g);assert(w.enemies.some(e=>!e.groveMother&&e.hp>0));assert(!w.cleared);
  const portal=portals(w)[0];assert.equal(portals(w).length,1);assert(portal.returnToZoneEntrance);assert(canUseBossReturnPortal(w,portal));assert(isActorPositionPassable(w,portal.x,portal.y,12));
  g.player.coop={players:Array.from({length:3},(_,i)=>Object.assign(createPlayer('P'+(i+2)),{active:true,joined:true,x:b.x,y:b.y}))};
- Object.assign(g.player,{x:portal.x,y:portal.y});interact(g);assert.equal(g.world,w);
+ Object.assign(g.player,{x:portal.x,y:portal.y});interact(g);assert.equal(g.world,w);assert(g.partyEntryReady);
+ const party=[g.player,...g.player.coop.players];
+ for(const member of party.slice(0,-1))answerPartyEntry(g,member,true);
+ assert.equal(g.player.x,portal.x);
+ assert(answerPartyEntry(g,party.at(-1),true));
  for(const p of [g.player,...g.player.coop.players]){assert(Math.hypot(p.x-w.spawn.x,p.y-w.spawn.y)<100);assert(isActorPositionPassable(w,p.x,p.y,p.r||12));}
  assert(w.objects.some(o=>o.groveSkull));w.enemies=w.enemies.filter(e=>e!==b);w.objects=w.objects.filter(o=>!o.returnPortal);syncBossReturnPortals(w);syncBossReturnPortals(w);assert.equal(portals(w).length,1);
  const state=JSON.parse(JSON.stringify(createSaveState(g)));state.worldObjects=state.worldObjects.filter(o=>!o.returnPortal);const loaded=game(createWorld());assert(applySaveToGame(loaded,state));assert.equal(portals(loaded.world).length,1);

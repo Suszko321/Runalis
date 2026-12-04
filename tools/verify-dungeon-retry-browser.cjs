@@ -11,6 +11,8 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8774',out='docs/dungeon-re
   await page.evaluate(async()=>{
    const g=retryGame(),d=await import('/src/dungeonSystem.js'),{createWorld}=await import('/src/world.js'),{handleVeyreignInteraction}=await import('/src/veyreignDungeon.js');
    g.world=createWorld();window.retryEntrance={id:'castleVeyrOverworldEntrance',dungeonId:'castleVeyr',name:'Castle Veyreign',x:18096,y:3376};
+   const stone=g.world.navStones.find(s=>s.id==='nav-hearthmereFrontier-castleVeyr');
+   g.player.worldMemory.stones[stone.id]={...stone};
    d.enterDungeon(g,retryEntrance);
    // Inject guard deaths to prepare an actually cleared route; boss deaths below
    // come from the real main loop and lethal boss attacks.
@@ -34,7 +36,8 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8774',out='docs/dungeon-re
    if(mobile)await button.tap();else await button.click();
    await page.locator('#deathScreenOverlay.active').waitFor({state:'hidden'});
    await page.waitForTimeout(600);
-   assert(await page.evaluate(()=>{const g=retryGame(),s=g.world.navStones?.find(s=>s.id==='nav-hearthmereFrontier-castleVeyr');return g.world.mode==='overworld'&&g.player.hp>0&&s&&Math.hypot(g.player.x-s.x,g.player.y-s.y)<2&&!g.deathScreen.active;}));
+    const arrival=await page.evaluate(()=>{const g=retryGame(),s=g.world.navStones?.find(s=>s.id==='nav-hearthmereFrontier-castleVeyr');return {mode:g.world.mode,hp:g.player.hp,distance:s?Math.hypot(g.player.x-s.x,g.player.y-s.y):null,death:g.deathScreen.active};});
+    assert(arrival.mode==='overworld'&&arrival.hp>0&&arrival.distance!==null&&arrival.distance<2&&!arrival.death,JSON.stringify(arrival));
    await page.screenshot({path:out+`/${mobile?'mobile':'desktop'}-${feral?'feral':'human'}-nav-stone.png`});
    await page.evaluate(async()=>{const g=retryGame();(await import('/src/dungeonSystem.js')).enterDungeon(g,retryEntrance);g.paused=true;});
    assert(await page.evaluate(()=>{const g=retryGame(),a=g.world.bossArena;return g.world.floor===5&&a.phase==='dormant'&&g.player.y>a.y+a.h&&Object.keys(g.world.dungeonState.veyreign.seals).length===8&&g.world.enemies[0].hp===g.world.enemies[0].maxHp&&!g.world.enemies[0].veyreignFeral;}));

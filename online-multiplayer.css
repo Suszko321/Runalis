@@ -4,6 +4,9 @@
 .online-multiplayer-card {width:min(560px,100%);box-sizing:border-box;border:1px solid #a58b56;background:#141b22;padding:20px;box-shadow:0 12px 60px #0008}
 .online-multiplayer-card header {display:flex;justify-content:space-between;align-items:center;gap:16px}
 .online-multiplayer-card h2 {margin:4px 0 16px;color:#ead3a0;font:24px Georgia,serif}
+.online-multiplayer-card h3 {margin:12px 0 6px;color:#ead3a0;font:600 17px Georgia,serif}
+.online-multiplayer-card [data-couch-help] {border-bottom:1px solid #544635}
+.online-multiplayer-card [data-couch-help] p {margin:6px 0 12px}
 .online-multiplayer-card small {color:#bf9c62;letter-spacing:.12em}
 .online-multiplayer-card label {display:grid;gap:8px;font-weight:bold}
 .online-multiplayer-card input {width:100%;min-height:48px;box-sizing:border-box;font-size:16px;padding:10px}

@@ -7,6 +7,7 @@ import {installVeyreign,updateVeyreign,leaveVeyreign} from './veyreignDungeon.js
 import {isVeyreign} from './veyreignRules.js';
 import {installMalakarSanctum,dressMalakarApproach,isMalakarDungeon,onMalakarStory,requestMalakarEntry} from './malakarEncounter.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
+import {recoverFallenCoopActors} from './coopReviveSystem.js';
 import {canReachSurfaceRoom} from './interactionTargets.js';
 import {KEEP_ENTRANCE_ID} from './lastDawnKeepLayout.js';
 import {VEYREIGN_ENTRANCE_ID} from './veyreignSurfaceLayout.js';
@@ -325,15 +326,18 @@ export function resetDungeonSession(game){
  }
  return returned;
 }
-export function exitDungeon(game, exit = {}) {
+export function exitDungeon(game, exit = {}, options = {}) {
   const hostGame = getWorldTransitionGame(game);
   const actor = game?.player || hostGame?.player;
 
   if (!hostGame || !hostGame.player) return false;
 
-  syncDungeonCompletion(hostGame.world);
-  const campaignExit=exit.act2SurfaceExit&&hostGame.world.objects?.includes(exit)&&hostGame.world.bossArena?.phase!=='active';
-  if (!exit.force && !campaignExit && (exit.locked || isMalakarDungeon(hostGame.world)&&!canUseBossReturnPortal(hostGame.world,exit) || hostGame.world?.mode === 'dungeon' && !hostGame.world.dungeonState?.cleared && !canUseBossReturnPortal(hostGame.world,exit))) {
+  const world = hostGame.world;
+  syncDungeonCompletion(world);
+  const campaignExit = exit.act2SurfaceExit && world.objects?.includes(exit);
+  const needsVictory = isMalakarDungeon(world) || world.mode === 'dungeon' && !world.dungeonState?.cleared;
+  if (!exit.force && (exit.locked || world.bossArena?.phase === 'active' ||
+    (!campaignExit && needsVictory && !canUseBossReturnPortal(world,exit)))) {
     hostGame.log?.('The exit is sealed.');
 
     addStatusText(actor || hostGame.player, 'Sealed', {
@@ -347,6 +351,10 @@ export function exitDungeon(game, exit = {}) {
     hostGame.log?.('No surface return point found.');
     return false;
   }
+  if (!exit.force && !options.partyEntryCommitted && !requestPartyEntry(hostGame, {
+    key: exit.id, title: hostGame.overworldState.name || 'the surface', kind: 'travel', allowFallen:true,
+    initiator:actor, commit:()=>exitDungeon(game,exit,{partyEntryCommitted:true})
+  })) return false;
 
   if(hostGame.world?.mode==='dungeon'){
     leaveVeyreign(hostGame.world,hostGame.player);
@@ -377,6 +385,7 @@ export function exitDungeon(game, exit = {}) {
   hostGame.player.currentZone = hostGame.world.name;
 
   placePartyNearHost(hostGame);
+  if (!exit.force) recoverFallenCoopActors(hostGame);
 
   hostGame.camera = (!roomReturn&&overworldState.camera) || {
     x: hostGame.player.x - hostGame.canvas.width / 2,
@@ -409,7 +418,7 @@ export function canUseDungeonExit(exit) {
   return !!exit && !exit.locked;
 }
 
-export function transitionDungeonFloor(game, stairs = {}) {
+export function transitionDungeonFloor(game, stairs = {}, options = {}) {
   const hostGame = getWorldTransitionGame(game);
   const actor = game?.player || hostGame?.player;
   const world = hostGame?.world;
@@ -417,30 +426,34 @@ export function transitionDungeonFloor(game, stairs = {}) {
   if (!hostGame || !world || world.mode !== 'dungeon') return false;
   if(world.bossArena?.phase==='active'){hostGame.log?.('The arena is sealed until victory or defeat.');return false;}
 
-  if(isMalakarDungeon(world)&&stairs.direction==='down'&&Number(stairs.targetFloor||world.floor+1)===world.totalFloors&&!stairs.malakarCommitted){
-    return requestMalakarEntry(hostGame,stairs,()=>transitionDungeonFloor(hostGame,{...stairs,malakarCommitted:true}),actor);
-  }
-
   if (stairs.locked) {
     hostGame.log?.(stairs.lockedMessage || 'The way is sealed.');
     addStatusText(actor || hostGame.player, 'Sealed', { color: '#b68cff' });
     return false;
   }
 
-  const state = ensureDungeonRunState(world);
-  if (!state) return false;
-
-  saveActiveDungeonFloorState(world);
-
-  const currentFloor = Math.max(1, Number(state.currentFloor || world.floor || 1));
+  const currentFloor = Math.max(1, Number(world.floor || world.dungeonState?.currentFloor || 1));
+  const totalFloors = Math.max(1, Number(world.totalFloors || world.dungeonState?.totalFloors || 1));
   const targetFloor = clampInt(
     Number(stairs.targetFloor || currentFloor + (stairs.direction === 'up' ? -1 : 1)),
     1,
-    Math.max(1, Number(state.totalFloors || 1))
+    totalFloors
   );
 
   if (targetFloor === currentFloor) return false;
+  if (!options.partyEntryCommitted) {
+    if(isMalakarDungeon(world)&&stairs.direction==='down'&&targetFloor===totalFloors){
+      return requestMalakarEntry(hostGame,stairs,()=>transitionDungeonFloor(game,stairs,{partyEntryCommitted:true}),actor);
+    }
+    if(!requestPartyEntry(hostGame,{
+      key:stairs.id, title:`${world.name} — Floor ${targetFloor}`, kind:'travel', allowFallen:true,
+      initiator:actor, commit:()=>transitionDungeonFloor(game,stairs,{partyEntryCommitted:true})
+    }))return false;
+  }
 
+  const state = ensureDungeonRunState(world);
+  if (!state) return false;
+  saveActiveDungeonFloorState(world);
   state.currentFloor = targetFloor;
 
   const nextWorld = createDungeonWorld({

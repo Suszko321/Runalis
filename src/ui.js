@@ -383,7 +383,7 @@ function syncMenuChooserActions(player, game, slot) {
   if (!tabs) return;
   let multiplayer=tabs.querySelector('[data-menu-action="multiplayer"]');
   if(slot===1&&game.onlineSession){
-    if(!multiplayer){multiplayer=document.createElement('button');multiplayer.className='tab menu-action-tab';multiplayer.dataset.menuAction='multiplayer';multiplayer.dataset.menuIcon='MP';multiplayer.textContent='Multiplayer';tabs.append(multiplayer);}
+    if(!multiplayer){multiplayer=document.createElement('button');multiplayer.className='tab menu-action-tab';multiplayer.dataset.menuAction='multiplayer';multiplayer.dataset.menuIcon='MP';multiplayer.textContent='Couch Co-op & Online';tabs.append(multiplayer);}
     multiplayer.onclick=()=>{closeMainPanel(game);game.onlineSession.openMenu();};
   }else multiplayer?.remove();
 
@@ -401,10 +401,10 @@ function syncMenuChooserActions(player, game, slot) {
   button.className = 'tab menu-action-tab';
   button.dataset.menuAction = 'dropout';
   button.dataset.menuIcon = 'DO';
-  button.textContent = `Drop Out P${slot}`;
+  button.textContent = `Save & Leave P${slot}`;
   button.onclick = () => {
-    closeMainPanel(game);
-    hostGame.leaveCoopSessionForActor?.(player);
+    if (hostGame.leaveCoopSessionForActor?.(player)) closeMainPanel(game);
+    else button.textContent = 'Save failed. Free browser storage, then retry.';
   };
 
   if (!existing) tabs.appendChild(button);

@@ -70,6 +70,7 @@ import {
   isPassable,
   hasLineOfSight,
   moveActorWithCollision,
+  findNearestActorPassablePoint,
   getWorldPixelWidth,
   getWorldPixelHeight
 } from './world.js';
@@ -202,6 +203,7 @@ import {
   getActiveCoopPlayers,
   getActiveLocalPlayers,
   handleCouchCoopJoinMenuControllerInput,
+  cancelDisconnectedCoopJoin,
   getCouchCoopActorForControllerInput,
   getCouchCoopActorSlot,
   saveCouchCoopProfile,
@@ -209,10 +211,14 @@ import {
 } from './couchCoop.js';
 
 import {
+  applyDefeatGoldPenalty,
   clearCoopReviveState,
   handleActorZeroHpForCoop,
+  isActorAliveForCoop,
+  isActorDeadForCoop,
   isActorControlLockedByRevive,
   processReviveInput,
+  recoverFallenCoopActors,
   sanitizeActorReviveStateForSave,
   updateCoopReviveTimers
 } from './coopReviveSystem.js';
@@ -1082,6 +1088,7 @@ class RunalisGame {
       // Missing controllers produce neutral input until their slot reconnects.
       ally.controllerDisconnected = !allowedSlots.has(Number(ally.controllerSlotIndex));
     }
+    cancelDisconnectedCoopJoin(this, allowedSlots);
   }
 
   getAllControllerInputsForUi() {
@@ -1422,17 +1429,22 @@ class RunalisGame {
     if (!actor || actor === this.player) return false;
 
     const view = this.getActorGameView(actor);
+    const wasUiOwner = this.uiOwner === actor;
+    if (!leaveCouchCoopPlayer(this, actor, { reason: 'menu' })) {
+      addStatusText(actor, 'Save failed. Retry in the menu.', {color:'#ffb29d',ttl:3});
+      return false;
+    }
 
-    if (this.uiOwner === actor) {
+    this.localMenus?.close(actor);
+    if (wasUiOwner) {
       closeGameMenu(view);
       this.setUiOwner(this.player);
     }
 
-    const left = leaveCouchCoopPlayer(this, actor, { reason: 'menu' });
     this.actorGameViews.delete?.(actor);
     this.currentSplitLayout = null;
     renderUI(this.player, this.logLines, this);
-    return left;
+    return true;
   }
 
   confirmAndLeaveCoopSessionForActor(actor) {
@@ -1441,7 +1453,6 @@ class RunalisGame {
     // semantics as the player's menu action. Native confirm dialogs cannot
     // be operated by gamepads and suspend the other player's simulation.
     if(this.localMenus?.eligible(actor)){
-      this.localMenus.close(actor);
       return this.leaveCoopSessionForActor(actor);
     }
 
@@ -1997,6 +2008,9 @@ class RunalisGame {
         { x: 0, y: 0, width: this.canvas.width, height: this.canvas.height }
       );
       if (sharedPartyHud) this.drawSharedPartyHud(members);
+      else if (isActorDeadForCoop(this.player) && !this.deathScreen?.active && !this.onlineSession?.hostPartyWipe) {
+        drawSplitLabel(this.ctx, 'Spectating', this.canvas.width / 2 - 42, 55, '#e8edf5');
+      }
       drawLootCollectionFeed(this.ctx,members,{x:0,y:0,width:this.canvas.width,height:this.canvas.height});
       return;
     }
@@ -2209,6 +2223,10 @@ class RunalisGame {
   }
 
   buildCameraForActor(actor, width, height) {
+    if (isActorDeadForCoop(actor)) {
+      actor = [this.player, ...getActiveCoopPlayers(this.player)]
+        .find(isActorAliveForCoop) || actor;
+    }
     const worldWidth = getWorldPixelWidth(this.world) || width;
     const worldHeight = getWorldPixelHeight(this.world) || height;
     const rawX = (actor?.x || 0) - width / 2;
@@ -2256,7 +2274,8 @@ class RunalisGame {
     for (let i = 0; i < members.length; i++) {
       const viewport = viewports[i];
       const member = members[i];
-      drawSplitLabel(ctx, i === 0 ? 'P1' : member?.name || `P${i + 1}`, viewport.x + 16, viewport.y + 18, colors[i] || '#e8edf5');
+      const label = isActorDeadForCoop(member) ? 'Spectating' : i === 0 ? 'P1' : member?.name || `P${i + 1}`;
+      drawSplitLabel(ctx, label, viewport.x + 16, viewport.y + 18, colors[i] || '#e8edf5');
     }
 
     ctx.restore();
@@ -2269,7 +2288,7 @@ class RunalisGame {
     return !!this.deathScreen?.active || caravanCinematicScene(this)==='defeat';
   }
 
-  handlePlayerDefeated() {
+  handlePlayerDefeated({partyWipe = false} = {}) {
     if (this.world.mode === 'act1Opening') { fallAtCaravan(this); return; }
     endVampireForm(this.player,performance.now()/1000);this.player.vampireFrenzyUntil=0;
     if(this.deathScreen?.active)return;
@@ -2285,21 +2304,25 @@ class RunalisGame {
     this.player.vx=this.player.vy=0;
     this.player.lifeState='dead';
     this.deathScreen??=createDeathScreen(this);
-    this.deathScreen.start();
+    this.deathScreen.start({partyWipe});
   }
 
   completePlayerRespawn() {
-    const lostGold = this.applyDeathGoldPenalty();
+    const partyWipe = this.coopPartyWipe;
+    const lostGold = partyWipe ? 0 : this.applyDeathGoldPenalty();
 
     if(this.world?.mode==='dungeon')returnDungeonToNavStone(this);
     this.restorePlayerVitalsAfterDefeat(this.player);
     this.clearDefeatCombatState(this.player);
     const stone=this.respawnAtLastSafeLocation();
+    if (partyWipe) recoverFallenCoopActors(this);
+    this.coopPartyWipe = false;
     this.keys?.clear();
     this.clearAbilityInputEdges(true);
 
     if (lostGold > 0) this.log(`Death penalty: lost ${lostGold} gold.`);
-    this.log(stone?'You were returned to the nearest discovered Nav Stone.':'You were returned to the surface starting point.');
+    const who = partyWipe ? 'The party was' : 'You were';
+    this.log(`${who} returned to ${stone ? 'the nearest discovered Nav Stone' : 'the surface starting point'}.`);
     this.shake(8, 0.18);
 
     addSpiritText(this.player, stone?'Returned to Nav Stone':'Returned to safety', {
@@ -2310,12 +2333,7 @@ class RunalisGame {
   }
 
   applyDeathGoldPenalty() {
-    const gold = Math.max(0, Math.floor(Number(this.player.gold || 0)));
-    if (gold <= 0) return 0;
-
-    const lost = Math.min(gold, Math.max(1, Math.floor(gold * 0.12)));
-    this.player.gold = gold - lost;
-    return lost;
+    return applyDefeatGoldPenalty(this.player);
   }
 
   restorePlayerVitalsAfterDefeat(player) {
@@ -2396,7 +2414,7 @@ class RunalisGame {
     // Every death uses the same surface destination, including failed instances.
     rememberRepeatableInstance(this,{failed:true});
     if(this.world?.mode==='dungeon')returnDungeonToNavStone(this);
-    if(this.world?.mode==='sideZone')exitSideZone(this);
+    if(this.world?.mode==='sideZone')exitSideZone(this,{force:true});
     if(this.world?.mode==='tower')exitTower(this,{force:true});
     if(!this.world?.navStones?.length){
       this.world=createWorld({spawnRegionId:this.player.lastSafeLocation?.regionId});
@@ -2441,11 +2459,9 @@ class RunalisGame {
     for (let i = 0; i < allies.length; i++) {
       const ally = allies[i];
       const offset = offsets[i] || { x: (i - 1) * TILE, y: TILE };
-
-      this.restorePlayerVitalsAfterDefeat(ally);
-      this.clearDefeatCombatState(ally);
-      ally.x = this.player.x + offset.x;
-      ally.y = this.player.y + offset.y;
+      const arrival = findNearestActorPassablePoint(this.world, this.player.x + offset.x, this.player.y + offset.y, ally.r || 12);
+      ally.x = arrival.x;
+      ally.y = arrival.y;
       ally.dirX = this.player.dirX;
       ally.dirY = this.player.dirY;
       ally.currentZone = this.player.currentZone;

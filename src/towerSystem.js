@@ -1,6 +1,7 @@
 import {rememberRepeatableInstance,restoreRepeatableInstance} from './instanceEncounterMemory.js';
 import {grantWorldItem} from './lootSystem.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
+import {recoverFallenCoopActors} from './coopReviveSystem.js';
 import {syncBossReturnPortals} from './bossReturnPortals.js';
 import {configureEncounterEnemy} from './encounterData.js';
 import {CONTINENT_REGIONS} from './continentDefinition.js';
@@ -37,8 +38,10 @@ export function enterTower(game, floor = 1, entrance = null, options = {}) {
   if (hostGame.world.mode === 'tower' && hostGame.world.bossArena?.phase === 'active') {
     hostGame.log?.('The boss arena is sealed.'); return false;
   }
-  if (hostGame.world.mode !== 'tower' && !options.partyEntryCommitted && !requestPartyEntry(hostGame, {
-    key: `tower:${entrance?.id || floor}`, title: entrance?.name || 'the Infinite Dungeon', initiator: actor,
+  const travelling = hostGame.world.mode === 'tower';
+  if (!options.partyEntryCommitted && !requestPartyEntry(hostGame, {
+    key: `tower:${entrance?.id || floor}`, title: travelling ? `Floor ${floor}` : entrance?.name || 'the Infinite Dungeon',
+    kind: travelling ? 'travel' : 'dungeon', allowFallen: travelling, initiator: actor,
     commit: () => enterTower(game, floor, entrance, {partyEntryCommitted: true})
   })) return false;
 
@@ -90,6 +93,10 @@ export function exitTower(game,options={}) {
   if (!hostGame?.player || hostGame.world?.mode !== 'tower') return false;
 
   if(hostGame.world.bossArena?.phase==='active'&&!options.force){hostGame.log?.('The boss arena is sealed.');return false;}
+  if (!options.force && !options.partyEntryCommitted && !requestPartyEntry(hostGame, {
+    key: 'tower:exit', title: hostGame.overworldState?.name || 'the surface', kind: 'travel',
+    initiator: actor, allowFallen: true, commit: () => exitTower(game, {partyEntryCommitted: true})
+  })) return false;
   if(options.force)resetFailedDungeonArena(hostGame.world);
   rememberRepeatableInstance(hostGame,{failed:!!options.force});
   const regionId = hostGame.world.infiniteDungeonRegionId || 'hearthmereFrontier';
@@ -111,6 +118,7 @@ export function exitTower(game,options={}) {
   hostGame.player.tower = hostGame.player.tower || {};
   hostGame.player.tower.currentFloor = 0;
   placePartyNearHost(hostGame);
+  if (!options.force) recoverFallenCoopActors(hostGame);
   hostGame.camera = hostGame.overworldState?.camera || {
     x: hostGame.player.x - hostGame.canvas.width / 2,
     y: hostGame.player.y - hostGame.canvas.height / 2

@@ -17,7 +17,7 @@ for(const slot of [1,2]){
  console.log(`PASS P${slot} downing and three-hit revive recover only that actor without wiping the survivor`);
 }
 {
- const a=actor(1),b=actor(2);a.coop={players:[b]};const g={player:a,world:{},log(){},respawnActorAtNavStone(p){p.x=400;}};
+ const a=actor(1),b=actor(2);a.coop={players:[b]};const g={player:a,world:{mode:'overworld',spawn:{x:400,y:300}},log(){}};
  b.hp=0;handleActorZeroHpForCoop(g,b,10);updateCoopReviveTimers(g,21,31);assert.equal(b.lifeState,'alive');assert(b.hp>0);assert.equal(b.x,400);assert.equal(a.hp,a.maxHp);
  console.log('PASS P2 bleedout respawns at Nav Stone without changing P1 health');
 }

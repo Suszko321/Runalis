@@ -25,7 +25,9 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/dungeon-re
 
 
   await host.evaluate(async()=>{
-   const g=onlineGame(),d=await import('/src/dungeonSystem.js'),{createWorld}=await import('/src/world.js');g.world=createWorld();window.retryEntrance={id:'castleVeyrOverworldEntrance',dungeonId:'castleVeyr',name:'Castle Veyreign',x:18096,y:3376};d.enterDungeon(g,retryEntrance,{partyEntryCommitted:true});
+   const g=onlineGame(),d=await import('/src/dungeonSystem.js'),{createWorld}=await import('/src/world.js');g.world=createWorld();window.retryEntrance={id:'castleVeyrOverworldEntrance',dungeonId:'castleVeyr',name:'Castle Veyreign',x:18096,y:3376};
+   const stone=g.world.navStones.find(s=>s.id==='nav-hearthmereFrontier-castleVeyr');g.player.worldMemory.stones[stone.id]={...stone};
+   d.enterDungeon(g,retryEntrance,{partyEntryCommitted:true});
    for(let f=1;f<=4;f++)for(let i=0;i<2;i++)g.world.dungeonState.veyreign.seals[`${f}-${i}`]=true;
    g.world=d.createDungeonWorld({dungeonId:'castleVeyr',floor:5,dungeonState:g.world.dungeonState,playerCount:2});g.world.dungeonState.veyreign.seen[5]=true;g.world.bossArena.phase='active';
    for(const [i,a]of [g.player,...g.player.coop.players].entries())Object.assign(a,{x:g.world.bossRoomCenter.x+(i?32:-32),y:g.world.bossRoomCenter.y,hp:1,invulnerableUntil:0,lifeState:'alive'});

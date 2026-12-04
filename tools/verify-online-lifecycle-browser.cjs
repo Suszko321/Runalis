@@ -14,7 +14,17 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/online-mul
  const saved=await first.evaluate(async()=>{const {readProfiles}=await import('/src/gameSave.js');return readProfiles().playerSmoke;});assert(saved);assert(!saved.state.player.networkRemote);assert.equal(saved.state.worldMode,'capital');assert.equal(await first.evaluate(()=>onlineGame().onlineSession.role),null);checks.push('Guest leave removes only that player and saves to their original local profile');
  await connect(first,'guest',password);await first.waitForFunction(()=>onlineGame().onlineSession.role==='guest'&&onlineGame().onlineSession.ready,null,{timeout:30000});await host.waitForFunction(()=>onlineGame().player.coop.players.length===3);checks.push('A departed guest can rejoin the same open world');
  assert.equal(await host.evaluate(async()=>Object.keys((await import('/src/gameSave.js')).readProfiles()).length),1);checks.push('Host browser never acquires guest profiles');
- await second.close();await host.waitForFunction(()=>onlineGame().player.coop.players.length===2);checks.push('Abrupt guest tab closure removes its actor');
+ const peerId=await first.evaluate(()=>onlineGame().onlineSession.peer.id);
+ await host.evaluate(peerId=>{const g=onlineGame();window.heldGuest=g.player.coop.players.find(p=>p.networkId===peerId);heldGuest.gold=3210;},peerId);
+ await first.evaluate(()=>onlineGame().onlineSession.connection.close());
+ await first.waitForFunction(()=>onlineGame().onlineSession.status==='Reconnected to the host’s world.'&&onlineGame().player.gold===3210,null,{timeout:30000});
+ assert(await host.evaluate(()=>onlineGame().player.coop.players.includes(heldGuest)&&onlineGame().player.coop.players.length===3));
+ checks.push('A closed WebRTC channel recovers on a new channel with the same host actor, slot and gold');
+ await second.close();
+ await host.waitForFunction(()=>onlineGame().onlineSession.suspendedClients.size===1);
+ assert.equal(await host.evaluate(()=>onlineGame().player.coop.players.length),3);
+ await host.waitForFunction(()=>onlineGame().player.coop.players.length===2,null,{timeout:45000});
+ checks.push('An abruptly closed guest tab reserves the actor during recovery, then clears the slot');
  await host.evaluate(()=>onlineGame().onlineSession.disconnect());await first.waitForFunction(()=>onlineGame().onlineSession.role===null);await third.waitForFunction(()=>onlineGame().onlineSession.role===null);checks.push('Host shutdown restores every remaining guest safely');
  assert.deepEqual(errors,[]);const report={checks,errors,signaling:'public PeerJS cloud',nativeWebRTC:true};fs.writeFileSync(out+'/lifecycle.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

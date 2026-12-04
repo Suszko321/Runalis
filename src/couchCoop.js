@@ -79,7 +79,9 @@ import {
 import {
   handleActorLeavingReviveState,
   handleActorZeroHpForCoop,
+  isActorAliveForCoop,
   isActorControlLockedByRevive,
+  isActorDeadForCoop,
   processReviveInput,
   sanitizeActorReviveStateForSave,
   updateCoopReviveTimers
@@ -186,18 +188,8 @@ export function updateCouchCoop(game, dt, now, controllerInputs = null) {
     const slotNumber = getPlayerSlotForController(game, controllerInput);
     if (slotNumber < 2 || slotNumber > 4) continue;
 
-    const joinHeld = !!controllerInput?.confirmPressed || !!controllerInput?.pausePressed;
     const joinRequested = !!controllerInput?.confirmPressed || !!controllerInput?.pausePressed;
-    const lockKey = `slot${slotNumber}`;
-
-    game.couchCoopJoinLocks = game.couchCoopJoinLocks || {};
-
-    if (!joinHeld) {
-      game.couchCoopJoinLocks[lockKey] = false;
-    }
-
-    if (joinRequested && !game.couchCoopJoinLocks[lockKey] && !getActiveCoopPlayerBySlot(game.player, slotNumber)) {
-      game.couchCoopJoinLocks[lockKey] = true;
+    if (joinRequested && !getActiveCoopPlayerBySlot(game.player, slotNumber)) {
       joinCouchCoopPlayer(game, slotNumber, controllerInput.slotIndex);
       if (game.couchCoopJoinMenu?.active) return;
     }
@@ -322,17 +314,20 @@ export function joinCouchCoopPlayer(game, slotNumber = 2, controllerSlotIndex = 
 
 export function leaveCouchCoopPlayer(game, ally, options = {}) {
   if (!game?.player || !ally || ally === game.player) return false;
-  game.trading?.cancelActor(ally);
-  game.banking?.close(ally);
 
-  const coop = ensureCouchCoop(game);
-  if (!coop) return false;
-
-  sanitizeActorReviveStateForSave(ally);
-  handleActorLeavingReviveState(game, ally);
+  const coop = game.player.coop;
+  if (!coop?.players?.includes(ally)) return false;
 
   const slot = Math.max(2, Math.min(4, Number(ally.slot || ally.playerNumber || 2)));
+  const name = ally.name || `Player ${slot}`;
   const saved = saveCouchCoopProfile(game, ally);
+  if (!saved) {
+    game.log?.(`Could not save ${name}. Free some browser storage, then choose Save & Leave again.`);
+    return false;
+  }
+  game.trading?.cancelActor(ally);
+  game.banking?.close(ally);
+  handleActorLeavingReviveState(game, ally);
 
   cleanupDepartingCoopPlayer(game, ally);
   coop.players = coop.players.filter(player => player && player !== ally);
@@ -345,10 +340,16 @@ export function leaveCouchCoopPlayer(game, ally, options = {}) {
   syncCouchCoopSession(game);
   game.renderOwnedUI?.();
 
-  const name = ally.name || `Player ${slot}`;
-  game.log?.(`${name} left the session${saved ? ' and saved.' : '.'}`);
+  game.log?.(ally.networkRemote ? `${name} left the world.` : `${name} left the session and saved.`);
+  return true;
+}
 
-  return saved;
+export function cancelDisconnectedCoopJoin(game, connectedSlots) {
+  const pending = game.couchCoopJoinMenu;
+  if (!pending?.active || connectedSlots.has(Number(pending.controllerSlotIndex))) return false;
+  closeCouchCoopJoinMenu(game, true);
+  game.blur?.();
+  return true;
 }
 
 export function handleCouchCoopJoinMenuControllerInput(input) {
@@ -463,7 +464,12 @@ export function getPartyMembers(player) {
 }
 
 export function getPartyCameraFocus(player) {
-  const members = getPartyMembers(player).filter(member=>!member.networkRemote);
+  const party = getPartyMembers(player);
+  if (isActorDeadForCoop(player)) {
+    const survivor = party.find(member=>!member.networkDisconnected&&isActorAliveForCoop(member));
+    if (survivor) return {x:survivor.x,y:survivor.y};
+  }
+  const members = party.filter(member=>!member.networkRemote);
 
   if (!members.length) {
     return {
@@ -532,6 +538,7 @@ function isSafeForCouchCoopJoin(game) {
   }
 
   if ((game.player.hp || 0) <= 0) return false;
+  if (game.world.bossArena?.phase === 'active' || game.world.dungeonState?.malakar?.mode === 'active') return false;
 
   const bossActive = (game.world.enemies || []).some(enemy => {
     return enemy && enemy.alive !== false && !enemy.dead && (enemy.isBoss || enemy.worldBoss || enemy.boss);
@@ -859,6 +866,7 @@ function openCouchCoopJoinMenu(game, slotNumber = 2, controllerSlotIndex = slotN
 }
 
 export function joinOnlineCoopPlayer(game, profile, networkId) {
+  if (game.world.bossArena?.phase === 'active' || game.world.dungeonState?.malakar?.mode === 'active') return null;
   const slot=getNextOpenCoopSlot(game.player,2);
   if(!slot)return null;
   const ally={...profile,networkRemote:true,networkId,profileId:'online-'+networkId,coop:undefined};
@@ -1223,9 +1231,6 @@ export function saveCouchCoopProfile(game, ally) {
   if (ally?.networkRemote) return true; // Their browser owns their profile.
   if (!ally || (ally.slot || 0) < 2 || (ally.slot || 0) > 4) return false;
 
-  ensurePlayerAppearance(ally);
-  applyAppearanceToPlayer(ally, ally.appearance);
-
   const profiles = loadUnifiedProfilesWithLegacyMigration();
   const profile = serializeCoopPlayerAsUnifiedProfile(game, ally, profiles);
 
@@ -1291,6 +1296,8 @@ export function serializeCoopPlayerAsUnifiedProfile(game, ally, profiles = {}) {
 
 function serializeCoopPlayerForProfile(ally) {
   const clone = structuredCloneSafe(ally);
+  ensurePlayerAppearance(clone);
+  applyAppearanceToPlayer(clone, clone.appearance);
   sanitizeActorReviveStateForSave(clone);
   clone.profileId = clone.profileId || createProfileId();
   clone.profileSlot = 'player1';

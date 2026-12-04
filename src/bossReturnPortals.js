@@ -1,6 +1,8 @@
 import {TILE} from './data.js';
 import {findNearestActorPassablePoint} from './world.js';
 import {isMalakarDungeon,malakarReturnAllowed} from './malakarEncounter.js';
+import {requestPartyEntry} from './partyEntrySystem.js';
+import {recoverFallenCoopActors} from './coopReviveSystem.js';
 
 const modes = new Set(['dungeon', 'tower', 'sideZone']);
 const alive = e => e && !e.dead && !e.remove && e.alive !== false && e.hp > 0;
@@ -76,15 +78,20 @@ export function canUseBossReturnPortal(world,portal) {
   if (!portal?.bossVictoryPortal || !world?.objects?.includes(portal) || world.bossArena?.phase === 'active') return false;
   return valid(world,world.dungeonState?.bossReturns?.[portal.returnRecordKey]);
 }
-export function returnToZoneEntrance(game,portal) {
+export function returnToZoneEntrance(game,portal,options={}) {
   const host = game?.hostGame || game, world = host?.world;
   if (!portal?.returnToZoneEntrance || !canUseBossReturnPortal(world,portal) || !world.spawn) return false;
+  if(!options.partyEntryCommitted&&!requestPartyEntry(host,{
+    key:portal.id,title:`${world.name} entrance`,kind:'travel',allowFallen:true,
+    initiator:game.player,commit:()=>returnToZoneEntrance(game,portal,{partyEntryCommitted:true})
+  }))return false;
   const party = [host.player,...(host.player.coop?.players || []).filter(p=>p.active !== false && p.joined !== false)];
   for (const [i,p] of party.entries()) {
     const point = findNearestActorPassablePoint(world,world.spawn.x+(i%2 ? -1 : 1)*Math.floor((i+1)/2)*TILE,world.spawn.y+(i===3 ? TILE : 0),p.r||12);
     Object.assign(p,point);p.currentZone=world.name;
     for (const s of p.summons || []) Object.assign(s,point);
   }
+  recoverFallenCoopActors(host);
   if (host.camera) Object.assign(host.camera,{x:host.player.x-(host.canvas?.width||960)/2,y:host.player.y-(host.canvas?.height||600)/2});
   world.effects ||= [];world.effects.push({kind:'enemyPulse',layer:'front',...world.spawn,color:'#73d18a',radius:54,ttl:.8,age:0});
   host.log?.('Returned to the dungeon entrance. Edda waits nearby.');

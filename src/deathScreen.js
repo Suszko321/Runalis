@@ -23,9 +23,10 @@ export function createDeathScreen(game){
  let active=false,ready=false,startedAt=0,lastCount=3;
  const screen={
   get active(){return active;},get ready(){return ready;},
-  start(){
+  start({partyWipe=false}={}){
    if(active)return;
    active=true;ready=false;startedAt=performance.now()/1000;lastCount=3;
+   overlay.querySelector('h1').textContent=partyWipe?'Party wiped':'You have died';
    button.textContent=Object.values(game.player.worldMemory?.stones||{}).some(Boolean)?'Respawn at nearest discovered Nav Stone':'Respawn at surface starting point';
    countdown.textContent='3';countdown.hidden=false;button.hidden=true;button.disabled=true;
    overlay.classList.add('active');document.body.classList.add('death-screen-active');overlay.focus({preventScroll:true});

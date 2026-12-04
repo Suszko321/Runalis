@@ -15,10 +15,13 @@ import {createOnlineMenu} from './onlineMenu.js';
 import {hostPresentationRefs,actorPresentation,hydratePresentation,eliteEncounterPresentation} from './onlinePresentation.js';
 import {observeSfx,playSfx} from './audioSystem.js';
 import {cancelActiveAbilityCharge,cancelActiveHeavyAttackCharge} from './combat.js';
+import {isActorDeadForCoop,isActorAliveForCoop,sanitizeActorReviveStateForSave} from './coopReviveSystem.js';
 import {answerPartyEntry,partyEntrySnapshot,receivePartyEntry,partyEntryPending,cancelPartyEntry} from './partyEntrySystem.js';
 
 const CHARACTER_FIELDS=['name','appearance','bodyType','skin','hair','shirt','pants','boots','inventory','equipment','equippedGear','equipmentProgressionVersion','gearInstanceSequence','equipmentInstances','ownedGear','gearInstances','loadout','gold','storage','attributes','attributePoints','skillState','skillTree','skills','knownAbilities','unlockedAbilities','unlockedPassives','abilityMorphs','abilityMastery','abilityExpertise','skillExpertise','expertise','crafting','craftingState','recipeUnlocks','inputBindings'];
 const VISUAL_FIELDS=['name','x','y','dirX','dirY','hp','maxHp','stamina','maxStamina','spirit','maxSpirit','isMoving','walkTime','lifeState','downedState','reviveAction','combatState','actionState','visualAction','thornbinderFormVisual','visualHitUntil','vampireForm','vampireFrenzyUntil','vampireInstinct','abilityCharge','activeChannel','summons','traps','combatEffects','floatingTexts','flags','classId','className','appearance','bodyType','skin','hair','shirt','pants','boots','equipment','loadout','level','combatLevel','bloodline','gravecaller','lightbringer','currentZone','lastCombatAimX','lastCombatAimY','eliteFrost','eliteFrozenUntil','eliteFrostRecoveryUntil'];
+const RECOVERY_WINDOW = 30000;
+const SESSION_HEARTBEAT_TIMEOUT = 6000;
 const pick=(object,fields)=>Object.fromEntries(fields.filter(key=>object[key]!==undefined).map(key=>[key,object[key]]));
 const sceneIds=new WeakMap();let nextScene=0;
 const sceneKey=world=>{if(!sceneIds.has(world))sceneIds.set(world,++nextScene);return `${sceneIds.get(world)}:${world.mode}:${world.floor||0}:${world.seed||0}`;};
@@ -36,7 +39,7 @@ function friendlyError(error){
 export function createOnlineSession(game) {return new OnlineSession(game);}
 class OnlineSession {
  constructor(game){
-  this.game=game;this.role=null;this.connecting=false;this.clients=new Map();this.receivedGroups={};this.smoothing=new Map();this.partyActors=new Map();this.menu=createOnlineMenu(this);
+  this.game=game;this.role=null;this.connecting=false;this.clients=new Map();this.suspendedClients=new Map();this.receivedGroups={};this.smoothing=new Map();this.partyActors=new Map();this.menu=createOnlineMenu(this);
   this.status='Choose Open World or Join World.';this.sendAt=0;this.hostAt=0;this.saveAt=0;this.offset=0;this.ready=false;this.sequence=0;this.initializing=false;
   this.audioQueue=[];this.audioSequence=0;this.audioTimes=new Map();this.unsubscribeAudio=observeSfx((name,options)=>{
    if(this.role!=='host'||['ui','menuBack','dialogueTick','save','profile'].includes(name))return;
@@ -56,51 +59,92 @@ class OnlineSession {
   if(!usableCharacter(this.game.player))throw Error('Your character inventory could not be prepared for online play. Save and reload your character, then try again.');
   if(this.game.world.mode==='act1Opening')throw Error('Defend the caravan before starting an online session.');
   if(this.game.player.coop?.players?.some(p=>p.active!==false))throw Error('Leave the local co-op session before using online multiplayer.');
-  this.connecting=true;this.menu.render();this.setStatus(kind==='host'?'Opening your world…':'Finding the host’s world…');
+  this.pendingKind=kind;this.connecting=true;this.menu.render();this.setStatus(kind==='host'?'Opening your world…':'Finding the host’s world…');
+  this.connectTimer=setTimeout(()=>this.fail('Connection timed out. Check the password, keep the host’s game open, and try another network if needed.'),25000);
   try{
    const room=await passwordRoom(password);if(!this.connecting||attempt!==this.attempt)return;
    this.room=room;const created=await createOnlinePeer(kind==='host'?room.id:'runalis-player-'+crypto.randomUUID());
    if(!this.connecting||attempt!==this.attempt){created.destroy();return;}this.peer=created;
    const peer=this.peer;
-   peer.on('error',error=>{if(this.peer===peer)this.fail(friendlyError(error));});
-   peer.on('disconnected',()=>{if(this.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch{this.fail('The connection service disconnected. Please reopen the world.');}}});
+   peer.on('error',error=>{
+    if(this.peer!==peer)return;
+    if(this.role==='guest')this.startRecovery();
+    else if(this.role!=='host')this.fail(friendlyError(error));
+   });
+   peer.on('disconnected',()=>{if(this.peer===peer&&!peer.destroyed){try{peer.reconnect();}catch{if(this.role==='guest')this.startRecovery();else if(!this.role)this.fail('The connection service disconnected. Please try again.');}}});
    peer.on('connection',connection=>{if(this.role==='host')this.acceptConnection(connection);else connection.close();});
-   this.connectTimer=setTimeout(()=>this.fail('Connection timed out. Check the password, keep the host’s game open, and try another network if needed.'),25000);
    peer.on('open',()=>{
     if(this.peer!==peer)return;
     if(kind==='host'){
      clearTimeout(this.connectTimer);this.connecting=false;this.role='host';this.setStatus('World open. Friends can join using the same password.');this.menu.clearPassword();this.game.log('Online world opened.');
-    }else this.joinConnection(peer.connect(room.id,{serialization:'json',reliable:true,metadata:{protocol:ONLINE_PROTOCOL,build:ONLINE_BUILD}}));
+    }else if(!this.connection)this.connectToHost(peer);
    });
   }catch(error){if(attempt===this.attempt)this.fail(friendlyError(error));}
  }
- fail(message){this.disconnect({restore:true});this.setStatus(this.lastSaveSucceeded===false?'Connection ended. Your character is still loaded, but saving failed. Use Save before closing this tab.':message);if(!this.game.destroyed)this.menu.open();}
+ connectToHost(peer){
+  this.joinConnection(peer.connect(this.room.id,{serialization:'json',reliable:true,metadata:{protocol:ONLINE_PROTOCOL,build:ONLINE_BUILD}}));
+ }
+ cancelConnection(){
+  if(!this.connecting||this.role)return false;
+  const status=this.pendingKind==='guest'?'Join canceled.':'Opening the world was canceled.';
+  this.disconnect({message:status});
+  return true;
+ }
+ fail(message){this.disconnect({message,notifyLeave:false});if(!this.game.destroyed)this.menu.open();}
  acceptConnection(connection){
-  if(this.clients.size>=3){connection.on('open',()=>{const wire=bindOnlineConnection(connection,()=>{},()=>{});wire.send({type:'error',message:'This world is full (four players).'});setTimeout(()=>connection.close(),500);});return;}
+  if(this.clients.size>=6){connection.close();return;}
   const challenge=crypto.randomUUID()+crypto.randomUUID(),roomKey=this.room.key,record={connection,actor:null,input:sanitizeOnlineInput(),lastInput:Date.now(),lastSeq:-1,ready:false,scene:null,caches:{},at:Date.now(),packets:0,window:Date.now()};
-  this.clients.set(connection.peer,record);
-  const remove=()=>this.removeClient(connection.peer);
+  this.clients.set(connection,record);
+  const remove=()=>this.removeClient(record,{reserve:true});
   record.wire=bindOnlineConnection(connection,packet=>{
    if(Date.now()-record.window>1000){record.window=Date.now();record.packets=0;}
    if(++record.packets>100){remove();return;}
    this.hostMessage(record,packet,challenge).catch(()=>remove());
   },remove);
   connection.on('close',remove);
-  connection.on('open',()=>roomProof(roomKey,'host:'+challenge).then(proof=>{if(this.clients.get(connection.peer)===record)record.wire.send({type:'challenge',challenge,proof,protocol:ONLINE_PROTOCOL,build:ONLINE_BUILD});}).catch(remove));
+  connection.on('open',()=>roomProof(roomKey,'host:'+challenge).then(proof=>{if(this.clients.has(connection))record.wire.send({type:'challenge',challenge,proof,protocol:ONLINE_PROTOCOL,build:ONLINE_BUILD});}).catch(remove));
  }
  async hostMessage(record,packet,challenge){
+  if(!this.clients.has(record.connection)||record.leaving)return;
   if(!packet||typeof packet!=='object')throw Error('Invalid packet');
   if(!record.actor){
-   if(packet.type!=='authenticate'||packet.protocol!==ONLINE_PROTOCOL||packet.build!==ONLINE_BUILD||!usableCharacter(packet.player)||!await checkRoomProof(this.room.key,'guest:'+challenge,packet.proof)){
-    record.wire.send({type:'error',message:'Could not authenticate this character. Refresh both games and check the password.'});setTimeout(()=>this.removeClient(record.connection.peer),300);return;
+   if(packet.protocol!==ONLINE_PROTOCOL||packet.build!==ONLINE_BUILD){
+    this.rejectClient(record,'The games are different versions. Refresh both devices.');return;
    }
-   if(record.actor||this.role!=='host'||this.clients.get(record.connection.peer)!==record)return;
-   record.actor=joinOnlineCoopPlayer(this.game,rebaseCharacterClock(packet.player,performance.now()/1000),record.connection.peer);
-   if(!record.actor)throw Error('World full');
-   record.lastInput=Date.now();this.setStatus(`${this.clients.size+1}/4 players connected.`);this.sendInitial(record);return;
+   if(packet.type!=='authenticate'||!await checkRoomProof(this.room.key,'guest:'+challenge,packet.proof)){
+    this.rejectClient(record,'Could not authenticate this character. Check the world password.');return;
+   }
+   if(record.actor||this.role!=='host'||!this.clients.has(record.connection))return;
+   if(packet.resumeToken){
+    const previous=this.suspendedClients.get(packet.resumeToken);
+    if(!previous||Date.now()>=previous.expiresAt){
+     this.rejectClient(record,'This session could not be resumed. Please try again.',true);return;
+    }
+    this.suspendedClients.delete(packet.resumeToken);
+    // The room proof authenticates the connection. The private token restores
+    // this exact actor, including any trade already committed by the host.
+    record.actor=previous.actor;record.resumeToken=packet.resumeToken;record.tradeRevision=previous.tradeRevision;
+    record.actor.networkDisconnected=false;
+    this.game.log?.(`${record.actor.name} reconnected.`);
+   }else{
+    if(!usableCharacter(packet.player)){this.rejectClient(record,'Could not load this character. Save locally and retry.');return;}
+    const players=this.game.player.coop?.players||[];
+    if(players.filter(actor=>actor.active!==false).length>=3){this.rejectClient(record,'This world is full (four players).');return;}
+    record.actor=joinOnlineCoopPlayer(this.game,rebaseCharacterClock(packet.player,performance.now()/1000),record.connection.peer);
+    if(!record.actor){this.rejectClient(record,'This party cannot add players during a sealed encounter. Try again when the party is safe.');return;}
+    record.resumeToken=crypto.randomUUID()+crypto.randomUUID();
+   }
+   record.lastInput=Date.now();this.refreshHostStatus();this.sendInitial(record);return;
   }
   if(packet.type==='ready'){record.ready=true;return;}
-  if(packet.type==='leave'){this.removeClient(record.connection.peer);return;}
+  if(packet.type==='leave'){
+   record.leaving=true;record.ready=false;
+   this.game.trading?.cancelActor(record.actor);
+   const character=wireClone(record.actor);
+   this.removeClient(record,{close:false});
+   record.wire.send({type:'left',character});
+   setTimeout(()=>record.wire.close(),500);return;
+  }
   if(packet.type==='trade'){
    if(record.ready&&this.game.trading){
     const result=this.game.trading.system.action(record.actor,packet.command);
@@ -151,22 +195,90 @@ class OnlineSession {
  sendInitial(record){
   const state=createSaveState(this.game);state.player=wireClone(record.actor);delete state.player.networkRemote;delete state.player.networkId;state.player.slot=state.player.playerNumber=1;
   state.dialogueState=null;state.currentSession=null;state.lastKnownLocalPlayers=[];
-  record.scene=sceneKey(this.game.world);record.ready=false;record.caches={};record.guildShopNpcId=null;record.wire.send({type:'initial',state,tradeRevision:record.tradeRevision||0,clock:performance.now(),build:ONLINE_BUILD});
+  record.scene=sceneKey(this.game.world);record.ready=false;record.caches={};record.guildShopNpcId=null;record.wire.send({type:'initial',state,resumeToken:record.resumeToken,tradeRevision:record.tradeRevision||0,clock:performance.now(),build:ONLINE_BUILD});
  }
  joinConnection(connection){
-  this.connection=connection;this.wire=bindOnlineConnection(connection,packet=>{if(this.connection===connection)this.guestMessage(packet).catch(error=>{if(this.connection===connection)this.fail(friendlyError(error));});},error=>{if(this.connection===connection)this.fail(friendlyError(error));});
-  connection.on('close',()=>{if(this.connection===connection)this.fail('The host closed the world or the connection was lost. Your character has been saved.');});
+  this.connection=connection;
+  const lost=()=>{
+   if(this.connection!==connection)return;
+   if(this.role==='guest')this.startRecovery();
+   else this.fail('Connection interrupted before joining. Please try again.');
+  };
+  this.wire=bindOnlineConnection(connection,packet=>{if(this.connection===connection)this.guestMessage(packet).catch(error=>{if(this.connection===connection)this.fail(friendlyError(error));});},lost);
+  connection.on('close',lost);
+ }
+ startRecovery(){
+  if(this.leaving){
+   this.fail('Connection lost before the host confirmed your departure.');
+   return;
+  }
+  if(!this.recoveryDeadline){
+   this.recoveryDeadline=Date.now()+RECOVERY_WINDOW;
+   this.ready=false;
+   this.pendingInput=null;
+   this.menuCommitPending=false;
+   this.game.trading?.reset();
+   this.game.banking?.reset();
+   cancelPartyEntry(this.game,'',false);
+   if(this.game.dialogue?.active)closeDialogue(this.game.dialogue,{immediate:true});
+   this.setStatus('Connection interrupted. Reconnecting to the host…');
+  }
+  this.connection=null;
+  this.wire?.close();
+  this.wire=null;
+  this.scheduleRecovery();
+ }
+ scheduleRecovery(){
+  clearTimeout(this.recoveryTimer);
+  this.recoveryTimer=setTimeout(async ()=>{
+   if(!this.recoveryDeadline||this.role!=='guest')return;
+   if(Date.now()>=this.recoveryDeadline){
+    this.fail('Reconnection timed out.');
+    return;
+   }
+   const attempt=this.attempt;
+   try{
+    if(!this.peer||this.peer.destroyed){
+     const peer=await createOnlinePeer('runalis-player-'+crypto.randomUUID());
+     if(attempt!==this.attempt||!this.recoveryDeadline){peer.destroy();return;}
+     this.peer=peer;
+     peer.on('error',()=>{if(this.peer===peer&&this.role==='guest')this.startRecovery();});
+     peer.on('disconnected',()=>{if(this.peer===peer&&this.role==='guest')this.startRecovery();});
+     peer.on('open',()=>{if(this.peer===peer&&this.recoveryDeadline)this.connectToHost(peer);});
+    }else if(this.peer.disconnected){
+     this.peer.reconnect();
+    }else if(!this.connection){
+     this.connectToHost(this.peer);
+    }
+   }catch{
+    this.connection=null;this.wire?.close();this.wire=null;
+   }
+   if(this.recoveryDeadline){
+    this.recoveryTimer=setTimeout(()=>this.startRecovery(),Math.min(4000,Math.max(0,this.recoveryDeadline-Date.now())));
+   }
+  },750);
  }
  async guestMessage(packet){
-  if(packet.type==='error'){this.fail(String(packet.message).slice(0,300));return;}
+  if(packet.type==='error'){
+   if(packet.retry&&this.recoveryDeadline)this.startRecovery();
+   else this.fail(String(packet.message).slice(0,300));
+   return;
+  }
   if(packet.type==='challenge'){
    if(packet.protocol!==ONLINE_PROTOCOL||packet.build!==ONLINE_BUILD){this.fail('The games are different versions. Refresh both devices.');return;}
    const connection=this.connection,key=this.room.key;
    if(!await checkRoomProof(key,'host:'+packet.challenge,packet.proof))throw Error('The host could not verify the world password.');
    const proof=await roomProof(key,'guest:'+packet.challenge);
-   if(this.connection===connection)this.wire?.send({type:'authenticate',protocol:ONLINE_PROTOCOL,build:ONLINE_BUILD,proof,player:createSaveState(this.game).player});return;
+   if(this.connection===connection)this.wire?.send({type:'authenticate',protocol:ONLINE_PROTOCOL,build:ONLINE_BUILD,proof,
+    ...(this.resumeToken?{resumeToken:this.resumeToken}:{player:createSaveState(this.game).player})});
+   return;
   }
-  if(packet.type==='closed'){this.fail('The host closed the world. Your character has been saved.');return;}
+  if(packet.type==='closed'||packet.type==='left'){
+   if(packet.character&&this.role==='guest')Object.assign(this.game.player,packet.character);
+   this.disconnect({message:packet.type==='closed'?'The host closed the world.':'You left the online world.',notifyLeave:false});
+   if(!this.game.destroyed)this.menu.open();
+   return;
+  }
   if(packet.type==='trade'||packet.type==='character-rejected'){
    if(this.role!=='guest')return;
    let message=packet.message;
@@ -191,11 +303,14 @@ class OnlineSession {
   if(packet.type==='initial'){
    if(packet.build!==ONLINE_BUILD)throw Error('Refresh both games to use the same version.');
    if(!this.backup)this.backup=createSaveState(this.game);
+   const resuming=!!this.recoveryDeadline;
+   clearTimeout(this.recoveryTimer);this.recoveryDeadline=0;
+   this.resumeToken=packet.resumeToken;
    clearTimeout(this.connectTimer);this.connecting=false;this.role='guest';this.ready=false;this.initializing=true;
    this.syncClock(packet.clock);
    this.game.trading?.reset();this.game.banking?.reset();this.tradeRevision=packet.tradeRevision||0;
    applySaveToGame(this.game,packet.state);this.game.setUiOwner(this.game.player);this.game.player.networkRemote=false;
-   this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.initializing=false;this.ready=true;this.lastSnapshot=Date.now();this.menu.close();this.menu.clearPassword();this.setStatus('Joined the host’s world.');this.wire.send({type:'ready'});return;
+   this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.initializing=false;this.ready=true;this.lastSnapshot=Date.now();this.menu.close();this.menu.clearPassword();this.setStatus(resuming?'Reconnected to the host’s world.':'Joined the host’s world.');this.wire.send({type:'ready'});return;
   }
   if(packet.type==='state'&&this.role==='guest'&&this.ready){
    this.lastSnapshot=Date.now();this.syncClock(packet.clock);this.receiveState(packet);return;
@@ -217,22 +332,29 @@ class OnlineSession {
  getRemoteInputs(){return this.role==='host'?[...this.clients.values()].filter(c=>c.actor&&c.ready).map(c=>({...c.input,slotIndex:c.actor.controllerSlotIndex,connected:true})):[];}
  updateHost(dt){
   if(this.role!=='host')return;
-  for(const [id,record]of this.clients){
-   if(!record.actor&&Date.now()-record.at>12000||record.actor&&Date.now()-record.lastInput>(record.ready?20000:60000)){this.removeClient(id);continue;}
+  const now=Date.now();
+  for(const [token,record] of this.suspendedClients){
+   if(now>=record.expiresAt){this.suspendedClients.delete(token);this.removeRemoteActor(record.actor);this.refreshHostStatus();}
+  }
+  for(const record of this.clients.values()){
+   if(record.leaving)continue;
+   if(!record.actor&&now-record.at>12000||record.actor&&now-record.lastInput>(record.ready?SESSION_HEARTBEAT_TIMEOUT:60000)){
+    this.removeClient(record,{reserve:true});continue;
+   }
    if(Date.now()-record.lastInput>750){record.input=sanitizeOnlineInput();if(record.actor){cancelActiveAbilityCharge(record.actor);cancelActiveHeavyAttackCharge(record.actor,this.game.world);}}
    clearOnlineEdges(record.input);
   }
   if(Date.now()<this.hostAt)return;this.hostAt=Date.now()+100;
   for(const record of this.clients.values()){
    try{
-   if(!record.actor)continue;
+   if(!record.actor||record.leaving)continue;
    if(record.scene!==sceneKey(this.game.world)){this.sendInitial(record);continue;}
    if(!record.ready)continue;
    if(record.connection.bufferSize>4||record.connection.dataChannel?.bufferedAmount>256000)continue;
    const packet=this.makeState(record);
    if(record.guildShopNpcId&&record.actor.networkMenuBusy)packet.guildShop=guildShopSnapshot(this.game.player);
    record.wire.send(packet,{state:true});
-   }catch(error){record.wire.send({type:'error',message:'The world could not be synchronized. Please try joining again.'});setTimeout(()=>this.removeClient(record.connection.peer),300);}
+   }catch(error){this.rejectClient(record,'The world could not be synchronized. Please try joining again.');}
   }
  }
  makeState(record){
@@ -252,6 +374,7 @@ class OnlineSession {
   }
   const party=[g.player,...(g.player.coop?.players||[]).filter(a=>a.active!==false)].map(a=>{
    const visual=wireClone(pick(a,[...VISUAL_FIELDS,'equippedGear','buffs','abilityMorphs','knownAbilities']),refs);
+   visual.networkDisconnected=!!a.networkDisconnected;
    visual.summons=(a.summons||[]).map(s=>wireClone(s,refs));
    visual.partyMapSlot=a.slot||a.playerNumber||1;
    return {id:a===g.player?'host':a.networkId||String(a.slot),visual,presentation:actorPresentation(a,refs)};
@@ -260,7 +383,7 @@ class OnlineSession {
   for(const entry of party)for(const key of ['eliteFrost','eliteFrozenUntil','eliteFrostRecoveryUntil'])entry.visual[key] ??=0;
   const full=Date.now()>(record.profileAt||0);if(full)record.profileAt=Date.now()+500;
   const sounds=this.audioQueue.filter(e=>e.id>(record.audioCursor||0));record.audioCursor=this.audioSequence;
-  return {type:'state',trade:g.trading?.snapshot(p)||null,clock:performance.now(),groups,party,sounds,eliteEncounters:eliteEncounterPresentation(g.world,refs),self:p.networkId,profile:full?wireClone(p,refs):null,entryReady:partyEntrySnapshot(g,p),paused:!!g.paused||partyEntryPending(g),meta:wireClone(pick(g.world,['mode','name','theme','floor','depth','tier','regionId','actId','safeZone','cleared','dungeonState','bossRoomCenter','floorType','bossArena','arenaBarriers','eastwatchOpen'])),dialogue:g.dialogue?.active&&g.dialogue.actor===p?wireClone({...g.dialogue,actor:undefined,world:undefined}):null,fishing:g.fishingMiniGame?.active&&g.fishingMiniGame.player===p?wireClone({...g.fishingMiniGame,object:undefined,player:undefined,objectId:g.fishingMiniGame.object?.id}):null};
+  return {type:'state',trade:g.trading?.snapshot(p)||null,clock:performance.now(),groups,party,sounds,eliteEncounters:eliteEncounterPresentation(g.world,refs),self:p.networkId,profile:full?wireClone(p,refs):null,entryReady:partyEntrySnapshot(g,p),partyWipe:!!g.coopPartyWipe,paused:!!g.paused||partyEntryPending(g),meta:wireClone(pick(g.world,['mode','name','theme','floor','depth','tier','regionId','actId','safeZone','cleared','dungeonState','bossRoomCenter','floorType','bossArena','arenaBarriers','eastwatchOpen'])),dialogue:g.dialogue?.active&&g.dialogue.actor===p?wireClone({...g.dialogue,actor:undefined,world:undefined}):null,fishing:g.fishingMiniGame?.active&&g.fishingMiniGame.player===p?wireClone({...g.fishingMiniGame,object:undefined,player:undefined,objectId:g.fishingMiniGame.object?.id}):null};
  }
  receiveState(packet){
   const g=this.game,busy=this.isMenuBusy();
@@ -284,7 +407,9 @@ class OnlineSession {
   const old=!!g.dialogue.active;
   if(packet.dialogue)Object.assign(g.dialogue,packet.dialogue,{actor:g.player,world:g.world,ownerSlot:1});
   else if(old)closeDialogue(g.dialogue,{immediate:true});
-  if(this.hostPaused!==packet.paused||this.memberCount!==packet.party.length){this.hostPaused=packet.paused;this.memberCount=packet.party.length;this.menu.render();}
+  if(this.hostPaused!==packet.paused||this.hostPartyWipe!==packet.partyWipe||this.memberCount!==packet.party.length){
+   this.hostPaused=packet.paused;this.hostPartyWipe=packet.partyWipe;this.memberCount=packet.party.length;this.menu.render();
+  }
   renderOnlineFishing(g,packet.fishing);
   receivePartyEntry(g,packet.entryReady||null);
   if(packet.guildShop)updateGuildMarketShop(g,packet.guildShop);
@@ -311,7 +436,7 @@ class OnlineSession {
   if(now>=this.sendAt){
    this.sendAt=now+40;this.wire.send({type:'input',seq:++this.sequence,busy,viewport:{width:g.canvas.width,height:g.canvas.height},input:busy||g.trading?.isBusy(g.player)||partyEntryPending(g)||g.dialogue.active||g.fishingMiniGame?.active?sanitizeOnlineInput():this.pendingInput});this.pendingInput=null;
   }
-  if(now-this.lastSnapshot>20000){this.fail('The host stopped responding. Your character has been saved.');return;}
+  if(now-this.lastSnapshot>SESSION_HEARTBEAT_TIMEOUT){this.startRecovery();return;}
   if(now>=this.saveAt){this.saveAt=now+2500;this.saveGuest(false);}
   for(const [target,pose]of this.smoothing){const t=Math.min(1,(now-pose.at)/100);target.x=pose.x+(pose.toX-pose.x)*t;target.y=pose.y+(pose.toY-pose.y)*t;if(t>=1)this.smoothing.delete(target);}
   // Presentation only: combat, collisions, damage and expiry remain host-owned.
@@ -327,10 +452,13 @@ class OnlineSession {
    if(actor.abilityCharge?.active){const charge=actor.abilityCharge;charge.elapsed=Math.min(charge.maxChargeTime,charge.elapsed+dt);charge.progress=charge.elapsed/Math.max(.01,charge.maxChargeTime);}
    }
   }
-  g.camera.x+=(g.player.x-g.canvas.width/2-g.camera.x)*.25;g.camera.y+=(g.player.y-g.canvas.height/2-g.camera.y)*.25;
+  const focus=isActorDeadForCoop(g.player)
+   ? (g.player.coop?.players||[]).find(actor=>!actor.networkDisconnected&&isActorAliveForCoop(actor))||g.player
+   : g.player;
+  g.camera.x+=(focus.x-g.canvas.width/2-g.camera.x)*.25;g.camera.y+=(focus.y-g.canvas.height/2-g.camera.y)*.25;
   g.input.attackPressed=g.input.attackReleased=g.input.dashPressed=false;g.clearAbilityInputEdges();
  }
- commitCharacter(){if(this.role==='guest'&&this.wire&&!this.game.trading?.isBusy(this.game.player)){this.menuCommitPending=true;this.characterRevision=(this.characterRevision||0)+1;this.wire.send({type:'character',revision:this.characterRevision,tradeRevision:this.tradeRevision||0,character:wireClone(pick(this.game.player,CHARACTER_FIELDS))});}}
+ commitCharacter(){if(this.role==='guest'&&this.ready&&!this.leaving&&this.wire&&!this.game.trading?.isBusy(this.game.player)){this.menuCommitPending=true;this.characterRevision=(this.characterRevision||0)+1;this.wire.send({type:'character',revision:this.characterRevision,tradeRevision:this.tradeRevision||0,character:wireClone(pick(this.game.player,CHARACTER_FIELDS))});}}
  sendTradeCommand(command){if(this.role==='guest'&&this.ready)this.wire?.send({type:'trade',command});}
  sendTradeStates(actors,message=''){
   if(this.role!=='host')return;
@@ -363,6 +491,7 @@ class OnlineSession {
  }
  guestSaveState(){
   const original=this.backup.player,player=wireClone(this.game.player);
+  sanitizeActorReviveStateForSave(player);
   const liveQuests=player.quests;
   for(const field of ['x','y','currentZone','currentRegion','regions','story','quests','worldMemory','lastSafeLocation','act1OpeningPending'])if(original[field]!==undefined)player[field]=original[field];
   player.quests=wireClone(player.quests||{});
@@ -374,31 +503,92 @@ class OnlineSession {
    ]);
   }
   for(const key of ['activeQuestId','trackedQuestId'])if(Object.hasOwn(GUILD_HUNT_BY_ID,player.quests[key])&&!player.quests.active[player.quests[key]])player.quests[key]=null;
-  player.slot=player.playerNumber=1;delete player.partyMapSlot;delete player.networkRemote;delete player.networkId;delete player.networkMenuBusy;delete player.controllerSlotIndex;delete player.sessionSlot;player.cooldownClockSeconds=performance.now()/1000;
+  player.slot=player.playerNumber=1;delete player.partyMapSlot;delete player.networkRemote;delete player.networkId;delete player.networkMenuBusy;delete player.networkDisconnected;delete player.controllerSlotIndex;delete player.sessionSlot;player.cooldownClockSeconds=performance.now()/1000;
   player.profileId=original.profileId||this.game.profileId;player.origin=original.origin;if(original.id!==undefined)player.id=original.id;
   return {...this.backup,player,currentSession:null,lastKnownLocalPlayers:[],dialogueState:null};
  }
  saveGuest(showLog=false){if(!this.backup)return false;const result=upsertProfile(this.game.profileId,this.game.profileName,this.guestSaveState());this.lastSaveSucceeded=result.saved===true;if(showLog)this.game.log(result.saved?'Your online character has been saved.':'Your character could not be saved. Free some browser storage and try again.');return result.saved===true;}
- removeClient(id){
-  const record=this.clients.get(id);if(!record)return;this.clients.delete(id);record.wire?.close();
-  if(record.actor){if(this.game.dialogue?.actor===record.actor)closeDialogue(this.game.dialogue,{immediate:true});leaveCouchCoopPlayer(this.game,record.actor,{reason:'disconnected'});}
-  this.menu.render();
+ refreshHostStatus(){
+  if(this.role!=='host')return;
+  const connected=[...this.clients.values()].filter(record=>record.actor&&!record.leaving).length+1;
+  const reconnecting=this.suspendedClients.size;
+  this.setStatus(`${connected}/4 players connected.${reconnecting?` Waiting for ${reconnecting} to reconnect.`:''}`);
  }
- disconnect({restore=true}={}){
+ rejectClient(record,message,retry=false){
+  if(record.leaving)return;
+  record.leaving=true;
+  record.wire.send({type:'error',message,retry});
+  setTimeout(()=>this.removeClient(record),500);
+ }
+ removeRemoteActor(actor){
+  if(this.game.dialogue?.actor===actor)closeDialogue(this.game.dialogue,{immediate:true});
+  leaveCouchCoopPlayer(this.game,actor,{reason:'disconnected'});
+ }
+ removeClient(record,{reserve=false,close=true}={}){
+  if(!this.clients.delete(record.connection))return;
+  if(close)record.wire?.close();
+  if(record.actor){
+   const actor=record.actor;
+   if(reserve&&!record.leaving&&this.role==='host'){
+    actor.networkDisconnected=true;
+    actor.networkMenuBusy=false;
+    actor.moveX=actor.moveY=0;
+    actor.isMoving=false;
+    record.input=sanitizeOnlineInput();
+    this.suspendedClients.set(record.resumeToken,{actor,tradeRevision:record.tradeRevision,expiresAt:Date.now()+RECOVERY_WINDOW});
+    this.game.trading?.cancelActor(actor);
+    this.game.banking?.close(actor);
+    if(this.game.dialogue?.actor===actor)closeDialogue(this.game.dialogue,{immediate:true});
+    cancelActiveAbilityCharge(actor);
+    cancelActiveHeavyAttackCharge(actor,this.game.world);
+    this.game.log?.(`${actor.name} disconnected. Their place is held for 30 seconds.`);
+   }else this.removeRemoteActor(actor);
+  }
+  this.refreshHostStatus();
+ }
+ leaveWorld(){
+  if(this.cancelConnection()||this.leaving)return;
+  if(this.role==='guest'&&this.ready){
+   this.commitCharacter();
+   if(this.wire?.send({type:'leave'})){
+    this.leaving=true;this.ready=false;
+    this.setStatus('Confirming departure with the host…');
+    this.leaveTimer=setTimeout(()=>this.fail('The host did not confirm your departure.'),7000);
+    return;
+   }
+  }
+  this.disconnect({message:this.role==='guest'?'You left during reconnection.':'World closed. You can open or join another world.'});
+ }
+ disconnect({restore=true,notifyLeave=true,message='World closed. You can open or join another world.'}={}){
   this.game.trading?.reset();
   this.game.banking?.reset();
   cancelPartyEntry(this.game,'',false);
   this.attempt=(this.attempt||0)+1;
-  clearTimeout(this.connectTimer);const wasGuest=this.role==='guest',state=wasGuest&&this.backup?this.guestSaveState():null;
-  if(wasGuest){this.commitCharacter();this.saveGuest(false);this.wire?.send({type:'leave'});}
-  if(this.role==='host')for(const c of this.clients.values())c.wire?.send({type:'closed'});
+  clearTimeout(this.connectTimer);clearTimeout(this.recoveryTimer);clearTimeout(this.leaveTimer);
+  const wasGuest=this.role==='guest',wasHost=this.role==='host',lastKnown=!!this.recoveryDeadline||this.leaving&&message!=='You left the online world.';
+  const state=wasGuest&&this.backup?this.guestSaveState():null;
+  if(wasGuest)this.saveGuest(false);
+  const sentDeparture=wasGuest&&notifyLeave&&this.ready&&this.wire?.send({type:'leave'});
+  if(wasHost)for(const c of this.clients.values())c.wire?.send({type:'closed',character:c.actor?wireClone(c.actor):undefined});
   this.role=null;this.connecting=false;this.ready=false;this.connection=null;this.room=null;
-  for(const id of [...this.clients.keys()])this.removeClient(id);
-  this.wire?.close();this.wire=null;const peer=this.peer;this.peer=null;peer?.destroy();
+  this.recoveryDeadline=0;this.resumeToken=null;this.leaving=false;this.pendingKind=null;
+  for(const record of this.clients.values())this.removeClient(record,{close:!wasHost});
+  for(const record of this.suspendedClients.values())this.removeRemoteActor(record.actor);
+  this.suspendedClients.clear();
+  if(!sentDeparture)this.wire?.close();
+  this.wire=null;const peer=this.peer;this.peer=null;
+  // Give the reliable channel time to deliver the last authoritative profile.
+  if((wasHost||sentDeparture)&&peer)setTimeout(()=>peer.destroy(),500);else peer?.destroy();
   if(this.nativeNow){if(this.performanceDescriptor)Object.defineProperty(performance,'now',this.performanceDescriptor);else delete performance.now;this.nativeNow=null;}
   if(wasGuest&&restore&&state&&!this.game.destroyed){closeWorkshopService(this.game);closeCharacterCreator();document.querySelector('#marketShopOverlay')?.classList.remove('active');document.querySelector('.panel')?.classList.remove('open');this.game.uiState.activeMainTab=null;this.game.marketShop=null;this.game.applySave(state);this.game.setUiOwner(this.game.player);this.game.blur();}
-  this.backup=null;this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.wasMenuBusy=false;this.pendingInput=null;this.menuCommitPending=false;this.lastAudioId=0;this.audioQueue=[];this.audioTimes.clear();
-  this.setStatus('World closed. You can open or join another world.');
+  this.backup=null;this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.wasMenuBusy=false;this.hostPaused=false;this.hostPartyWipe=false;this.pendingInput=null;this.menuCommitPending=false;this.lastAudioId=0;this.audioQueue=[];this.audioTimes.clear();
+  if(wasGuest&&state){
+   const saved=this.lastSaveSucceeded===true;
+   message+=saved
+    ? ` ${lastKnown?'Your last received character progress was saved.':'Your character progress was saved.'} Your solo location and main story were restored.`
+    : ' Your character is still loaded, but saving failed. Free browser storage and use Save before closing this tab.';
+  }
+  this.setStatus(message);
  }
  destroy(){this.disconnect({restore:false});this.unsubscribeAudio();this.menu.destroy();}
 }
