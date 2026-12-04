@@ -1,10 +1,11 @@
 import {HOTBAR_SLOT_COUNT} from './hotbarConfig.js';
 import {hudArtIcon} from './artIcons.js';
+import {mobileSkillSlotStyle,MOBILE_ATTACK_ICON} from './mobileHudLayout.js';
 
 // Control glyphs are UI vectors; equipped skills retain their authored artwork.
 function controlIcon(name) {
+  if(name==='attack')return MOBILE_ATTACK_ICON;
   const paths = {
-    attack:'<path d="m8 18 3-7L23 2l-2 12-7 3M6 13l7 7M8 18l-5 5M2 21l3 3"/>',
     sprint:'<circle cx="17" cy="4" r="2"/><path d="m10 9 4-2 4 5 4 1M14 7l-3 8 5 3-2 6M11 15l-5 6H2M3 9h5M1 13h5"/>',
     dash:'<path d="M3 17h17l-5-5M20 17l-5 5M5 14a8 8 0 0 1 13-9M3 4v6h6"/>',
     interact:'<path d="M4 3h16a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-9l-6 4v-4H4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path d="M7 11h.1M12 11h.1M17 11h.1" stroke-width="3"/>',
@@ -55,6 +56,7 @@ export function createMobileControls(game, actions) {
     <button data-hold="attack" class="mobile-attack" aria-label="Attack. Hold for heavy attack." title="Attack · Hold for heavy attack">${controlIcon('attack')}</button>
     <button data-hold="sprint" class="mobile-utility" aria-label="Sprint">${controlIcon('sprint')}<small>Sprint</small></button><button data-hold="dash" class="mobile-utility" aria-label="Dodge">${controlIcon('dash')}<small>Dodge</small></button><button data-hold="interact" class="mobile-interact" aria-label="Interact">${controlIcon('interact')}<small>Interact</small></button></div></div>
     <div class="mobile-aim-reticle" hidden aria-hidden="true"></div>`;
+  root.querySelectorAll('.mobile-skill').forEach((button,index)=>{button.style.cssText=mobileSkillSlotStyle(index);});
   document.body.append(root);
   const input = {connected:true, mobile:true, slotIndex:-2, moveX:0, moveY:0};
   const pointers = new Map();
@@ -231,17 +233,6 @@ export function createMobileControls(game, actions) {
         button.querySelector('.mobile-skill-shade').style.height = cooldown?.style.height || '0%';
         const progress = slot?.querySelector('.combat-hud-hold,.combat-hud-charge-recharge');
         button.querySelector('.mobile-skill-progress').style.width = progress?.style.width || '0%';
-      });
-      // Hide empty slots without renumbering the input bindings. The compact
-      // lower-right arc leaves room for the utility column in either orientation.
-      const equipped = skillButtons.filter(button => !button.hidden);
-      const start = 200;
-      const end = innerWidth < 620 ? 50 : 40;
-      equipped.forEach((button, index) => {
-        const step = (start-end)/Math.max(1,HOTBAR_SLOT_COUNT-1);
-        const angle = (equipped.length === 1 ? 90 : (start+end)/2 + ((equipped.length-1)/2-index)*step)*Math.PI/180;
-        button.style.setProperty('--skill-x', Math.cos(angle).toFixed(5));
-        button.style.setProperty('--skill-y', Math.sin(angle).toFixed(5));
       });
     },
     endFrame() {

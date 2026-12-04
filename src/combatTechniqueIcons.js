@@ -1,6 +1,10 @@
 import {VAMPIRE_ICON_PATHS} from './vampireData.js';
 import { COMBAT_EXPANSION_ABILITIES, CLASS_COMBAT_PALETTES } from './combatExpansionData.js';
 import { LEGACY_SKILL_ART,SHARED_SKILL_PALETTES } from './skillArtProfiles.js';
+import {ACTIVE_SKILL_ICON_DETAILS} from './activeSkillIconDetails.js';
+import {SUBCLASSES} from './subclassData.js';
+import {supportProgression} from './supportProgression.js';
+import {ICON_FRAME_PATH,ICON_BEVEL_PATH,ICON_BADGE_PATH,SKILL_ROLE_MARKS,skillIconSvg} from './skillIconStyle.js';
 
 // Original vector silhouettes designed for 24–48 px HUD use. Each technique
 // has its own geometry rather than a shared icon recolored by class.
@@ -39,23 +43,162 @@ export const TECHNIQUE_ICON_PATHS = {
   orbit:'M5 28Q5 7 25 8Q46 7 42 29Q40 43 20 40M10 20L17 24L12 31L7 26ZM30 10L38 14L34 23L27 18ZM28 31L35 36L28 43L22 37Z'
 };
 const cachedPaths=new Map();
+const morphMarkup=new Map();
+const techniqueSubjects=new Map(COMBAT_EXPANSION_ABILITIES.map(ability=>[ability.id,TECHNIQUE_ICON_PATHS[ability.effectProfile]]));
+const dedicatedPaths={
+  orvanePeal:'M22 4H26V9M9 29Q15 22 15 16A9 9 0 0 1 33 16Q33 22 39 29V33H9ZM18 34Q24 43 30 34M5 18L9 20M39 20L43 18',
+  orvaneVigil:'M9 22H21V17H27V22H39V37H9ZM24 4V13M17 9L20 13M31 9L28 13M16 26V33M32 26V33'
+};
+const accents = {
+  oathkeeper:'#ffd681',fellhunter:'#eda471',gravecaller:'#a8a9ff',thornbinder:'#e9b472',
+  waverider:'#71eed6',lightbringer:'#f8bd7b',eldritch:'#f6a1bf',vampire:'#ff8295',
+  cambion:'#ffbb75',nephilim:'#bde6f0',healing:'#ff9789',taunting:'#f7bf79',grimoire:'#c9b1ef',
+  cryomancer:'#77e7ff',sunken:'#58dddf',holyknight:'#f5bd72',sinner:'#bd9fee',
+  acolyte:'#a6e3d5',deathknight:'#bfadf7',fae:'#e8a9fa',petalknight:'#ff9e78',
+  sunscorched:'#ffc477',dawnblade:'#acdcf7',bloodhound:'#e6bb6f',hellstalker:'#ffad83',
+  shared:'#e8c887'
+};
+const formMarks={
+  cryomancer:'M7 0V14M1 3L13 11M1 11L13 3',
+  sunken:'M1 4Q7 0 13 4M2 8L7 12L12 8M7 2V8',
+  holyknight:'M7 1V12M2 5H12M3 12H11',
+  sinner:'M2 1L6 6L3 9L9 14M10 2L8 6L13 9',
+  acolyte:'M3 12V6Q7 0 11 6V12L8 10L7 13L6 10ZM5 7H6M8 7H9',
+  deathknight:'M2 2L7 5L12 2L11 10L7 13L3 10ZM5 7H9',
+  fae:'M7 7Q0 0 1 7L6 9Q1 13 5 13L7 9L9 13Q13 13 8 9L13 7Q14 0 7 7Z',
+  petalknight:'M7 1L12 4V8L7 11L2 8V4ZM5 5H9L7 8M7 11V14',
+  sunscorched:'M7 1V3M7 11V13M1 7H3M11 7H13M7 4L10 7L7 10L4 7Z',
+  dawnblade:'M2 11L10 2L12 1L11 5L5 12M2 8L6 12',
+  bloodhound:'M1 3L4 5L7 3L10 5L13 3L11 10L7 13L3 10ZM5 8L7 10L9 8',
+  hellstalker:'M7 1Q7 5 11 6Q14 11 7 13Q1 12 3 8L5 5L6 8Z',
+  rupturingLance:'M1 11L12 2M6 5L10 5L8 9M11 9L13 11',
+  crimsonTether:'M2 11C6 11 3 3 9 3L13 5M9 1L13 5L10 8',
+  tidalReversal:'M13 10C9 15 0 10 3 5L7 3M3 1L7 3L6 7',
+  scarletTempest:'M2 9Q2 3 9 3Q14 4 11 9Q8 13 5 8',
+  bloodstalker:'M1 3L6 6L7 4L8 6L13 3L11 9L8 8L7 12L6 8L3 9Z',
+  dreadwing:'M1 1L6 7L7 3L8 7L13 1V10L9 8L7 13L5 8L1 10Z',
+  sovereignBlood:'M1 4L4 7L7 1L10 7L13 4L12 11H2Z',
+  elderPredator:'M1 2L4 8L7 11L10 8L13 2M3 11L5 13M11 11L9 13'
+};
+const morphSubjects={
+  'oathkeeperOathStrike:holyknight':'M19 6H35L39 15L34 22H27L17 40L11 37L21 20H16L12 14ZM19 11H32M22 16H34M14 30L19 33',
+  'oathkeeperOathStrike:sinner':'M8 36L22 24Q34 12 43 7Q42 24 29 31L16 39L12 43ZM13 31L20 39M30 19L35 15M22 26L25 30L21 34',
+  'thornbinderBriarHook:fae':'M5 31L41 9L36 18L41 9L30 9M6 40L27 27L23 34M9 20L22 11L19 17',
+  'thornbinderBriarHook:petalknight':'M10 12L27 7L40 14L34 32L24 39L12 30ZM24 14L30 17L29 23L24 27L18 23V17ZM6 26H12M33 33L42 37',
+  'thornbinderRosebiteBurst:fae':'M25 19Q12 1 8 13L15 25L9 34Q18 37 25 25Q32 37 41 34L35 25L42 13Q38 1 25 19ZM25 15V31M4 15L7 16M38 38L43 42',
+  'thornbinderRosebiteBurst:petalknight':'M7 36L29 9L38 5L37 13L14 42M12 30L21 37M20 20L36 17L43 23L39 35L31 41L23 34ZM30 24L36 22L39 27L34 32L29 29Z',
+  'thornbinderThornLash:fae':'M25 14Q14 1 12 10L19 19L13 26Q21 28 25 19Q29 28 37 26L31 19L38 10Q36 1 25 14ZM7 24L12 22M8 34L18 30M25 36L34 31',
+  'thornbinderLivingBriar:fae':'M19 16Q6 4 5 15L13 22L8 31Q16 32 19 22Q22 32 30 31L25 22L33 15Q32 4 19 16ZM33 7L37 4L42 8L37 12ZM33 23L37 19L42 23L38 27',
+  'thornbinderLivingBriar:petalknight':'M9 16L24 8L39 16L37 27L24 39L11 27ZM24 15L31 19L30 26L24 30L18 26L17 19ZM20 21L26 20L27 24L23 26',
+  'thornbinderThornstorm:fae':'M6 33Q23 42 42 32M15 18L21 14L26 18L25 24L21 27L16 24ZM28 11L33 6L39 10L37 16L32 17ZM21 27V35M33 17V28M9 22L13 25L12 30L7 31L4 27Z',
+  'hydromancerWellspring:cryomancer':'M5 35L13 28L15 18L20 23L24 6L29 23L34 17L35 28L43 35Q25 43 5 35ZM16 31L24 27L32 31M24 14V25M9 13L13 17M35 9L31 14',
+  'hydromancerMendingCurrent:cryomancer':'M7 25L13 15L22 20L22 7H28V20L37 15L42 25L32 29L28 38H22L18 29ZM25 18V30M19 24H31M10 33L15 38M37 33L32 39',
+  'summonLich:acolyte':'M25 6Q13 6 13 20L9 38L19 32L25 40L29 32L39 38L35 19Q35 6 25 6ZM18 16H21M29 16H32M22 26H29',
+  'summonLich:deathknight':'M9 8L16 13H31L39 8L35 30L24 39L13 30ZM17 20H21M27 20H31M11 34L5 39M36 33L42 38',
+  'waveriderSummonReefGolem:cryomancer':'M16 10L24 5L31 10L35 6L41 13L43 25L36 30L37 39H27L24 33L20 39H10L11 30L5 25L7 13L12 6ZM19 18L24 23L29 18M7 13L16 21L12 6M41 13L33 21L35 6',
+  'waveriderSummonSeaNymph:cryomancer':'M15 15L17 7L22 10L26 4L30 10L35 7L34 15L29 22L31 27L40 18M24 19Q17 24 13 30L22 33L17 39L29 42L37 37L30 33M12 16L6 21L11 24',
+  'hydromancerRiptideStep:sunken':'M4 33Q10 10 32 12Q43 13 41 23Q37 32 27 31Q20 29 24 23Q27 20 31 22M9 40Q19 34 25 35M33 8L42 13L37 18',
+  'hydromancerRiptideStep:cryomancer':'M7 36Q18 27 35 26L41 20L43 27L38 31Q21 31 12 41ZM14 30L14 20L23 12L22 27M26 26L31 19L34 9M38 6V16M34 9L42 13',
+  'sanguineLance:rupturingLance':'M7 39L38 8L43 6L41 13L21 31M8 27L15 26L17 19L22 21L28 14M38 25L43 22M32 32L34 38',
+  'sanguineLance:crimsonTether':'M10 35Q10 14 23 19Q32 23 28 29Q24 35 19 31M25 20Q26 7 38 11L44 17M10 35L5 39',
+  'crimsonTide:tidalReversal':'M6 30Q16 8 40 12L34 20M39 13L32 7M9 31Q18 21 30 25Q36 29 28 34L24 38',
+  'crimsonTide:scarletTempest':'M9 30Q9 9 31 8Q46 13 38 28Q28 42 14 33M16 27Q21 17 30 19Q34 23 29 27M8 14L3 18',
+  'callBatBeast:bloodstalker':'M7 10L17 17L21 13L24 19L27 13L31 17L41 10L38 28L32 24L27 34L24 40L21 34L16 24L10 28ZM17 20L21 23M31 20L27 23M22 27L24 33L26 27',
+  'callBatBeast:dreadwing':'M5 7L16 13L23 20L32 13L43 7L41 31L32 27L24 38L16 27L7 31ZM7 11L12 22L16 19M41 11L36 22L32 19M19 25H22M26 25H29',
+  'royalBatBeast:sovereignBlood':'M8 10L17 15L24 6L31 15L40 10L37 24L33 28L30 39H18L15 28L11 24ZM15 17L24 22L33 17M19 30L24 34L29 30',
+  'royalBatBeast:elderPredator':'M10 11L17 16L24 12L31 16L38 11L36 26L29 38H19L12 26ZM17 20L21 24M31 20L27 24M18 28L22 34L24 30L27 34L30 28M6 29L10 37M42 29L38 37'
+};
+const roleById={
+  healing:new Set(['orvaneVigil','wayfarerAid','fellhunterFieldDressing','oathkeeperLastRite','thornbinderLivingBriar','hydromancerMendingCurrent','hydromancerWellspring']),
+  movement:new Set(['oathkeeperDivineLeap','fellhunterGrapplingHook','hydromancerRiptideStep','voidstepBurst','nightwingStep']),
+  defense:new Set(['block','guard','briarWard','ironOath','oathkeeperLitanyOfIron','oathkeeperConsecratedGround',
+    'oathkeeperBulwarkOfLight','hydromancerBubbleWard','lightbringerPrismGuard','lightbringerHaloAegis','seraphicAegis']),
+  support:new Set(['lightbringerFirstSunrise','fellhunterExecutionWindow']),
+  control:new Set(['fellhunterDeadfall','fellhunterBearTrap','fellhunterCaltrops','fellhunterSmokeBomb','lightbringerHaloBrand','thornbinderBramblePatch','thornbinderRootPrison','hydromancerDrowningPressure'])
+};
+
+export function skillIconPalette(theme, palette) {
+  return [...palette, accents[theme] || accents.shared];
+}
+
+export function getAbilityIconRole(ability) {
+  if (ability.summonType || ability.role==='summon') return 'summon';
+  if (ability.role==='transformation') return 'transform';
+  const form = ability.subclassId && !ability.sunkenBase;
+  if (ability.mobilityProfile || ability.role==='mobility' || (form && ['dash','retreat'].includes(ability.subclassMode))) return 'movement';
+  if (form) {
+    if (ability.id==='thornbinderRosebiteBurst') return 'damage';
+    if (ability.id==='thornbinderBriarHook') return 'damage';
+    if (supportProgression(ability)==='healing') return 'healing';
+    if (ability.id==='oathkeeperLitanyOfIron') return ability.subclassId==='holyknight' ? 'defense' : 'damage';
+    if (['ward','retaliation'].includes(ability.subclassMode)) return 'defense';
+    if (ability.subclassMode==='empower') return 'support';
+    if (['mark','trap'].includes(ability.subclassMode) || ['root','slow','pull','chill'].includes(ability.subclassSecondary) && ability.subclassMode==='field') return 'control';
+    if (ability.subclassMode) return 'damage';
+  }
+  for (const [role, ids] of Object.entries(roleById)) if (ids.has(ability.id)) return role;
+  if (ability.damageReduction || ability.role==='defence') return 'defense';
+  if (['buff','support'].includes(ability.role)) return 'support';
+  if (ability.role==='control') return 'control';
+  return 'damage';
+}
+
+export function getAbilityIconRoleLabel(ability) {
+  return SKILL_ROLE_MARKS[getAbilityIconRole(ability)].label;
+}
+
 export function getAbilityIconPath(ability) {
-  return VAMPIRE_ICON_PATHS[ability?.id] || LEGACY_SKILL_ART[ability?.id]?.path || TECHNIQUE_ICON_PATHS[ability?.effectProfile] || null;
+  const id=ability?.id, form=ability?.subclassId || ability?.vampireMorph;
+  return morphSubjects[`${id}:${form}`] || dedicatedPaths[id] || VAMPIRE_ICON_PATHS[id] ||
+    LEGACY_SKILL_ART[id]?.path || techniqueSubjects.get(id) || TECHNIQUE_ICON_PATHS[ability?.effectProfile] || null;
 }
 export function getAbilityIconPalette(ability) {
-  return (ability?.vampire?['#c74c6b','#f6c1c7','#32182c']:null) || SHARED_SKILL_PALETTES[ability?.id] || CLASS_COMBAT_PALETTES[ability?.classId] || ['#b9b19a','#f5ecd5','#393c3e'];
+  const sub=SUBCLASSES[ability?.subclassId];
+  const theme=sub?.id || (ability?.vampire ? 'vampire' : ability?.classId ||
+    ({hellfireBrand:'cambion',seraphicAegis:'nephilim'})[ability?.id] || ability?.tree);
+  const palette=sub?.colors || (ability?.vampire?['#c74c6b','#f6c1c7','#32182c']:null) ||
+    SHARED_SKILL_PALETTES[ability?.id] || CLASS_COMBAT_PALETTES[ability?.classId] || ['#b9b19a','#f5ecd5','#393c3e'];
+  return skillIconPalette(theme, palette);
+}
+export function getAbilityIconArt(ability) {
+  const path=getAbilityIconPath(ability);
+  if(!path)return null;
+  const form=ability.subclassId || ability.vampireMorph;
+  const dedicated=morphSubjects[`${ability.id}:${form}`];
+  // The final stroke on a redrawn subject is its material or magic detail.
+  return {path, detailPath:dedicated ? dedicated.slice(dedicated.lastIndexOf('M')) : ACTIVE_SKILL_ICON_DETAILS[ability.id],
+    palette:getAbilityIconPalette(ability), role:getAbilityIconRole(ability), formPath:formMarks[form]};
 }
 export function techniqueIconMarkup(ability) {
   if(!getAbilityIconPath(ability))return null;
-  return `<img class="technique-icon" src="assets/combat-icons/${ability.id}.svg" alt="" aria-hidden="true">`;
+  const form=ability.subclassId || ability.vampireMorph;
+  const role=getAbilityIconRole(ability);
+  const attributes=` class="technique-icon" data-skill-role="${role}" aria-hidden="true"`;
+  if(!form)return `<img${attributes} src="assets/combat-icons/${ability.id}.svg" alt="">`;
+  const key=`${ability.id}:${form}`;
+  if(!morphMarkup.has(key))morphMarkup.set(key,skillIconSvg(getAbilityIconArt(ability),attributes));
+  return morphMarkup.get(key);
 }
 export function drawTechniqueIcon(ctx,ability,x,y,size) {
-  const path=getAbilityIconPath(ability);if(!path || typeof Path2D==='undefined')return false;
-  if(!cachedPaths.has(path))cachedPaths.set(path,new Path2D(path));
-  const [color,light,dark]=getAbilityIconPalette(ability);
+  const art=getAbilityIconArt(ability);if(!art || typeof Path2D==='undefined')return false;
+  const [edge,light,dark,accent]=art.palette;
+  const shape=path=>{if(!cachedPaths.has(path))cachedPaths.set(path,new Path2D(path));return cachedPaths.get(path);};
+  const fill=(path,color)=>{ctx.fillStyle=color;ctx.fill(shape(path));};
+  const stroke=(path,color,width)=>{if(!path)return;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke(shape(path));};
   ctx.save();ctx.translate(x,y);ctx.scale(size/48,size/48);
-  ctx.fillStyle=dark;ctx.fillRect(1,1,46,46);ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(2,2,44,44);
-  ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#15191c';ctx.lineWidth=5;ctx.stroke(cachedPaths.get(path));
-  ctx.strokeStyle=light;ctx.lineWidth=2.4;ctx.stroke(cachedPaths.get(path));ctx.restore();return true;
+  fill(ICON_FRAME_PATH,'#11181d');stroke(ICON_FRAME_PATH,edge,1);
+  ctx.globalAlpha*=.58;fill('M2 2H46V46H2Z',dark);ctx.globalAlpha/=.58;
+  ctx.globalAlpha*=.27;fill(ICON_BEVEL_PATH,edge);ctx.globalAlpha/=.27;
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.save();ctx.translate(2.5,1.5);ctx.scale(.82,.82);
+  stroke(art.path,'#11161a',6);stroke(art.path,light,2.8);
+  stroke(art.detailPath,'#11161a',4.8);stroke(art.detailPath,accent,2.7);
+  ctx.restore();
+  if(art.formPath){ctx.save();ctx.translate(4,33);ctx.scale(.8,.8);stroke(art.formPath,accent,2.1);ctx.restore();}
+  fill(ICON_BADGE_PATH,'#10171d');stroke(ICON_BADGE_PATH,edge,1);
+  ctx.translate(31.4,30.7);
+  const mark=SKILL_ROLE_MARKS[art.role];
+  if(mark.fill)fill(mark.path,mark.color||accent);else stroke(mark.path,mark.color||accent,1.8);
+  ctx.restore();return true;
 }
 export { COMBAT_EXPANSION_ABILITIES };

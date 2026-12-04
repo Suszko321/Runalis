@@ -34,7 +34,7 @@ html body #combatSkillHud .combat-hud-icon{inset:4px!important;width:46px!import
 html body #combatSkillHud .technique-icon{width:100%!important;height:100%!important;object-fit:contain!important}
 html body #combatSkillHud .combat-hud-key{top:auto!important;bottom:-9px!important;left:50%!important;right:auto!important;transform:translateX(-50%);padding:1px 4px!important;min-width:18px;max-width:78px;background:#080f14!important;border:1px solid #98835b!important;color:#eee2c6!important;font:10px Georgia!important;white-space:nowrap!important;text-align:center!important;z-index:10!important}
 html body #combatSkillHud .combat-hud-body{display:none!important}
-html body #combatSkillHud .combat-hud-mastery{right:3px;bottom:2px;font-size:8px;color:#d9c69b}
+html body #combatSkillHud .combat-hud-mastery{left:3px;top:2px;right:auto;bottom:auto;font-size:8px;color:#d9c69b;text-shadow:0 1px 2px #000}
 html body #combatSkillHud .combat-hud-cooldown{overflow:hidden;border-radius:1px!important;background:#050b11ce!important}
 html body #combatSkillHud .combat-hud-cd-text{color:#fff0d1!important;font:bold 16px Georgia!important}
 

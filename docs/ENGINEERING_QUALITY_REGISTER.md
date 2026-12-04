@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Skill icon readability
+
+- The icon catalogue has 106 active silhouettes with individual accent strokes and 227 benefit engravings for passive, weapon, bloodline and Expertise nodes. A third chromatic swatch complements the existing class and skill-line colors over their dark ground. The duplicate Bronze Peal and Procession Vigil silhouettes now have their own artwork.
+- Eight recurring marks distinguish healing, movement, damage, defense, support, control, summons and transformation by shape. Healing uses a coral cross and movement uses a forward arrow. HUD, trees, skill details and morph previews draw from the same art. Role labels in the skill menus follow the selected form. The 160 forms carry their respective palettes, emblems and role marks.
+- The icon check verifies all 493 active, passive and morph designs, exact shipped assets, catalogue uniqueness and HUD-to-preview agreement. Visual review used 40-pixel icon sheets and browser views. Desktop tree and morph navigation, touch HUD and assignment, the morph combat suite, engineering and the production build passed.
+- Two older checks also fail on the starting revision. The tree data fixture expects four Vampire foundation nodes and the mobile tree fixture expects an Inventory tab while a description sheet is open. Touch verification used browser emulation.
+
 ## Quest NPC combat buffers
 
 - Allied and neutral quest givers, objective NPCs and Guild vendors now have a local protected radius in unsafe areas. Eligibility uses playable quest definitions and the dialogue system, and is reevaluated as NPCs move, disappear or become hostile.
@@ -1104,3 +1111,9 @@ memory, security or gameplay readiness claim follows solely from a green build.
 - The front-facing female torso atlas has its neck centred two render pixels right of the cell pivot. The tied/ponytail custom head previously centred its face at the pivot. Added the two-pixel correction only for that body/style/front-view combination in `humanHeadLayout`; facial details and fitted headgear consume the same corrected layout. Other hairstyles, male bodies and side/rear views retain their anchors.
 - Reviewed front, side and rear renders with the starter shirt and Patched Road Leathers. `verify-head-armor-fit.mjs` now independently samples the female atlas neck and checks both tied aliases against it, alongside its 48 chest/direction/pose cases. `verify-face-hair-color.mjs` samples through the shared landmark transform and passed all 32 combinations. Engineering 13/13 and Pages build passed.
 - Verification limitation: `verify-headgear-compatibility.mjs` stops during fixture setup at line 6 because a selected catalogue item has no `fittedWearable` record. It fails before exercising the head layout; the broader compatibility audit is not reported as passing.
+
+### Stable mobile skill positions — December 4, 2026
+
+- Removed equipped-count-based arc redistribution. Each of the five saved slots now has a permanent angle, including when empty/hidden. Learning or clearing another slot cannot move an existing button. `mobileHudLayout` supplies the same coordinates and Attack glyph to gameplay and the mobile Abilities assignment preview; desktop layout and save/input bindings retain their existing behavior.
+- The mobile assignment panel uses numbered circular icon targets around the fixed Attack reference. Its Sprint, Dodge and Interact placeholders are removed. Existing tap, drag, clear, morph and save/reload handlers are retained.
+- Passing contracts: 168 Chromium/WebKit responsive layouts now compare every occupied slot against its fully populated position. The native mobile-skills suite compares all five preview vectors to the actual HUD in landscape and portrait, verifies visible icons and a single fixed-action reference, and passes drag/tap/replacement/cancellation/clearing/morph/reload scenarios. Reviewed landscape and portrait captures. Engineering 13/13 and Pages build passed; physical handheld testing remains outstanding.

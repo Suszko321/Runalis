@@ -1,7 +1,7 @@
 import {getMythicalVisualStyle} from './mythicalEquipmentData.js';
 import {BOSS_ARMORY_ART} from './bossArmoryArtData.js';
 import {fittedWearable} from './playerWearableArt.js';
-import {subclassSkillIcon} from './subclassArt.js';
+import {resolveSubclassAbility} from './subclassVariants.js';
 import { techniqueIconMarkup } from './combatTechniqueIcons.js';
 import { getAbilityById } from './data.js';
 // Raster icon markup; semantic names remain on the containing controls/tooltips.
@@ -66,10 +66,10 @@ export function itemArtIconIndex(item,profile) {
   return null;
 }
 export function hudArtIcon(abilityId,fallback,player=null) {
-  return subclassSkillIcon(player,baseHudArtIcon(abilityId,fallback),abilityId);
+  const ability=getAbilityById(abilityId);
+  return techniqueIconMarkup(player&&ability ? resolveSubclassAbility(player,ability) : ability) || baseHudArtIcon(abilityId,fallback);
 }
 function baseHudArtIcon(abilityId,fallback) {
-  const technique=techniqueIconMarkup(getAbilityById(abilityId));if(technique)return technique;
   const direct=weaponIconIndex(abilityId);
   if(direct!==null)return artIconMarkup(direct);
   const text=String(abilityId||'');

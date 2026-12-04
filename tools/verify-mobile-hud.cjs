@@ -52,10 +52,13 @@ const root=process.cwd(),origin='http://mobile-hud.test';
    for(const [width,height,safe,safeTop=0,safeBottom=0]of [[480,320,0],[480,320,44],[568,320,0],[568,320,44],[640,360,0],[844,390,0],[844,390,44],[932,430,44],[1024,768,0],[320,568,0],[390,844,0],[430,932,0],[320,568,0,47,34],[390,844,0,47,34]]){
     await page.setViewportSize({width,height});
     await page.evaluate(([s,t,b])=>{document.body.style.setProperty('--mobile-safe-left',s+'px');document.body.style.setProperty('--mobile-safe-right',s+'px');document.body.style.setProperty('--mobile-safe-bottom',(s?21:b)+'px');document.body.style.setProperty('--mobile-safe-top',(s?6:t)+'px');},[safe,safeTop,safeBottom]);
+    await page.evaluate(()=>paint());
+    const fixedSlots=await page.locator('.mobile-skill').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return{name:el.dataset.hold,x:r.x,y:r.y};}));
     for(let count=0;count<=5;count++){
      await page.evaluate(n=>{window.paint(Array.from({length:5},(_,i)=>i<n?window.ids[i]:null));},count);
      const bounds=await page.evaluate(()=>[...document.querySelectorAll('#mobileStick,#mobileControls button,#unitFramesHud,#runalisMinimapHud,#trackedQuestHud')].filter(el=>el.getClientRects().length).map(el=>{const r=el.getBoundingClientRect();return{name:el.dataset.hold||el.dataset.action||el.id,x:r.x,y:r.y,w:r.width,h:r.height};}));
      assert.equal(bounds.filter(b=>b.name.startsWith('ability')).length,count,JSON.stringify({width,height,count,bounds,skills:await page.locator('.mobile-skill').evaluateAll(els=>els.map(el=>({hidden:el.hidden,id:el.dataset.hold,display:getComputedStyle(el).display,parent:getComputedStyle(el.parentElement).display}))),root:await page.locator('#mobileControls').getAttribute('class')}));
+     for(const b of bounds.filter(b=>b.name.startsWith('ability'))){const fixed=fixedSlots.find(s=>s.name===b.name);assert.equal(b.x,fixed.x,`${b.name} moved horizontally as skills were learned`);assert.equal(b.y,fixed.y,`${b.name} moved vertically as skills were learned`);}
      const clipped=await page.evaluate(()=>{const frame=document.querySelector('.player-unit-frame'),r=frame.getBoundingClientRect();return [...frame.querySelectorAll('.unit-title-row,.unit-bar-row')].filter(el=>el.getBoundingClientRect().right>r.right+1).map(el=>({class:el.className,width:getComputedStyle(el).width,parentWidth:getComputedStyle(el.parentElement).width}));});
      assert.deepEqual(clipped,[],`${width}x${height}: player HUD content overflow`);
      const utilities=['sprint','dash','interact'].map(name=>bounds.find(b=>b.name===name));

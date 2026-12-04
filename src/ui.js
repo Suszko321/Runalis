@@ -1,4 +1,5 @@
 import {caravanRallies} from './caravanAssault.js';
+import {mobileSkillSlotStyle,MOBILE_ATTACK_ICON} from './mobileHudLayout.js';
 import {getAbilityMorphOptions} from './abilityMorphSystem.js';
 import {getLevelingSkills} from './classData.js';
 import {getHiredAdventurer} from './livingAdventurers.js';
@@ -23,7 +24,7 @@ import {renderSubclassTreeChoice,bindSubclassTreeControls,handleSubclassTreeCont
 import {getPlayerExpertise,getAbilityEffectiveness,expertiseEffectText} from './skillExpertiseSystem.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
 import {getSubclassTreeNode,getPlayerSubclass,getClassSubclasses} from './subclassSystem.js';
-import {subclassSkillIcon} from './subclassArt.js';
+import {getAbilityIconRoleLabel} from './combatTechniqueIcons.js';
 import { getClassAffinities, CORE_ATTRIBUTES, COMBAT_PROFICIENCIES } from './progressionProfiles.js';
 import { getMasteryProgress, getMasteryBonuses, applyAbilityMastery } from './abilityMasterySystem.js';
 import { getAbilityBindingLabel } from './abilityBindings.js';
@@ -43,7 +44,7 @@ import {closeWorkshopService} from './workshopService.js';
 // - Keeps modular inventory/panel system intact.
 
 import { hudArtIcon } from './artIcons.js';
-import { skillTreeIconMarkup } from './skillTreeIconArt.js';
+import { getSkillTreeIconRoleLabel,skillTreeIconMarkup } from './skillTreeIconArt.js';
 import {hudPortraitMarkup} from './hudPortrait.js';
 import {
   ITEMS,
@@ -3808,7 +3809,7 @@ function skillTreeNodeListButton(player, node, selectedNodeId, layout) {
       title="${escapeHtml(node.name+(node.choiceGroup?' · Exclusive branch choice':'')+(!document.body.classList.contains('mobile-input')?' · Double-click to learn':''))}"
       style="left:${node.position.x/layout.width*100}%;top:${node.position.y/layout.height*100}%;width:${140/layout.width*100}%;height:${54/layout.height*100}%"
     >
-      <i title="${escapeHtml(skillTreeNodeTypeGlyph(node))}">${getPlayerSubclass(player)&&node.tree===player.skillTree?.lockedTree?subclassSkillIcon(player,skillTreeIconMarkup(node)):skillTreeIconMarkup(node)}</i>
+      <i title="${escapeHtml(skillTreeNodeTypeGlyph(node))}">${skillTreeIconMarkup(node)}</i>
       <span class="tree-node-name">${escapeHtml(node.name)}</span>
       <b>${learned ? '✓ Learned' : `${node.expertise?'Expertise':node.unlocksAbility?'Active':'Passive'} · ${node.cost} pt`}</b>
       ${node.choiceGroup?'<em class="tree-choice-mark" aria-label="Exclusive branch choice">◇</em>':''}
@@ -3877,10 +3878,10 @@ function renderSkillTreeNodeDetail(player, node, tree) {
     <button type="button" class="mobile-tree-close" data-mobile-tree-close>Close description ×</button>
     <div class="skill-node-detail-scroll">
     <div class="detail-title-row skill-node-detail-title">
-      <i>${escapeHtml(skillTreeNodeTypeGlyph(node))}</i>
+      <i>${skillTreeIconMarkup(node)}</i>
       <div>
         <h3>${escapeHtml(node.name)}</h3>
-        ${node.role ? `<p class="tag gold">${escapeHtml(node.role)}</p>` : ''}
+        <p class="tag gold">${getSkillTreeIconRoleLabel(node)}</p>
       </div>
       <b>${learned ? 'Learned' : `${node.cost} point${node.cost === 1 ? '' : 's'}`}</b>
     </div>
@@ -4185,7 +4186,7 @@ function abilitySheet(player, game) {
         </div>
         <div class="ability-hotbar-row">
           ${Array.from({length:HOTBAR_SLOT_COUNT},(_,slot)=>slot).map(slot => abilityHotbarSlot(player, slot, placementAbility, assignmentMode, slot===targetSlot, slot===suggestedSlot)).join('')}
-          ${['Attack','Sprint','Dodge','Interact'].map(name=>`<div class="mobile-hotbar-fixed-action" aria-disabled="true">${name}</div>`).join('')}
+          ${document.body.classList.contains('mobile-input')?`<div class="mobile-hotbar-fixed-action" role="img" aria-label="Basic attack — fixed position">${MOBILE_ATTACK_ICON}</div>`:['Attack','Sprint','Dodge','Interact'].map(name=>`<div class="mobile-hotbar-fixed-action" aria-disabled="true">${name}</div>`).join('')}
         </div>
       </div>
     </div>
@@ -4206,7 +4207,7 @@ function abilityPoolButton(player, ability, selectedId, pendingId = null) {
       class="ability-pool-button ${selectedId === ability.id ? 'active' : ''} ${pendingId === ability.id ? 'pending-assignment' : ''} ${availability.usable ? '' : 'unavailable'}"
       data-select-ability-id="${escapeHtml(ability.id)}">
       <i>${hudArtIcon(ability.id,escapeHtml(HUD_ABILITY_ICONS[ability.id] || createAbilityFallbackIcon(ability)),player)}</i>
-      <span><b>${escapeHtml(ability.name)}</b><em>${escapeHtml(ability.subclassName||'Original')} · ${escapeHtml(ability.role || prettyId(getAbilityCategory(ability)))} · M${getMasteryProgress(player,ability.id).level}</em></span>
+      <span><b>${escapeHtml(ability.name)}</b><em>${escapeHtml(ability.subclassName||'Original')} · ${getAbilityIconRoleLabel(ability)} · M${getMasteryProgress(player,ability.id).level}</em></span>
       <strong title="${escapeHtml(availability.reason || '')}">${hasFirstMorphChoice(player,ability.id) ? 'Morph ready' : assigned ? 'Hotbar' : availability.usable ? '' : 'Unavailable'}</strong>
     </button>
   `;
@@ -4224,7 +4225,7 @@ function renderAbilityDetail(player, ability) {
   const bonus = getMasteryBonuses(player,ability.id);
   const effective=applyMythicalAbilityModifiers(player,applyAbilityMastery(player,ability));
   return `
-    <div class="detail-title-row ability-detail-title"><i>${hudArtIcon(ability.id,escapeHtml(HUD_ABILITY_ICONS[ability.id] || createAbilityFallbackIcon(ability)),player)}</i><div><h3>${escapeHtml(ability.name)}</h3><p class="tag gold">${escapeHtml(effective.subclassName || ability.role || 'Technique')}</p></div>${availability.usable?'':`<b>Unavailable</b>`}</div>
+    <div class="detail-title-row ability-detail-title"><i>${hudArtIcon(ability.id,escapeHtml(HUD_ABILITY_ICONS[ability.id] || createAbilityFallbackIcon(ability)),player)}</i><div><h3>${escapeHtml(ability.name)}</h3><p class="tag gold">${getAbilityIconRoleLabel(effective)}${effective.subclassName ? ` · ${escapeHtml(effective.subclassName)}` : ''}</p></div>${availability.usable?'':`<b>Unavailable</b>`}</div>
     ${renderAbilityMorphChoices(player,ability.id)}
     <div class="ability-detail-info" tabindex="0" aria-label="Skill description, stats and mastery">
     <p class="detail-copy information-purpose">${escapeHtml(abilitySummary(effective,player))}</p>
@@ -4314,7 +4315,7 @@ function abilityHotbarSlot(player, slot, selected, assignmentMode = false, await
   const availability = assigned ? getAbilityAvailability(player, assigned) : null;
 
   return `
-    <div class="ability-hotbar-slot ${assigned && !availability?.usable ? 'unavailable' : ''} ${assignmentMode ? 'assignment-target' : ''}">
+    <div ${document.body.classList.contains('mobile-input')?`style="${mobileSkillSlotStyle(slot)}"`:''} class="ability-hotbar-slot ${assigned && !availability?.usable ? 'unavailable' : ''} ${assignmentMode ? 'assignment-target' : ''}">
       <button type="button" class="ability-hotbar-assign ${suggested ? 'guide-option' : ''} ${awaitingSkill?'awaiting-skill':''}" data-ability-hotbar-slot="${slot}" data-assign-selected-slot="${slot}" aria-pressed="${awaitingSkill}" aria-label="${escapeHtml(`${abilitySlotLabel(slot,player)}: ${assigned?.name||'Empty'}${assigned?.subclassName?` · ${assigned.subclassName}`:''}${awaitingSkill?' · Selected; choose a skill':''}`)}" title="${escapeHtml(awaitingSkill?'Selected — choose a skill':assigned?.name||'Select this hotbar slot')}" ${selected ? '' : 'disabled'}>
         ${awaitingSkill?'<span class="hotbar-selection-marker" aria-hidden="true">✓</span>':''}
         <i class="ability-hotbar-icon" aria-hidden="true">${assigned?hudArtIcon(assigned.id,escapeHtml(HUD_ABILITY_ICONS[assigned.id]||createAbilityFallbackIcon(assigned)),player):'<span class="hotbar-empty-symbol">◇</span>'}</i>

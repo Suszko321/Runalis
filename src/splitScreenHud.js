@@ -4,6 +4,7 @@ import { ABILITY_GAMEPAD_LABELS } from './abilityBindings.js';
 import { getAbilityAvailability } from './abilityLoadoutSystem.js';
 import { getMasteryProgress,applyAbilityMastery } from './abilityMasterySystem.js';
 import { drawTechniqueIcon } from './combatTechniqueIcons.js';
+import {resolveSubclassAbility} from './subclassVariants.js';
 import { drawLexiconFrame } from './lexiconPresentation.js';
 import {
   ITEMS,
@@ -364,7 +365,8 @@ function findReviveTarget(game, targetId) {
 function getAbilitySlotState(player, index, now) {
   const labels = ABILITY_GAMEPAD_LABELS;
   const id = player.loadout?.abilitySlots?.[index] || null;
-  const ability = applyAbilityMastery(player,id ? getAbilityById(id) : null);
+  const baseAbility = id ? getAbilityById(id) : null;
+  const ability = applyAbilityMastery(player,baseAbility);
 
   if (!ability) {
     return {
@@ -400,7 +402,7 @@ function getAbilitySlotState(player, index, now) {
   return {
     key: labels[index],
     name: ability.name,
-    ability,mastery:getMasteryProgress(player,ability.id).level,channelActive:ability.heldBlock?!!player.actionState?.blocking&&!player.actionState?.guardBroken:player.activeChannel?.abilityId===ability.id,holdProgress:player.abilityCharge?.abilityId===ability.id?player.abilityCharge.progress:0,
+    iconAbility:resolveSubclassAbility(player,baseAbility),mastery:getMasteryProgress(player,ability.id).level,channelActive:ability.heldBlock?!!player.actionState?.blocking&&!player.actionState?.guardBroken:player.activeChannel?.abilityId===ability.id,holdProgress:player.abilityCharge?.abilityId===ability.id?player.abilityCharge.progress:0,
     icon: createAbilityIcon(ability),
     ready:ready && getAbilityAvailability(player,ability).usable && (ability.vampire?player.hp-vampireHealthCost(player,ability)>=1:(player[ability.costType] || 0)>=(ability.heldBlock?2:ability.cost)),
     cooldownPercent,
@@ -423,10 +425,10 @@ function drawHotbarSlot(ctx, slot, x, y, size, compact, accent, dense = false) {
   ctx.font = dense ? 'bold 9px sans-serif' : compact ? 'bold 13px sans-serif' : 'bold 16px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  if(!drawTechniqueIcon(ctx,slot.ability,x+size*.09,y+size*.09,size*.82))ctx.fillText(slot.icon || '--', x + size / 2, y + size / 2 - (dense ? 1 : compact ? 2 : 4));
+  if(!drawTechniqueIcon(ctx,slot.iconAbility,x+size*.09,y+size*.09,size*.82))ctx.fillText(slot.icon || '--', x + size / 2, y + size / 2 - (dense ? 1 : compact ? 2 : 4));
   if(slot.channelActive){ctx.strokeStyle='#dceaf2';ctx.lineWidth=3;ctx.strokeRect(x+2,y+2,size-4,size-4);}
   if(slot.holdProgress){ctx.fillStyle='#ead49a';ctx.fillRect(x,y+size-3,size*slot.holdProgress,3);}
-  if(slot.mastery&&!dense){ctx.font='bold 7px sans-serif';ctx.fillText(`M${slot.mastery}`,x+size-11,y+size-17);}
+  if(slot.mastery&&!dense){ctx.font='bold 7px sans-serif';ctx.textAlign='left';ctx.fillStyle='#eee2c6';ctx.fillText(`M${slot.mastery}`,x+4,y+7);}
 
   ctx.fillStyle = 'rgba(3, 6, 12, 0.84)';
   const badgeWidth=dense?16:22,badgeHeight=dense?10:12;
@@ -445,9 +447,9 @@ function drawHotbarSlot(ctx, slot, x, y, size, compact, accent, dense = false) {
 
   if (!compact && slot.name) {
     ctx.font = 'bold 7px sans-serif';
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(245, 237, 248, 0.78)';
-    ctx.fillText(trimText(ctx, slot.name, size - 6, 'bold 7px sans-serif'), x + size / 2, y + size - 8);
+    ctx.fillText(trimText(ctx, slot.name, size * .58, 'bold 7px sans-serif'), x + 4, y + size - 6);
   }
 
   if (slot.cooldownPercent > 0) {
