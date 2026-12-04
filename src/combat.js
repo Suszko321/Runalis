@@ -53,7 +53,7 @@ import { startAbilityChannel, stopAbilityChannel, updateAbilityChannel, getChann
 import { executeCombatTechnique, updateCombatTechniques, mitigateTechniqueDamage, consumeOrbitalHalo, clearCombatTechniqueState } from './combatExpansion.js';
 import { skillFeedback } from './skillFeedback.js';
 import { playAbilityAudioEvent } from './abilityAudio.js';
-import { getBalancedAbility } from './abilityCombatProfiles.js';
+import { getBalancedAbility, getLastRiteSpiritCost } from './abilityCombatProfiles.js';
 import {applyCombatTempo,directHitMultiplier,attackRecoveryMultiplier,attackProjectileSpeed} from './combatTempo.js';
 import {resolveSubclassAbility,resolveAbilityMorph} from './subclassVariants.js';
 import {executeSubclassAbility,updateSubclassCombat,clearSubclassCombatState,mitigateSubclassDamage,getSubclassMovementMultiplier,onSubclassKill,applyFaeSummonHit,applyGardenCompanionHit} from './subclassCombat.js';
@@ -1029,7 +1029,8 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
 
     if (canChargeAbility(ability)) {
       prepareVampireCombat(player,world);
-  if (!canUseAbility(player, ability, log, now)) {
+      const readyAbility = ability.classId === 'oathkeeper' ? effectiveCombatAbility(player, ability) : ability;
+      if (!canUseAbility(player, readyAbility, log, now)) {
         addFloatingText(player, 'Not ready', {
           color: '#9facbf',
           ttl: 0.42,
@@ -1477,7 +1478,7 @@ export function canUseAbility(player, ability, log, now) {
     }
   }
 
-  const cost = getEffectiveAbilityCost(ability);
+  const cost = getEffectiveAbilityCost(player, ability);
   const costType = getEffectiveAbilityCostType(ability);
   if(ability.vampire){if(player.hp-vampireHealthCost(player,ability)<1){log?.('Not enough health for the blood price.');return false;}return true;}
 
@@ -1509,7 +1510,7 @@ function payAbilityCost(player, ability) {
     addFloatingText(player,`−${Number(price.toFixed(1))} HP`,{color:'#ec8494',ttl:.7,size:11});
     return true;
   }
-  const cost = getEffectiveAbilityCost(ability);
+  const cost = getEffectiveAbilityCost(player, ability);
   const costType = getEffectiveAbilityCostType(ability);
 
   if (costType === 'spirit') {
@@ -1893,7 +1894,7 @@ function useDamageAbility(player, world, ability, log, now, input = null) {
 
 function useOathkeeperOathStrike(player, world, ability, log, now, input = null) {
   if (!payAbilityCost(player, ability)) {
-    log?.('Not enough stamina.');
+    log?.('Not enough spirit.');
     return false;
   }
 
@@ -1967,7 +1968,7 @@ function useOathkeeperOathStrike(player, world, ability, log, now, input = null)
 
 function useOathkeeperBastionBash(player, world, ability, log, now, input = null) {
   if (!payAbilityCost(player, ability)) {
-    log?.('Not enough stamina.');
+    log?.('Not enough spirit.');
     return false;
   }
 
@@ -2042,7 +2043,7 @@ function useOathkeeperBastionBash(player, world, ability, log, now, input = null
 
 function useOathkeeperDivineLeap(player, world, ability, log, now, input = null) {
   if (!payAbilityCost(player, ability)) {
-    log?.('Not enough stamina.');
+    log?.('Not enough spirit.');
     return false;
   }
 
@@ -2248,7 +2249,7 @@ function useOathkeeperConsecratedGround(player, world, ability, log, now, input 
 
 function useOathkeeperBulwarkOfLight(player, world, ability, log, now) {
   if (!payAbilityCost(player, ability)) {
-    log?.('Not enough stamina.');
+    log?.('Not enough spirit.');
     return false;
   }
 
@@ -2289,12 +2290,7 @@ function useOathkeeperBulwarkOfLight(player, world, ability, log, now) {
 
 function useOathkeeperLastRite(player, world, ability, log, now) {
   const bonuses = getSkillTreeBonuses(player);
-  const adjustedAbility = {
-    ...ability,
-    cost: Math.max(24, Math.ceil(Number(ability.cost || 42) * (1 - Math.max(0, bonuses.lastRiteCostReductionPct || 0) / 100)))
-  };
-
-  if (!payAbilityCost(player, adjustedAbility)) {
+  if (!payAbilityCost(player, ability)) {
     log?.('Not enough spirit.');
     return false;
   }
@@ -2334,7 +2330,7 @@ function useOathkeeperLastRite(player, world, ability, log, now) {
 
 function useOathkeeperHeavenbreakerJudgment(player, world, ability, log, now, input = null) {
   if (!payAbilityCost(player, ability)) {
-    log?.('Not enough stamina.');
+    log?.('Not enough spirit.');
     return false;
   }
 
@@ -7109,7 +7105,10 @@ function getEffectiveAbilityCooldown(ability) {
   return applyCombatTempo({...ability,cd:override?.cd ?? ability.cd ?? 0}).cd || 0;
 }
 
-function getEffectiveAbilityCost(ability) {
+function getEffectiveAbilityCost(player, ability) {
+  if (ability.id === 'oathkeeperLastRite' && !ability.subclassId) {
+    return getLastRiteSpiritCost(ability.cost, getSkillTreeBonuses(player).lastRiteCostReductionPct);
+  }
   if (ability?._mastery) return ability.cost ?? 0;
   if (ability?._charge) return ability.cost ?? 0;
   const override = getQOverride(ability);

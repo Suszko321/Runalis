@@ -24,6 +24,7 @@ import {applyMythicalAbilityModifiers} from './mythicalEquipmentSystem.js';
 import {renderSubclassTreeChoice,bindSubclassTreeControls,handleSubclassTreeControls,renderAbilityMorphChoices,bindAbilityMorphControls} from './abilityMorphUi.js';
 import {getPlayerExpertise,getAbilityEffectiveness,expertiseEffectText} from './skillExpertiseSystem.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
+import {getLastRiteSpiritCost} from './abilityCombatProfiles.js';
 import {getSubclassTreeNode,getPlayerSubclass,getClassSubclasses} from './subclassSystem.js';
 import {getAbilityIconRoleLabel} from './combatTechniqueIcons.js';
 import { getClassAffinities, CORE_ATTRIBUTES, COMBAT_PROFICIENCIES } from './progressionProfiles.js';
@@ -3020,6 +3021,7 @@ function renderTrackedQuestHud(player,game) {
 }
 
 function hudAbilitySlot(player, ability, key, now, lockedReason) {
+  if (ability?.classId === 'oathkeeper') ability = resolveSubclassAbility(player, ability);
   ability=applyMythicalAbilityModifiers(player,applyAbilityMastery(player,ability));
   if (!ability) {
     return hudSlot({
@@ -3065,7 +3067,8 @@ function hudAbilitySlot(player, ability, key, now, lockedReason) {
 
   const availability = getAbilityAvailability(player,ability);
   const effective=ability;
-  const resourceFailed = (player[effective.costType || 'stamina'] || 0) < (effective.heldBlock?2:effective.cost);
+  const cost = getDisplayedAbilityCost(player, effective);
+  const resourceFailed = (player[effective.costType || 'stamina'] || 0) < (effective.heldBlock?2:cost);
   const activeChannel = ability.heldBlock ? !!player.actionState?.blocking && !player.actionState?.guardBroken : player.activeChannel?.abilityId===ability.id;
   const holdCharge = player.abilityCharge?.active && player.abilityCharge.abilityId===ability.id;
   const skillLevel = getSkillLevel(player.skillState, ability.skill);
@@ -4238,6 +4241,12 @@ function renderAbilityDetail(player, ability) {
   `;
 }
 
+function getDisplayedAbilityCost(player, ability) {
+  return ability.id === 'oathkeeperLastRite' && !ability.subclassId
+    ? getLastRiteSpiritCost(ability.cost, getSkillTreeBonuses(player).lastRiteCostReductionPct)
+    : ability.cost;
+}
+
 function renderAbilityFacts(player,ability) {
   const training = abilityTrainingLabel(ability);
   if(ability.heldBlock)return `<div class="information-facts"><div class="stat-row"><span>Use</span><b>Hold to block; release to stop</b></div><div class="stat-row"><span>Upkeep</span><b>4 Stamina/s before perks; extra on hits</b></div><div class="stat-row"><span>Protection</span><b>62% less damage before class bonuses</b></div><div class="stat-row"><span>Trains</span><b>${escapeHtml(training)}</b></div><div class="stat-row"><span>Equipped bonus</span><b>+25% Defence XP weighting</b></div><div class="stat-row"><span>Scales with</span><b>Blocking perks and block-efficiency gear</b></div></div>`;
@@ -4250,7 +4259,7 @@ function renderAbilityFacts(player,ability) {
   const channel=ability.channelProfile;
   const cast=channel?(channel.mode==='hold'?'Hold to channel; release or dodge to stop':`Channel for ${informationNumber(channel.duration)}s`):ability.canCharge?`Tap to cast; hold to charge (${informationNumber(getAbilityChargeTime(player,ability))}s)`:'Press to use';
   rows.push(['Use',cast]);
-  const cost=!ability.subclassId&&ability.id==='oathkeeperLastRite'?Math.max(24,Math.ceil(Number(ability.cost||42)*(1-Math.max(0,getSkillTreeBonuses(player).lastRiteCostReductionPct||0)/100))):ability.cost;
+  const cost=getDisplayedAbilityCost(player, ability);
   rows.push([channel?'Start cost':'Cost',ability.vampire?`${ability.hpCostPct}% maximum HP (${informationNumber(vampireHealthCost(player,ability))} HP after perks)`:`${informationNumber(cost)} ${informationLabelForResource(ability.costType)}${ability.canCharge?' before charge':''}`]);
   if(ability.subclassHealthCost)rows.push(['Health cost',`${Math.round(ability.subclassHealthCost*100)}% of current health`]);
   if(channel&&ability.vampire)rows.push(['While active','1% maximum HP / second before Chalice']);

@@ -10,3 +10,7 @@ export function getBalancedAbility(ability) {
   if(ability.id==='thornbinderThornLash')return {...ability,cost:7,cd:.55,range:250};
   return describeTankTaunt(ability);
 }
+
+export function getLastRiteSpiritCost(cost, reductionPct) {
+  return Math.max(24, Math.ceil(cost * (1 - Math.max(0, reductionPct || 0) / 100)));
+}

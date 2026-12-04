@@ -1,5 +1,11 @@
 # RUNALIS engineering quality register
 
+## Oathkeeper Spirit costs
+
+- All 13 class abilities spend Spirit in their original, Holyknight and Sinner forms. Base costs range from 7 Spirit for Oath Strike to 32 for Last Rite. Divine Leap costs 14 on tap and 19 at full charge before modifiers. Litany of Iron and its morphs pay both startup and upkeep in Spirit. Shared Block uses its existing Stamina rules, and Sinner health sacrifices still apply where authored.
+- Charge affordability, the deduction and HUD readiness use the same cost rules, including Last Rite’s capstone discount. The dedicated combat check passed all 39 forms, including zero Stamina, insufficient Spirit, charged release and channel depletion. Caravan leveling, morph combat, weapon Spirit recovery, engineering and the build passed.
+- The older Oathblade comparison still stops on the Fellhunter Execution Window progression-category mismatch reproduced on the starting revision.
+
 ## Explicit quest tracking — December 4, 2026
 
 - Source observation: clicking a quest title previously pinned it, with no untrack action. The HUD selected a story fallback when the pin was empty. A separate short-landscape CSS rule hid ordinary quest banners on mobile.

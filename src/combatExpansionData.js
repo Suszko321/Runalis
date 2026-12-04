@@ -2,7 +2,7 @@
 // in combatExpansion.js and presentation stays in combatVisualsRenderer.js.
 const technique = (classId, skill, tree, id, name, role, cost, cd, damage, range, desc, extra = {}) => ({
   id, name, classId, skill, tree, role, cost, cd, damage, range, desc,
-  costType: ['oathkeeper', 'fellhunter'].includes(classId) ? 'stamina' : 'spirit',
+  costType: classId === 'fellhunter' ? 'stamina' : 'spirit',
   unlockLevel: 1, noChargeUpgrade: true, damageMultiplier: damage ? 0.65 : 0,
   animationFamily: role === 'mobility' ? 'mobility' : role === 'channel' ? 'channel' : 'cast',
   ...extra,
@@ -15,10 +15,10 @@ const channel = (movementMode, costPerSecond, extra = {}) => ({
   duration: 12, tickInterval: 0.3, turnRate: 3, costPerSecond:costPerSecond * 3, ...extra
 });
 export const COMBAT_EXPANSION_ABILITIES = [
-  technique('oathkeeper','blunt','blade','oathkeeperVowchain','Vowchain','control',15,6,9,280,'Cast an oath-chain. Pull lesser foes inward; against a massive foe, advance to the anchor.',{effectProfile:'chain'}),
-  technique('oathkeeper','blunt','blade','oathkeeperLitanyOfIron','Litany of Iron','channel',8,9,4,110,'Hold a planted stance. Frontal hits are reduced by 55%; pressure builds Conviction and retaliation.',{channelProfile:channel('locked',7),effectProfile:'litany'}),
+  technique('oathkeeper','blunt','blade','oathkeeperVowchain','Vowchain','control',10,6,9,280,'Cast an oath-chain. Pull lesser foes inward; against a massive foe, advance to the anchor.',{effectProfile:'chain'}),
+  technique('oathkeeper','blunt','blade','oathkeeperLitanyOfIron','Litany of Iron','channel',3,9,4,110,'Hold a planted stance. Frontal hits are reduced by 55%; pressure builds Conviction and retaliation.',{channelProfile:channel('locked',3),effectProfile:'litany'}),
   technique('oathkeeper','blunt','blade','oathkeeperDebtOfBlood','Debt of Blood','defence',14,11,10,125,'Store part of suffered damage for five seconds, then release a close Judgment shockwave.',{effectProfile:'debt'}),
-  technique('oathkeeper','blunt','blade','oathkeeperMandate','Mandate','control',10,7,0,240,'Condemn a foe for eight seconds. Three melee blows trigger a judgment strike.',{effectProfile:'mandate'}),
+  technique('oathkeeper','blunt','blade','oathkeeperMandate','Mandate','control',9,7,0,240,'Condemn a foe for eight seconds. Three melee blows trigger a judgment strike.',{effectProfile:'mandate'}),
   technique('oathkeeper','blunt','blade','oathkeeperHallowedBlades','Hallowed Blades','damage',24,18,14,240,'Conjure three floating oath-swords for eight seconds. They wind up, strike nearby visible enemies one at a time, then return. Walls block their attacks; casting again replaces the formation.',{effectProfile:'oathBlades',oathBlades:true,oathBladeFamily:'base',costType:'spirit',damageMultiplier:.56,duration:8,element:'holy',animationFamily:'ritual',noUseCharges:true,canCharge:false}),
   technique('fellhunter','archery','archery','fellhunterHuntersLine',"Hunter’s Line",'control',12,6,8,330,'Tether a foe for four seconds. Separation drags light foes or advances you toward heavy anchors and exposes the target.',{effectProfile:'tether'}),
   technique('fellhunter','archery','archery','fellhunterRicochetBlade','Ricochet Blade','damage',13,4,13,340,'A heavy steel blade rebounds between three nearby foes, punishing Exposed targets.',{effectProfile:'ricochet',animationFamily:'throw'}),

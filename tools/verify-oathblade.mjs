@@ -23,9 +23,20 @@ function setup(family='base',level=33){
  unlockActiveAbility(p,id,{autoAssignEmpty:false});getAbilityMastery(p,id,true).level=20;p.loadout.abilitySlots=[id,null,null,null,'block'];assert(selectAbilityMorph(p,id,family,now).ok);
  const c={p,w,cast(){return useAbility(0,p,w,()=>{},now,aim);},tick(dt=.01){now+=dt;updateCombat(p,w,{},dt,now,()=>{});},run(duration){for(let i=0;i<Math.ceil(duration/.01);i++)this.tick();},formation(){return getCombatTechniqueState(p)?.statuses.oathBlades;},foe(x=560,y=400){const e={id:'e'+w.enemies.length,kind:'rat',x,y,radius:12,hp:100000,maxHp:100000,xp:10};w.enemies.push(e);return e;}};return c;
 }
-test('existing abilities and other class trees stay exact; Oathkeeper identity tree is covered by verify-oathkeeper-identity',()=>{
+test('protected abilities and other class trees stay exact apart from authored Oathkeeper Spirit costs',()=>{
  const old=JSON.parse(fs.readFileSync('backups/oathkeeper-paladin-2026-10-13/protected.json','utf8'));
- for(const a of old.abilities)assert.deepEqual(JSON.parse(JSON.stringify(getAbilityById(a.id))),['bloodLance','summonLich'].includes(a.id)?{...a,desc:getAbilityById(a.id).desc}:a);
+ const oathCosts={
+  oathkeeperVowchain:{cost:10,costType:'spirit'},
+  oathkeeperLitanyOfIron:{cost:3,channelProfile:{costPerSecond:9}},
+  oathkeeperDebtOfBlood:{costType:'spirit'},
+  oathkeeperMandate:{cost:9,costType:'spirit'}
+ };
+ for(const a of old.abilities){
+  const actual=getAbilityById(a.id), change=oathCosts[a.id];
+  const expected=change?{...a,...change,...(change.channelProfile?{channelProfile:{...a.channelProfile,...change.channelProfile}}:{})}:
+    ['bloodLance','summonLich'].includes(a.id)?{...a,desc:actual.desc}:a;
+  assert.deepEqual(JSON.parse(JSON.stringify(actual)),expected);
+ }
  const revisedHunterNodes=['archery_root','archery_mobility','archery_volley','archery_trick_arrows','archery_rapid_reload','archery_broadside','archery_contract_mark',
   // The Waverider identity pass opens both active routes and replaces the
   // redundant fourth dash charge with recharge. Its own snapshot protects

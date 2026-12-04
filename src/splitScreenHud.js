@@ -5,6 +5,8 @@ import { getAbilityAvailability } from './abilityLoadoutSystem.js';
 import { getMasteryProgress,applyAbilityMastery } from './abilityMasterySystem.js';
 import { drawTechniqueIcon } from './combatTechniqueIcons.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
+import {getLastRiteSpiritCost} from './abilityCombatProfiles.js';
+import {getSkillTreeBonuses} from './skillTreeSystem.js';
 import { drawLexiconFrame } from './lexiconPresentation.js';
 import {
   ITEMS,
@@ -366,7 +368,8 @@ function getAbilitySlotState(player, index, now) {
   const labels = ABILITY_GAMEPAD_LABELS;
   const id = player.loadout?.abilitySlots?.[index] || null;
   const baseAbility = id ? getAbilityById(id) : null;
-  const ability = applyAbilityMastery(player,baseAbility);
+  const iconAbility = baseAbility && resolveSubclassAbility(player,baseAbility);
+  const ability = applyAbilityMastery(player,baseAbility?.classId === 'oathkeeper' ? iconAbility : baseAbility);
 
   if (!ability) {
     return {
@@ -399,17 +402,20 @@ function getAbilitySlotState(player, index, now) {
     ready = remaining <= 0;
   }
 
+  const cost = ability.id === 'oathkeeperLastRite' && !ability.subclassId
+    ? getLastRiteSpiritCost(ability.cost,getSkillTreeBonuses(player).lastRiteCostReductionPct)
+    : ability.cost;
   return {
     key: labels[index],
     name: ability.name,
-    iconAbility:resolveSubclassAbility(player,baseAbility),mastery:getMasteryProgress(player,ability.id).level,channelActive:ability.heldBlock?!!player.actionState?.blocking&&!player.actionState?.guardBroken:player.activeChannel?.abilityId===ability.id,holdProgress:player.abilityCharge?.abilityId===ability.id?player.abilityCharge.progress:0,
+    iconAbility,mastery:getMasteryProgress(player,ability.id).level,channelActive:ability.heldBlock?!!player.actionState?.blocking&&!player.actionState?.guardBroken:player.activeChannel?.abilityId===ability.id,holdProgress:player.abilityCharge?.abilityId===ability.id?player.abilityCharge.progress:0,
     icon: createAbilityIcon(ability),
-    ready:ready && getAbilityAvailability(player,ability).usable && (ability.vampire?player.hp-vampireHealthCost(player,ability)>=1:(player[ability.costType] || 0)>=(ability.heldBlock?2:ability.cost)),
+    ready:ready && getAbilityAvailability(player,ability).usable && (ability.vampire?player.hp-vampireHealthCost(player,ability)>=1:(player[ability.costType] || 0)>=(ability.heldBlock?2:cost)),
     cooldownPercent,
     cooldownText,
     chargeText: useChargeState.maxCharges > 1 ? `${useChargeState.charges}/${useChargeState.maxCharges}` : '',
     rechargeProgress:useChargeState.maxCharges>1&&useChargeState.recharging?useChargeState.rechargeProgress:0,
-    resourceLow:(ability.vampire?player.hp-vampireHealthCost(player,ability)<1:(player[ability.costType]||0)<(ability.heldBlock?2:ability.cost))
+    resourceLow:(ability.vampire?player.hp-vampireHealthCost(player,ability)<1:(player[ability.costType]||0)<(ability.heldBlock?2:cost))
   };
 }
 
