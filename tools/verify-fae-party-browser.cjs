@@ -1,0 +1,180 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
+const launch=require('./browser-game-smoke.cjs');
+const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
+
+(async()=>{
+  const browser=await chromium.launch({channel:'msedge',headless:true});
+  try{
+    for(const mobile of [false,true]){
+      const page=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1220,height:780},
+        isMobile:mobile,hasTouch:mobile});
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      await page.addInitScript(()=>{
+        window.pads=[];
+        navigator.getGamepads=()=>pads;
+        window.pad=(i,pressed=-1)=>{pads[i]={id:'Fae test pad '+i,index:i,connected:true,mapping:'standard',
+          axes:[0,0,0,0],buttons:Array.from({length:17},(_,j)=>({pressed:j===pressed,value:Number(j===pressed)}))};};
+      });
+      await page.route('**/src/main.js*',route=>route.fulfill({contentType:'text/javascript',
+        body:fs.readFileSync('src/main.js','utf8')+'\nwindow.faeGame=()=>currentGame;'}));
+      await launch(page,origin);
+      await page.waitForFunction(()=>faeGame()?.started&&!document.querySelector('#loadingScreen.active'));
+      if(!mobile){
+        await page.evaluate(async()=>{
+          const {asset}=await import('/src/spriteArt.js');
+          window.faeStageAtlases=['summons-core','summons-ancient','summon-evolution-fae-thornling',
+            'summon-evolution-fae-elder'].map(asset);
+        });
+        await page.waitForFunction(()=>faeStageAtlases.every(atlas=>atlas?.ready));
+        const visuals=await page.evaluate(async()=>{
+          const {drawSummonAsset}=await import('/src/codeAssets.js');
+          const {synchronizeSummonEvolution}=await import('/src/summonEvolution.js');
+          const canvas=document.createElement('canvas');canvas.width=200;canvas.height=166;
+          const ctx=canvas.getContext('2d',{willReadFrequently:true});
+          return ['thornling','elderThornbeast'].map(evolutionStage=>{
+            const mastery=[1,5,10,20,50].map(level=>{
+              const id=evolutionStage==='thornling'?'thornbinderSummonThornlings':'thornbinderSummonElderThornbeast';
+              const p={abilityMastery:{[id]:{level}}};
+              const s={kind:'thornbeast',summonMorph:'fae',evolutionStage,sourceAbilityId:id,
+                x:0,y:0,dirX:1,hp:50,maxHp:100};
+              synchronizeSummonEvolution(s,p);
+              return ['idle','walk','attack'].map(animation=>{
+                Object.assign(s,{reviewAnimation:animation,reviewAnimationTime:.17});
+                ctx.clearRect(0,0,200,166);
+                drawSummonAsset(ctx,s,p,100,132);
+                const bytes=ctx.getImageData(0,0,200,166).data;
+                let hash=0,count=0;
+                for(let i=0;i<bytes.length;i+=4){
+                  if(!bytes[i+3])continue;
+                  count++;hash=(hash*31+bytes[i]+bytes[i+1]*3+bytes[i+2]*5+i)>>>0;
+                }
+                return count?hash:null;
+              });
+            });
+            return {distinctTiers:new Set(mastery.map(tier=>tier[0])).size,animated:mastery.every(frames=>
+              !frames.includes(null)&&new Set(frames).size>=2)};
+          });
+        });
+        assert.deepEqual(visuals,Array.from({length:2},()=>({distinctTiers:5,animated:true})));
+        console.log('PASS animated Fae Thornling and Elder art at all five mastery tiers');
+      }
+      await page.evaluate(async()=>{
+        const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js');
+        const {unlockActiveAbility,assignAbilityToSlot}=await import('/src/abilityLoadoutSystem.js');
+        const {selectAbilityMorph}=await import('/src/abilityMorphSystem.js');
+        const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');
+        const {createSaveState,readProfiles,writeProfiles}=await import('/src/gameSave.js');
+        const {COOP_CAMERA_KEY}=await import('/src/coopCamera.js');
+        localStorage.setItem(COOP_CAMERA_KEY,'forced');
+        const g=faeGame();
+        const create=(name,classId,morph,skills,profileId)=>{
+          const p=createPlayer(name);chooseClass(p,classId);
+          for(const s of Object.values(p.skillState.skills))s.level=25;
+          Object.assign(p,g.world.spawn,{profileId,spiritAwakened:true,act1OpeningPending:false});
+          migratePlayer(p);p.spirit=p.maxSpirit;
+          for(const [i,id] of skills.entries()){
+            unlockActiveAbility(p,id,{autoAssignEmpty:false});getAbilityMastery(p,id,true).level=20;
+            if(!selectAbilityMorph(p,id,morph).ok||!assignAbilityToSlot(p,i,id).ok)throw Error('Could not equip '+id);
+          }
+          p.story.flags.opening={introPlayed:true,maraConversationComplete:true};
+          return p;
+        };
+        const host=create('Acolyte','gravecaller','acolyte',['summonLich','gravecallerSummonLich'],'playerSmoke');
+        const fae=create('Fae partner','thornbinder','fae',['thornbinderSummonThornlings','thornbinderRosebiteBurst',
+          'thornbinderBriarHook'],'faePartner');
+        g.applySave(createSaveState({...g,player:host}));
+        writeProfiles({...readProfiles(),faePartner:{id:'faePartner',name:fae.name,updated:Date.now(),state:createSaveState({...g,player:fae})}});
+        pad(0);pad(1,9);
+      });
+      const profile=page.locator('[data-coop-load]:not([disabled])').filter({hasText:'Fae partner'});
+      await profile.waitFor();
+      await page.evaluate(()=>pad(1));await profile.click();
+      await page.waitForFunction(()=>faeGame().player.coop.players.length===1);
+      await page.evaluate(async()=>{
+        const g=faeGame(),{enterDungeon}=await import('/src/dungeonSystem.js');
+        enterDungeon(g,{...g.world.spawn,id:'fae-party-review',dungeonId:'fae-party-review',name:'Fae party review'});
+      });
+      const ready=page.locator('#partyEntryPanel').getByRole('button',{name:'Accept',exact:true});
+      await ready.first().click();await ready.last().click();
+      await page.waitForFunction(()=>faeGame().world.mode==='dungeon'&&faeGame().getSplitScreenMembers()?.length===2);
+      const combat=await page.evaluate(async()=>{
+        const {useAbility,attack,updateCombat,updateSummons}=await import('/src/combat.js');
+        const {getFaeCombatLabel}=await import('/src/subclassCombat.js');
+        const g=faeGame(),w=g.world,a=g.player,p=a.coop.players[0],now=performance.now()/1000;
+        const aim={hasAim:true,combatAimX:1,combatAimY:0},log=()=>{};
+        const room=[...w.rooms].sort((a,b)=>b.w*b.h-a.w*a.h)[0];
+        Object.assign(p,{x:room.cx*32-10,y:room.cy*32,spirit:1000,maxSpirit:1000,poiArrival:null});
+        Object.assign(a,{x:p.x-70,y:p.y+20,poiArrival:null});
+        a.spirit=a.maxSpirit=1000;
+        w.enemies=[];w.effects=[];
+        for(const index of [0,1])if(!useAbility(index,a,w,log,now,aim))throw Error('Acolyte summon failed');
+        if(!useAbility(0,p,w,log,now,aim)||!useAbility(1,p,w,log,now,aim))throw Error('Fae activation failed');
+        a.hp=a.maxHp*.4;
+        const e={id:'fae-review-enemy',name:'Telegraph target',kind:'rat',x:p.x+84,y:p.y,hp:20000,maxHp:20000,
+          radius:11,attackCooldown:90,combatTargetKind:'player',combatTargetId:p.id};
+        w.enemies.push(e);
+        const before=a.hp;
+        let heal;
+        for(let i=0;i<156;i++){
+          const t=now+i/60;
+          if(i===0||i===28||i===56){
+            if(!attack(p,w,log,t,aim))throw Error('Wildshape volley failed');
+          }
+          updateCombat(p,w,aim,1/60,t,log);
+          updateSummons(1/60,p,w,log,t);
+          updateSummons(1/60,a,w,log,t);
+          heal ||= w.effects.find(effect=>effect.phase==='mend'&&Math.abs(effect.endX-a.x)<5);
+          for(const effect of w.effects)effect.age=(effect.age||0)+1/60;
+          w.effects=w.effects.filter(effect=>effect.age<effect.ttl);
+        }
+        e.telegraph={kind:'slam',radius:28,time:.9,maxTime:1.1,locked:true,color:'#ff9d72'};
+        if(!heal)throw Error('Could not trace the healing flight to the Acolyte');
+        window.faeReview={effects:w.effects.map(e=>({...e})),p2:p};
+        return {allyHealing:a.hp-before,army:a.summons.length,fae:p.summons.length,injuredTarget:e.hp<e.maxHp,
+          pursuit:p.summons.some(s=>s.targetEnemyId===e.id),label:getFaeCombatLabel(p,now+2.6)};
+      });
+      assert(combat.allyHealing>0&&combat.army>=2&&combat.fae===3&&combat.injuredTarget&&combat.pursuit,JSON.stringify(combat));
+      assert.match(combat.label,/Wings Unbound/);
+      if(process.env.RUNALIS_FAE_PREVIEW){
+        const out=process.env.RUNALIS_FAE_PREVIEW;
+        fs.mkdirSync(out,{recursive:true});
+        await page.screenshot({path:path.join(out,mobile?'mobile-fae-acolyte.png':'desktop-fae-acolyte.png')});
+      }
+      await page.evaluate(async()=>{
+        const {transitionDungeonFloor}=await import('/src/dungeonSystem.js');
+        const g=faeGame(),stair=g.world.objects.find(o=>o.kind==='dungeonStairs'&&o.direction==='down');
+        transitionDungeonFloor({hostGame:g,player:g.player.coop.players[0]},stair);
+      });
+      await ready.first().click();await ready.last().click();
+      await page.waitForFunction(()=>faeGame().world.floor===2&&!faeReview.p2.buffs.faeWings);
+      assert.equal(await page.evaluate(()=>faeReview.p2.summons.length),3,'Floor travel retains the live formation');
+      await page.evaluate(()=>{
+        const g=faeGame(),p=g.player.coop.players[0];
+        g.world.enemies=[];
+        if(!g.leaveCoopSessionForActor(p))throw Error('Fae did not save before leaving');
+        pad(1,0);
+      });
+      await profile.waitFor();await page.evaluate(()=>pad(1));await profile.click();
+      await page.waitForFunction(()=>faeGame().player.coop.players.length===1);
+      const saved=await page.evaluate(()=>{
+        const p=faeGame().player.coop.players[0];
+        return {same:p===faeReview.p2,summons:p.summons.filter(s=>s.summonMorph==='fae').length,
+          wings:!!p.buffs.faeWings,morph:p.abilityMorphs.thornbinderRosebiteBurst};
+      });
+      assert.deepEqual(saved,{same:false,summons:0,wings:false,morph:'fae'});
+      assert.equal(await page.evaluate(async()=>{
+        const {useAbility}=await import('/src/combat.js'),g=faeGame(),p=g.player.coop.players[0];
+        p.spirit=p.maxSpirit=1000;
+        if(!useAbility(p.loadout.abilitySlots.indexOf('thornbinderSummonThornlings'),p,g.world,()=>{}))return -1;
+        return new Set(p.summons.map(s=>s.id)).size;
+      }),3,'The rejoined profile can summon exactly one new pack');
+      assert.deepEqual(errors,[]);
+      await page.close();
+      console.log(`PASS ${mobile?'mobile landscape':'desktop'} split-screen Fae/Acolyte healing, summons, dungeon travel and dropout/rejoin`);
+    }
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

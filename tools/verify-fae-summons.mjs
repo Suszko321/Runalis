@@ -34,15 +34,16 @@ for(const [index,id] of ids.entries()){
   tick(p,w,61);assert.equal(p.summons.length,index?1:3);
   const spirit=p.spirit;assert.ok(useAbility(0,p,w,()=>{},now()));assert.equal(p.spirit,spirit);
   tick(p,w,.05);assert.equal(p.summons.length,0);assert.equal(useAbility(0,p,w,()=>{},now()),false);
-  const a=resolveSubclassAbility(p,id);assert.equal(a.summonType,'thornbeast');assert.equal(a.cost,getAbilityById(id).cost);
-  assert.match(abilitySummary(a,p),/quietly heal you over time/);assert.match(abilityScaling(a),/Summoning.*Warding/);
+  const a=resolveSubclassAbility(p,id);assert.equal(a.summonType,'thornbeast');assert(a.cost<getAbilityById(id).cost);
+  assert.match(abilitySummary(a,p),/wounded players receive healing/);assert.match(abilityScaling(a),/Summoning.*Warding/);
  });
- test(`${id}: passive healing is owner-only, capped and quiet; it stops when summons end`,()=>{
+ test(`${id}: targeted healing prioritizes an injured ally, falls back to the owner and stays quiet`,()=>{
   const p=actor(id),ally=actor(id),w=world();p.coop={players:[ally]};spawn(p,w);
   const floats=p.floatingTexts?.length||0;p.hp-=Math.min(20,p.maxHp-1);ally.hp-=10;const before=p.hp,allyBefore=ally.hp;
-  tick(p,w,5);assert.ok(p.hp>before);assert.equal(ally.hp,allyBefore);assert.equal(p.floatingTexts?.length||0,floats);
-  const heals=w.effects.filter(e=>e.geometry==='faeMend');assert.ok(heals.length>0&&heals.length<=2);assert.ok(heals.every(e=>e.ttl<=.3));
-  p.hp=p.maxHp;w.effects=[];tick(p,w,5);assert.equal(p.hp,p.maxHp);assert.ok(!w.effects.some(e=>e.geometry==='faeMend'));
+  tick(p,w,2.3);assert.equal(p.hp,before);assert(ally.hp>allyBefore);assert.equal(p.floatingTexts?.length||0,floats);
+  const heals=w.effects.filter(e=>e.phase==='mend');assert.equal(heals.length,1);assert.ok(heals.every(e=>e.ttl<=.91));
+  ally.hp=ally.maxHp;tick(p,w,3);assert(p.hp>before);
+  p.hp=p.maxHp;w.effects=[];tick(p,w,5);assert.equal(p.hp,p.maxHp);assert.ok(!w.effects.some(e=>e.phase==='mend'));
   p.hp-=10;p.summons.forEach(s=>{s.hp=0;});const after=p.hp;tick(p,w,5);assert.equal(p.hp,after);assert.equal(p.summons.length,0);
  });
  test(`${id}: real attacks apply Faerie Fire with normal summon damage and boss-safe control`,()=>{

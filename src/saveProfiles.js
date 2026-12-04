@@ -190,6 +190,10 @@ function clearSessionBubbleWard(actor){
 }
 
 function scrubHeavyAttackRuntimeState(player) {
+  if(player.buffs?.faeWings){
+    player.buffs={...player.buffs};
+    delete player.buffs.faeWings;
+  }
   player.combatState={};
   player.actionState={};
   delete player.abilityCharge;

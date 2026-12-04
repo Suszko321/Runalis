@@ -15,6 +15,9 @@ import {resolveSummonMovementSpeed} from './summonMovementSpeed.js';
 import {rewardMobilityMastery,rewardCombatPurpose,registerAbilitySupport,rewardAbilitySupport} from './abilityMasterySystem.js';
 import {healingProgressionMultiplier} from './supportProgression.js';
 import {createFaeFlowerLayout} from './faeFlowerArt.js';
+import {activeFaeWings,FAE_WINGS} from './faeTuning.js';
+import {clearThornbinderForms} from './thornbinderForms.js';
+import {WILDSHAPE} from './thornbinderFormProfiles.js';
 import {GRAVECALLER_SUSTAIN} from './gravecallerSustain.js';
 import {clearEliteFrost} from './eliteEncounterSystem.js';
 import {CRYO_BALANCE} from './cryomancerSkills.js';
@@ -50,6 +53,7 @@ export function clearSubclassCombatState(p,reason='cancelled'){
   states.delete(p);
 }
 export function clearAbilityMorphCombatState(p,id){
+  if(id===WILDSHAPE&&(p.buffs?.faeWings||p.thornbinderFormVisual?.family==='fae'))clearThornbinderForms(p);
   clearSunkenPressureSource(p,id);
   endPetalStorm(p,id);
   endRoseMantle(p,id);
@@ -132,6 +136,7 @@ function heal(p,w,a,amount,x,y,r,h,healingBonusMultiplier=1){
     const value=Math.max(1,Math.round((amount+(bonuses.healingPower||0)*healingBonusMultiplier)*scalar*getAbilityEffectiveness(p,a))),before=ally.hp;
     ally.hp=Math.min(ally.maxHp,ally.hp+vampireOutsideHealing(ally,value));
     total+=ally.hp-before;
+    if(a.faeFlowerField&&ally.hp>before)emit(h,p,a,'faeMend',{x:ally.x,y:ally.y-12,ttl:.31});
     if(a.subclassId==='acolyte'){ally.poisonTimer=0;ally.burnTimer=0;ally.slowTimer=0;clearEliteFrost(ally,h.now);}
   }
   if(total)rewardCombatPurpose(p,w,a.id,total*.12,h.now,h.log);
@@ -220,7 +225,9 @@ function roseKnockback(p,w,a,e,origin,aim){
 }
 function faerieFire(p,e,entry,now){
   e.subclassWeakenedUntil=now+2;e.subclassWeakenedEffectiveness=getAbilityEffectiveness(p,entry.ability);
-  if(entry.stacks>=3){control(p,e,now,'root',.6,entry.ability);entry.stacks=0;}
+  if(entry.stacks>=3&&now>=(entry.nextFaeBind||0)){
+    control(p,e,now,'root',.6,entry.ability);entry.stacks=0;entry.nextFaeBind=now+1.45;
+  }
 }
 // Companion hits join the same bounded Faerie Fire counter as Fae spells.
 // Damage and reward attribution remain in the original summon coordinator.
@@ -230,6 +237,26 @@ export function applyFaeSummonHit(p,w,a,e,now){
   if(entry.until<=now)entry.stacks=0;
   entry.ability=a;entry.until=now+5;entry.stacks=Math.min(3,entry.stacks+1);s.lastHit=now;
   faerieFire(p,e,entry,now);
+}
+export function getFaeFocus(player,world,now,includeDefeated=false){
+  const s=states.get(player),focus=s?.faeFocus;
+  return s?.world===world&&focus?.until>now&&(includeDefeated||alive(focus.enemy))?focus.enemy:null;
+}
+function advanceFaeMark(s,e,now){
+  const entry=s.afflictions.get(e)?.effects.get('fae'),mark=entry?.mark;
+  if(!mark?.a.faeMark||mark.until<=now||now<(mark.nextHit||0))return;
+  mark.nextHit=now+.12;
+  if(++mark.hits<3)return;
+  s.replies.push({enemy:e,a:mark.a,damage:mark.power*.8});
+  delete entry.mark;
+}
+export function applyFaeSpellFocus(p,w,a,e,now){
+  if(!alive(e))return;
+  applyFaeSummonHit(p,w,a,e,now);
+  const s=state(p,w);
+  s.faeFocus={enemy:e,until:now+4};
+  s.faeRecoveryUntil=now+2.5;
+  advanceFaeMark(s,e,now);
 }
 function hit(p,w,a,e,power,h,extra={}){
   if(!alive(e))return false;
@@ -317,7 +344,14 @@ function hit(p,w,a,e,power,h,extra={}){
           emit(h,p,a,'deathSentence',{x:e.x,y:e.y-7,radius:28,ttl:.4});
         }
       }break;
-    case 'fae':faerieFire(p,e,entry,now);break;
+    case 'fae':
+      faerieFire(p,e,entry,now);
+      if(!extra.proc){
+        s.faeFocus={enemy:e,until:now+4};
+        s.faeRecoveryUntil=now+2.5;
+        advanceFaeMark(s,e,now);
+      }
+      break;
     case 'petalknight':
       if(a.gardenGraveMorph){
         if(a.roseEruption){
@@ -357,7 +391,7 @@ function hit(p,w,a,e,power,h,extra={}){
   if(!a.gardenGraveMorph&&!a.hellSkill&&a.subclassSecondary==='detonate'&&entry.dot&&entry.stacks>=2){
     entry.stacks=0;entry.dot=false;h.damage(e,power*.5,a.skill,{sourceAbilityId:a.id,sourceName:a.baseName,element:a.element,magic:true,quiet:true,subclassApplied:true,proc:true});
   }
-  if((!a.spectralHost||extra.hostImpact)&&(!a.petalStorm||extra.stormImpact))emit(h,p,a,a.spectralUrn?'urnSpiritHit':a.soulSiphonField?'soulBurnImpact':a.spectralHost?'spectralHostImpact':extra.flowerField?'faerieFire':'impact',{x:e.x,y:e.y-7,radius:extra.flowerField?8:20,ttl:.22});
+  if(!extra.faeQuiet&&(!a.spectralHost||extra.hostImpact)&&(!a.petalStorm||extra.stormImpact))emit(h,p,a,a.spectralUrn?'urnSpiritHit':a.soulSiphonField?'soulBurnImpact':a.spectralHost?'spectralHostImpact':extra.flowerField?'faerieFire':'impact',{x:e.x,y:e.y-7,radius:extra.flowerField?8:20,ttl:.22});
   if(!a.oathMorph&&!a.spectralUrn&&!a.cryoSkill&&!a.gardenGraveMorph&&!a.hellSkill&&!a.hunterMorph&&!extra.dot&&!extra.channelTick)h.audio?.('impact',a);
   if(a.spectralUrn&&now>=(s.nextUrnImpact||0)){s.nextUrnImpact=now+.16;h.audio?.('impact',a);}
   if(a.cryoSkill&&now>=(s.nextCryoImpact||0)){s.nextCryoImpact=now+.18;h.audio?.('impact',a);}
@@ -443,7 +477,7 @@ export function executeSubclassAbility(p,w,a,slot,h){
     if(a.id==='fellhunterGrapplingHook')a.mobilityProfile={...a.mobilityProfile,distance:a.mobilityProfile.distance*(1+Math.min(40,rangePct)/100)};
     if(a.id==='fellhunterFlamingArrowVolley')a.maxHits+=Math.max(0,Math.floor(raw.volleyExtraHits||0));
   }
-  const target=line(w,p.x,p.y,aim,a.range,24,1)[0];
+  const target=line(w,p.x,p.y,aim,a.range,a.faeMark?32:24,1)[0];
   if(mode==='mark'&&!target){h.log?.('Aim at a living enemy.');return false;}
   if(a.channelProfile){
     const c=startAbilityChannel(p,a,slot,h.now,aim,{subclassId:a.subclassId,subclassMode:mode,ability:a,damage:h.power,range:a.range,profile:'subclass',mythicalMode:a._mythChannel});
@@ -458,6 +492,11 @@ export function executeSubclassAbility(p,w,a,slot,h){
     rewardMobilityMastery(p,w,a.id,distance,h.now,h.log);
     const start=sign>0?before:p;
     if(!((a.hellSkill||a.hunterMorph)&&a.subclassSecondary==='shot'))for(const e of line(w,start.x,start.y,aim,distance+60,30,a.maxHits))hit(p,w,a,e,h.power,h);
+    if(a.faeStride){
+      if(s.shots.length>=32)s.shots.shift();
+      s.shots.push({a:{...a,range:190,subclassMode:'bolt'},x:p.x,y:p.y-6,aim:{...aim},
+        travelled:0,power:h.power*.7,hit:new Set(),speed:700,until:h.now+.4});
+    }
     if((a.hellSkill||a.hunterMorph)&&a.subclassSecondary==='shot'){
       if(s.shots.length>=32)s.shots.shift();s.shots.push({a:{...a,range:460,subclassMode:'bolt'},x:before.x,y:before.y-6,aim:{...aim},travelled:0,power:h.power,hit:new Set(),speed:820,until:h.now+2});
     }
@@ -496,14 +535,15 @@ export function executeSubclassAbility(p,w,a,slot,h){
       for(const f of s.fields)if(f.a.id===a.id)cancelField(f);
       s.fields=s.fields.filter(f=>f.a.id!==a.id);
       const flowers=createFaeFlowerLayout(a.subclassRadius).filter(f=>!w.tiles?.length||(isPassable(w,p.x+f.x,p.y+f.y)&&sight(w,p.x,p.y,{x:p.x+f.x,y:p.y+f.y})));
-      const f=addField(s,a,h,p,{startedAt:h.now,until:h.now+a.duration,nextTick:h.now+.8,
-        healingPower:3*(a._mastery?.damage||1),
+      const f=addField(s,a,h,p,{startedAt:h.now,until:h.now+a.duration,nextTick:h.now+.6,
+        healingPower:5*(a._mastery?.damage||1),
         flowerVisual:{active:true,duration:a.duration,flowers}});
+      heal(p,w,a,4*(a._mastery?.damage||1),f.x,f.y,f.radius,h,.4);
       emitFlowerField(p,h,f);
     }else{
       const pos=a.hellSkill||a.hunterMorph||a.cryoSkill?hunterGroundPoint(p,w,aim,a.range):point(p,w,aim,Math.min(210,a.range));
       if(a.cryoSkill||a.gardenGraveMorph||a.hellSkill||a.hunterMorph){for(const f of s.fields)if(f.a.id===a.id)cancelField(f);s.fields=s.fields.filter(f=>f.a.id!==a.id);}
-      addField(s,a,h,pos,{trap:mode==='trap',armAt:h.now+.55/(a.hellSkill||a.hunterMorph?1+Math.max(0,h.bonuses?.()?.trapArmSpeedPct||0)/100:1),until:h.now+(a.cryoSkill||a.gardenGraveMorph||a.hellSkill||a.hunterMorph?a.duration:(mode==='trap'?8:4)*(1+Math.min(50,s.bonuses.subclassDurationPct||0)/100))});
+      addField(s,a,h,pos,{trap:mode==='trap',armAt:h.now+(a.faeTrap ? .27 : .55)/(a.hellSkill||a.hunterMorph?1+Math.max(0,h.bonuses?.()?.trapArmSpeedPct||0)/100:1),until:h.now+(a.cryoSkill||a.gardenGraveMorph||a.hellSkill||a.hunterMorph?a.duration:(mode==='trap'?8:4)*(1+Math.min(50,s.bonuses.subclassDurationPct||0)/100))});
       emit(h,p,a,'field',{...pos,ttl:.5});
     }
   }else if(a.hellDelay){
@@ -530,7 +570,14 @@ export function executeSubclassAbility(p,w,a,slot,h){
       born:h.now,landAt:h.now+a.urnFlightTime,progress:0,power:h.power});
   }else if(mode==='spirits'){
     supportCast(p,w,a,s,h);
-    for(let i=0;i<3;i++){if(s.spirits.length>=12)s.spirits.shift();s.spirits.push({a,x:p.x+(i-1)*15,y:p.y-20,power:h.power*.28,until:h.now+4,nextHit:h.now+.2});}
+    if(a.faeMending)h.faeMend?.(a,{range:275,healFraction:.145,healCap:.2});
+    const count=a.faeMending?2:3;
+    for(let i=0;i<count;i++){
+      if(s.spirits.length>=12)s.spirits.shift();
+      const fae=a.faeSeekers||a.faeMending,foe=fae?target||butterflyTarget(w,p,aim,a.range,Math.PI/4):null;
+      s.spirits.push({a,x:p.x+(i-1)*15,y:p.y-20,power:h.power*(a.faeSeekers?.37:.28),
+        until:h.now+4,nextHit:h.now+.18,foe});
+    }
   }else if(mode==='mark'){
     hit(p,w,a,target,h.power*.45,h);const entry=affliction(s,target,h.now,a);
     entry.mark={a,power:h.power,hits:0,until:h.now+6};emit(h,p,a,'mark',{x:target.x,y:target.y-35,ttl:.5});
@@ -566,6 +613,13 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
   const s=state(p,w);h.now=now;
   s.bonuses=h.bonuses?.()||{};
   if(p.hp<=0||p.lifeState&&p.lifeState!=='alive'){clearSubclassCombatState(p,'death');return;}
+  if(s.faeRecoveryUntil){
+    const moved=Math.hypot(p.x-(s.faeX??p.x),p.y-(s.faeY??p.y))>.04;
+    s.faeX=p.x;s.faeY=p.y;
+    if(moved&&!p.activeChannel&&p.spiritAwakened&&s.faeRecoveryUntil>now){
+      p.spirit=Math.min(p.maxSpirit,p.spirit+1.2*Math.max(0,Math.min(.05,dt)));
+    }
+  }
   const validHunter=a=>p.active!==false&&p.knownAbilities?.includes(a.id)&&getSelectedAbilityMorph(p,a.id)===a.subclassId;
   for(const f of s.fields)if((f.a.hellSkill||f.a.hunterMorph)&&!validHunter(f.a)){cancelField(f);f.until=now;}
   s.shots=s.shots.filter(f=>!(f.a.hellSkill||f.a.hunterMorph)||validHunter(f.a));
@@ -636,11 +690,11 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
     const ready=!f.trap||now>=f.armAt&&foes.length>0;
     if(ready&&now>=f.nextTick){f.nextTick=now+(f.a.petalStorm?PETAL_STORM.interval:f.a.cryoFieldInterval||.8);
       for(const [index,e] of foes.entries()){hit(p,w,f.a,e,f.power*(f.a.soulSiphonField ? .3 : 1),h,{proc:true,channelTick:!f.trap,stormImpact:!!f.a.petalStorm&&index<6,
-        ...(f.a.soulSiphonField?{soulBurnPower:f.power,quiet:true}:{}),...(f.a.faeFlowerField?{flowerField:true,quiet:true}:{})});if(f.a.subclassSecondary==='pull')moveFoe(w,e,f.x,f.y,14);}
+        ...(f.a.soulSiphonField?{soulBurnPower:f.power,quiet:true}:{}),...(f.a.faeFlowerField?{flowerField:true,quiet:true,faeQuiet:index>=6}:{})});if(f.a.subclassSecondary==='pull')moveFoe(w,e,f.x,f.y,14);}
       // Ground effects retain status application but use their own capped cadence.
       if(!f.trap)for(const e of foes){if(f.a.hellSkill||f.a.hunterMorph)continue;const sub=SUBCLASSES[f.a.subclassId];if(['sunken','petalknight'].includes(sub.id)&&!(f.a.gardenGraveMorph&&sub.id==='petalknight'))control(p,e,now,sub.id==='petalknight'?'root':'slow',.8,f.a);const entry=affliction(s,e,now,f.a);entry.ability=f.a;entry.until=now+(f.a.cryoSkill?5:2);}
       if(!f.a.soulSiphonField&&['heal','blessing'].includes(f.a.subclassSecondary)){
-        heal(p,w,f.a,f.a.bloomFieldHeal?f.a.bloomFieldHeal*(f.a._mastery?.damage||1):f.a.cryoFieldHeal?f.a.cryoFieldHeal*(f.a._mastery?.damage||1):f.a.faeFlowerField?f.healingPower:Math.max(2,f.power/getAbilityEffectiveness(p,f.a)*.3),f.x,f.y,f.radius,h,f.a.cryoFieldHeal||f.a.gardenGraveMorph?.25:1);
+        heal(p,w,f.a,f.a.bloomFieldHeal?f.a.bloomFieldHeal*(f.a._mastery?.damage||1):f.a.cryoFieldHeal?f.a.cryoFieldHeal*(f.a._mastery?.damage||1):f.a.faeFlowerField?f.healingPower:Math.max(2,f.power/getAbilityEffectiveness(p,f.a)*.3),f.x,f.y,f.radius,h,f.a.faeFlowerField?.4:f.a.cryoFieldHeal||f.a.gardenGraveMorph?.25:1);
       }
       if(f.a.cryoFieldCleanse)cleanseCryoAllies(p,w,f.a,h,f.x,f.y,f.radius);
       if(f.a.subclassSecondary==='ward')ward(p,w,f.a,h,.2,1,f.x,f.y,f.radius);
@@ -679,10 +733,18 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
   updateSpectralUrns(p,w,s,dt,now,h);
   for(const spirit of s.spirits){
     if(spirit.a.spectralUrn)continue;
-    const foe=nearby(w,spirit.x,spirit.y,330,1)[0];if(!foe)continue;
+    const fae=spirit.a.faeSeekers||spirit.a.faeMending;
+    const foe=fae&&alive(spirit.foe)&&sight(w,spirit.x,spirit.y,spirit.foe)?spirit.foe:
+      nearby(w,spirit.x,spirit.y,330,1)[0];
+    if(!foe)continue;
     const d=Math.hypot(foe.x-spirit.x,foe.y-spirit.y)||1;
-    const advance=Math.min(d,(h.summonMoveSpeed?.(130)||resolveSummonMovementSpeed(130))*dt);const end=point(spirit,w,{x:(foe.x-spirit.x)/d,y:(foe.y-spirit.y)/d},advance);spirit.x=end.x;spirit.y=end.y;
-    if(d<35&&now>=spirit.nextHit){spirit.nextHit=now+.8;hit(p,w,spirit.a,foe,spirit.power,h);if(spirit.a.subclassSecondary==='heal')heal(p,w,spirit.a,2,p.x,p.y,150,h);}
+    const speed=fae?245:130;
+    const advance=Math.min(d,(h.summonMoveSpeed?.(speed)||resolveSummonMovementSpeed(speed))*dt);const end=point(spirit,w,{x:(foe.x-spirit.x)/d,y:(foe.y-spirit.y)/d},advance);spirit.x=end.x;spirit.y=end.y;
+    if(d<35&&now>=spirit.nextHit){
+      spirit.nextHit=now+(fae?.67:.8);
+      hit(p,w,spirit.a,foe,spirit.power,h,fae?{proc:true}:{});
+      if(spirit.a.subclassSecondary==='heal')heal(p,w,spirit.a,2,p.x,p.y,150,h);
+    }
   }
   s.spirits=s.spirits.filter(spirit=>spirit.until>now);
   for(const [e,bundle] of s.afflictions){
@@ -706,6 +768,10 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
     if(reply.mantleReflection)h.damage(reply.enemy,reply.damage,reply.a.skill,{sourceAbilityId:reply.a.id,sourceMorph:'petalknight',element:'nature',magic:true,quiet:true,proc:true,subclassApplied:true});
     else hit(p,w,reply.a,reply.enemy,reply.damage,h,{proc:true});
     if(reply.roseReflection)emit(h,p,reply.a,'roseReflection',{x:p.x,y:p.y-10,endX:reply.enemy.x,endY:reply.enemy.y-10,ttl:.3});
+  }
+  for(const bloom of s.faeBlooms?.splice(0,8)||[]){
+    for(const e of nearby(w,bloom.x,bloom.y,88,5))hit(p,w,bloom.a,e,bloom.power*.56,h,{proc:true});
+    emit(h,p,bloom.a,'faeBurst',{x:bloom.x,y:bloom.y,radius:88,ttl:.46,layer:'behind'});
   }
   if(s.retaliation&&s.retaliation.until<=now)s.retaliation=null;
   if(s.roseGuard&&s.roseGuard.until<=now)s.roseGuard=null;
@@ -753,6 +819,10 @@ export function onSubclassKill(p,e,w,now){
   if(!w||!e)return;const families=activeFamilies(p);
   if(!states.has(p)&&!families.has('acolyte'))return;
   const s=state(p,w);if(s.killRewards.has(e))return;s.killRewards.add(e);
+  const mark=s.afflictions.get(e)?.effects.get('fae')?.mark;
+  if(mark?.a.faeMark==='corpse'&&mark.until>now&&(!s.faeBlooms||s.faeBlooms.length<8)){
+    (s.faeBlooms ||= []).push({x:e.x,y:e.y,a:mark.a,power:mark.power});
+  }
   if(families.has('acolyte'))s.souls=Math.min(5,s.souls+1);
   if(s.prey===e)s.prey=null;
 }
@@ -797,7 +867,11 @@ export function subclassWeaponDamage(p,target,damage,now){
   const s=states.get(p);if(!s)return damage;
   if(s.prey===target&&s.preyUntil>now){const bleed=s.afflictions.get(target)?.effects.get('bloodhound');if(bleed?.ability?.hunterMorph)s.preyUntil=now+6;}
   for(const entry of s.afflictions.get(target)?.effects?.values()||[]){const mark=entry.mark;
-    if(mark&&mark.until>now){mark.hits++;damage*=1+.1*getAbilityEffectiveness(p,mark.a);if(mark.hits>=3){s.replies.push({enemy:target,a:mark.a,damage:mark.power*.55});delete entry.mark;}}}
+    if(mark&&mark.until>now){
+      damage*=1+.1*getAbilityEffectiveness(p,mark.a);
+      if(mark.a.faeMark)advanceFaeMark(s,target,now);
+      else if(++mark.hits>=3){s.replies.push({enemy:target,a:mark.a,damage:mark.power*.55});delete entry.mark;}
+    }}
   if(s.empower?.until>now)damage*=1+.12*getAbilityEffectiveness(p,s.empower.a);
   if(target?.subclassExposedUntil>now)damage*=1+(10+(s.bonuses?.exposedDamagePct||0))/100*(target.subclassExposedEffectiveness||1);
   if(s.prey===target&&s.preyUntil>now&&target.hp/(target.maxHp||target.hp)<.5)damage*=1+.2*getAbilityEffectiveness(p,s.preyAbilityId);
@@ -831,7 +905,14 @@ export function mitigateSubclassDamage(p,enemy,damage,now){
   }
   return result;
 }
-export function getSubclassMovementMultiplier(p,now=performance.now()/1000){return p?.subclassHasteUntil>now?1+.1*(p.subclassHasteEffectiveness||1):1;}
+export function getSubclassMovementMultiplier(p,now=performance.now()/1000){
+  return (p?.subclassHasteUntil>now?1+.1*(p.subclassHasteEffectiveness||1):1)*(activeFaeWings(p,now)?FAE_WINGS.movement:1);
+}
+export function getFaeCombatLabel(p,now=performance.now()/1000){
+  const wings=activeFaeWings(p,now),form=p?.thornbinderFormVisual;
+  return [wings?`Wings Unbound ${Math.ceil(wings.until-now)}s`:'',
+    form?.family==='fae'&&form.until>now?`Volleys ${form.remaining}/3`:''].filter(Boolean).join(' · ');
+}
 export function getSubclassResourceLabel(p){const s=states.get(p);if(!s)return '';const f=activeFamilies(p),quarry=f.has('bloodhound')&&s.prey?s.afflictions.get(s.prey)?.effects.get('bloodhound'):null;return [f.has('acolyte')?`Soul Fragments ${s.souls}/5`:'',f.has('sunscorched')?`Heat ${s.heat}/5`:'',f.has('holyknight')?`Resolve ${s.oath?.resolve||0}/3`:'',f.has('sinner')?`Penance ${Math.floor(s.penance)}/6`:'',quarry?`Quarry: Bleed ${quarry.bleeds?.length||0}/8 · Poison ${quarry.venoms?.length||0}/6`:'',s.roseGuard?.until>performance.now()/1000?`Roseguard ${s.roseGuard.stacks}/3`:'',s.hellExposureUntil>performance.now()/1000?'Cinder Exposure +10% damage taken':''].filter(Boolean).join(' · ');}
 
 const oathAPI={hit,heal,ward,emit,line,nearby,point,control,sight};

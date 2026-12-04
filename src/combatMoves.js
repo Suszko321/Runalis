@@ -19,6 +19,7 @@ import {equippedGearItem} from './gearItemization.js';
 import {instanceGearItem} from './gearRarity.js';
 import {weaponSpiritRecoveryAmount} from './weaponSpiritRecovery.js';
 import {assistAbilityAim} from './abilityAimAssist.js';
+import {activeFaeWings,FAE_WINGS} from './faeTuning.js';
 import { getMeleeLightCombo } from './meleeLightCombos.js';
 // combatMoves.js
 // Runalis weapon moves, combos, aim direction, melee hitboxes, bow projectiles,
@@ -1713,7 +1714,8 @@ function applyEnemyDamage(player, world, enemy, damagePacket, move, state, log) 
   player.lastTargetHpPct = enemy.maxHp ? enemy.hp / enemy.maxHp : 1;
 
   enemy.wasWoundedOnLastHit = enemy.hp / Math.max(1,enemy.maxHp) < .35;
-  const contributionDamage = applyEnemyHealthDamage(enemy,damage);
+  const directDamage=activeFaeWings(player)?Math.ceil(damage*FAE_WINGS.damage):damage;
+  const contributionDamage = applyEnemyHealthDamage(enemy,directDamage);
   // Both melee swings and weapon projectiles reach this once per target hit.
   // Ability, summon and damage-over-time hits use separate damage paths.
   if (contributionDamage > 0) {

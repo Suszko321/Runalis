@@ -1,5 +1,21 @@
 # RUNALIS engineering quality register
 
+## Fae Thornbinder combat and presentation
+
+- Audited all twelve Fae morphs, Faerie Fire, morph-aware tree bonuses, both persistent summon choices, and the five existing summon mastery tiers. Lash upkeep dropped from 19 to 12.5 Spirit per second, and startup dropped from 5 to 3. Direct Fae hits open a short movement-only recovery window. Ironroot and Wildshape return a small amount of Spirit on their first eligible hit. The terrain-clipped spear still travels in its locked line.
+- Wings Unbound uses Wildshape's existing slot and cast. Its separate 30-second cooldown survives save and load, while its six-second movement and personal damage buff ends on expiry, death, or world replacement. The bonus applies at direct damage delivery. Periodic effects, companions, and secondary procs do not inherit it. Wildshape keeps its three volleys and one visible, partner-first healing butterfly.
+- Fae summon mastery still uses levels 1, 5, 10, 20, and 50. The tiers add pursuit, movement, cadence, and healing reach, with elder cleave starting at mastery 10. The healer approaches wounded partners through existing companion navigation. A full health target does not consume a healing pulse. The existing body atlases now have tier-specific iridescent wing details. The attack, heal, and wing effects use the shipped butterfly frames and bounded pixel trails.
+- Rotation measurements use the same Root Staff, skill and mastery level 20, and 37 starting Spirit, with one Thornling cast and no ordinary weapon hits. The pack has three moving targets and 630 combined HP. The boss fixture has 1,000 HP with a 45-second cutoff. Spirit is gross spent before refunds. Downtime counts time below the rotation's 8-Spirit casting threshold while it is waiting to cast.
+
+| Fixture | Clear time | Spirit spent | Forced downtime | Summon damage |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed pack, 238d325 | 27.43 s | 61 | 25.13 s | 515 of 630 |
+| Mixed pack, revised | 2.37 s | 37.82 | 0 s | 45 of 630 |
+| Boss, 238d325 | Unfinished at 45 s | 76 | 41.57 s | 570 of 677 dealt |
+| Boss, revised | 18.35 s | 81.46 | 12.42 s | 409 of 1,000 |
+
+- The scripted combat and browser fixtures verify casting with the Root Staff, bow, dagger and unarmed. The Ironroot/Wildshape regression also exercises every weapon family and checks Original and Petalknight. Desktop and emulated mobile-landscape split-screen paired Fae with an Acolyte, tracked the heal to the wounded partner, and verified floor travel and couch rejoin. Floor travel kept the live summon group, while rejoining rebuilt it only on a fresh summon cast under the existing couch rules. Physical mobile devices, remote co-op, and a manual campaign playthrough remain unverified.
+
 ## Co-op travel, defeat and session recovery
 
 - On f196b51, P2 stairs moved everyone immediately, either player bleeding out invoked shared dungeon recovery, a refused profile write still dropped P2, an occupied hotbar assignment discarded the displaced skill, and Escape left an online join running behind a hidden menu. The intermittent Start symptom could not be reproduced consistently with simulated controllers. That join path was consuming an already edge-triggered input through a second persistent lock.

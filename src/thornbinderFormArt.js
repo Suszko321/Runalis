@@ -7,6 +7,7 @@ const bark=['#223225','#59633c','#9eb66b','#d8d0a0'];
 const rose=['#301822','#506641','#c74259','#ef9296'];
 const fae=SUBCLASSES.fae.colors;
 const faeWings=[fae[0],'#e7baf5',fae[2]];
+const mendWings=['#97e2d8','#fff0b9',fae[2]];
 const pixel=(ctx,x,y,color,size=2)=>{
   ctx.fillStyle=color;
   ctx.fillRect(Math.round(x/2)*2,Math.round(y/2)*2,size,size);
@@ -99,7 +100,7 @@ export function drawIronrootCharge(ctx,charge,x,y,aim) {
   const shape=ironrootShape(family,range,charge.level,charge.empowered);
   ctx.save();
   ctx.globalAlpha*=ready?.8:.35+charge.progress*.2;
-  edge(ctx,x,y,aim,shape,ready?'#ffe7a4':family==='fae'?fae[0]:family==='petalknight'?rose[3]:bark[2],ready?3:2);
+  edge(ctx,x,y,aim,shape,family==='fae'?(ready?'#edcdff':fae[0]):ready?'#ffe7a4':family==='petalknight'?rose[3]:bark[2],ready?3:2);
   if(family==='petalknight')drawThornShield(ctx,x+aim.x*17,y-19+aim.y*7,aim,charge.elapsed<IRONROOT_GUARD_WINDOW);
   if(ready)for(let i=-2;i<=2;i++)pixel(ctx,x+i*6,y+8-Math.abs(i)*2,'#ffe7a4',3);
   ctx.restore();
@@ -148,19 +149,28 @@ export function drawThornbinderFormEffect(ctx,fx,camera) {
         for(let i=-3;i<=3;i++)pixel(ctx,groundX+i*4,groundY-8-Math.abs(i)*4-t*12,palette[3],3);
       }
     }
+  } else if(fx.phase==='laneTell'){
+    edge(ctx,x,y,aim,fx,'#c48ef4',2);
+    for(let i=1;i<=5;i++){
+      const d=fx.range*i/6;
+      const px=x+aim.x*d,py=y+aim.y*d;
+      pixel(ctx,px,py,'#f2d7ff',i%2?2:3);
+      pixel(ctx,px-aim.x*5-aim.y*4,py-aim.y*5+aim.x*4,'#9e63bb',2);
+      pixel(ctx,px-aim.x*5+aim.y*4,py-aim.y*5-aim.x*4,'#9e63bb',2);
+    }
   } else if(fx.phase==='spear'||fx.phase==='volley'){
     const travel=Math.min(1,age/fx.travel),tip=fx.range*travel;
     ctx.save();
     ctx.globalAlpha*=.44;
     edge(ctx,x,y,aim,fx,fae[0]);
     ctx.restore();
-    for(let i=0;i<4;i++){
+    for(let i=0;i<(fx.step===3?5:4);i++){
       const d=Math.max(0,tip-i*12),s=(i%2?1:-1)*(3+i*2),px=x+aim.x*d-aim.y*s,py=y+aim.y*d+aim.x*s-9;
       if(fx.phase==='spear'&&i<3){
-        briar(ctx,px-aim.x*27,py-aim.y*27,px+aim.x*9,py+aim.y*9,bark,3);
+        briar(ctx,px-aim.x*33,py-aim.y*33,px+aim.x*9,py+aim.y*9,['#251235','#5a347c','#aa72d1','#efd9ff'],3);
         pixel(ctx,px+aim.x*9,py+aim.y*9,'#d8c6ef',3);
       }
-      drawFaeButterfly(ctx,px-aim.x*(fx.phase==='spear'?14:0),py-aim.y*(fx.phase==='spear'?14:0),aim,age+i*.13,faeWings,i===0?2:1);
+      drawFaeButterfly(ctx,px-aim.x*(fx.phase==='spear'?14:0),py-aim.y*(fx.phase==='spear'?14:0),aim,age+i*.13,faeWings,i===0&&fx.step===3?3:i===0?2:1);
     }
   } else if(fx.phase==='mend'){
     const ex=fx.endX-camera.x,ey=fx.endY-camera.y;
@@ -170,7 +180,7 @@ export function drawThornbinderFormEffect(ctx,fx,camera) {
       const [bx,by]=point(Math.max(0,u-i*.035));
       pixel(ctx,bx,by,i%2?'#a5f1ef':'#e7d79b',i<3?3:2);
     }
-    drawFaeButterfly(ctx,px,py,{x:px-previous[0],y:py-previous[1]},age,fae,2);
+    drawFaeButterfly(ctx,px,py,{x:px-previous[0],y:py-previous[1]},age,mendWings,2);
   } else if(fx.phase==='reflect'||fx.phase==='guard'){
     drawThornShield(ctx,x+aim.x*17,y-19+aim.y*7,aim,true);
     if(fx.phase==='reflect'){
@@ -186,6 +196,10 @@ export function drawThornbinderFormEffect(ctx,fx,camera) {
       pixel(ctx,x+Math.cos(a)*r,y+Math.sin(a)*r*.6-t*6,'#a5f1ef',3);
     }
   } else if(fx.family==='fae'){
+    if(fx.phase==='impact')for(let i=-2;i<=2;i++){
+      const advance=5+t*(18+Math.abs(i)*3),side=i*(2+6*t);
+      pixel(ctx,x+aim.x*advance-aim.y*side,y-12+aim.y*advance+aim.x*side,i%2?'#843eb4':'#efd9ff',2);
+    }
     drawFaeButterfly(ctx,x-6,y-15-t*8,aim,age,faeWings,2);
     drawFaeButterfly(ctx,x+10,y-10-t*15,aim,age+.12,faeWings,1);
   } else {

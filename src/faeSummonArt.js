@@ -45,12 +45,31 @@ const WINGS=[
   ['0000000000','0000000100','0000001210','0000012321','0000124321','0001233210','0012332100','0001221000','0000110000','0000000000'],
   ['0000000000','0000000000','0000000100','0000001210','0000012321','0000014321','0000012321','0000001210','0000000100','0000000000']
 ];
-export function drawFaeSummonWings(ctx,stage,now){
+export function drawFaeSummonWings(ctx,stage,now,tier=2){
   const elder=stage==='elderThornbeast'||stage==='thornTitan',unit=elder?2:1;
   const rows=WINGS[[0,1,2,1][Math.floor(now*6)%4]],palette=['','#100c17','#b493ca','#bce5df','#f0f2df'];
   const y=elder?-35:-28,x=elder?-10:0;
   for(const [row,cells] of rows.entries())for(let col=0;col<cells.length;col++){
     if(cells[col]==='0')continue;ctx.fillStyle=palette[Number(cells[col])];
     for(const side of [-1,1])ctx.fillRect(x+side*(col+2)*unit,y+(row-8)*unit,unit,unit);
+  }
+  const extension=[0,3,5,8,11][tier]||0;
+  for(const side of [-1,1]){
+    if(tier>=1){
+      ctx.fillStyle='#e6c8fa';
+      ctx.fillRect(x+side*(9+extension)*unit,y-4*unit,unit,unit);
+    }
+    if(tier>=2){
+      for(let i=0;i<extension;i++){
+        ctx.fillStyle=i%3===0?'#d6a5ee':'#815aa2';
+        ctx.fillRect(x+side*(5+i)*unit,y+(1+Math.floor(i*.6))*unit,unit,unit);
+      }
+    }
+    if(tier>=3){
+      const flutter=Math.round(Math.sin(now*9)*2);
+      ctx.fillStyle=tier===4?'#b5eee6':'#dcb7f5';
+      ctx.fillRect(x+side*(8+extension)*unit,y+(flutter-2)*unit,unit,unit);
+      if(tier===4)ctx.fillRect(x+side*(10+extension)*unit,y+(flutter-4)*unit,2*unit,unit);
+    }
   }
 }

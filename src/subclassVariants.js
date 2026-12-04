@@ -15,6 +15,7 @@ import {applyFellhunterTuning,FELLHUNTER_MORPHS} from './fellhunterSkills.js';
 import {tuneOathBlades,OATH_BLADE_ID} from './oathbladeProfiles.js';
 import {applyOathkeeperTuning,OATHKEEPER_MORPHS} from './oathkeeperMorphs.js';
 import {isThornbinderForm,resolveThornbinderForm} from './thornbinderFormProfiles.js';
+import {tuneFaeSkill} from './faeTuning.js';
 
 // An explicit inventory: one row for EVERY participating class ability. Columns
 // follow PLAN_FAMILIES, independently of mastery/display order. Each row uses its own canonical ability ID.
@@ -232,23 +233,24 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
       noUseCharges:true,noChargeUpgrade:true,isChargeUpgradeEligible:false
     });
   }
+  if(sub.id==='fae')tuneFaeSkill(ability);
   if(base.id==='thornbinderThornLash'&&sub.id==='fae'){
     const host=getAbilityById('gravecallerMurmuringHost');
     Object.assign(ability,{
-      desc:'Hold to send fast faerie butterflies toward enemies near your aim. They gently curve toward a visible target. Hits weaken enemies; three Faerie Fire hits briefly bind lesser foes. Less damage than Murmuring Host, with slightly higher Spirit upkeep. Release or dodge to stop.',
-      costType:'spirit',cost:host.cost,range:host.range,
-      damage:host.damage,damageMultiplier:host.damageMultiplier*.7,maxHits:1,
-      projectileSpeed:620,projectileLockAngle:Math.PI/5,projectileTurnRate:4.8,
-      channelProfile:{...host.channelProfile,movementMultiplier:.35,costPerSecond:19},
+      desc:'Hold for a sustained stream of violet butterflies that curve toward visible foes near your aim. Walk while firing. Three hits briefly bind lesser foes. 3 Spirit to start, then 12.5 Spirit per second before bonuses. Release or dodge to stop. Moving between casts after a hit helps recover Spirit.',
+      costType:'spirit',cost:3,range:360,
+      damage:host.damage,damageMultiplier:host.damageMultiplier*1.18,maxHits:1,
+      projectileSpeed:620,projectileLockAngle:Math.PI/5,projectileTurnRate:5.2,
+      channelProfile:{...host.channelProfile,movementMode:'free',movementMultiplier:1,costPerSecond:12.5},
       effectProfile:undefined
     });
   }
   if(mode==='summon'&&sub.id==='fae'){
     const elder=base.id==='thornbinderSummonElderThornbeast';
     Object.assign(ability,{
-      desc:`Call ${elder?'one durable Fae Elder Thornbeast with a slowing presence and a powerful bite that heals itself':'three Fae Thornlings that follow you, fight nearby enemies and slow them'}. Hits apply Faerie Fire: enemies deal less damage, and three hits briefly bind lesser foes. Nearby companions quietly heal you over time. Use again to dismiss ${elder?'it':'the group'}.`,
+      desc:`Call ${elder?'one Fae Elder Thornbeast with a slowing presence and a devouring bite':'three Fae Thornlings that harry your target'} for ${elder?16:12} Spirit. Attack a foe to direct their pursuit. Nearby wounded players receive healing. Mastery improves pursuit, attack cadence and healing range${elder?', and the elder learns a short cleave at mastery 10':''}. Cast again to dismiss.`,
       role:'summon',summonType:base.summonType,faeSummon:true,animationFamily:'ritual',
-      damage:base.damage,damageMultiplier:base.damageMultiplier,cost:base.cost,cd:base.cd,
+      damage:base.damage,damageMultiplier:base.damageMultiplier,cost:elder?16:12,cd:elder?13:11,
       range:base.range,canCharge:base.canCharge,maxChargeTime:base.maxChargeTime,
       maxCharges:1,noUseCharges:true,noChargeUpgrade:true,isChargeUpgradeEligible:false,
       duration:undefined,channelProfile:undefined,mobilityProfile:undefined,effectProfile:undefined
@@ -256,10 +258,10 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   }
   if(base.id==='thornbinderThornstorm'&&sub.id==='fae'){
     Object.assign(ability,{
-      desc:'Plant an eight-second circle of Fae flowers at your feet. You and allies recover health while standing inside; enemies take repeated Faerie Fire damage, weakening them and briefly binding lesser foes after three hits. Flowers emerge from the ground and sink away when the field ends.',
+      desc:'Plant a circle of Fae flowers at your feet for eight seconds. It immediately tends wounded allies and pulses healing and Faerie Fire. Step away to keep attacking while the flowers remain. 13 Spirit.',
       faeFlowerField:true,role:'support',subclassRadius:180,range:180,duration:8,
-      cost:24,costType:'spirit',cd:12,rechargeTime:12,maxHits:128,
-      damageMultiplier:base.damageMultiplier*sub.traits.damage*.35,
+      cost:13,costType:'spirit',cd:12,rechargeTime:12,maxHits:128,
+      damageMultiplier:base.damageMultiplier*sub.traits.damage*.48,
       channelProfile:undefined,effectProfile:undefined,canCharge:false,maxChargeTime:0,
       noUseCharges:true,noChargeUpgrade:true,isChargeUpgradeEligible:false,maxCharges:1
     });

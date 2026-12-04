@@ -1,18 +1,19 @@
 import {hasLineOfSight} from './world.js';
-import {getLivingPartySupportTargets} from './partySupport.js';
+import {getLivingPartyMembers} from './partySupport.js';
 import {isBossEnemy} from './enemyControl.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {IRONROOT_SLAM, WILDSHAPE, IRONROOT_GUARD_WINDOW, WILDSHAPE_BUTTERFLY_SPEED, WILDSHAPE_SWINGS, ironrootShape} from './thornbinderFormProfiles.js';
+import {FAE_VOLLEY,FAE_WINGS} from './faeTuning.js';
 
 const forms = new WeakMap();
 const REFLECT_LIMIT = 30;
 const REFLECT_HIT_LIMIT = 12;
-const HEAL_RANGE = 230;
 
 function stateFor(player, world) {
   let state = forms.get(player);
   if (!state || state.world !== world) {
     if (state?.wildshape) player.thornbinderFormVisual=null;
+    if (state && player.buffs?.faeWings) delete player.buffs.faeWings;
     state = {world, flights:[], heals:[], reflections:[], guardAt:-Infinity, empoweredUntil:0};
     forms.set(player, state);
   }
@@ -20,6 +21,7 @@ function stateFor(player, world) {
 }
 
 export function clearThornbinderForms(player) {
+  if (player?.buffs?.faeWings) delete player.buffs.faeWings;
   const state = forms.get(player);
   if (!state) return;
   forms.delete(player);
@@ -99,7 +101,11 @@ export function castThornbinderForm(player, world, ability, hooks) {
     state.wildshape = {ability, family, power:hooks.power, step:0, until:hooks.now+ability.duration,
       nextAt:hooks.now, reflectRemaining:REFLECT_LIMIT, healed:false,
       reach:1+Math.max(0,hooks.bonuses().rosebiteRadiusPct||0)/100};
-    player.thornbinderFormVisual = {family};
+    player.thornbinderFormVisual = {family,remaining:3,until:state.wildshape.until};
+    if(family==='fae' && hooks.now-(player.cooldowns?.[FAE_WINGS.id]??-Infinity)>=FAE_WINGS.cooldown){
+      (player.cooldowns ||= {})[FAE_WINGS.id]=hooks.now;
+      (player.buffs ||= {}).faeWings={startedAt:hooks.now,until:hooks.now+FAE_WINGS.duration};
+    }
     hooks.effect({kind:'thornbinderForm',phase:'grow',family,x:player.x,y:player.y,dirX:hooks.aim.x,dirY:hooks.aim.y,ttl:.42});
     return true;
   }
@@ -131,6 +137,7 @@ export function requestWildshapeAttack(player, world, hooks) {
       player.stunTimer>0 || player.staggerTimer>0 || player.activeChannel) return false;
   const swing = WILDSHAPE_SWINGS[form.step];
   const step = ++form.step;
+  if(player.thornbinderFormVisual)player.thornbinderFormVisual.remaining=3-step;
   const aim = hooks.aim;
   form.pending = {swing, step, aim, release:hooks.now+swing.windup};
   form.nextAt = hooks.now+swing.recovery;
@@ -148,6 +155,7 @@ export function updateThornbinderForms(player, world, hooks) {
     return;
   }
   const now = hooks.now;
+  if (player.buffs?.faeWings?.until<=now) delete player.buffs.faeWings;
   if (state.tellGuard) {
     state.tellGuard = false;
     hooks.effect({kind:'thornbinderForm',phase:'guard',family:'petalknight',x:player.x,y:player.y,
@@ -179,13 +187,14 @@ function endWildshape(player,state) {
 
 function releaseWildshape(player, state, form, {swing,step,aim}, hooks) {
   const family = form.family;
-  const hit = {ability:form.ability, family, power:form.power*swing.ratio, step, form, level:0};
+  const ratio=family==='fae'&&step===3?FAE_VOLLEY.finalRatio:swing.ratio;
+  const hit = {ability:form.ability, family, power:form.power*ratio, step, form, level:0};
   if (family === 'fae') {
     const seen = new Set();
     const theta = Math.atan2(aim.y,aim.x);
     for (const offset of [-.17,0,.17]) {
       const direction = {x:Math.cos(theta+offset),y:Math.sin(theta+offset)};
-      launchLane(state, player, direction, {range:form.ability.range*form.reach,width:13}, hit, seen, hooks, 'volley');
+      launchLane(state, player, direction, {range:form.ability.range*form.reach,width:step===3?19:15}, hit, seen, hooks, 'volley');
     }
   } else {
     const shape = {range:form.ability.range*form.reach*swing.reachScale,angle:swing.angle};
@@ -244,13 +253,23 @@ function launchLane(state, player, aim, shape, hit, seen, hooks, phase) {
   const range=visibleReach(state.world,origin,aim,shape.range);
   const speed = phase==='spear' ? 1050 : WILDSHAPE_BUTTERFLY_SPEED;
   const travel = Math.max(.03,range/speed);
-  state.flights.push({owner:player, origin, aim, range, width:shape.width, hit, seen, start:hooks.now, tip:0, speed});
+  const windup=phase==='spear'?.13:0;
+  const visual={kind:'thornbinderForm',phase,family:'fae',...origin,range,width:shape.width,
+    dirX:aim.x,dirY:aim.y,level:hit.level,step:hit.step,travel,ttl:travel+.14,layer:'behind'};
+  state.flights.push({owner:player,origin,aim,range,width:shape.width,hit,seen,start:hooks.now+windup,tip:0,speed,
+    visual:windup?visual:null});
+  if(windup){
+    hooks.effect({...visual,phase:'laneTell',ttl:windup});
+    return;
+  }
   hooks.effect({kind:'thornbinderForm',phase,family:'fae',...origin,range,width:shape.width,
     dirX:aim.x,dirY:aim.y,level:hit.level,step:hit.step,travel,ttl:travel+.14,layer:'behind'});
 }
 
 function updateLane(state, lane, hooks) {
   const {owner,origin,aim,range,width,hit,seen,start,speed} = lane;
+  if(hooks.now<start)return true;
+  if(lane.visual){hooks.effect(lane.visual);lane.visual=null;}
   const tip = Math.min(range,Math.max(0,hooks.now-start)*speed);
   for (const enemy of state.world.enemies || []) {
     if (!isTarget(enemy,hooks.now)) continue;
@@ -259,9 +278,15 @@ function updateLane(state, lane, hooks) {
     const dx=enemy.x-origin.x, dy=enemy.y-origin.y, forward=dx*aim.x+dy*aim.y;
     if (forward<lane.tip || forward>tip || Math.abs(dx*aim.y-dy*aim.x)>width || !visible(state.world,origin,enemy)) continue;
     seen.add(targetKey);
-    if (strike(state,enemy,aim,hit,hooks) && hit.step===3 && !hit.form.healed) {
+    if (!strike(state,enemy,aim,hit,hooks)) continue;
+    if(hit.ability.id===IRONROOT_SLAM&&!hit.refunded){
+      hit.refunded=true;
+      owner.spirit=Math.min(owner.maxSpirit,owner.spirit+3);
+    }
+    if (hit.step===3 && !hit.form.healed) {
       hit.form.healed=true;
-      sendHealingButterfly(owner,state,enemy,hit.ability,hooks);
+      owner.spirit=Math.min(owner.maxSpirit,owner.spirit+FAE_VOLLEY.spiritReturn);
+      sendFaeHealingButterfly(owner,state.world,enemy,hit.ability,hooks,FAE_VOLLEY);
     }
   }
   lane.tip=tip;
@@ -278,6 +303,7 @@ function strike(state, enemy, aim, hit, hooks) {
     dirX:aim.x,dirY:aim.y,charged:hit.level>0,heavy:hit.step===3||hit.empowered,stagger,
     quiet:true,color:hit.ability.colors?.[1]||'#b9ce88'});
   if (!(enemy.hp<before)) return false;
+  if(hit.family==='fae')hooks.faeHit?.(enemy,hit.ability);
   if (stagger && enemy.hp>0) {
     const duration=hit.empowered?.55:hit.level===2?.4:.28;
     enemy.staggerTimer=Math.max(enemy.staggerTimer||0,duration);
@@ -287,25 +313,32 @@ function strike(state, enemy, aim, hit, hooks) {
   return true;
 }
 
-function sendHealingButterfly(owner, state, enemy, ability, hooks) {
-  const allies=getLivingPartySupportTargets(owner).filter(actor=>actor!==owner && actor.hp<actor.maxHp &&
-    Math.hypot(actor.x-owner.x,actor.y-owner.y)<=HEAL_RANGE && visible(state.world,owner,actor));
+export function findFaeHealTarget(owner,world,center,range,minimumWound=0){
+  const allies=getLivingPartyMembers(owner).filter(actor=>actor.hp<actor.maxHp &&
+    (actor.maxHp-actor.hp)/actor.maxHp>=minimumWound &&
+    Math.hypot(actor.x-center.x,actor.y-center.y)<=range && visible(world,center,actor));
   allies.sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp ||
-    Math.hypot(a.x-owner.x,a.y-owner.y)-Math.hypot(b.x-owner.x,b.y-owner.y));
-  const target=allies[0] || owner;
-  const travel=Math.max(.48,Math.min(.82,Math.hypot(enemy.x-target.x,enemy.y-target.y)/430));
-  const effect={kind:'thornbinderForm',phase:'mend',family:'fae',x:enemy.x,y:enemy.y-9,
-    endX:target.x,endY:target.y-17,travel,ttl:travel+.08,layer:'front'};
-  state.heals.push({target,ability,arrives:hooks.now+travel,effect:hooks.effect(effect)});
+    Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y));
+  return allies.find(actor=>actor!==owner)||allies[0];
 }
 
-function updateHealingFlight(player,{target,ability,arrives,effect},hooks) {
+export function sendFaeHealingButterfly(owner, world, origin, ability, hooks, healing) {
+  const target=healing.target||findFaeHealTarget(owner,world,healing.center||owner,healing.range||FAE_VOLLEY.healRange);
+  if(!target)return false;
+  const travel=Math.max(.43,Math.min(.83,Math.hypot(origin.x-target.x,origin.y-target.y)/420));
+  const effect={kind:'thornbinderForm',phase:'mend',family:'fae',x:origin.x,y:origin.y-9,
+    endX:target.x,endY:target.y-17,travel,ttl:travel+.08,layer:'front'};
+  const state=stateFor(owner,world);
+  state.heals.push({target,ability,healing,arrives:hooks.now+travel,effect:hooks.effect(effect)});
+  return true;
+}
+
+function updateHealingFlight(player,{target,ability,healing,arrives,effect},hooks) {
   effect.endX=target.x;
   effect.endY=target.y-17;
   if (hooks.now<arrives) return true;
-  if (getLivingPartySupportTargets(player).includes(target)) {
-    hooks.heal(target, ability);
-    hooks.effect({kind:'thornbinderForm',phase:'mendArrival',family:'fae',x:target.x,y:target.y-13,ttl:.28});
+  if (getLivingPartyMembers(player).includes(target) && hooks.heal(target,ability,healing)>0) {
+    hooks.effect({kind:'thornbinderForm',phase:'mendArrival',family:'fae',x:target.x,y:target.y-13,ttl:.42});
   }
   return false;
 }

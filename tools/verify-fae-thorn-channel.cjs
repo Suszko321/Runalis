@@ -5,7 +5,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:8768/combat-overhaul-lab.html?skill=thornbinderThornLash&morph=fae');
+  await page.goto((process.env.RUNALIS_URL||'http://127.0.0.1:8768')+'/combat-overhaul-lab.html?skill=thornbinderThornLash&morph=fae');
   await page.waitForFunction(()=>window.combatReview?.game.player);await page.waitForTimeout(1000);
   await page.evaluate(()=>{const g=combatReview.game;g.world.enemies=[];g.player.spiritAwakened=true;g.player.spirit=g.player.maxSpirit;});
   await page.locator('#pause').click();await page.locator('#arena').click({position:{x:250,y:300}});
@@ -13,7 +13,8 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   await page.mouse.move(box.x+box.width*.58,box.y+box.height*320/600);
   await page.keyboard.down('4');await page.waitForTimeout(700);
   const state=await page.evaluate(async()=>{const {getSubclassCombatState}=await import('/src/subclassCombat.js');const p=combatReview.game.player;return {channel:p.activeChannel?.subclassMode,shots:getSubclassCombatState(p)?.shots.map(s=>({x:s.x,y:s.y,speed:s.speed,aim:s.aim})),spirit:p.spirit};});
-  assert.equal(state.channel,'projectileChannel');assert(state.shots.length>=1);assert(state.shots.every(s=>s.speed===620));
+  assert.equal(state.channel,'projectileChannel');assert(state.shots.length>=1);
+  assert(state.shots.every(s=>Math.abs(s.speed-620*1.15)<.01));
   fs.mkdirSync('docs/fae-thorn-channel',{recursive:true});await page.locator('#arena').screenshot({path:'docs/fae-thorn-channel/stream.png'});
   await page.keyboard.up('4');await page.waitForTimeout(100);
   assert.equal(await page.evaluate(()=>combatReview.game.player.activeChannel),null);

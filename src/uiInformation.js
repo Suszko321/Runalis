@@ -110,6 +110,7 @@ export const informationLabel=id=>RUNALIS_SKILLS[id]?.name || ({spiritFocus:'Foc
 export const informationNumber=n=>Number(Number(n||0).toFixed(1));
 export function abilitySummary(ability,player=null) {
  if(!ability)return '';
+ if(ability.subclassId==='fae')return ability.desc;
  if(isThornbinderForm(ability.id))return ability.desc;
  if(ability.waveriderSummon)return ability.desc;
  if(ability.roseEruption)return ability.desc+' The impact pushes surviving enemies away; heavy enemies resist and bosses hold their ground.';
@@ -122,7 +123,6 @@ export function abilitySummary(ability,player=null) {
  if(ability.classId==='fellhunter'&&!ability.subclassId&&FELLHUNTER_BASE_INFO[ability.id])return FELLHUNTER_BASE_INFO[ability.id][1];
  if(ability.sunkenBase||ability.cryoSkill||ability.gardenGraveMorph||ability.hellSkill)return ability.desc;
  if(ability.id==='gravecallerSummonLich'||(ability.id==='summonLich'&&ability.subclassMode==='summon'))return ability.desc;
- if(ability.id==='thornbinderThornLash'&&ability.subclassId==='fae')return 'Hold to send fast faerie butterflies toward enemies near your aim. Shots gently curve toward visible foes. Hits weaken enemies; three hits briefly bind weaker foes. Lower damage and slightly higher Spirit upkeep than Murmuring Host. Release or dodge to stop.';
  if(ability._mythChannel==='torrentSweep')return 'Hold a broad, sweeping water torrent through groups. It trades direct damage for coverage and higher Spirit upkeep.';
  if(ability.faeSummon||ability.faeFlowerField||ability.spectralHost||ability.soulSiphonField)return ability.desc;
  if(ability.subclassMode&&ability.classId==='gravecaller')return ability.desc;
@@ -159,6 +159,9 @@ export function abilityRequirements(ability) {
  return [...new Set(requirements)].join(' · ');
 }
 export function abilityScaling(ability) {
+ if(ability.faeSummon)return 'Summoning, mastery and Warding (companion) · Healing proficiency and support perks (mend)';
+ if(ability.faeMending||ability.faeFlowerField||ability.id==='thornbinderRosebiteBurst'&&ability.subclassId==='fae')
+  return 'Warding and mastery (damage) · Healing proficiency and support perks (mend)';
  if(ability.roseMantle)return 'Each recipient’s maximum Health · Healing · mastery · support perks (healing); charge · ward perks · class Expertise (protection). Healing and protection are capped.';
  if(supportProgression(ability)==='healing')return 'Healing proficiency · Healing tree perks · skill mastery · class support bonuses';
  if(ability.oathBlades)return 'Level · Blunt Weapons · Dexterity · skill mastery · weapon and charm · class Expertise; swords last eight seconds and one formation is allowed';

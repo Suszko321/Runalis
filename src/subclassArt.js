@@ -81,7 +81,17 @@ export function drawSubclassEffect(ctx,fx,camera){
   if(fx.subclassId==='cryomancer'){drawCryomancerEffect(ctx,fx,camera);return;}
   if(fx.geometry==='soulSiphonField'){drawSoulSiphonField(ctx,fx,camera);return;}
   if(fx.geometry==='soulBurnImpact'){drawSoulBurnImpact(ctx,fx,camera);return;}
-  if(fx.geometry==='flowerField'){drawFaeFlowerField(ctx,fx,camera);return;}
+  if(fx.geometry==='flowerField'){
+    drawFaeFlowerField(ctx,fx,camera);
+    const age=fx.age||0,alpha=Math.min(1,age/.3,Math.max(0,fx.ttl-age)/.5);
+    ctx.save();ctx.globalAlpha*=alpha*.7;
+    for(let i=0;i<3;i++){
+      const a=age*.8+i*TAU/3,r=fx.radius*.7;
+      drawFaeButterfly(ctx,fx.x-camera.x+Math.cos(a)*r,fx.y-camera.y+Math.sin(a)*r*.72-9,
+        {x:-Math.sin(a),y:Math.cos(a)},age+i*.13,['#be86ed','#e9c8ff'],1);
+    }
+    ctx.restore();return;
+  }
   if(fx.geometry==='spectralHost'){drawSpectralHost(ctx,fx,camera);return;}
   if(fx.geometry==='spectralHostImpact'){drawSpectralHostImpact(ctx,fx,camera);return;}
   const s=SUBCLASSES[fx.subclassId];if(!s)return;
@@ -90,8 +100,13 @@ export function drawSubclassEffect(ctx,fx,camera){
   const t=Math.min(1,(fx.age||0)/(fx.ttl||.35)),g=fx.geometry;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=(1-t)*.85;ctx.strokeStyle=s.colors[0];ctx.fillStyle=s.colors[2];ctx.lineWidth=2;
   if(g==='faeMend'){
-    ctx.globalAlpha=(1-t)*.45;ctx.fillStyle=s.colors[1];
-    ctx.fillRect(x-5,y-Math.floor(t*4),2,2);ctx.fillStyle=s.colors[0];ctx.fillRect(x+4,y-2-Math.floor(t*4),1,2);
+    drawFaeButterfly(ctx,x+6*t,y-12*t,{x:0,y:-1},fx.age||0,['#9fe6cf','#fff0b9'],1);
+  }else if(g==='faeArrival'||g==='faeBurst'){
+    for(let i=0;i<4;i++){
+      const angle=i*TAU/4+t,dist=(7+t*r*.56);
+      drawFaeButterfly(ctx,x+Math.cos(angle)*dist,y+Math.sin(angle)*dist*.55-t*14,
+        {x:Math.cos(angle),y:Math.sin(angle)},t+i*.04,['#c684f1','#f0ccff'],i===0?2:1);
+    }
   }else if(g==='faerieFire'){
     // Short pixel flames at the point of contact, never a persistent halo.
     const frame=Math.min(2,Math.floor(t*3)),flame=[['010','121','232','121'],['001','012','123','121'],['100','210','321','121']][frame];
@@ -109,7 +124,9 @@ export function drawSubclassEffect(ctx,fx,camera){
   }else if(['chain','dash'].includes(g)){
     const ex=Math.round((fx.endX??fx.x)-camera.x),ey=Math.round((fx.endY??fx.y)-camera.y);
     const dx=ex-x,dy=ey-y;const points=[];for(let i=0;i<=6;i++)points.push([x+dx*i/6,y+dy*i/6+(g==='chain'&&i>0&&i<6?(i%2?5:-5):0)]);stroke(ctx,points);
-    motif(ctx,s,(x+ex)/2,(y+ey)/2,18,t);
+    if(fx.subclassId==='fae'){
+      for(let i=1;i<=4;i++)drawFaeButterfly(ctx,x+dx*i/5,y+dy*i/5-7,{x:dx,y:dy},t+i*.06,['#c98beb','#f4d6ff'],i===4?2:1);
+    }else motif(ctx,s,(x+ex)/2,(y+ey)/2,18,t);
   }else if(g==='beam'){
     const range=Math.min(600,fx.range||200),dx=fx.dirX||0,dy=fx.dirY||0;
     ctx.strokeStyle=s.colors[2];ctx.lineWidth=12;stroke(ctx,[[x,y],[x+dx*range,y+dy*range]]);
@@ -118,12 +135,20 @@ export function drawSubclassEffect(ctx,fx,camera){
     for(let i=1;i<=3;i++)motif(ctx,s,x+dx*range*i/4,y+dy*range*i/4,18,t);
   }else if(g==='field'||g==='aura'){
     ctx.globalAlpha*=.25;ctx.beginPath();ctx.ellipse(x,y,r,r*.42,0,0,TAU);ctx.fill();ctx.globalAlpha*=3;ctx.beginPath();ctx.ellipse(x,y,r,r*.42,0,0,TAU);ctx.stroke();
-    for(let i=0;i<4;i++)motif(ctx,s,x+Math.cos(i*TAU/4)*r*.62,y+Math.sin(i*TAU/4)*r*.23,20,t);
+    for(let i=0;i<4;i++){
+      const a=i*TAU/4;
+      if(fx.subclassId==='fae')drawFaeButterfly(ctx,x+Math.cos(a)*r*.74,y+Math.sin(a)*r*.3,{x:Math.cos(a),y:Math.sin(a)},t+i*.08,s.colors,1);
+      else motif(ctx,s,x+Math.cos(a)*r*.62,y+Math.sin(a)*r*.23,20,t);
+    }
   }else if(g==='arc'){
     const angle=Math.atan2(fx.dirY||0,fx.dirX??1),radius=Math.min(110,fx.range||65);
     ctx.strokeStyle=s.colors[2];ctx.lineWidth=8;ctx.beginPath();ctx.arc(x,y,radius,angle-.8,angle+.8);ctx.stroke();
     ctx.strokeStyle=s.colors[1];ctx.lineWidth=3;ctx.stroke();motif(ctx,s,x+Math.cos(angle)*radius*.7,y+Math.sin(angle)*radius*.7,24,t);
-  }else if(g==='mark'){motif(ctx,s,x,y,18,t);}
+  }else if(g==='mark'){
+    if(fx.subclassId==='fae'){
+      for(const side of [-1,1])drawFaeButterfly(ctx,x+side*(4+t*11),y-t*5,{x:side,y:-1},t,['#d691f1','#eec8ff'],1);
+    }else motif(ctx,s,x,y,18,t);
+  }
   else {motif(ctx,s,x,y,g==='cast'?18:g==='impact'?20:Math.min(65,r),t);}
   ctx.restore();
 }
@@ -155,11 +180,20 @@ export function drawSubclassEntities(ctx,p,camera){
         ctx.fillRect(Math.round(point.x-camera.x),Math.round(point.y-camera.y),3,3);
         ctx.fillRect(Math.round(point.x-camera.x-shot.aim.y*offset),Math.round(point.y-camera.y+shot.aim.x*offset),1,1);
       }
-      ctx.globalAlpha=1;drawFaeButterfly(ctx,x,y,shot.aim,shot.travelled/shot.speed,colors);
+      ctx.globalAlpha=.5;
+      if(trail.length>4){const rider=trail[trail.length-5];drawFaeButterfly(ctx,rider.x-camera.x,rider.y-camera.y,shot.aim,shot.travelled/shot.speed+.09,['#ba78e5','#f4d6ff'],1);}
+      ctx.globalAlpha=1;drawFaeButterfly(ctx,x,y,shot.aim,shot.travelled/shot.speed,['#cc91f4','#ecbeff']);
+    }else if(shot.a.subclassId==='fae'){
+      drawFaeButterfly(ctx,shot.x-camera.x,shot.y-camera.y,shot.aim,shot.travelled/shot.speed,['#c180e9','#f0d2ff'],2);
     }else motif(ctx,SUBCLASSES[shot.a.subclassId],shot.x-camera.x,shot.y-camera.y,12,0);
   }
   for(const urn of state.urns)drawSpectralUrnFlight(ctx,urn,camera);
-  for(const spirit of state.spirits){if(spirit.a.spectralUrn)drawUrnSpirit(ctx,spirit,camera,performance.now()/1000);else motif(ctx,SUBCLASSES[spirit.a.subclassId],spirit.x-camera.x,spirit.y-camera.y,14,0);}
+  for(const spirit of state.spirits){
+    if(spirit.a.spectralUrn)drawUrnSpirit(ctx,spirit,camera,performance.now()/1000);
+    else if(spirit.a.subclassId==='fae')drawFaeButterfly(ctx,spirit.x-camera.x,spirit.y-camera.y-7,{x:1,y:0},
+      performance.now()/1000+1+spirit.y*.01,['#bc7ce4','#e8c5ff'],1);
+    else motif(ctx,SUBCLASSES[spirit.a.subclassId],spirit.x-camera.x,spirit.y-camera.y,14,0);
+  }
   if(state.prey&&state.prey.hp>0&&!state.afflictions.get(state.prey)?.effects.get('bloodhound')?.ability?.hunterMorph){ctx.globalAlpha=.45;ctx.strokeStyle=SUBCLASSES.bloodhound.colors[0];ctx.setLineDash([4,9]);stroke(ctx,[[p.x-camera.x,p.y-camera.y],[state.prey.x-camera.x,state.prey.y-camera.y]]);ctx.setLineDash([]);}
   const now=performance.now()/1000;
   if(state.retaliation?.until>now)motif(ctx,SUBCLASSES[state.retaliation.a.subclassId],p.x-camera.x,p.y-camera.y-20,28,0);
@@ -175,6 +209,10 @@ export function drawSubclassEntities(ctx,p,camera){
     }
     if(entry.soulBurn){drawSoulBurn(ctx,Math.round(e.x-camera.x),Math.round(e.y-camera.y-8),now,.85);continue;}
     for(let i=0;i<entry.stacks;i++)ctx.fillRect(Math.round(e.x-camera.x-6+i*5),Math.round(e.y-camera.y-48),3,3);
+    if(entry.mark?.a.faeMark&&entry.mark.until>now){
+      ctx.fillStyle='#d79df5';
+      ctx.fillRect(Math.round(e.x-camera.x),Math.round(e.y-camera.y-55),2,5);
+    }
     if(e.subclassFrozenUntil>now)motif(ctx,s,e.x-camera.x,e.y-camera.y-15,25,0);
   }
   ctx.restore();

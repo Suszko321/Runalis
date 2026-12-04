@@ -29,10 +29,10 @@ const foe=(x=420,y=320)=>({id:'target',kind:'rat',name:'Target',x,y,hp:100000,ma
 function tick(f,elapsed,input=aim,dt=.05){updateCombat(f.p,f.w,input,dt,f.now+elapsed,()=>{});}
 const f=fixture(),resolved=resolveSubclassAbility(f.p,id),host=getAbilityById(hostId);
 assert(resolved.channelProfile);assert.equal(resolved.canCharge,false);assert.equal(resolved.noUseCharges,true);
-assert(resolved.channelProfile.costPerSecond>host.channelProfile.costPerSecond);
-assert(resolved.channelProfile.costPerSecond<21,'Upkeep reduced from the previous version');
-assert.equal(resolved.cost,5,'Start cost reduced from six');
-assert.match(abilitySummary(resolved),/butterflies.*curve.*Lower damage/);
+assert.equal(resolved.channelProfile.costPerSecond,12.5);
+assert.equal(resolved.channelProfile.movementMode,'free');
+assert.equal(resolved.cost,3);
+assert.match(abilitySummary(resolved),/butterflies.*curve.*12.5 Spirit/);
 assert(useAbility(0,f.p,f.w,()=>{},f.now,aim));
 tick(f,.05);const first=getSubclassCombatState(f.p).shots[0];assert(first,'No target required to emit');
 assert(first.speed>260*2);const start={x:first.x,y:first.y,aim:{...first.aim}};
@@ -80,7 +80,7 @@ for(const isHost of [false,true]){
  if(isHost)assert(getCombatTechniqueState(test.p).projectiles.every(shot=>shot.speed<resolved.projectileSpeed));
  else assert(getSubclassCombatState(test.p).shots.length<=32);
 }
-assert(comparisons[0].damage>0);assert(comparisons[0].damage<comparisons[1].damage,'Fae does less total damage over the same channel time');
-assert(comparisons[0].spirit>comparisons[1].spirit,'Fae costs slightly more over the same channel time');
+assert(comparisons[0].damage>comparisons[1].damage,'The mobile single-target stream outdamages the original Murmuring Host fixture');
+assert(comparisons[0].spirit<comparisons[1].spirit,'Lash spends less Spirit during the fixed channel');
 for(const morph of ['base','petalknight']){const p=fixture().p;assert(selectAbilityMorph(p,id,morph,clock()).ok);assert(!resolveSubclassAbility(p,id).channelProfile,`${morph} retains original casting`);}
-console.log(JSON.stringify({pass:true,comparisons,projectileSpeed:resolved.projectileSpeed,spiritPerSecond:resolved.channelProfile.costPerSecond,checks:'sustained empty-air firing, moving off-axis targets at 60/10 FPS, aim priority, retargeting, steering, release, dodge, depletion, walls, reduced cost, lower damage, other forms unchanged'}));
+console.log(JSON.stringify({pass:true,comparisons,projectileSpeed:resolved.projectileSpeed,spiritPerSecond:resolved.channelProfile.costPerSecond,checks:'sustained empty-air firing, moving off-axis targets at 60/10 FPS, aim priority, retargeting, steering, release, dodge, depletion, walls, stronger damage at reduced cost, other forms unchanged'}));

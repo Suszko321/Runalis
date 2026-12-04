@@ -1,5 +1,6 @@
 import {gearDye,DYE_SLOTS} from './gearDye.js';
 import {drawRoyalVampire} from './vampireArt.js';
+import {drawFaeWings} from './faeWingsArt.js';
 // humanRenderer.js
 // Runalis code-drawn humanoid renderer.
 //
@@ -144,6 +145,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   ctx.scale(scale, scale);
 
   drawActorShadow(ctx, 0, 18, 16, 5);
+  drawFaeWings(ctx,actor,options.animationTime??performance.now()/1000);
 
   ctx.translate(animationPose.rootOffsetX || 0, animationPose.rootOffsetY || 0);
   if (animationPose.rootRotation) ctx.rotate(animationPose.rootRotation);

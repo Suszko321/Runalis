@@ -18,7 +18,7 @@ export function drawSummonEvolutionArt(ctx,s,presentation,x,y){
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y+16));ctx.scale(facing,1);
  if(name.startsWith('fae-')){
   ctx.save();const wingScale=[.6,.8,1,1.15,1.4][presentation.tier];ctx.scale(wingScale,wingScale);
-  drawFaeSummonWings(ctx,s.evolutionStage,now);ctx.restore();
+  drawFaeSummonWings(ctx,s.evolutionStage,now,presentation.tier);ctx.restore();
  }
  ctx.drawImage(record.image,frame*width,row*height,width,height,-width/2,-138,width,height);
  ctx.restore();return true;

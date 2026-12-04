@@ -37,7 +37,7 @@ export function drawSummonArt(ctx,summon,stage,x,y){
   const facing=pose?.facing??((fae)&&Math.abs(summon.dirX||0)>.05?(summon.dirX<0?-1:1):sample.facing);
   const sheet=fae?faeSummonAtlas(a.image,config[0],w,h):a.image;
   ctx.save();ctx.translate(Math.round(x),Math.round(y+16));ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
-  if(fae)drawFaeSummonWings(ctx,stage,now);
+  if(fae)drawFaeSummonWings(ctx,stage,now,summon.summonVisualTier??2);
   if(FRAME_FACING[stage]?.[frame]===-1)ctx.scale(-1,1);
   if(fae){
     const outlined=faeSummonOutlinedFrame(sheet,frame,w,h,Math.round(w*scale),Math.round(h*scale));

@@ -2,7 +2,7 @@ import {vampireOutsideHealing} from './vampireRules.js';
 import {getPlayerSubclass} from './subclassSystem.js';
 import {fellhunterTrainingLevel} from './fellhunterWeapons.js';
 import {isPetalWildshapeActive} from './thornbinderForms.js';
-import {onSubclassKill,onSubclassDamaged,onSubclassBlocked,subclassWeaponDamage,getSubclassResourceLabel} from './subclassCombat.js';
+import {onSubclassKill,onSubclassDamaged,onSubclassBlocked,subclassWeaponDamage,getSubclassResourceLabel,getFaeCombatLabel} from './subclassCombat.js';
 // classPassives.js
 // Runalis class passive system.
 //
@@ -454,6 +454,8 @@ export function getActivePassiveLabels(player, now = performance.now() / 1000) {
 
   const morphResources=player.networkPresentation?.resourceLabel??getSubclassResourceLabel(player);
   if(morphResources)labels.push(morphResources);
+  const fae=getFaeCombatLabel(player,now);
+  if(fae)labels.push({id:'fae',label:fae,color:'#deb7ff'});
   return labels;
 }
 

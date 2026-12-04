@@ -23,8 +23,9 @@ const test=(name,fn)=>{fn();console.log('PASS '+name);};
 test('tap creates a stationary eight-second circle at the caster, pays once and uses a normal cooldown',()=>{
  const f=setup(),hp=f.p.hp,spirit=f.p.spirit;cast(f);const field=getSubclassCombatState(f.p).fields[0],a=resolveSubclassAbility(f.p,id);
  assert.equal(field.x,400);assert.equal(field.y,400);assert.equal(field.radius,180);assert.equal(field.until-f.t,8);assert.ok(!f.p.activeChannel);
- assert.equal(f.p.hp,hp);assert.ok(f.p.spirit<spirit);assert.equal(a.cd,12);assert.match(abilitySummary(a,f.p),/standing inside/);
- assert.equal(useAbility(0,f.p,f.w,()=>{},f.t+.1,aim),false);f.p.x=700;step(f,1);assert.equal(field.x,400);assert.equal(field.y,400);assert.equal(f.p.hp,hp);
+ const healed=f.p.hp;
+ assert(healed>hp);assert.ok(f.p.spirit<spirit);assert.equal(a.cd,12);assert.match(abilitySummary(a,f.p),/13 Spirit/);
+ assert.equal(useAbility(0,f.p,f.w,()=>{},f.t+.1,aim),false);f.p.x=700;step(f,1);assert.equal(field.x,400);assert.equal(field.y,400);assert.equal(f.p.hp,healed);
 });
 test('owner and living allies heal on successive pulses, stop outside, and resume on returning',()=>{
  const f=setup(),ally=actor('ally'),outside=actor('outside'),inactive=actor('inactive'),dead=actor('dead');
@@ -38,7 +39,7 @@ test('owner and living allies heal on successive pulses, stop outside, and resum
 test('all enemies inside take Faerie Fire over time; outside, dead, friendly and bosses obey boundaries',()=>{
  const f=setup();f.w.enemies=Array.from({length:14},(_,i)=>foe(420+i*6,420));
  const outside=foe(581,400),diagonal=foe(550,550),friendly=foe(420,400,{friendly:true}),dead=foe(440,400,{hp:0,dead:true}),boss=foe(450,460,{isBoss:true});f.w.enemies.push(outside,diagonal,friendly,dead,boss);
- cast(f);step(f,.9);for(const e of f.w.enemies.slice(0,14))assert.ok(e.hp<e.maxHp);assert.ok(boss.hp<boss.maxHp);assert.ok(f.w.effects.some(fx=>fx.geometry==='faerieFire'));
+ cast(f);step(f,.75);for(const e of f.w.enemies.slice(0,14))assert.ok(e.hp<e.maxHp);assert.ok(boss.hp<boss.maxHp);assert.ok(f.w.effects.some(fx=>fx.geometry==='faerieFire'));
  const after=f.w.enemies[0].hp;step(f,2.1);assert.ok(f.w.enemies[0].hp<after);assert.ok(f.w.enemies[0].subclassWeakenedUntil>f.t);assert.ok(f.w.enemies[0].rootUntil>f.t);
  for(const e of [outside,diagonal,friendly])assert.equal(e.hp,e.maxHp);assert.equal(dead.hp,0);assert.ok(!boss.rootUntil);
  assert.ok(getAbilityMastery(f.p,id).lifetimeDamage>0);

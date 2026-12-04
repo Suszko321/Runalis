@@ -5,7 +5,7 @@ const root = fileURLToPath(new URL('../',import.meta.url));
 const suites = ['audit-engineering-foundation.mjs','verify-profile-storage.mjs','verify-retired-towers.mjs','verify-bubble-ward-save.mjs',
   'verify-coop-session-state.mjs','verify-coop-readiness.mjs','verify-coop-polish.mjs','verify-continent-persistence.mjs',
   'verify-online-protocol.mjs','verify-party-entry.mjs','verify-player-trading.mjs','verify-banking.mjs','verify-mercy-aid-migration.mjs',
-  'verify-long-term-progression.mjs','verify-hotbar-assignment.mjs'];
+  'verify-long-term-progression.mjs','verify-hotbar-assignment.mjs','verify-fae-overhaul.mjs'];
 let failed = 0;
 for (const suite of suites) {
   const result = spawnSync(process.execPath,['tools/'+suite],{cwd:root,encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024});
