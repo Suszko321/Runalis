@@ -1,7 +1,7 @@
 // Authored town geometry, in hidden gameplay cells. Narrative identities stay in hubSystem.
 import {TILE} from './data.js';
 
-export const ORRAKAI_REVISION = 5;
+export const ORRAKAI_REVISION = 6;
 export const ORRAKAI_SOUTH_WALL_ROW = 44;
 export const GUILD_STAIRS = {x:40,y:13};
 export const ROOT_RETORT = Object.freeze({stairs:{x:55,y:39},arrival:{x:55,y:40},counter:{x:49,y:39}});
@@ -19,7 +19,7 @@ export const ORRAKAI_BUILDINGS = [
   {id:'bank',name:'Counting House',x:17,y:22,w:12,h:9,door:3,roof:3,partition:6,rooms:['Counting room','Strongroom']},
   {id:'smith',name:'Aren’s Forge',x:47,y:22,w:15,h:9,door:6,roof:1,partition:10,rooms:['Forge','Tool store']},
   {id:'infirmary',name:'Covenant Infirmary',x:16,y:36,w:14,h:7,door:6,roof:2,partition:9,rooms:['Receiving room','Recovery ward']},
-  {id:'alchemist',name:'The Root & Retort',x:46,y:36,w:12,h:7,door:3,roof:1,partition:6,rooms:['Apothecary','Herb store']},
+  {id:'alchemist',name:'The Root & Retort',x:46,y:36,w:12,h:7,door:3,roof:1,partition:6,partitionGap:[2,6],rooms:['Apothecary','Herb store']},
   {id:'tailor',name:'The Quiet Stitch',x:6,y:36,w:5,h:7,door:2,roof:3,rooms:['Tailor shop']},
   {id:'home',name:'Corin’s Workshop',workshopName:'Corin’s Workshop',x:7,y:23,w:8,h:8,door:1,roof:3,partition:4,rooms:['Workshop','Living quarters']}
 ];
@@ -47,6 +47,7 @@ const placements = {
 const fixtures = ['capitalExit','travelRouteGate','guildClerk','marketStall','bankService','blacksmithService','alchemistService','classTrainerService','arenaGate','shrine'];
 const point=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
 export function inBuilding(b,x,y,pad=0){return x>=b.x*TILE-pad&&x<(b.x+b.w)*TILE+pad&&y>=b.y*TILE-pad&&y<(b.y+b.h)*TILE+pad;}
+export function partitionGap(b){return b.partitionGap || [b.h-4,b.h-2];}
 export function orrakaiWalkLevel(x,y){return y<18*TILE?2:y<21*TILE?2-(y/TILE-18)/3:y<32*TILE?1:y<35*TILE?1-(y/TILE-32)/3:0;}
 
 export function reconstructOrrakai(world){
@@ -67,9 +68,10 @@ export function reconstructOrrakai(world){
    if(terrace.stairs.some(([a,b])=>x>=a&&x<=b)){world.tiles[y][x].connector=terrace.id;world.tiles[y][x].walkLevel=orrakaiWalkLevel(x*TILE,(y+.5)*TILE);}else block(x,y);
  }
  for(const b of world.buildings){
+   const [gapStart,gapEnd]=partitionGap(b);
    for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++){
      const door=y===b.y+b.h-1&&(x===b.x+b.door||x===b.x+b.door+1);
-     const partition=x===b.x+b.partition&&y>b.y&&y<b.y+b.h-1&&![b.y+b.h-3,b.y+b.h-4].includes(y);
+     const partition=x===b.x+b.partition&&y>b.y&&y<b.y+b.h-1&&(y<b.y+gapStart||y>=b.y+gapEnd);
      if(!door&&(x===b.x||x===b.x+b.w-1||y===b.y||y===b.y+b.h-1||partition))block(x,y);
      else Object.assign(world.tiles[y][x],{biome:'ruin',passable:true,interiorId:b.id});
    }
@@ -114,7 +116,7 @@ export function reconstructOrrakai(world){
  ['guild-table','mapTable',32,10],['guild-map','mapTable',41,10],['guild-supplies','crateStack',42,14],
  ['altar-candles','candleCluster',13,10],['sanctuary-candles','candleCluster',17,10],['vestry','alchemyTable',22,10],
  ['cot-a','infirmaryCot',27,37],['cot-b','infirmaryCot',27,41],['medicine','medicineCrates',18,37],['wash','washBasin',24,37],
- ['retort','alchemyTable',48,37],['herbs','herbPlanter',56,37],['apothecary-sacks','sacks',56,40],
+ ['retort','alchemyTable',48,37],['herbs','herbPlanter',56,37],['apothecary-sacks','sacks',55,37],
  ['tailor-table','contractTable',7,37],['tailor-cloth','sacks',9,37],
  ['home-bed','infirmaryCot',13,24],['home-table','contractTable',8,25],['home-fuel','woodPile',10,29],
  ['craft-tools','weaponRack',10,24],['craft-supplies','sacks',13,28],['quench','barrels',51,23],

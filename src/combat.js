@@ -34,7 +34,8 @@ import {updateClassMovement,presentClassMobility} from './classMovement.js';
 import {updateEliteEncounters,mitigateEliteHit,clearEliteEncounters,getEliteControlMultiplier} from './eliteEncounterSystem.js';
 import {updateDungeonArena} from './dungeonArenaSystem.js';
 import {partyEntryPending} from './partyEntrySystem.js';
-import {applyTargetDamage} from './enemyBehaviors.js';
+import {applyTargetDamage,updateQuestNpcRetreat} from './enemyBehaviors.js';
+import {questNpcRefugeAt,refreshQuestNpcRefuges} from './questNpcRefuges.js';
 import {getTierStatBonus} from './equipmentProgressionSystem.js';
 import {applyMythicalAbilityModifiers,applyMythicalWolf,getMythicalSetCounts} from './mythicalEquipmentSystem.js';
 import {synchronizeEquipmentBoundSkills} from './equipmentBoundSkills.js';
@@ -1081,6 +1082,17 @@ export function cancelActiveHeavyAttackCharge(player, world = null) {
 export function updateEnemies(dt, player, world, log, now = performance.now() / 1000, game = null) {
   ensureCombatPlayer(player);
   setEnemyCombatViews(world,game);
+  const party = getEnemyTargetablePlayers(player);
+  const refuges = refreshQuestNpcRefuges(world, party, game?.dialogue);
+  const protectedTargets = new Map();
+  if (refuges.length) {
+    for (const member of party) {
+      for (const actor of [member, ...(member.summons || [])]) {
+        const refuge = questNpcRefugeAt(world, actor);
+        if (refuge) protectedTargets.set(getEnemyTargetId(actor), refuge);
+      }
+    }
+  }
   updateDungeonEvents(world,player,dt,log,game);
   updateDungeonArena(world,player,game);
   if(partyEntryPending(game))return;
@@ -1102,6 +1114,12 @@ export function updateEnemies(dt, player, world, log, now = performance.now() / 
     ensureEnemyState(enemy);
     clearBossDisablingConditions(enemy);
     if(enemy.dead||enemy.hp<=0||isBossEnemy(enemy)&&world.bossArena&&world.bossArena.phase!=='active')cancelBossBasicAttack(enemy);
+    if (!enemy.dead && !enemy.remove && enemy.hp > 0 && updateQuestNpcRetreat(enemy,world,dt,protectedTargets)) {
+      cancelBossBasicAttack(enemy);
+      updateEnemyTimers(enemy,dt);
+      updateFloatingTexts(enemy,dt);
+      continue;
+    }
     if((enemy.groveMother||enemy.orchardCustodian||enemy.veyreignLord||enemy.batBeast||enemy.ironMireForeman)&&enemy.hp>0){updateEnemyTimers(enemy,dt);updateFloatingTexts(enemy,dt);}
     if(enemy.ironMireForeman&&updateIronMireCombat(enemy,world,player,dt,now,game))continue;
     if(enemy.groveMother&&updateGroveCombat(enemy,world,player,dt,now,game))continue;
@@ -5250,7 +5268,7 @@ function updateEnemyTimers(enemy, dt) {
 function updateEnemyBehavior(enemy, player, world, dt, now, log) {
   if (enemy.trainingDummy) return;
   if(updateBasicEnemyAttack(enemy,world,dt,now,target=>{
-    if(!hasLineOfSight(world,enemy.x,enemy.y,target.x,target.y)||!enemyWithinTargetView(enemy,target,world))return;
+    if(questNpcRefugeAt(world,target)||!hasLineOfSight(world,enemy.x,enemy.y,target.x,target.y)||!enemyWithinTargetView(enemy,target,world))return;
     if(target.kindTag==='summon'||target.alive!==undefined&&!target.classId)enemyAttackSummon(enemy,target,player,log,world);
     else enemyAttackPlayer(enemy,target,world,log);
   }))return;
@@ -5344,12 +5362,13 @@ function updateEnemyBehavior(enemy, player, world, dt, now, log) {
 
 function chooseEnemyTarget(enemy, player, world=null) {
   const challenged=getTauntTarget(enemy,world);
-  if(challenged)return {target:challenged,kind:"player",distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};
+  if(challenged&&!questNpcRefugeAt(world,challenged))return {target:challenged,kind:"player",distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};
   if (!enemy || !player) return null;
 
   const candidates = [];
 
   for (const member of getEnemyTargetablePlayers(player)) {
+    if (questNpcRefugeAt(world, member)) continue;
     candidates.push({
       target: member,
       kind: 'player',
@@ -5358,7 +5377,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
   }
 
   for (const summon of player.summons || []) {
-    if (!summon) continue;
+    if (!summon || questNpcRefugeAt(world, summon)) continue;
     if (summon.alive === false) continue;
     if ((summon.hp || 0) <= 0) continue;
 
@@ -5374,7 +5393,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
     if (!ally || ally.active === false) continue;
 
     for (const summon of ally.summons || []) {
-      if (!summon) continue;
+      if (!summon || questNpcRefugeAt(world, summon)) continue;
       if (summon.alive === false) continue;
       if ((summon.hp || 0) <= 0) continue;
 

@@ -13,6 +13,8 @@ import {interact} from '../src/gameInteraction.js';
 import {createCapitalHubWorld} from '../src/hubSystem.js';
 import {enterDungeon,transitionDungeonFloor,exitDungeon} from '../src/dungeonSystem.js';
 import {createSaveState,applySaveToGame} from '../src/gameSave.js';
+import {recordPoiClue,getPoiClueCount} from '../src/poiStateSystem.js';
+import {isQuestObjectVisible} from '../src/questInteractables.js';
 const g={player:createPlayer('Mercy flow'),world:createMaraHouseWorld(),dialogue:createDialogueState(),canvas:{width:1280,height:800},camera:{x:0,y:0},logLines:[],log(){},shake(){}};
 const testClass=process.env.RUNALIS_TEST_CLASS||'oathkeeper',reportTo=process.env.RUNALIS_REPORT_TO||'wardenMael';
 chooseClass(g.player,testClass);Object.assign(g.player,g.world.spawn);startQuest(g.player,'mercy_in_orrakai');
@@ -49,6 +51,12 @@ assert.equal(g.player.quests.active.mercy_in_orrakai.currentStageId,'reportToWar
 talk('wardenMael',['well','finish']);talk('lightwardenCaelen',['saved','thanks','payment','paid']);
 assert.equal(g.player.quests.active.mercy_in_orrakai.currentStageId,'investigateOldWell');
 g.world=createWorld();tick();
+// Older builds could save wreck evidence before the authorized investigation.
+const earlyManifest=g.world.continentRuntime.allObjects.find(o=>o.id==='act1CargoManifest');
+assert(earlyManifest&&!isQuestObjectVisible(earlyManifest,g.player));
+recordPoiClue(g.player,'caravanWreck',earlyManifest.clueId,{name:earlyManifest.name,category:'physical'});
+checkpoint();
+assert.equal(getPoiClueCount(g.player,'caravanWreck'),1);
 // Exercise actual death handling and evidence interactions. Combat balance is
 // intentionally outside this dialogue/progression regression.
 for(const id of ['oldWellPlagueAnimal','oldWellLastDawnFighter','oldWellLastDawnRitualist']){const e=g.world.enemies.find(e=>e.id===id);assert(e);e.hp=0;updateEnemies(0,g.player,g.world,g.log,1,g);tick();}
@@ -67,7 +75,9 @@ function stage(){tick();const s=g.player.quests.active.act1HearthmereAshes?.curr
 function surface(){g.world=createWorld();tick();}
 function inspect(id){const o=(g.world.continentRuntime?.allObjects||g.world.objects).find(o=>o.id===id);assert(o,`physical evidence ${id}`);Object.assign(g.player,{x:o.x,y:o.y});g.world.continentRuntime?.activate([g.player],g.player,true);tick();interact(g);stage();checkpoint();}
 function visit(id,choices){if(id==='maraVell'&&g.world.mode==='capital'){const stairs=g.world.objects.find(o=>o.id==='maraHomeEntrance');assert(stairs);Object.assign(g.player,{x:stairs.x,y:stairs.y});interact(g);assert.equal(g.world.mode,'maraHouse');tick();}const o=(g.world.continentRuntime?.allObjects||g.world.objects).find(o=>o.npcId===id);assert(o,id);Object.assign(g.player,{x:o.x,y:o.y});g.world.continentRuntime?.activate([g.player],g.player,true);talk(id,choices);stage();}
-stage();surface();inspect('act1CargoManifest');inspect('act1RelicCradle');assert.equal(stage(),'handsThatStillWork');
+stage();assert.equal(g.player.quests.active.act1HearthmereAshes.objectives[0].current,1);
+surface();inspect('act1CargoManifest');assert.equal(getPoiClueCount(g.player,'caravanWreck'),1);
+inspect('act1RelicCradle');assert.equal(stage(),'handsThatStillWork');
 visit('act1ReliefScout',['record']);
 for(const o of g.world.continentRuntime.allObjects.filter(o=>o.kind==='poiInvestigation'&&o.poiId==='ashenOrchard').slice(0,3))inspect(o.id);
 assert.equal(stage(),'failedPurificationSite');

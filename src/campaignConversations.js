@@ -13,6 +13,12 @@ export function getCampaignConversation(npc,p,world){
  const progress=p.questOwner||p,id=npc.npcId,mercy=progress.quests?.active?.mercy_in_orrakai?.currentStageId;
  const select=key=>CAMPAIGN_DIALOGUES[key];
  const reminder=(key,text,options=[])=>({id:`campaign:${key}:${id}`,speaker:npc.name,speakerId:id,text,options,appendNpcQuestOptions:false});
+ if(id==='wardenMael'&&mercy==='speakWithMara')return reminder('finishMaraIntroduction',
+  'Mara is waiting upstairs at the Root & Retort. Go back and hear her out first. Then come find me here by the infirmary.');
+ if(id==='wardenMael'&&mercy==='speakWithCaelen')return reminder('speakWithCallworth',
+  'Callworth is expecting you near the upper-ward chapel. Hear him out before you follow up on the guard’s report.');
+ if(id==='orrakaiRefugeeParent'&&getStoryFlag(progress,'orrakai_extra_supply_refugees')&&getStoryFlag(progress,'mercy.reportedToMael'))return reminder('refugeesReceivedFlask',
+  'The steward brought us the spare flask with our rations. The children had clean water before bed. She said we had you to thank.');
  if(id==='orchardReliefEngineer'&&p.quests?.completed?.[ORCHARD_QUEST])return reminder('orchardEngineerAfter','“Tamsin’s report matches the pressure readings. We can reopen the clean channels a section at a time. We owe you a road that stays open, not another promise to burn the problem away.”',[
   {id:'repairs',label:'Can the camp use the water safely now?',response:'“The damaged returns stay isolated until we replace them. Clearing the cistern lets us repair the works without feeding the growth.”'}]);
  if(id==='orchardReliefEngineer'&&!p.quests?.completed?.[ORCHARD_QUEST]){const s=p.quests?.active?.[ORCHARD_QUEST]?.currentStageId;return ORCHARD_DIALOGUES[s==='report'?'orchardEngineerReport':s?'orchardEngineerWaiting':'orchardEngineerAssignment'];}

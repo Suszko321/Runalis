@@ -1,8 +1,10 @@
 // Act I's geographic contract. Macro placement is authored; noise only textures it.
 // Tile coordinates here also feed collision, the survey map and visual terrain.
 export const ECHORYN_REVISION = 1;
+export const OLD_WELL_ROAD = {id:'old-well-road',name:'Lower Road to the Old Well',width:3,points:[[32,33],[32,42],[37,52],[44,57],[49,63],[53,67]]};
 export const ECHORYN_ROADS = [
- {id:'hollow-road',name:'Blighted Road',width:4,points:[[17,36],[26,42],[35,44],[42,51],[52,52],[60,60],[68,63],[76,72],[88,73],[98,81],[110,90]]},
+ {id:'hollow-road',name:'Blighted Road',width:4,points:[[17,36],[26,42],[32,42],[37,52],[49,52],[60,60],[68,63],[76,72],[88,73],[98,81],[110,90]]},
+ OLD_WELL_ROAD,
  {id:'pilgrim-road',name:'Pilgrim Road',width:4,points:[[110,90],[135,95],[160,89],[185,91],[210,104],[238,100],[250,100],[265,100],[287,94],[320,91],[345,83],[380,88],[409,82],[429,83],[445,80],[445,72]]},
  {id:'grave-road',name:'Gravefields Road',width:3,points:[[88,73],[119,58],[148,49],[181,54],[213,61],[235,55],[231,76],[238,90],[238,100],[250,100]]},
  {id:'tower-road',name:'Tower Vigil',width:3,points:[[26,42],[32,33],[44,27]]},

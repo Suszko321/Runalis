@@ -13,10 +13,11 @@ import {applyLightbringerShieldAbsorb,grantOathkeeperConviction,cancelActiveHeav
 // Readable enemy archetype behavior layered over the existing combat system.
 
 import { addFloatingText, addStatusText } from './floatingText.js';
-import { findNearestPassablePoint, hasLineOfSight, isPassable, moveActorWithCollision } from './world.js';
+import { findNearestPassablePoint, hasLineOfSight, isActorPositionPassable, isPassable, moveActorWithCollision } from './world.js';
+import {questNpcRefugeAt} from './questNpcRefuges.js';
 import { applyEnemyStrengthScaling } from './enemyScaling.js';
 import { getEnemyAttackProfile } from './animationProfiles.js';
-import {enemyAttackIdentity,beginBasicEnemyAttack,updateBasicEnemyAttack,beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation,beginEnemyCharge,getEnemyCharge,syncEnemyCharge,finishEnemyCharge} from './enemyAttackPresentation.js';
+import {enemyAttackIdentity,beginBasicEnemyAttack,updateBasicEnemyAttack,getBasicEnemyAttack,beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation,beginEnemyCharge,getEnemyCharge,syncEnemyCharge,finishEnemyCharge} from './enemyAttackPresentation.js';
 import {enemyTelegraphGeometry,telegraphContainsPoint} from './enemyTelegraphGeometry.js';
 import { playSfx } from './audioSystem.js';
 import { SOUND_EVENT_KEYS } from './combatFeedbackProfiles.js';
@@ -106,6 +107,56 @@ function disengageEnemy(enemy) {
   clearEnemyCombatTarget(enemy);
   enemy.returningHome=!!(enemy.homeGuard&&Number.isFinite(enemy.homeX)&&Number.isFinite(enemy.homeY)&&Math.hypot(enemy.x-enemy.homeX,enemy.y-enemy.homeY)>14);
   enemy.enemyState=enemy.returningHome?'returningHome':'idle';
+}
+
+const refugeRetreats = new WeakMap();
+
+export function updateQuestNpcRetreat(enemy, world, dt, protectedTargets) {
+  if (enemy.friendly || enemy.hostile === false || enemy.trainingDummy || enemy.nonCombatant ||
+      enemy.arenaDormant || enemy.isDungeonMainBoss && world.bossArena?.phase === 'active') return false;
+
+  let retreat = refugeRetreats.get(enemy);
+  if (retreat && (retreat.world !== world || retreat.refuge.npc.hostile || retreat.refuge.npc.disposition === 'hostile')) {
+    refugeRetreats.delete(enemy);
+    retreat = null;
+  }
+  const inside = questNpcRefugeAt(world, enemy, enemy.radius || enemy.r || 10);
+  if (!retreat) {
+    if (!inside && !protectedTargets.size) return false;
+    const targetId = getEnemyTargetId(getBasicEnemyAttack(enemy)?.target) || enemy.combatTargetId;
+    const refuge = inside || protectedTargets.get(targetId);
+    if (!refuge) return false;
+
+    disengageEnemy(enemy);
+    enemy.persistentDungeonAggro = false;
+    enemy.lastKnownTargetPosition = null;
+    retreat = {world, refuge, clearance: Math.max(refuge.radius + 32, Math.hypot(enemy.x - refuge.x, enemy.y - refuge.y) + 54)};
+    refugeRetreats.set(enemy, retreat);
+  }
+  const {refuge, clearance} = retreat;
+  const distance = Math.hypot(enemy.x - refuge.x, enemy.y - refuge.y);
+  if (!inside && distance >= clearance - 1) {
+    refugeRetreats.delete(enemy);
+    enemy.returningHome = false;
+    enemy.enemyState = 'idle';
+    return true;
+  }
+
+  enemy.returningHome = true;
+  enemy.enemyState = 'returningHome';
+  const away = inside || refuge;
+  const angle = enemy.x === away.x && enemy.y === away.y ? Math.PI / 2 : Math.atan2(enemy.y - away.y, enemy.x - away.x);
+  const step = Math.max(65, enemy.speed || 0) * dt;
+  const radius = enemy.radius || enemy.r || 10;
+  for (const offset of [0, .6, -.6, 1.3, -1.3, 1.9, -1.9]) {
+    const dx = Math.cos(angle + offset), dy = Math.sin(angle + offset);
+    if (!isActorPositionPassable(world, enemy.x + dx * step, enemy.y + dy * step, radius)) continue;
+    moveActorWithCollision(enemy, world, dx * step, dy * step, radius);
+    enemy.dirX = dx;
+    enemy.dirY = dy;
+    break;
+  }
+  return true;
 }
 
 export function markDungeonEnemyEngaged(enemy, targetInfo = null, state = 'pursuing') {
@@ -704,7 +755,7 @@ function isSourceCenteredTelegraph(kind) {
 
 function chooseEnemyTarget(enemy, player, world=null) {
   const challenged=getTauntTarget(enemy,world);
-  if(challenged){enemy.combatTargetId=getEnemyTargetId(challenged);enemy.combatTargetKind="player";return {target:challenged,kind:"player",distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};}
+  if(challenged&&!questNpcRefugeAt(world,challenged)){enemy.combatTargetId=getEnemyTargetId(challenged);enemy.combatTargetKind="player";return {target:challenged,kind:"player",distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};}
   const candidates = [];
 
   for (const member of getEnemyTargetablePlayers(player)) {
@@ -722,11 +773,12 @@ function chooseEnemyTarget(enemy, player, world=null) {
     }
   }
 
-  candidates.sort((a, b) => a.score - b.score);
+  const exposed = candidates.filter(info => !questNpcRefugeAt(world, info.target));
+  exposed.sort((a, b) => a.score - b.score);
   // Preserve threat ordering among targets still in pursuit range. One player
   // escaping must not make an enemy ignore another nearby party member.
   const targetInfo = (world&&!isPersistentDungeonEnemy(enemy,world)&&hasEnemyPursuitAggro(enemy)
-    ?candidates.find(info=>enemyWithinTargetView(enemy,info.target,world,ENEMY_PURSUIT_MARGIN)):null) || candidates[0] || null;
+    ?exposed.find(info=>enemyWithinTargetView(enemy,info.target,world,ENEMY_PURSUIT_MARGIN)):null) || exposed[0] || null;
 
   enemy.combatTargetId = getEnemyTargetId(targetInfo?.target) || null;
   enemy.combatTargetKind = targetInfo?.kind || null;
@@ -986,6 +1038,7 @@ function applyChargeImpact(enemy,target,world,log,telegraph,dirX,dirY){
 }
 
 export function applyTargetDamage(enemy, target, damage, world, log, options = {}) {
+  if (questNpcRefugeAt(world, target)) return {hpDamage:0, protected:true};
   if(!enemyWithinTargetView(enemy,target,world)&&!(options.arenaImpact&&world?.bossArena?.phase==='active'))return {hpDamage:0};
   const rawDamage = Math.max(1, Math.ceil(Number(damage || 1)));
   const targetIsSummon = target?.kindTag === 'summon' || target?.displayName && target?.alive !== undefined && !target?.classId;

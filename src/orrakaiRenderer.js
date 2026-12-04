@@ -1,5 +1,5 @@
 import {TILE} from './data.js';
-import {inBuilding,ORRAKAI_SOUTH_WALL_ROW} from './orrakaiLayout.js';
+import {inBuilding,ORRAKAI_SOUTH_WALL_ROW,partitionGap} from './orrakaiLayout.js';
 import {drawTownDetailArt,drawEnvironmentProp} from './environmentArt.js';
 import {drawPropSprite,terrainPattern,asset} from './spriteArt.js';
 import {loadArtImage,watchArtLoad} from './worldArtLoading.js';
@@ -147,6 +147,14 @@ function groundCanvas(world){
     for(const dx of [4,88])box(c,'#bc995e',rx+dx,ry+2,3,rh-4);
     for(let j=12;j<rh-10;j+=28){for(const dx of [10,82]){box(c,'#aa8452',rx+dx,ry+j,4,6);}const cy=ry+j;c.strokeStyle=b.id==='shrine'?'#c2b38b':'#885445';c.lineWidth=2;c.beginPath();c.moveTo(rx+48,cy-7);c.lineTo(rx+58,cy);c.lineTo(rx+48,cy+7);c.lineTo(rx+38,cy);c.closePath();c.stroke();}
   }
+  if(b.id==='alchemist'){
+    c.save();
+    c.strokeStyle='#554838';c.lineJoin='round';c.lineCap='butt';c.lineWidth=27;
+    c.beginPath();c.moveTo(x+9.5*TILE,y+4.5*TILE);c.lineTo(x+4*TILE,y+4.5*TILE);c.lineTo(x+4*TILE,y+6.5*TILE);c.stroke();
+    c.strokeStyle='#9c8159';c.lineWidth=23;c.stroke();
+    c.strokeStyle='#796343';c.lineWidth=17;c.stroke();
+    c.restore();
+  }
   const dx=(b.x+b.door)*TILE,dy=(b.y+b.h-1)*TILE;
   box(c,'#b3a080',dx,dy,64,32);box(c,'#e0c08c',dx+2,dy+25,60,3);
  }
@@ -206,9 +214,11 @@ export function drawOrrakaiWalls(c,world,cam,player){
   c.save();c.font='11px Georgia';c.textAlign='center';c.fillStyle='#d9c294';c.fillText(b.workshopName||b.name,dx+TILE,dy+19);
   if(b.workshopName){c.font='9px Georgia';c.fillStyle='#b4aa91';c.fillText(b.name,dx+TILE,dy+31);}
   c.restore();
-  // Partition endpoints follow collision, with an actual two-cell interior doorway.
+  // Partition endpoints use the same rows as collision.
   const px=(b.x+b.partition)*TILE-cam.x;
-  side(c,px,y+TILE,(b.h-5)*TILE,cam);side(c,px,y+(b.h-2)*TILE,TILE-14,cam);
+  const [gapStart,gapEnd]=partitionGap(b);
+  side(c,px,y+TILE,(gapStart-1)*TILE,cam);
+  if(gapEnd<b.h-1)side(c,px,y+gapEnd*TILE,(b.h-1-gapEnd)*TILE-14,cam);
  }
 }
 function overlap(actor,x,y,w,h){return actor&&actor.x+15>x&&actor.x-15<x+w&&actor.y>y&&actor.y-54<y+h;}

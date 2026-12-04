@@ -5,6 +5,8 @@ import {getHiredAdventurer} from './livingAdventurers.js';
 import {TRAINING_PRIORITIES, trainingPriority} from './trainingProfiles.js';
 import {tankTauntProfile} from './tankTaunt.js';
 import {retireRemovedQuestState} from './questRoster.js';
+import {getQuest} from './worldContent.js';
+import {getStoryFlag} from './storyProgress.js';
 import {inventoryDisposalKey} from './gearServices.js';
 import {vampireHealthCost} from './vampireRules.js';
 ﻿import {HOTBAR_SLOT_COUNT} from './hotbarConfig.js';
@@ -2877,7 +2879,9 @@ function renderTrackedQuestHud(player,game) {
 
   const activeQuests = player?.quests?.active || {};
   const completedQuests = player?.quests?.completed || {};
-  const trackedId = player?.questState?.activeQuestId || null;
+  const pinned = player?.questState?.activeQuestId;
+  const mercyId = 'mercy_in_orrakai';
+  const trackedId = pinned || (activeQuests[mercyId] ? mercyId : activeQuests.act1HearthmereAshes?.currentStageId === 'aLanternInTheMud' ? 'act1HearthmereAshes' : null);
   const quest = trackedId ? activeQuests[trackedId] : null;
   const completedQuest = trackedId
     ? completedQuests[trackedId] || player?.questState?.completed?.[trackedId] || null
@@ -2885,6 +2889,8 @@ function renderTrackedQuestHud(player,game) {
   const failedQuest = trackedId ? player?.questState?.failed?.[trackedId] || null : null;
 
   const opening = game.world?.mode === 'act1Opening' && game.world.opening;
+  const orrakaiStage = trackedId === mercyId && quest?.currentStageId;
+  const localOpening = ['speakWithMara','findWardenMael','aidPlagueTents','reportToWardenMael','speakWithCaelen','investigateOldWell'].includes(orrakaiStage);
   if (!opening && !quest && !completedQuest && !failedQuest) {
     if (hud) hud.remove();
     return;
@@ -2896,7 +2902,8 @@ function renderTrackedQuestHud(player,game) {
   }
 
   hud.classList.toggle('caravan-objective', !!opening);
-  const stats = opening && document.querySelector('#unitFramesHud .player-unit-frame');
+  hud.classList.toggle('orrakai-opening-objective', localOpening);
+  const stats = (opening || localOpening) && document.querySelector('#unitFramesHud .player-unit-frame');
   if (stats && hud.previousElementSibling !== stats) {
     stats.after(hud);
   } else if (!stats && hud.parentElement !== document.body) {
@@ -2939,6 +2946,44 @@ function renderTrackedQuestHud(player,game) {
       hint = 'Through the smoke, someone takes your hand.';
     }
     const markup = `<b>${escapeHtml(title)}</b><div class="tracked-quest-objectives">${escapeHtml(hint)}</div>`;
+    if (hud.innerHTML !== markup) hud.innerHTML = markup;
+    return;
+  }
+  if (localOpening) {
+    const stage = getQuest(mercyId).stages.find(entry => entry.id === orrakaiStage);
+    const objectives = quest.objectives || [];
+    const aiding = orrakaiStage === 'aidPlagueTents';
+    const showLead = (aiding || ['reportToWardenMael','speakWithCaelen'].includes(orrakaiStage)) &&
+      getStoryFlag(player.questOwner || player,'mercy.guardReportHeard');
+    const title = {
+      speakWithMara: 'Speak with Mara upstairs',
+      findWardenMael: 'Find Mael by the infirmary',
+      aidPlagueTents: 'Help Orrakai',
+      reportToWardenMael: 'Return to Mael',
+      speakWithCaelen: 'Speak with Cardinal Callworth',
+      investigateOldWell: 'Investigate the Old Well'
+    }[orrakaiStage];
+    const hints = {
+      findWardenMael: 'Leave by the shop’s south door and turn west.',
+      speakWithCaelen: 'Find him near the upper-ward chapel.',
+      investigateOldWell: game.world?.mode === 'capital'
+        ? 'Take the South Gate and follow the Old Well signs.'
+        : 'Follow the Lower Road downhill past the broken wagon.'
+    };
+    const markup = `<b>${escapeHtml(title)}</b>
+      ${aiding ? `<div class="tracked-quest-objectives">${stage.objectives.map(definition => {
+        const current = objectives.find(objective => objective.npcId === definition.npcId);
+        const done = current && isObjectiveComplete(current);
+        const collecting = definition.npcId === 'orrakaiWaterDistribution' && !done &&
+          !getStoryFlag(player.questOwner || player,'mercy.cleanWaterHeld');
+        const label = collecting ? 'Collect clean water at the well stores' : definition.label;
+        return `<span class="${done ? 'done' : ''}">${escapeHtml(label)}${done ? ' (done)' : ''}</span>`;
+      }).join('')}</div>` : hints[orrakaiStage] ? `<div>${escapeHtml(hints[orrakaiStage])}</div>` : ''}
+      ${orrakaiStage === 'investigateOldWell' ? `<div class="tracked-quest-objectives">${objectives.filter(objective => !isObjectiveComplete(objective)).map(objective => {
+        const progress = objective.type === 'investigatePoi' ? ` ${objective.current}/${objective.required}` : '';
+        return `<span>${escapeHtml(getObjectiveLabel(objective))}${progress}</span>`;
+      }).join('')}</div>` : ''}
+      ${showLead ? '<div class="orrakai-opening-lead">Lead for later · Missing hunter, blood by the Old Well</div>' : ''}`;
     if (hud.innerHTML !== markup) hud.innerHTML = markup;
     return;
   }

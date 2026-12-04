@@ -10,14 +10,15 @@ import {CAMPAIGN_ID,MERCY_ID,getCampaignStageId} from './act1CampaignData.js';
 import {ensureOrder} from './yourOrder.js';
 import {addItem} from './player.js';
 import {isQuestObjectVisible} from './questInteractables.js';
+import {OLD_WELL_ROAD} from './echorynGeography.js';
 
 const pxy=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
 const prop=(id,type,x,y,extra={})=>makeObject(type==='campfire'?'campfire':type.startsWith('continent')?'worldDressing':'townProp',id,id,x,y,{propType:type,decorative:true,interactable:false,hideLabel:true,drawRadius:300,...extra});
 const npc=(id,name,x,y,extra={})=>makeObject('npc',id,name,x,y,{npcId:id,disposition:'friendly',stationary:true,shirt:'#787151',pants:'#4d433b',boots:'#29231e',r:14,deferTalkObjective:true,...extra});
 const clue=(id,name,x,y,poiId,message)=>makeObject('poiInvestigation',id,name,x,y,{poiId,clueId:id,message,reviewMessage:message,r:17});
 export const CAMPAIGN_PATHS=[
-  [[17,35],[37,52],[44,57],[53,67]],
-  [[37,52],[61,51],[71,54]],
+  OLD_WELL_ROAD.points,
+  [[37,52],[49,52],[61,54],[71,54]],
   [[53,67],[62,78],[92,87],[110,90]],
   [[53,67],[35,75],[35,88]],
   [[35,75],[45,76]],
@@ -44,7 +45,11 @@ export function installCampaignWorld(w){
     prop('act1WagonA','supplyWagon',68,52,{accent:'#513025'}),prop('act1WagonB','woodPile',72,55),
     clue('act1CargoManifest','Scorched Cargo Manifest',70,53,'caravanWreck','Food, tools and medicine remain listed against Ashen Orchard. A separate sealed relic consignment was bound for Zarynth. The receiver’s name has burned away; the road-station stamp survives.'),
     clue('act1RelicCradle','Empty Reliquary Cradle',72,53,'caravanWreck','Reinforced bands were cut deliberately. Coin lies untouched beneath the wagon. A rubbing of the cradle’s three-channel fitting could identify the stolen cargo later.'),
-    makeObject('signpost','act1WreckFork','Caravan Road',38,51,{talk:'East fork: caravan wreck. South: Old Well and southern farms.'}),
+    makeObject('signpost','act1LowerRoadFork','↓ Old Well · Lower Road',31,36,{routeSign:true,forceLabel:true,labelPriority:11,talk:'Keep south to the broken wagon, then follow the downhill track to the Old Well.'}),
+    makeObject('signpost','act1TowerRoadWarning','Tower Vigil → Danger',35,31,{routeSign:true,warningSign:true,forceLabel:true,labelPriority:11,talk:'East to Tower Vigil. Dangerous ground. For the Old Well, take the Lower Road south.'}),
+    prop('act1TowerRoadWatchfire','campfire',36,29,{scale:1.15}),
+    makeObject('signpost','act1WreckFork','↘ Old Well',37,54,{routeSign:true,forceLabel:true,labelPriority:11,talk:'Downhill: Old Well and southern farms. East: caravan wreck.'}),
+    makeObject('signpost','act1WreckRoadWarning','Patrols →',41,50,{routeSign:true,warningSign:true,forceLabel:true,labelPriority:10,talk:'East track to the burned caravan. Watch for Blighted along the road.'}),
     makeObject('signpost','act1FarmFork','Farm and Refuge Tracks',52,71,{talk:'East: Ashen Orchard. West: Greyhaven refuge. North: Orrakai.'}),
     prop('oldWellPumpingHouse','continentRuin',51,64,{artWidth:160,artHeight:130}),prop('oldWellPump','anvil',50,65),
     prop('oldWellBoundaryMarker','stoneMarker',38,53),prop('oldWellDamagedCart','supplyWagon',36,52),
@@ -103,7 +108,12 @@ export function updateAct1Campaign(game,dt=0){
     const mara=w.objects.find(o=>o.npcId==='maraVell');if(mara)mara.dialogueId='act1MaraEvening';
     if(!w.objects.some(o=>o.id==='maelEveningVisitor'))w.objects.push(npc('maelEveningVisitor','Warden Mael',9,6));
   }
-  if(p.quests?.completed?.[MERCY_ID]&&!p.quests?.completed?.[CAMPAIGN_ID]&&!p.quests?.active?.[CAMPAIGN_ID])startQuest(p,CAMPAIGN_ID);
+  if(p.quests?.completed?.[MERCY_ID]&&!p.quests?.completed?.[CAMPAIGN_ID]&&!p.quests?.active?.[CAMPAIGN_ID]){
+    startQuest(p,CAMPAIGN_ID);
+  }
+  if(p.questState?.activeQuestId===MERCY_ID&&p.quests?.completed?.[MERCY_ID]&&p.quests?.active?.[CAMPAIGN_ID]){
+    p.questState.activeQuestId=CAMPAIGN_ID;
+  }
   if(p.quests?.completed?.[MERCY_ID]&&getStoryFlag(p,'mercy.paymentRequested')&&!getStoryFlag(p,'mercy.paymentPaid')){addItem(p,'ashCoin',20);setStoryFlag(p,'mercy.paymentPaid');}
   updateOrderWorld(game);
   // Reconcile only persistent facts. Talking and fighting never complete by proximity.

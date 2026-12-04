@@ -66,7 +66,13 @@ html body #skills :is(.guide-tree .available.active,.guide-tree .tree-learn-butt
   outline-offset:-2px;
   box-shadow:inset 0 0 9px #e7b85255,0 0 7px #dca94f66!important;
 }
-html body #unitFramesHud #trackedQuestHud.caravan-objective {
+html body #unitFramesHud #trackedQuestHud:is(.caravan-objective,.orrakai-opening-objective) {
   display:block!important;position:static!important;width:100%!important;
   box-sizing:border-box;padding:6px 8px!important;max-height:none;
+}
+html body #unitFramesHud #trackedQuestHud.orrakai-opening-objective .tracked-quest-objectives span.done::before {
+  content:'✓'!important;color:#b7d6a5!important;
+}
+html body #unitFramesHud #trackedQuestHud.orrakai-opening-objective .orrakai-opening-lead {
+  border-top:1px solid #8d784f66;margin-top:3px;padding-top:3px;color:#e2cc9e;
 }

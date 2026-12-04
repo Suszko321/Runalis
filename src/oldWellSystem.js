@@ -57,7 +57,7 @@ function ensureOldWellWorldLayer(world) {
   }));
   add(makeObject('signpost', 'oldWellRoadSign', 'Old Well', 40, 55, {
     forceLabel: true, labelPriority: 8,
-    talk: 'Old Well: follow the damaged fence toward the forest edge.'
+    talk: 'Old Well: follow the ditch downhill to the ruined pumping house. The well is behind it.'
   }));
   add(prop('oldWellRuinedCart', 'woodPile', 37, 52, { scale: 1.2 }));
   add(prop('oldWellBoundaryStones', 'roadRuts', 42, 57, { orientation: 'diagonal', length: 7 }));

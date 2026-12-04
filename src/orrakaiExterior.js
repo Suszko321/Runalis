@@ -5,7 +5,7 @@ export const ORRAKAI_SOUTH_ROAD={id:'orrakai-south-approach',name:'Orrakai South
 export function configureOrrakaiApproach(objects,locations){
  const positions={
   'capital-gate-prototype':[ORRAKAI_SURFACE_GATE.x/TILE,ORRAKAI_SURFACE_GATE.y/TILE],'nav-hearthmereFrontier-outpost':[14.5,13.5],
-  orrakaiSouthGateGuard:[13.5,6.5],orrakaiRoadScout:[8.5,10.5],outpostCampfire:[7.5,14.5],outpostShrine:[18.5,11.5],
+  orrakaiSouthGateGuard:[13.5,6.5],orrakaiRoadScout:[10.5,11.5],outpostCampfire:[7.5,14.5],outpostShrine:[18.5,11.5],
   'signpost-outpost-1':[12.5,8.5],roadCookMira:[7.5,17.5],covenantRoadPhysician:[21.5,15.5],
   act1ReliefWagonNearRoad:[23.5,13.5],act1MedicineNearRoad:[23.5,16.5],act1RoadPurificationBrazier:[21.5,18.5],
   'site-outpost-workyard':[22.5,9.5],'auth-outpost-workyard-0':[23.5,7.5],'auth-outpost-workyard-1':[23.5,9.5],
@@ -17,6 +17,8 @@ export function configureOrrakaiApproach(objects,locations){
   if(o.id?.startsWith('nav-hearthmereFrontier-outpost-cairn-')){o.x=16.5*TILE;o.y=13.5*TILE;}
   if(o.id==='capital-gate-prototype')Object.assign(o,{name:'Orrakai South Gate',gateId:'south',hideLabel:false,forceLabel:true,labelPriority:12});
   if(o.id==='signpost-outpost-1')Object.assign(o,{name:'South Road — Nav Stone',talk:'Follow the stone road downhill to the glowing Nav Stone. Beyond it, the road opens into Echoryn Forest.'});
+  if(o.id==='orrakaiRoadScout')Object.assign(o,{forceLabel:true,labelPriority:10,
+   talk:'Pass the glowing Nav Stone, then follow the signed Lower Road south. At the broken wagon, keep downhill to the Old Well.'});
   if(o.id==='nav-hearthmereFrontier-outpost')Object.assign(o,{name:'Orrakai South Road Nav Stone',forceLabel:true,labelPriority:12});
  }
 }

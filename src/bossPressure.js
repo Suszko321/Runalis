@@ -4,6 +4,7 @@ import {moveActorWithCollision,hasLineOfSight} from './world.js';
 import {damageNearbyParty} from './bossSystem.js';
 import {beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {telegraphContainsPoint} from './enemyTelegraphGeometry.js';
+import {questNpcRefugeAt} from './questNpcRefuges.js';
 
 // Ephemeral footwork/basic strikes never enter a character or encounter save.
 const states=new WeakMap();
@@ -40,7 +41,7 @@ export function updateBossBasicAttack(e,w,p,dt,now){
 export function updateBossPressure(e,w,p,dt,now,canAttack=true){
  if(!eligible(e,w))return false;
  if(updateBossBasicAttack(e,w,p,dt,now))return true;
- const players=getEnemyTargetablePlayers(p).filter(t=>t.joined!==false);
+ const players=getEnemyTargetablePlayers(p).filter(t=>t.joined!==false&&!questNpcRefugeAt(w,t));
  const target=players.reduce((best,t)=>!best||Math.hypot(t.x-e.x,t.y-e.y)<Math.hypot(best.x-e.x,best.y-e.y)?t:best,null);
  if(!target||!(dt>0))return false;
  clearBossDisablingConditions(e);

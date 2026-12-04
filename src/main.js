@@ -1635,6 +1635,10 @@ class RunalisGame {
     migratePlayer(this.player);
     ensurePlayerDialogueAndQuestState(this.player);
 
+    if (this.dialogue.saveCheckpointRequested) {
+      this.dialogue.saveCheckpointRequested = false;
+      this.save(false);
+    }
     updateDialogue(this.dialogue, dt);
     this.handlePendingDialogueAction();
     if (!this.developerEditor || this.developerEditor.questsEnabled) {

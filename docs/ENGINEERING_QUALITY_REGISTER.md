@@ -1,5 +1,19 @@
 # RUNALIS engineering quality register
 
+## Quest NPC combat buffers
+
+- Allied and neutral quest givers, objective NPCs and Guild vendors now have a local protected radius in unsafe areas. Eligibility uses playable quest definitions and the dialogue system, and is reevaluated as NPCs move, disappear or become hostile.
+- Pursuing enemies cancel their attacks, drop their target and retreat through the existing collision system. Enemy target selection and incoming hits respect each party member’s position. Arena-controlled main bosses retain their scripted movement.
+- Passing checks cover melee and ranged attacks, boss splash damage, pursuit after leaving the buffer, neutral and hostile NPC eligibility, separate co-op targets, and an archer retreating during Scout Hessa’s dialogue in the browser. Enemy pursuit, enemy combat, boss pressure, dungeon boss co-op, Mercy flow, engineering and the production build passed.
+
+## Orrakai opening quest flow
+
+- Mael redirects players with an unfinished Mara introduction. The briefing and the turn-in expose the required response first. The opening tracker defaults to the main quest when no quest is pinned, shows the three errands individually, and keeps the South Road Guard’s Old Well clue below the current town objective. Callworth still introduces the authorized Old Well investigation and the wreck remains in its later stage.
+- Accepting the errands requests a profile save through the existing game save path. The spare-flask outcome is recorded by the existing choice flags and acknowledged by the displaced farmer after Mael’s turn-in. The existing POI ledger credits earlier wreck evidence once its investigation is active.
+- The Lower Road uses shared map and collision coordinates. The Road Scout points out the Nav Stone and broken wagon, with visible direction and danger signs from the road approaches. The Root & Retort floor runner crosses a wider passage with matching wall art and walkable cells.
+- Passing browser coverage includes fresh Mercy state, the early Mael conversation, keyboard movement through the shop, the briefing checkpoint with unload saving suppressed, a partial save, both flask outcomes, the South Gate route with rendered signs and live encounter placement, and the tracker in emulated mobile landscape. The full Mercy and Act I flow passed 43 save checkpoints, including a legacy early-wreck clue. The Act I campaign, town watch, exit migration, engineering 13/13 and production build passed.
+- The older Orrakai reconstruction suite expects the Guild Clerk’s former object kind and fails at the same assertion on the starting revision. Physical mobile play and live online co-op were outside this pass.
+
 ## Thornbinder Ironroot Slam and Wildshape
 
 - Ironroot Slam and Wildshape replace Briar Hook and Thorn Burst under their original skill IDs. The tree unlock, level-up slot, hotbar, selected morphs and mastery carry forward. Wildshape consumes basic attack presses before the weapon moveset and leaves gear and inventory intact. Its temporary combat state is excluded from saves.
@@ -1084,3 +1098,9 @@ memory, security or gameplay readiness claim follows solely from a green build.
 - Defect reproduction outside this change: the older `verify-mobile-browser.cjs` reaches character creation and fails its 44px appearance-button assertion. The focused gameplay suite measured the same 30px button with the new HUD stylesheet enabled and disabled. Prior movement, five-slot action, menu, pause, controller, rotation and opening-dialogue checks in that run completed; this does not make the legacy suite a passing contract. Character-creator geometry was left outside the HUD redesign.
 - Follow-up visual revision: Interact joins Sprint/Dodge in a 40px right-edge column, 2px inside the safe area. Reduced skill diameters/radius, attack button and sword glyph; the same compact arc now fits both orientations. Player status is smaller, 2px from the safe area and uses a translucent fill. Summon/party rows show text and health bars without portraits, border, background or shadow.
 - Added contracts for utility alignment/order, unboxed summon rows and player-content containment. The containment check exposed an implicit grid track expanding around long names; explicit `minmax(0,1fr)` now keeps names and stat rows inside the compact panel. Rechecked all 168 browser layouts and native attack/skill input; physical handheld verification remains outstanding.
+
+### Female tied-head alignment — December 3, 2026
+
+- The front-facing female torso atlas has its neck centred two render pixels right of the cell pivot. The tied/ponytail custom head previously centred its face at the pivot. Added the two-pixel correction only for that body/style/front-view combination in `humanHeadLayout`; facial details and fitted headgear consume the same corrected layout. Other hairstyles, male bodies and side/rear views retain their anchors.
+- Reviewed front, side and rear renders with the starter shirt and Patched Road Leathers. `verify-head-armor-fit.mjs` now independently samples the female atlas neck and checks both tied aliases against it, alongside its 48 chest/direction/pose cases. `verify-face-hair-color.mjs` samples through the shared landmark transform and passed all 32 combinations. Engineering 13/13 and Pages build passed.
+- Verification limitation: `verify-headgear-compatibility.mjs` stops during fixture setup at line 6 because a selected catalogue item has no `fittedWearable` record. It fails before exercising the head layout; the broader compatibility audit is not reported as passing.

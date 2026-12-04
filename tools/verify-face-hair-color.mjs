@@ -14,7 +14,7 @@ for(const [row,hairStyle] of ['short','ponytail','long','shaved'].entries())for(
   // Interior of the lower face must stay identical when hair colour changes.
   const center=facing==='down'?24:facing==='right'?33:14;
   for(let y=h.eyeY+2;y<=h.eyeY+5;y++)for(let x=center-2;x<=center+2;x++){
-   const px=Math.floor(100+(x-24)*h.scale),py=Math.floor(100+h.originY+y*h.scale),i=(py*200+px)*4;
+   const point=h.at(x,y),px=Math.floor(100+point.x),py=Math.floor(100+point.y),i=(py*200+px)*4;
    assert.deepEqual(blue.slice(i,i+4),red.slice(i,i+4),`Hair colour leaked into lower face: ${hairStyle}/${bodyType}/${facing}`);
   }
  }

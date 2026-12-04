@@ -6,10 +6,12 @@ export function humanHeadLayout(parts){
  const scale=(parts.bodyType==='female'?.66:.72)*(style==='shaved'?.84:1),bottom=style==='long'?-19:-23;
  const originY=bottom+(parts.bob||0)-42*scale;
  // The tied head's face is one source pixel left of its atlas cell centre.
- // Centre on the shared torso/equipment anchor, not the asymmetric skin pixels
- // in one unarmoured sprite. The same fit must work with every chest piece.
+ // The female front torso's authored neck sits two render pixels to the right
+ // of the body-cell pivot. Seat the tied head on that neck; keeping the offset
+ // here also carries its facial details and fitted headgear with it.
  const faceCenterX=[24,23,24,24][row];
- const originX=col===0?(24-faceCenterX)*scale:0;
+ const neckOffsetX=col===0&&parts.bodyType==='female'&&style==='ponytail'?2:0;
+ const originX=(col===0?(24-faceCenterX)*scale:0)+neckOffsetX;
  const eyeY=[33,34,30,31][row],mouthY=[38,38,35,37][row];
  const eyeXs=col===0?[[19,27],[18,26],[19,28],[18,28]][row]:col===1?[[31],[33],[33],[32]][row]:[[15],[14],[14],[15]][row];
  const at=(x,y)=>({x:originX+(x-24)*scale,y:originY+y*scale});

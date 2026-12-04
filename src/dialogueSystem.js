@@ -453,6 +453,7 @@ function executeDialogueChoice(dialogueState, option, player, world, options = {
   if (!committed) {
     applyDialogueOptionEffects(dialogueState, option, player, world, originNodeId);
     if (choiceHasCommittedEffects(option)) dialogueState.committedEvents.push(eventId);
+    if (option.saveCheckpoint) dialogueState.saveCheckpointRequested = true;
   }
 
   const effectReplyText = dialogueState.effectReplyText;
@@ -634,7 +635,7 @@ function showDialogueMessage(dialogueState, player, text) {
   applyDialogueNode(dialogueState, resolveDialogueNode(dialogueState, nodeId), player, nodeId, { opening: false });
 }
 
-export function npcHasQuestInteraction(player, npcObject) {
+export function npcHasQuestInteraction(player, npcObject, world = null) {
   if (!player || !npcObject || npcObject.interactable === false) return false;
   const mercy=player.quests?.active?.mercy_in_orrakai?.currentStageId;
   if(npcObject.orrakaiWatch&&npcHasActiveTalkObjective(player,'orrakaiLowerGateGuard'))return true;
@@ -655,7 +656,8 @@ export function npcHasQuestInteraction(player, npcObject) {
   if (npcCanOfferQuest(player, npcId)) return true;
 
   const dialogueId = npcObject.dialogueId || npcDefinition?.dialogueId || null;
-  const dialogue = dialogueId ? getDialogue(dialogueId) : null;
+  const contextual = world && getCampaignConversation(npcObject, player, world);
+  const dialogue = contextual || (dialogueId ? getDialogue(dialogueId) : null);
 
   if (!dialogue) return false;
 
@@ -668,6 +670,7 @@ export function npcHasQuestInteraction(player, npcObject) {
       option.startsQuest ||
       option.completesQuest ||
       option.confirmsBloodlineQuest ||
+      (world && (option.completesTalkObjective || contextual && option.closeAfterResponse && !option.actorOnlyFlags && option.flagsSet?.length)) ||
       option.act2Action
     );
   });

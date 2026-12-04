@@ -42,7 +42,7 @@ export const STORY_DIALOGUE_TRIGGERS = {
     text: 'So. You\'re the caravan survivor.',
     options: [
       { id: 'asking', label: 'That depends. Who\'s asking?', response: 'Warden Mael, appointed by Zarynth\'s Outer Office. I was sent to determine what the Rot Blight has done to Orrakai and the surrounding settlements.', nextNodeId: 'maelInvestigationQuestion' },
-      { id: 'mara', label: 'Mara told me to find you.', response: 'She told me you had awakened. Considering the state in which we found you, that is better news than I expected. I am Warden Mael. Zarynth sent me to investigate the condition of Orrakai and the surrounding settlements.', nextNodeId: 'maelInvestigationQuestion' },
+      { id: 'mara', label: 'Mara sent me. What do you need?', response: 'She told me you had awakened. Considering the state in which we found you, that is better news than I expected. I need someone who can listen and bring back an account I can verify.', nextNodeId: 'maelLastDawnQuestions' },
       { id: 'known', label: 'You already know who I am?', response: 'You are the only known survivor of a missing caravan. That makes you difficult to overlook. I am Warden Mael, appointed by Zarynth\'s Outer Office to investigate what is happening throughout this region.', nextNodeId: 'maelInvestigationQuestion' }
     ]
   },
@@ -54,12 +54,12 @@ export const STORY_DIALOGUE_TRIGGERS = {
   },
   maelLastDawnQuestions: {
     id: 'maelLastDawnQuestions', speaker: 'Warden Mael', speakerId: 'wardenMael', appendNpcQuestOptions: false,
-    text: 'Ask what you need. I would rather work from your questions than my assumptions.',
+    text: 'We found Last Dawn markings among the wreckage. Ask what you need, or tell me what you remember.',
     options: [
+      { id: 'continue', label: 'Let’s talk about what happened.', response: 'Start with what you remember of the attack.', nextNodeId: 'maelMemoryAdmission' },
       { id: 'attack', label: 'Mara said the Last Dawn attacked my caravan.', response: 'That is what the evidence suggests. Witnesses saw their colours near the road, and we found their markings among the wreckage. They have occupied an abandoned keep near the Echoryn Forest. Since then, hunters have disappeared, shrines have been defaced and travellers have reported armed patrols moving through the woods.', flagsSet: ['mercy.maelAskedAttack'], excludesFlags: ['mercy.maelAskedAttack'], showWhenUnavailable: true, requirementText: 'Asked' },
       { id: 'order', label: 'What do you know about the Last Dawn?', response: 'They claim the Rot Blight is only a symptom of some greater corruption. Until recently, they confined themselves to warnings, damaged shrines and symbols carved into trees. Now they have taken a keep and begun appearing along the trade roads. Whatever restraint they once possessed appears to be gone.', flagsSet: ['mercy.maelAskedOrder'], excludesFlags: ['mercy.maelAskedOrder'], showWhenUnavailable: true, requirementText: 'Asked' },
-      { id: 'missing', label: 'Are there other missing caravans?', response: 'Five in the past two months. Merchants, medicine shipments and even a refugee wagon bound for Zarynth. Yours was merely the first to leave someone alive.', flagsSet: ['mercy.maelAskedCaravans'], excludesFlags: ['mercy.maelAskedCaravans'], showWhenUnavailable: true, requirementText: 'Asked' },
-      { id: 'continue', label: 'Why would they leave me alive?', requiresFlags: ['mercy.maelAskedAttack','mercy.maelAskedOrder','mercy.maelAskedCaravans'], showWhenUnavailable: true, requirementText: 'Ask all three questions', response: 'That is one of several questions I hoped you might answer.', nextNodeId: 'maelMemoryAdmission' }
+      { id: 'missing', label: 'Are there other missing caravans?', response: 'Five in the past two months. Merchants, medicine shipments and even a refugee wagon bound for Zarynth. Yours was merely the first to leave someone alive.', flagsSet: ['mercy.maelAskedCaravans'], excludesFlags: ['mercy.maelAskedCaravans'], showWhenUnavailable: true, requirementText: 'Asked' }
     ]
   },
   maelMemoryAdmission: { id: 'maelMemoryAdmission', speaker: 'You', speakerId: 'player', text: 'I don\'t remember much of the attack.', nextNodeId: 'maelMemoryAdvice' },
@@ -106,7 +106,7 @@ export const STORY_DIALOGUE_TRIGGERS = {
   maelAidOffer: {
     id: 'maelAidOffer', speaker: 'Warden Mael', speakerId: 'wardenMael', appendNpcQuestOptions: false,
     text: 'Help with my work in Orrakai and I will cover what you owe her from my field allowance. Deliver Mara\'s medicine to one of the sick villagers. Bring clean water from the well stores. Ask any town watch guard about recent Last Dawn sightings; one stands in the open square below the Market Steps, and another watches the infirmary’s west side. Complete those tasks and your debt to Mara will be settled.',
-    options: [{ id: 'acceptAid', label: 'I will return with something useful.', response: 'Listen, observe, and do not make the plague tents regret letting you stand.', flagsSet: ['mercy.maelIntroductionComplete','mercy.medicineParcelHeld','orrakai_extra_supply_unassigned'], completesTalkObjective: 'wardenMael', closeAfterResponse: true }]
+    options: [{ id: 'acceptAid', label: 'I’ll take care of the three errands.', response: 'Listen, observe, and do not make the plague tents regret letting you stand. Come back to me when all three are done.', flagsSet: ['mercy.maelIntroductionComplete','mercy.medicineParcelHeld','orrakai_extra_supply_unassigned'], completesTalkObjective: 'wardenMael', saveCheckpoint: true, closeAfterResponse: true }]
   },
   wardenMercyAidIncomplete: {
     id: 'wardenMercyAidIncomplete', speaker: 'Warden Mael', speakerId: 'wardenMael', appendNpcQuestOptions: false,
@@ -133,15 +133,15 @@ export const STORY_DIALOGUE_TRIGGERS = {
     text: 'Clean water goes to the fever ward first. The spare flask is yours to allocate.',
     options: [
       { id: 'sick', label: 'Give the extra flask to the plague-tent workers.', response: 'We will reserve it for the sickest patient. The workers give a tired nod and add it to the marked supplies.', requiresFlags: ['mercy.cleanWaterHeld','orrakai_extra_supply_unassigned'], flagsSet: ['mercy.cleanWaterDelivered','orrakai_extra_supply_sick'], flagsCleared: ['mercy.cleanWaterHeld','orrakai_extra_supply_unassigned'], completesTalkObjective: 'orrakaiWaterDistribution', closeAfterResponse: true },
-      { id: 'refugees', label: 'Give the extra flask to the refugee family.', response: 'They have children near the chapel square. I will see that it reaches them with the next ration crate.', requiresFlags: ['mercy.cleanWaterHeld','orrakai_extra_supply_unassigned'], flagsSet: ['mercy.cleanWaterDelivered','orrakai_extra_supply_refugees'], flagsCleared: ['mercy.cleanWaterHeld','orrakai_extra_supply_unassigned'], completesTalkObjective: 'orrakaiWaterDistribution', closeAfterResponse: true },
+      { id: 'refugees', label: 'Give the extra flask to the refugee family.', response: 'They are sheltering near the infirmary. I will see that it reaches them with the next ration crate.', requiresFlags: ['mercy.cleanWaterHeld','orrakai_extra_supply_unassigned'], flagsSet: ['mercy.cleanWaterDelivered','orrakai_extra_supply_refugees'], flagsCleared: ['mercy.cleanWaterHeld','orrakai_extra_supply_unassigned'], completesTalkObjective: 'orrakaiWaterDistribution', closeAfterResponse: true },
       { id: 'needWater', label: 'Where do I collect the water?', response: 'The well stores are west of the central square. Ask the attendant for a sealed container.', excludesFlags: ['mercy.cleanWaterHeld','mercy.cleanWaterDelivered'] }
     ]
   },
   orrakaiLowerGateGuardAid: {
     id: 'orrakaiLowerGateGuardAid', speaker: 'Orrakai Town Guard', speakerId: 'orrakaiLowerGateGuard', appendNpcQuestOptions: false,
-    text: 'Last Dawn markings were found along the lower road three nights ago. We thought it was another warning until a hunter disappeared. Blood near the old well. Burned cloth. No body. Callworth sent a patrol, but I never heard what they found.',
+    text: 'A hunter vanished. We found blood and burned cloth near the Old Well, and Last Dawn markings along the lower road. Callworth sent a patrol. I never heard what they found.',
     options: [
-      { id: 'record', label: 'I will report that to Mael.', response: 'Tell him we have watch posts through town now. More eyes here, but still too few people to search the lower road safely.', requiresQuestStage:{questId:'mercy_in_orrakai',stageId:'aidPlagueTents'}, excludesFlags: ['mercy.guardReportHeard'], flagsSet: ['mercy.guardReportHeard'], completesTalkObjective: 'orrakaiLowerGateGuard', closeAfterResponse: true },
+      { id: 'record', label: 'I’ll take the report to Mael.', response: 'Finish Mael’s work in town and tell him about the hunter before you go looking. The watch is stretched too thin to send anyone down that road with you.', requiresQuestStage:{questId:'mercy_in_orrakai',stageId:'aidPlagueTents'}, excludesFlags: ['mercy.guardReportHeard'], flagsSet: ['mercy.guardReportHeard'], completesTalkObjective: 'orrakaiLowerGateGuard', closeAfterResponse: true },
       { id:'directions',label:'Where can I find Mael and the other watch posts?',response:'Mael works beside the infirmary, west of the Root & Retort. Our South Road Guard stands in the open square below the Market Steps. Other posts watch the market, the infirmary’s west side, the Adventurers Guild and the north gate. The north gate’s quartermaster explains the permit, coin and ration requirements for the Frontier Road.'},
       { id:'recorded',label:'I have the report for Mael.',response:'Good. He needs to hear about the lower road. Keep to the marked paths if you leave town.',requiresFlags:['mercy.guardReportHeard'],closeAfterResponse:true}
     ]
@@ -155,11 +155,11 @@ export const STORY_DIALOGUE_TRIGGERS = {
     id: 'wardenMercyAidReport', speaker: 'Warden Mael', speakerId: 'wardenMael', appendNpcQuestOptions: false,
     text: 'You are still standing. That is encouraging. What did you learn?',
     options: [
+      { id: 'finish', label: 'The errands are done. What’s next?', response: 'You listened. That is more valuable than swinging a sword at the first thing someone calls dangerous. Cardinal Callworth asked to speak with you. Find him near the chapel. Hear what he has to say, but remember what you have seen.', flagsSet: ['mercy.reportedToMael','mercy.debtToMaraSettled'], completesTalkObjective: 'wardenMael', closeAfterResponse: true },
       { id: 'well', label: 'The Last Dawn were seen near the old well.', response: 'The old well was abandoned before the outbreak reached Orrakai. If the Last Dawn are using it now, I need to know why.', flagsSet: ['mercy.reportedWell'], excludesFlags: ['mercy.reportedWell'], showWhenUnavailable: true, requirementText: 'Reported' },
       { id: 'covenant', label: 'The Covenant is doing more for Orrakai than anyone else.', response: 'They deserve credit for what they have done here. Just remember that good deeds and unanswered questions can exist together.', flagsSet: ['mercy.reportedCovenant'], excludesFlags: ['mercy.reportedCovenant'], showWhenUnavailable: true, requirementText: 'Reported' },
       { id: 'refugees', label: 'The refugees have nowhere left to return to.', response: 'That is becoming common. A settlement fails, its people move west, and the next settlement inherits a crisis it cannot support.', flagsSet: ['mercy.reportedRefugees'], excludesFlags: ['mercy.reportedRefugees'], showWhenUnavailable: true, requirementText: 'Reported' },
-      { id: 'dream', label: 'One of the sick villagers described a strange dream.', response: 'Fever creates strange dreams. Write it down anyway.', flagsSet: ['mercy.reportedDream'], excludesFlags: ['mercy.reportedDream'], showWhenUnavailable: true, requirementText: 'Reported' },
-      { id: 'finish', label: 'That is everything useful.', response: 'You listened. That is more valuable than swinging a sword at the first thing someone calls dangerous. Cardinal Callworth asked to speak with you. Find him near the chapel. Hear what he has to say, but remember what you have seen.', requiresAnyFlags: ['mercy.reportedWell','mercy.reportedCovenant','mercy.reportedRefugees','mercy.reportedDream'], showWhenUnavailable: true, requirementText: 'Report at least one observation', flagsSet: ['mercy.reportedToMael','mercy.debtToMaraSettled'], completesTalkObjective: 'wardenMael', closeAfterResponse: true }
+      { id: 'dream', label: 'One of the sick villagers described a strange dream.', response: 'Fever creates strange dreams. Write it down anyway.', flagsSet: ['mercy.reportedDream'], excludesFlags: ['mercy.reportedDream'], showWhenUnavailable: true, requirementText: 'Reported' }
     ]
   },
   lightwardenCaelenMilestone: {

@@ -688,6 +688,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
 
   if (object.kind === 'signpost') {
     drawSignpost(ctx, object, p.x, p.y);
+    if(object.routeSign)label(ctx,object.name,p.x,p.y-43,{color:object.warningSign?'#ffc292':'#f1dfb0',priority:object.labelPriority});
     return;
   }
 
@@ -2901,6 +2902,11 @@ function drawSmallBoulder(ctx, object, x, y) {
 }
 
 function drawSignpost(ctx, object, x, y) {
+  if(object.warningSign){
+    ctx.fillStyle='#492620';rect(ctx,x-14,y-37,28,12);
+    ctx.fillStyle='#8d4232';rect(ctx,x-13,y-36,26,9);
+    ctx.fillStyle='#f3c48d';rect(ctx,x-1,y-35,2,4);rect(ctx,x-1,y-30,2,1);
+  }
   if(drawEnvironmentProp(ctx,'signpost',x,y,object))return;
   const scale = object.scale || 1;
 

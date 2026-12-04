@@ -32,15 +32,15 @@ export const STORY_QUESTS = {
         id: 'aidPlagueTents', title: 'Aid the Plague Tents',
         text: 'Help Orrakai\'s sick and displaced, and listen for anything Mael should know. Any town watch guard can give the road report. Look in the open square below the Market Steps or beside the infirmary’s west side.',
         objectives: [
-          { type: 'talk', npcId: 'orrakaiSickVillager', required: 1, label: 'Deliver medicine to a sick villager' },
-          { type: 'talk', npcId: 'orrakaiWaterDistribution', required: 1, label: 'Bring clean water from the well stores' },
-          { type: 'talk', npcId: 'orrakaiLowerGateGuard', required: 1, label: 'Ask any Orrakai town watch guard about Last Dawn sightings' }
+          { type: 'talk', npcId: 'orrakaiSickVillager', required: 1, label: 'Deliver Mara’s medicine' },
+          { type: 'talk', npcId: 'orrakaiWaterDistribution', required: 1, label: 'Deliver clean water to the steward' },
+          { type: 'talk', npcId: 'orrakaiLowerGateGuard', required: 1, label: 'Get the South Road Guard’s report' }
         ]
       },
       {
         id: 'reportToWardenMael', title: 'A Useful Account',
         text: 'Return to Mael with what you learned while helping Orrakai.',
-        objectives: [{ type: 'talk', npcId: 'wardenMael', required: 1, label: 'Report to Warden Mael' }]
+        objectives: [{ type: 'talk', npcId: 'wardenMael', required: 1, label: 'Return to Mael' }]
       },
       {
         id: 'speakWithCaelen', title: 'The Cardinal',

@@ -6,6 +6,7 @@ import { applyDefensiveDamage } from './combatActions.js';
 import { mitigateTechniqueDamage } from './combatExpansion.js';
 import {mitigateSubclassDamage,onSubclassDamaged} from './subclassCombat.js';
 import {grantWorldItem} from './lootSystem.js';
+import {questNpcRefugeAt} from './questNpcRefuges.js';
 // bossSystem.js
 // Reusable boss phase/death reward helpers.
 
@@ -593,7 +594,7 @@ export function damageNearbyParty(enemy, player, world, radius, damage, hitTest 
   const members = getBossCombatTargets(player);
 
   for (const member of members) {
-    if ((member.hp || 0) <= 0) continue;
+    if ((member.hp || 0) <= 0 || questNpcRefugeAt(world, member)) continue;
     if(!enemyWithinTargetView(enemy,member,world)&&!((enemy.isBoss||enemy.groveMother||enemy.orchardCustodian||enemy.veyreignLord||enemy.malakarSolo)&&world?.bossArena?.phase==='active'))continue;
 
     const distance = Math.hypot((member.x || 0) - enemy.x, (member.y || 0) - enemy.y);
