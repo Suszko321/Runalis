@@ -221,13 +221,6 @@ function createRegionLandmarkObjects(regionId) {
         tier: 4,
         forceLabel: true
       }),
-      landmark('towerEntrance', 'aureateInfiniteDungeon', 'The Confession Vaults', 70, 37, {
-        infiniteDungeonRegionId: regionId,
-        structureArchetype: 'tower',
-        structureVariant: 'holy',
-        structureImportance: 'major',
-        forceLabel: true
-      }),
       landmark('dungeonEntrance', 'shatteredChoirEntrance', 'The Shattered Choir', 86, 26, {
         forceLabel: true,
         dungeonId: 'shatteredChoir',
@@ -273,13 +266,6 @@ function createRegionLandmarkObjects(regionId) {
         structureVariant: 'cosmic',
         structureImportance: 'named',
         tier: 7,
-        forceLabel: true
-      }),
-      landmark('towerEntrance', 'wastesInfiniteDungeon', 'The Light Beneath Names', 72, 36, {
-        infiniteDungeonRegionId: regionId,
-        structureArchetype: 'tower',
-        structureVariant: 'cosmic',
-        structureImportance: 'major',
         forceLabel: true
       }),
       landmark('dungeonEntrance', 'ascensionSpireEntrance', 'The Ascension Spire', 91, 24, {

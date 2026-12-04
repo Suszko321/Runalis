@@ -30,7 +30,6 @@ export const START_TILE_Y = 27;
 // so the larger map remains coherent.
 export const ACT1_LANDMARKS = {
   outpost: [14, 28],
-  infiniteTower: [44, 27],
   orrakaiWaysideGraves: [48, 17],
   hollowGrove: [76, 51],
   ashenOrchard: [110, 90],

@@ -25,7 +25,7 @@ export const EDITOR_MODES = Object.freeze({ SELECT: 'select', PLACE: 'place', TE
 export const TRANSFORM_TOOLS = Object.freeze({ UNIVERSAL: 'universal', MOVE: 'move', ROTATE: 'rotate', SCALE: 'scale' });
 
 const CRITICAL_KINDS = new Set([
-  'dungeonEntrance', 'dungeonExit', 'sideZoneEntrance', 'towerEntrance', 'travelGate',
+  'dungeonEntrance', 'dungeonExit', 'sideZoneEntrance', 'travelGate',
   'spawn', 'editorSpawn', 'questTrigger', 'dialogueTrigger', 'fastTravelPoint'
 ]);
 const VEGETATION_PATTERN = /tree|grass|shrub|bush|flower|fern|moss|root|mushroom|stump|orchard/i;

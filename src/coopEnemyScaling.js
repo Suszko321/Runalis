@@ -345,7 +345,6 @@ function getDefaultWorldEnemyCap(world, context) {
   if (context === 'travelRoute') return 14;
   if (context === 'region') return 14;
   if (context === 'ambush') return 8;
-  if (world?.mode === 'tower') return 16;
   if (world?.mode === 'sideZone') return 44;
   if (world?.mode === 'dungeon') return 72;
   return 160;

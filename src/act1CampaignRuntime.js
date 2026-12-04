@@ -46,7 +46,6 @@ export function installCampaignWorld(w){
     clue('act1CargoManifest','Scorched Cargo Manifest',70,53,'caravanWreck','Food, tools and medicine remain listed against Ashen Orchard. A separate sealed relic consignment was bound for Zarynth. The receiver’s name has burned away; the road-station stamp survives.'),
     clue('act1RelicCradle','Empty Reliquary Cradle',72,53,'caravanWreck','Reinforced bands were cut deliberately. Coin lies untouched beneath the wagon. A rubbing of the cradle’s three-channel fitting could identify the stolen cargo later.'),
     makeObject('signpost','act1LowerRoadFork','↓ Old Well · Lower Road',31,36,{routeSign:true,forceLabel:true,labelPriority:11,talk:'Keep south to the broken wagon, then follow the downhill track to the Old Well.'}),
-    makeObject('signpost','act1TowerRoadWarning','Tower Vigil → Danger',35,31,{routeSign:true,warningSign:true,forceLabel:true,labelPriority:11,talk:'East to Tower Vigil. Dangerous ground. For the Old Well, take the Lower Road south.'}),
     prop('act1TowerRoadWatchfire','campfire',36,29,{scale:1.15}),
     makeObject('signpost','act1WreckFork','↘ Old Well',37,54,{routeSign:true,forceLabel:true,labelPriority:11,talk:'Downhill: Old Well and southern farms. East: caravan wreck.'}),
     makeObject('signpost','act1WreckRoadWarning','Patrols →',41,50,{routeSign:true,warningSign:true,forceLabel:true,labelPriority:10,talk:'East track to the burned caravan. Watch for Blighted along the road.'}),

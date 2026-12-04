@@ -30,7 +30,7 @@ const assert=require('node:assert/strict');
   const modes=await page.evaluate(async()=>{
    const {enterDungeon}=await import('/src/dungeonSystem.js');const {getMapReturnAvailability,renderWorldMap}=await import('/src/panelWorldMap.js');
    const g=window.portalReview,mode=g.world.mode;g.paused=true;
-   const results=['overworld','travelRoute','sideZone','dungeon','tower','maraHouse','pvpArena'].map(mode=>{g.world.mode=mode;return {mode,allowed:getMapReturnAvailability(g).allowed};});g.world.mode=mode;
+   const results=['overworld','travelRoute','sideZone','dungeon','maraHouse','pvpArena'].map(mode=>{g.world.mode=mode;return {mode,allowed:getMapReturnAvailability(g).allowed};});g.world.mode=mode;
    enterDungeon(g,{id:'map-return-dungeon',name:'Map return dungeon',theme:'grave',x:g.player.x,y:g.player.y});
    g.world.enemies.push({id:'nearby-boss',hp:100,isBoss:true,x:g.player.x,y:g.player.y,alive:true});
    g.uiState.activeMainTab='map';
@@ -42,15 +42,15 @@ const assert=require('node:assert/strict');
   const clicked=await page.evaluate(()=>({mode:window.portalReview.world.mode,surface:window.portalReview.overworldState.mode,closed:window.portalReview.uiState.activeMainTab===null}));
   assert.deepEqual(clicked,{mode:'capital',surface:'overworld',closed:true});
   const held=await page.evaluate(async()=>{
-   const {exitCapitalHub}=await import('/src/hubSystem.js');const {enterTower}=await import('/src/towerSystem.js');
+   const {exitCapitalHub}=await import('/src/hubSystem.js');const {enterSideZone}=await import('/src/sideZoneSystem.js');
    const {renderWorldMap,handleWorldMapControllerInput}=await import('/src/panelWorldMap.js');
    const g=window.portalReview;exitCapitalHub(g);const surface=g.world.mode;
-   enterTower(g,{x:g.player.x,y:g.player.y},1);g.uiState.activeMainTab='map';
+   enterSideZone(g,{x:g.player.x,y:g.player.y,sideZoneType:'abandonedMine'});g.uiState.activeMainTab='map';
    const {renderUI}=await import('/src/ui.js');renderUI(g.player,g.logLines,g);renderWorldMap(g.player,g);
    handleWorldMapControllerInput(g,{yHeld:true});await new Promise(r=>setTimeout(r,1100));handleWorldMapControllerInput(g,{yHeld:true});
    return {surface,mode:g.world.mode,closed:g.uiState.activeMainTab===null};
   });
   assert.deepEqual(held,{surface:'overworld',mode:'capital',closed:true});assert.deepEqual(errors,[]);
-  console.log('PASS: final-boss portal renders and real interaction returns to the entrance; all playable modes allow map return; clicking returns from an uncleared dungeon near a boss; held Y returns from the tower; Orrakai exit restores surface rather than dungeon geometry; no browser errors.');
+  console.log('PASS: final-boss portal renders and real interaction returns to the entrance; all playable modes allow map return; clicking returns from an uncleared dungeon near a boss; held Y returns from the side zone; Orrakai exit restores surface rather than dungeon geometry; no browser errors.');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

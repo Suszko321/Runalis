@@ -366,7 +366,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
   }
 
   if (object.kind === 'dungeonStairs') {
-    drawTowerStairs(ctx, object, p.x, p.y);
+    drawDungeonStairs(ctx, object, p.x, p.y);
     label(ctx, object.name || (object.direction === 'up' ? 'Stairs Up' : 'Stairs Down'), p.x, p.y - 32, {
       priority: object.labelPriority || 5
     });
@@ -429,37 +429,6 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
     return;
   }
 
-  if (object.kind === 'towerEntrance') {
-    const profile = drawPoiStructureEntrance(ctx, object, p.x, p.y);
-    label(ctx, object.name || 'Infinite Tower', p.x, p.y - profile.labelOffset, {
-      priority: object.labelPriority || 7
-    });
-    return;
-  }
-
-  if (object.kind === 'towerStairs') {
-    drawTowerStairs(ctx, object, p.x, p.y);
-    label(ctx, object.locked ? 'Sealed Stairs' : object.name || 'Next Floor', p.x, p.y - 32, {
-      priority: object.labelPriority || 5
-    });
-    return;
-  }
-
-  if (object.kind === 'towerExit') {
-    drawDungeonExit(ctx, object, p.x, p.y);
-    label(ctx, object.name || 'Exit', p.x, p.y - (object.returnPortal ? 58 : 34), {
-      priority: object.labelPriority || 5
-    });
-    return;
-  }
-
-  if (object.kind === 'towerRewardChest') {
-    drawRewardChest(ctx, object, p.x, p.y);
-    label(ctx, object.locked ? 'Sealed Reward' : object.name || 'Reward', p.x, p.y - 27, {
-      priority: object.labelPriority || 5
-    });
-    return;
-  }
 
   if (object.kind === 'worldCache') {
     if(object.discoveryId){
@@ -890,7 +859,7 @@ function drawWorldInteractionIndicator(ctx, camera, target) {
     const offset = target.seraphSprite ? 112 : isDungeonNpc(target) ? (target.groveSkull ? 60 : 87) : 86;
     drawDialogueReadyIndicator(ctx, p.x, p.y - offset);
   } else if (isTravelInteraction(target)) {
-    const glyph = target.kind==='navStone'?'map':target.locked ? 'lock' : target.direction || (target.kind === 'towerStairs' ? 'down' : 'door');
+    const glyph = target.kind==='navStone'?'map':target.locked ? 'lock' : target.direction || 'door';
     drawInteractionBadge(ctx, p.x, p.y - 20, glyph);
   }
 }
@@ -4399,7 +4368,8 @@ function drawHouseStairs(ctx,object,x,y){
   ctx.fillStyle='#e2cca1';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(object.direction==='up'?'↑':'↓',-8,-12);ctx.restore();
 }
 
-function drawTowerStairs(ctx, object, x, y) {
+
+function drawDungeonStairs(ctx, object, x, y) {
   if(drawDungeonInteractable(ctx,object,x,y))return;
   drawShadow(ctx, x, y + 9, 18, 5);
 

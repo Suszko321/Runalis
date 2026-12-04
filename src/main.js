@@ -231,10 +231,6 @@ import {
   updateWorldLootPickups
 } from './lootSystem.js';
 
-import {
-  updateTowerState,
-  exitTower
-} from './towerSystem.js';
 
 import {
   updateSideZoneState,
@@ -650,8 +646,6 @@ class RunalisGame {
     this.player.dirY = 1;
     this.player.currentZone = hub.name;
     this.player.capitalUnlocked = true;
-    this.player.tower = this.player.tower || {};
-    this.player.tower.unlocked = true;
     this.player.discoveredLocations = this.player.discoveredLocations || {};
     this.player.discoveredLocations.orrakai = {
       id: 'orrakai',
@@ -1796,7 +1790,6 @@ class RunalisGame {
     }
     updateSummons(dt, this.player, this.world, this.log, now);
     updateWorldLootPickups(this.world, this.player, dt, this.log);
-    updateTowerState(this);
     updateSideZoneState(this);
     this.refreshPoiWorldState();
 
@@ -1857,7 +1850,6 @@ class RunalisGame {
     }
     updateSummons(dt, this.player, this.world, this.log, now);
     updateWorldLootPickups(this.world, this.player, dt, this.log);
-    updateTowerState(this);
     updateSideZoneState(this);
     this.refreshPoiWorldState();
     if (!this.developerEditor || this.developerEditor.lightingEnabled) this.updateWorldEffects(dt);
@@ -2415,7 +2407,6 @@ class RunalisGame {
     rememberRepeatableInstance(this,{failed:true});
     if(this.world?.mode==='dungeon')returnDungeonToNavStone(this);
     if(this.world?.mode==='sideZone')exitSideZone(this,{force:true});
-    if(this.world?.mode==='tower')exitTower(this,{force:true});
     if(!this.world?.navStones?.length){
       this.world=createWorld({spawnRegionId:this.player.lastSafeLocation?.regionId});
       this.overworldState=null;
@@ -3087,7 +3078,7 @@ class RunalisGame {
       ? createTravelRouteWorld(this.world.routeId)
       : this.world.mode === 'overworld' && this.world.regionId && this.world.regionId !== 'hearthmereFrontier'
         ? createRegionWorld(this.world.regionId)
-        : hasActiveTiles && ['dungeon', 'tower', 'sideZone'].includes(this.world.mode)
+        : hasActiveTiles && ['dungeon', 'sideZone'].includes(this.world.mode)
           ? { tiles: this.world.tiles, objects: this.world.objects || [], enemies: this.world.enemies || [], terrainFeatures: null }
           : createWorld();
     const freshCapital = this.world.mode === 'capital' ? createCapitalHubWorld() : null;

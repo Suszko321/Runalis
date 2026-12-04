@@ -4,14 +4,14 @@ import { isTieredEquipment } from './equipmentProgressionSystem.js';
 
 export const GEAR_LOOT_TUNING=Object.freeze({enemyGearScalar:.08,eliteGearScalar:.2,bossGearScalar:.35,ordinaryChestGearChance:.07,lockedChestGearChance:.15,bossChestGearChance:.25,legendaryBossChance:.02,mythicalBossChance:.015,mythicalEliteChance:.0015,mythicalRareCacheChance:.02});
 export function regionalSetPool(source={},world={}) {
- const text=[source.kind,source.name,source.bossName,source.bossType,source.majorPoiId,source.poiLootProfile,source.id,world.name,world.theme,world.dungeonId,world.regionId,world.infiniteDungeonRegionId].filter(Boolean).join(' ').toLowerCase();
+ const text=[source.kind,source.name,source.bossName,source.bossType,source.majorPoiId,source.poiLootProfile,source.id,world.name,world.theme,world.dungeonId,world.regionId].filter(Boolean).join(' ').toLowerCase();
  const ids=[];
  if(/water|tide|marsh|drown|river|shore/.test(text))ids.push('drownedConvergence');
  if(/wolf|beast|thorn|briar|forest|grove|wood/.test(text))ids.push('beastSovereign');
  if(/cult|ember|seal|last dawn|red dawn|execution|demon/.test(text))ids.push('ashenExecutioner');
  if(/blight|veyr|wraith|eldritch|void|star|crypt|grave|ascension/.test(text))ids.push('blightedStar');
  if(/holy|solgate|oath|knight|guardian|aureate|pilgrim|chapel|covenant|seraphel|zephyr/.test(text))ids.push('pilgrimVigil');
- // Frontier tower explores beasts and the blighted; other regions retain identity.
+ // Frontier encounters include beasts and the blighted; other regions retain identity.
  if(!ids.length&&/hearthmere|frontier/.test(text))ids.push('beastSovereign','blightedStar');
  return [...new Set(ids)].flatMap(id=>MYTHICAL_SETS[id].pieces);
 }

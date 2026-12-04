@@ -9,7 +9,6 @@ import {updateEnemies} from '../src/combat.js';
 import {captureContinentalState,continentalMemory} from '../src/continentPersistence.js';
 import {updateAuthoredPopulation,createPopulationPatrol,updatePopulationPatrol} from '../src/encounterPopulation.js';
 import {updateEliteEncounters,getEliteHazards,resetEliteEnemy} from '../src/eliteEncounterSystem.js';
-import {createTowerFloorWorld,exitTower} from '../src/towerSystem.js';
 import {createProceduralSideZoneWorld} from '../src/sideZoneSystem.js';
 import {rememberRepeatableInstance,restoreRepeatableInstance} from '../src/instanceEncounterMemory.js';
 import {CONTINENT_REGIONS} from '../src/continentDefinition.js';
@@ -19,7 +18,7 @@ import {updateOverworldEncounters} from '../src/overworldEncounterSystem.js';
 import {recordEnemyCombatContribution} from '../src/combatProgression.js';
 import {rollRegionalMythical} from '../src/regionalLootSystem.js';
 import {rollLegendaryBossDrop} from '../src/legendarySystem.js';
-const report={checks:[],regions:[],sideZones:0,towerFloors:0};
+const report={checks:[],regions:[],sideZones:0};
 const check=(name,fn)=>{fn();report.checks.push(name);console.log('PASS',name);};
 const game=(world,player=createPlayer('review'))=>({world,player,canvas:{width:960,height:540},camera:{x:0,y:0},log(){},logLines:[]});
 check('summon death survives production chunk crossing and grants rewards once',()=>{
@@ -50,24 +49,15 @@ check('production save restores arena geometry and restarts invisible warnings',
  const saved=slimSaveState(createSaveState(g)),loaded=game(createWorld());assert(applySaveToGame(loaded,saved));assert.equal(loaded.world.dungeonId,w.dungeonId);assert.equal(loaded.world.rooms.length,w.rooms.length);assert.equal(loaded.world.bossArena.phase,'active');assert.equal(loaded.world.arenaBarriers.length,4);
  const lb=loaded.world.enemies.find(e=>e.id===b.id);assert.equal(lb.hp,b.hp);assert.equal(lb.boss.phase,2);assert.equal(lb.boss.pendingSpecial,null);assert(lb.boss.specialTimer>=2);assert(!lb.eliteHealing);
 });
-check('tower bosses have an approach, physical gate and sealed normal exit',()=>{
- const p=createPlayer('tower'),w=createTowerFloorWorld(10,p),g=game(w,p);Object.assign(p,w.spawn);updateDungeonArena(w,p);assert.equal(w.bossArena.phase,'dormant');
- Object.assign(p,{x:19*32,y:23*32});updateDungeonArena(w,p);assert.equal(w.bossArena.phase,'active');assert(w.arenaGates.length>0);assert.equal(exitTower(g),false);
- const saved=createSaveState(g),loaded=game(createWorld());applySaveToGame(loaded,saved);assert.equal(loaded.world.bossArena.phase,'active');assert.equal(loaded.world.floorType,'boss');assert.equal(exitTower(loaded),false);
-});
 check('validated patrol routes remain passable and stalled routes reverse',()=>{
  const w=createWorld({skipPublishedOverride:true});let routes=0;
  for(const e of w.continentRuntime.allEnemies.slice(0,180)){const route=createPopulationPatrol(w,e);if(!route)continue;routes++;for(const p of route)assert(isActorPositionPassable(w,p.x,p.y,e.radius||14));}
  assert(routes>20);const e={x:0,y:0,speed:30,patrolRoute:[{x:1000,y:1000},{x:0,y:0}],patrolIndex:0};const solid={width:2,height:2,tiles:[[{},{}],[{},{}]],objects:[]};for(let i=0;i<20;i++)updatePopulationPatrol(e,solid,{x:9999,y:9999},.1);assert(e.patrolIndex!==0||e.patrolBlockedTime<1);
 });
-check('all eight regional towers and ten side-zone types use fixed local stats',()=>{
+check('all eight regions and ten side-zone types use fixed local stats',()=>{
  const types=['hollowGrove','abandonedMine','ashenFarmstead','graveyardCellar','failedPurificationSite','confessionVault','choirReliquary','lightstormScar','namelessVault','worldrootRift'];
  for(const region of CONTINENT_REGIONS){report.regions.push(region.id);for(const type of types){const w=createProceduralSideZoneWorld({type,regionId:region.id,seed:`review:${region.id}:${type}`});for(const e of w.enemies){assert(e.combatLevel>=region.levels[0]);assert(!e.arenaDormant||e.groveMother);assert(e.encounterStatsVersion);assert(e.xp>0);}report.sideZones++;}
- for(const floor of [1,5,10,20]){const w=createTowerFloorWorld(floor,createPlayer('tower'),region.id);for(const e of w.enemies){assert(e.combatLevel>=region.levels[0]+floor-1);assert(e.encounterStatsVersion);}if(floor%10===0)assert(w.bossArena);report.towerFloors++;}}
-});
-check('repeatable floors preserve defeated enemies, wounds and claimed chests',()=>{
- const p=createPlayer('repeat'),w=createTowerFloorWorld(1,p),e=w.enemies[0],hurt=w.enemies[1];Object.assign(p,w.spawn);e.hp=0;e.dead=true;hurt.hp-=5;w.objects.find(o=>o.kind==='towerRewardChest').claimed=true;for(let i=0;i<40;i++)updateEnemies(.016,p,w,()=>{},i*.016);assert(!w.enemies.includes(e),'corpse has left the runtime');rememberRepeatableInstance(game(w,p));
- const loaded=createTowerFloorWorld(1,p);assert(restoreRepeatableInstance(loaded,p));assert(!loaded.enemies.some(o=>o.id===e.id));assert.equal(loaded.enemies.find(o=>o.id===hurt.id).hp,hurt.hp);assert(loaded.objects.find(o=>o.kind==='towerRewardChest').claimed);
+ }
 });
 check('side-zone event ownership survives the production save and unlocks its reward',()=>{
  const p=createPlayer('side event'),w=createProceduralSideZoneWorld({type:'abandonedMine',regionId:'hearthmereFrontier',seed:'event-save'}),g=game(w,p),event=w.objects.find(o=>o.kind==='dungeonEvent');assert(event);triggerDungeonEvent(g,event);updateDungeonEvents(w,p,1.6,()=>{});const ids=w.dungeonState.activeEvents[event.id].memberIds;

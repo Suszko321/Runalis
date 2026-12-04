@@ -6,7 +6,7 @@ import {drawMinimapLineArt} from './minimapLineArt.js';
 import {WORKSHOP_MARKERS,drawWorkshopIcon} from './workshopArt.js';
 import {partyColor,partySlot} from './partyIdentity.js';
 export const RADAR_COLORS=Object.freeze({friendly:'#f5f1e6',enemy:'#ef5554',entrance:'#edc65c',quest:'#59adff'});
-const ENTRANCES=new Set(['dungeonEntrance','towerEntrance','sideZoneEntrance','poiEntrance','poiMarker','dungeonExit','dungeonStairs','capitalGate','capitalExit','travelRouteGate']);
+const ENTRANCES=new Set(['dungeonEntrance','sideZoneEntrance','poiEntrance','poiMarker','dungeonExit','dungeonStairs','capitalGate','capitalExit','travelRouteGate']);
 const ID_FIELDS=['id','npcId','objectId','eventId','poiId','dungeonId','locationId','targetId','sourceEntityId','itemId'];
 const questCache=new WeakMap(),backgrounds=new WeakMap();
 const active=e=>e&&e.alive!==false&&!e.dead&&!e.remove&&!e.hidden&&!e.depleted&&!e.collected&&!(Number.isFinite(e.hp)&&e.hp<=0);

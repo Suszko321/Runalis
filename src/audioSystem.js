@@ -96,7 +96,7 @@ export function resolveAdaptiveMusicMode(state = {}) {
 
   const worldMode = String(state.mode || 'overworld');
   if (worldMode === 'capital') return 'hub';
-  if (worldMode === 'dungeon' || worldMode === 'tower') return 'dungeon';
+  if (worldMode === 'dungeon') return 'dungeon';
   if (worldMode === 'travelRoute') return 'travel';
   return 'explore';
 }

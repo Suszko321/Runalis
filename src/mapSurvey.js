@@ -4,7 +4,7 @@ import {CONTINENT_REGIONS,CONTINENT_ROADS,CONTINENT_RIVERS,CONTINENT_LAKES,CONTI
 import {ECHORYN_REGIONS,ECHORYN_ESCARPMENTS,ECHORYN_FOREST_WALLS} from './echorynGeography.js';
 import {EASTWATCH} from './eastwatchBorder.js';
 export const SURVEY_CELL=8;
-export function surveyKey(world){return world.continentId==='runalis'?'overworld:runalis':['overworld','capital'].includes(world.mode)?`${world.mode}:${world.regionId||world.name}`:`${world.mode}:${world.dungeonId||world.sideZoneType||world.routeId||world.infiniteDungeonId||world.theme||world.name}:${world.floor||1}`;}
+export function surveyKey(world){return world.continentId==='runalis'?'overworld:runalis':['overworld','capital'].includes(world.mode)?`${world.mode}:${world.regionId||world.name}`:`${world.mode}:${world.dungeonId||world.sideZoneType||world.routeId||world.theme||world.name}:${world.floor||1}`;}
 export function migrateContinentalSurvey(memory,world){
  if(world.continentId!=='runalis')return;
  memory.surveys ||= {};

@@ -31,7 +31,6 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
    const coop=await import('/src/coopReviveSystem.js');
    const {enterDungeon}=await import('/src/dungeonSystem.js');
    const {enterSideZone}=await import('/src/sideZoneSystem.js');
-   const {enterTower}=await import('/src/towerSystem.js');
    const checks=[],check=(ok,label)=>{if(!ok)throw Error(label);checks.push(label);};
    const g=Object.assign(Object.create(RunalisGame.prototype),{world:createWorld(),player:createPlayer(),camera:{x:0,y:0},canvas:{width:960,height:600},input:{},logLines:[],save(){},shake(){},renderOwnedUI(){}});
    const stones=g.world.navStones.filter(s=>insideActOne(s.x,s.y));
@@ -65,10 +64,10 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
    const ally=allies[2];Object.assign(ally,{x:unknown.x,y:unknown.y,hp:0});
    coop.handleActorZeroHpForCoop(g,ally,0);coop.updateCoopReviveTimers(g,21,21);
    check(ally.hp>0&&ally.x===known.x&&ally.y===known.y,'P4 bleedout uses the discovered destination');
-   for(const mode of ['dungeon','sideZone','tower']){
+   for(const mode of ['dungeon','sideZone']){
     Object.assign(g.player,{x:unknown.x,y:unknown.y});
     const entrance={id:'verify-known-'+mode,name:'Verification',x:unknown.x,y:unknown.y};
-    if(mode==='dungeon')enterDungeon(g,entrance,{partyEntryCommitted:true});else if(mode==='sideZone')enterSideZone(g,entrance,{partyEntryCommitted:true});else enterTower(g,1,entrance,{partyEntryCommitted:true});
+    if(mode==='dungeon')enterDungeon(g,entrance,{partyEntryCommitted:true});else enterSideZone(g,entrance,{partyEntryCommitted:true});
     check(g.world.mode===mode,'Entered '+mode+' fixture');
     g.player.hp=0;g.handlePlayerDefeated();finishDeath();
     check(g.world.mode==='overworld'&&g.player.x===known.x&&g.player.y===known.y,mode+' death returns to a discovered surface stone');

@@ -202,7 +202,7 @@ export function drawAuthoredGround(ctx,world,camera){
   }
   ctx.restore();
  }
- if(['dungeon','tower','sideZone'].includes(world.mode))drawRoomGround(ctx,world,camera);
+ if(['dungeon','sideZone'].includes(world.mode))drawRoomGround(ctx,world,camera);
 }
 function drawWaysideGravesGround(ctx,site,camera){
  const left=9*TILE,top=7*TILE;

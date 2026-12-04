@@ -1,7 +1,7 @@
 import {BIOMES} from './data.js';
 
 const roadCache=new WeakMap(),wallCache=new WeakMap(),CHUNK=16;
-const INDOORS=new Set(['dungeon','tower','sideZone']);
+const INDOORS=new Set(['dungeon','sideZone']);
 export const MINIMAP_LINE_COLORS=Object.freeze({road:'#a39770',wall:'#a5b4b5'});
 
 function roadSegments(world){

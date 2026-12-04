@@ -2,6 +2,7 @@
 // Runalis Developer Mode. Player profiles never share these storage keys.
 
 import { validateWorldArt } from './modelRegistry.js';
+import {isRetiredTowerObject} from './retiredTowers.js';
 
 export const DEVELOPER_OVERRIDE_VERSION = 1;
 export const DEVELOPER_STORAGE_KEYS = Object.freeze({
@@ -122,6 +123,7 @@ export function applyEditorOverride(world, override) {
   applyModifications(world.objects, override.modifiedObjects);
   applyModifications(world.enemies, override.modifiedEnemies);
   addMissingEntities(world.objects, override.addedObjects);
+  world.objects=world.objects.filter(object=>!isRetiredTowerObject(object));
   addMissingEntities(world.enemies, override.addedEnemies);
   applyTerrainEdits(world.tiles, override.terrainEdits);
 

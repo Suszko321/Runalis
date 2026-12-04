@@ -4,14 +4,14 @@ import {isMalakarDungeon,malakarReturnAllowed} from './malakarEncounter.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
 import {recoverFallenCoopActors} from './coopReviveSystem.js';
 
-const modes = new Set(['dungeon', 'tower', 'sideZone']);
+const modes = new Set(['dungeon', 'sideZone']);
 const alive = e => e && !e.dead && !e.remove && e.alive !== false && e.hp > 0;
 const boss = (w,e) => e && !e.summonedBy && !e.summonedByBoss && !e.rewardSuppressed &&
   (e.isBoss && !e.miniBoss || e.worldBoss || e.miniBoss &&
     (w.mode === 'sideZone' || (w.rooms || []).some(r=>r.id === e.roomId && r.role === 'miniBoss')));
 const floor = w => Number(w.floor || 1);
 const records = w => {w.dungeonState ||= {}; return w.dungeonState.bossReturns ||= {};};
-const kind = w => w.mode === 'tower' ? 'towerExit' : w.mode === 'sideZone' ? 'sideZoneExit' : 'dungeonExit';
+const kind = w => w.mode === 'sideZone' ? 'sideZoneExit' : 'dungeonExit';
 const portalId = (w,key,r) => r.final && w.mode === 'dungeon' ? 'dungeonBossReturnPortal' : `bossReturnPortal:${key}`;
 function valid(w,r) {
   return r && r.floor === floor(w) && r.ids?.length &&
@@ -42,11 +42,10 @@ export function syncBossReturnPortals(world) {
   for (const [key,r] of Object.entries(ledger)) {
     if ((isMalakarDungeon(world)&&!((r.ids||[]).includes(world.dungeonState.mainBossEnemyId)&&r.floor===Number(world.totalFloors)))||r.floor === floor(world) && !valid(world,r)) delete ledger[key];
   }
-  // Recover older cleared side-zone/tower saves after their boss corpse vanished.
+  // Recover older cleared side-zone saves after their boss corpse vanished.
   // Ordinary combat/treasure floors do not acquire a boss portal.
   const malakarVictory=isMalakarDungeon(world)&&malakarReturnAllowed(world)&&world.dungeonState.mainBossEnemyId;
-  const legacyBoss = malakarVictory || (world.mode === 'tower' ? world.floorType === 'boss' || floor(world)%10 === 0 :
-    world.mode === 'sideZone' && (world.dungeonState.grove || (world.rooms || []).some(r=>r.role === 'boss')));
+  const legacyBoss = malakarVictory || (world.mode === 'sideZone' && (world.dungeonState.grove || (world.rooms || []).some(r=>r.role === 'boss')));
   const legacyVictory = malakarVictory || world.cleared || world.bossArena?.phase === 'defeated' || world.dungeonState.grove?.defeated;
   if (legacyBoss && legacyVictory && !(world.enemies || []).some(e=>boss(world,e) && alive(e)) &&
       !Object.values(ledger).some(r=>r.floor === floor(world))) {
@@ -58,7 +57,6 @@ export function syncBossReturnPortals(world) {
   world.objects ||= [];
   world.objects = world.objects.filter(o => {
     if(isMalakarDungeon(world)&&o.kind==='dungeonExit'&&(!malakarReturnAllowed(world)||o.id!=='dungeonBossReturnPortal'))return false;
-    if (o.id === 'towerBossReturnPortal') return false; // Replace the old clear-only portal.
     if (o.returnPortal && !o.bossVictoryPortal && world.mode !== 'dungeon') return false;
     return !o.bossVictoryPortal || valid(world,ledger[o.returnRecordKey]);
   });

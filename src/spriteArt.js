@@ -449,7 +449,7 @@ export function terrainPattern(ctx,index,origin={x:0,y:0}) {
 
 export function drawTerrainTile(ctx,world,tile,x,y,sx,sy) {
   const a=asset('terrain-core');if(!a?.ready)return false;
-  const interior=['dungeon','tower','sideZone'].includes(world.mode);
+  const interior=['dungeon','sideZone'].includes(world.mode);
   const index=tile.biome==='wall'?5:tile.biome==='water'?6:world.mode==='maraHouse'?3:
     tile.biome==='path'?(world.mode==='capital'?2:interior?4:1):
     tile.biome==='ruins'||tile.biome==='deadlands'?7:interior?4:0;

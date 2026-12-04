@@ -6,6 +6,7 @@
 // without throwing or destroying usable data.
 
 import { createPlayer, migratePlayer } from './player.js';
+import {retireTowerPlayerState,retireTowerSave} from './retiredTowers.js';
 import {ITEMS} from './data.js';
 import {DYE_SLOTS,validDyeColour} from './gearDye.js';
 import { retireRemovedQuestState } from './questRoster.js';
@@ -107,8 +108,7 @@ export function normalizeProfileSave(profile, options = {}) {
   player.discoveredPois = normalizeRecordMap(player.discoveredPois || player.discoveredLocations);
   player.poiEncounters = normalizeRecordMap(player.poiEncounters);
 
-  player.tower = normalizeTower(player.tower);
-  player.infiniteDungeons = normalizeInfiniteDungeons(player.infiniteDungeons, player.tower);
+  retireTowerPlayerState(player);
   player.sideZones = normalizeRecordMap(player.sideZones);
   player.crafting = normalizeCrafting(player.crafting);
   player.flags = player.flags && typeof player.flags === 'object' ? player.flags : {};
@@ -262,6 +262,7 @@ export function normalizeGameState(state) {
     };
   }
 
+  state=retireTowerSave(state);
   return {
     ...state,
     version: Math.max(SAVE_SCHEMA_VERSION, Number(state.version || 0)),
@@ -281,7 +282,6 @@ export function normalizeGameState(state) {
     worldSeed: state.worldSeed || null,
     worldFloor: state.worldFloor || null,
     worldCleared: !!state.worldCleared,
-    worldInfiniteDungeonRegionId: state.worldInfiniteDungeonRegionId || null,
     worldEncounterLayout: state.worldEncounterLayout&&typeof state.worldEncounterLayout==='object'?state.worldEncounterLayout:null,
     worldDungeonState: state.worldDungeonState && typeof state.worldDungeonState === 'object'
       ? state.worldDungeonState
@@ -377,43 +377,6 @@ function normalizeQuestState(questState) {
     recentlyUpdated: Array.isArray(source.recentlyUpdated) ? source.recentlyUpdated : [],
     recentlyCompleted: Array.isArray(source.recentlyCompleted) ? source.recentlyCompleted : []
   };
-}
-
-function normalizeTower(tower) {
-  const source = tower && typeof tower === 'object' ? tower : {};
-
-  return {
-    unlocked: !!source.unlocked,
-    highestFloor: Math.max(0, Number(source.highestFloor || source.record || 0)),
-    currentFloor: Math.max(0, Number(source.currentFloor || 0)),
-    bestTime: Number(source.bestTime || 0),
-    rewardsClaimed: normalizeRecordMap(source.rewardsClaimed)
-  };
-}
-
-function normalizeInfiniteDungeons(value, legacyTower) {
-  const source = value && typeof value === 'object' ? value : {};
-  const normalized = {};
-
-  for (const [regionId, state] of Object.entries(source)) {
-    normalized[regionId] = normalizeTower(state);
-  }
-
-  const legacy = normalizeTower(legacyTower);
-  const hearthmere = normalizeTower(normalized.hearthmereFrontier);
-  normalized.hearthmereFrontier = {
-    ...legacy,
-    ...hearthmere,
-    unlocked: true,
-    highestFloor: Math.max(legacy.highestFloor, hearthmere.highestFloor),
-    currentFloor: Math.max(legacy.currentFloor, hearthmere.currentFloor),
-    rewardsClaimed: {
-      ...(legacy.rewardsClaimed || {}),
-      ...(hearthmere.rewardsClaimed || {})
-    }
-  };
-
-  return normalized;
 }
 
 function normalizeCrafting(crafting) {

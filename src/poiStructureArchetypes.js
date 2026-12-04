@@ -119,10 +119,7 @@ const UNIQUE_OVERRIDES = Object.freeze([
   { keys: ['failedpurificationsite'], archetype: 'ruin', variant: 'holy', importance: 'named' },
   { keys: ['shatteredchoir'], archetype: 'shrine', variant: 'holy', importance: 'major' },
   { keys: ['ascensionspire'], archetype: 'tower', variant: 'cosmic', importance: 'major' },
-  { keys: ['confessionvaults'], archetype: 'tower', variant: 'holy', importance: 'major' },
-  { keys: ['lightbeneathnames'], archetype: 'tower', variant: 'cosmic', importance: 'major' },
   { keys: ['lightstormscar'], archetype: 'ruin', variant: 'cosmic', importance: 'named' },
-  { keys: ['infinitetower'], archetype: 'tower', variant: 'haunted', importance: 'major' },
   { keys: ['pilgrimroadexpedition'], archetype: 'fort', variant: 'rural', importance: 'major' }
 ]);
 
@@ -290,7 +287,6 @@ function buildProfile(object, archetypeId, variantId, importance, reason) {
 }
 
 function inferFromThemeAndKind(object) {
-  if (object.kind === 'towerEntrance') return 'tower';
   if (object.kind === 'travelRouteGate' || object.kind === 'capitalGate' || object.kind === 'palaceGate') return 'fort';
   if (object.kind === 'shrine') return 'shrine';
   if (object.theme === 'thorn') return 'hollow';
@@ -326,7 +322,6 @@ function getIdentityText(object) {
     object.poiId,
     object.dungeonId,
     object.sideZoneType,
-    object.infiniteDungeonRegionId,
     object.routeId,
     object.kind,
     object.theme,

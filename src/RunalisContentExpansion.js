@@ -957,16 +957,6 @@ function addCapitalHubPrototype(objects) {
     blocksMovement: false
   }));
 
-  objects.push(makeObject('towerEntrance', 'infinite-tower-entrance', 'Infinite Tower', 44, 27, {
-    r: 24,
-    poiId: 'infiniteTower',
-    forceLabel: true,
-    labelPriority: 7,
-    structureArchetype: 'tower',
-    structureVariant: 'haunted',
-    structureImportance: 'major',
-    infiniteDungeonRegionId: 'hearthmereFrontier'
-  }));
 
   objects.push(makeObject('sideZoneEntrance', 'hearthmere-hollow-grove', 'Blighted Grove', 76, 51, {
     r: 24,

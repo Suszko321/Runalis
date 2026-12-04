@@ -57,8 +57,8 @@ const OBJECT_GROUPS = Object.freeze({
   vegetation: ['treeCluster', 'pineCluster', 'shrub', 'tallGrassPatch', 'stump', 'deadRoot', 'tree', 'log', 'deadwood', 'rareTree'],
   resourcePlant: ['herb', 'forage', 'bitterroot', 'moonpetal', 'bloodmoss', 'thornsilkVine', 'spiritFern', 'dawnsage', 'redSealPoppy', 'emberleaf', 'lanternMoss', 'ashFruit', 'gravecap', 'reed', 'riverReed'],
   resourceMineral: ['ore', 'stone', 'crystal', 'deepstone', 'runestone', 'bone', 'fish'],
-  structure: ['shrine', 'dungeonEntrance', 'dungeonExit', 'dungeonStairs', 'dungeonDoor', 'sideZoneEntrance', 'sideZoneExit', 'towerEntrance', 'towerStairs', 'towerExit', 'capitalGate', 'capitalExit', 'travelRouteGate', 'travelRouteExit', 'travelRouteReturnGate', 'palaceGate', 'gothicCastle', 'demonLair', 'demonCultLair', 'redSeal', 'majorPoiPiece', 'brokenWall', 'ruinPillar'],
-  interactive: ['campfire', 'dungeonChest', 'dungeonKey', 'dungeonPuzzle', 'dungeonEvent', 'dungeonSetpiece', 'towerRewardChest', 'worldCache', 'poiInvestigation', 'marketStall', 'blacksmithService', 'alchemistService', 'guildClerk', 'bankService', 'classTrainerService', 'arenaGate', 'noticeBoard'],
+  structure: ['shrine', 'dungeonEntrance', 'dungeonExit', 'dungeonStairs', 'dungeonDoor', 'sideZoneEntrance', 'sideZoneExit', 'capitalGate', 'capitalExit', 'travelRouteGate', 'travelRouteExit', 'travelRouteReturnGate', 'palaceGate', 'gothicCastle', 'demonLair', 'demonCultLair', 'redSeal', 'majorPoiPiece', 'brokenWall', 'ruinPillar'],
+  interactive: ['campfire', 'dungeonChest', 'dungeonKey', 'dungeonPuzzle', 'dungeonEvent', 'dungeonSetpiece', 'worldCache', 'poiInvestigation', 'marketStall', 'blacksmithService', 'alchemistService', 'guildClerk', 'bankService', 'classTrainerService', 'arenaGate', 'noticeBoard'],
   prop: ['smallBoulder', 'graveMarker', 'signpost', 'townProp'],
   runtimeSurface: ['editorPath', 'editorWater'],
   logic: ['editorTrigger', 'editorSpawn', 'editorLight', 'editorAudio', 'editorWeather', 'editorNavBlocker', 'poiMarker']

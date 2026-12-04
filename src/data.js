@@ -1410,12 +1410,12 @@ export const ITEMS = {
 
   towerFragment: {
     id: 'towerFragment',
-    name: 'Tower Fragment',
+    name: 'Masonry Fragment',
     type: 'material',
     rarity: 'mythic',
     stack: true,
     value: 90,
-    desc: 'A fragment from the Infinite Tower foundation.'
+    desc: 'A remnant of ancient masonry. Found in regional ruins, side dungeons, boss spoils and the Guild shop.'
   },
 
   boneShard: {
@@ -2364,7 +2364,7 @@ export const ITEMS = {
       spirit: 18,
       desc: 'Kills restore health and Spirit.'
     },
-    desc: 'A dark crown from a tower floor that refuses to be counted twice.'
+    desc: 'A dark crown recovered from ancient vaults.'
   },
 
   veyrglassBlade: {

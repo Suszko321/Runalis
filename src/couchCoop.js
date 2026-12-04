@@ -1270,7 +1270,6 @@ export function serializeCoopPlayerAsUnifiedProfile(game, ally, profiles = {}) {
     worldSideZoneType: existingState.worldSideZoneType || null,
     worldSeed: existingState.worldSeed || null,
     worldFloor: existingState.worldFloor || null,
-    worldInfiniteDungeonRegionId: existingState.worldInfiniteDungeonRegionId || null,
     worldDungeonState: existingState.worldDungeonState || null,
     worldTiles: null,
     worldTerrainFeatures: null,

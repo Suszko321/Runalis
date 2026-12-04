@@ -6,7 +6,6 @@ import {assignAbilityToSlot,unlockActiveAbility} from '../src/abilityLoadoutSyst
 import {getPartyCameraFocus,leaveCouchCoopPlayer} from '../src/couchCoop.js';
 import {answerPartyEntry,handlePartyEntryInput,partyEntrySnapshot,updatePartyEntry} from '../src/partyEntrySystem.js';
 import {createWorld} from '../src/world.js';
-import {enterTower,exitTower} from '../src/towerSystem.js';
 import {enterSideZone,exitSideZone} from '../src/sideZoneSystem.js';
 
 let now=1000;
@@ -115,24 +114,14 @@ for(const who of ['player','ally']){
 {
  const {game,player,ally}=setup();
  game.world=createWorld();
- const approach={...game.world.spawn,name:'Tower Approach'};
+ const approach={...game.world.spawn,name:'Side-zone Approach'};
  const guestView={hostGame:game,player:ally};
- assert(!enterTower(game,1,approach));
- answerPartyEntry(game,ally,true);assert(answerPartyEntry(game,player,true));
- game.world.cleared=true;
- assert(!enterTower(guestView,2,approach));
- answerPartyEntry(game,player,true);assert.equal(game.world.floor,1);
- assert(answerPartyEntry(game,ally,true));assert.equal(game.world.floor,2);
- assert(!exitTower(guestView));answerPartyEntry(game,player,false);
- assert.equal(game.world.mode,'tower');
- assert(!exitTower(guestView));answerPartyEntry(game,ally,true);
- assert(answerPartyEntry(game,player,true));assert.equal(game.world.mode,'overworld');
  assert(!enterSideZone(game,{...approach,sideZoneType:'abandonedMine'}));
  answerPartyEntry(game,ally,true);assert(answerPartyEntry(game,player,true));
  assert(!exitSideZone(guestView));answerPartyEntry(game,ally,true);
  assert.equal(game.world.mode,'sideZone');
  assert(answerPartyEntry(game,player,true));assert.equal(game.world.mode,'overworld');
- console.log('PASS tower stairs, tower exit and side-zone exit use the same unanimous vote');
+ console.log('PASS side-zone exits use the same unanimous vote');
 }
 
 {

@@ -458,7 +458,7 @@ function expireDownedActor(game, actor, now) {
   logDefeatGoldPenalty(game, actor);
   actor.summons = [];
   cancelActorCombatControl(actor);
-  if (['dungeon', 'sideZone', 'tower'].includes(game.world?.mode)) {
+  if (['dungeon', 'sideZone'].includes(game.world?.mode)) {
     game.log?.(`${actor.name || 'A player'} is spectating until the party returns to safety.`);
   } else {
     restoreFallenActor(game, actor);

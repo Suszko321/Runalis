@@ -2,7 +2,7 @@ import { TILE } from './data.js';
 import { addStatusText } from './floatingText.js';
 import { isActorAliveForCoop } from './coopReviveSystem.js';
 
-const SHARED_PARTY_WORLD_MODES = new Set(['dungeon', 'sidezone', 'tower', 'pvparena', 'sharedparty']);
+const SHARED_PARTY_WORLD_MODES = new Set(['dungeon', 'sidezone', 'pvparena', 'sharedparty']);
 const DEFAULT_TETHER_DISTANCE = TILE * 10.5;
 const TETHER_FEEDBACK_SECONDS = 1.15;
 

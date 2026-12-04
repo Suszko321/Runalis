@@ -1,4 +1,5 @@
 import {openTailor} from './tailorService.js';
+import {isRetiredTowerMode} from './retiredTowers.js';
 import {createSaveState,applySaveToGame,upsertProfile} from './gameSave.js';
 import {migratePlayer,getClassDefinition} from './player.js';
 import {joinOnlineCoopPlayer,leaveCouchCoopPlayer} from './couchCoop.js';
@@ -386,6 +387,7 @@ class OnlineSession {
   return {type:'state',trade:g.trading?.snapshot(p)||null,clock:performance.now(),groups,party,sounds,eliteEncounters:eliteEncounterPresentation(g.world,refs),self:p.networkId,profile:full?wireClone(p,refs):null,entryReady:partyEntrySnapshot(g,p),partyWipe:!!g.coopPartyWipe,paused:!!g.paused||partyEntryPending(g),meta:wireClone(pick(g.world,['mode','name','theme','floor','depth','tier','regionId','actId','safeZone','cleared','dungeonState','bossRoomCenter','floorType','bossArena','arenaBarriers','eastwatchOpen'])),dialogue:g.dialogue?.active&&g.dialogue.actor===p?wireClone({...g.dialogue,actor:undefined,world:undefined}):null,fishing:g.fishingMiniGame?.active&&g.fishingMiniGame.player===p?wireClone({...g.fishingMiniGame,object:undefined,player:undefined,objectId:g.fishingMiniGame.object?.id}):null};
  }
  receiveState(packet){
+  if(isRetiredTowerMode(packet.meta?.mode)){this.disconnect({message:'This host uses a retired game mode. Update the host before reconnecting.'});return;}
   const g=this.game,busy=this.isMenuBusy();
   if(packet.profile&&!busy&&!this.menuCommitPending){const {x,y,...profile}=packet.profile;Object.assign(g.player,profile);g.player.slot=g.player.playerNumber=1;g.player.networkRemote=false;}
   const others=[];

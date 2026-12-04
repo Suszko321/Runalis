@@ -40,7 +40,7 @@ assert.deepEqual(paint({objects:[{...gate,questVisibility:[['test','stage']]}]},
 const wallWorld = {orrakaiRevision:1,objects:[gate],tiles:Array.from({length:6},() => Array.from({length:6},(_,x) => ({passable:x !== 4,biome:x === 4 ? 'wall' : 'grass'})))};
 assert.deepEqual(paint(wallWorld,{x:150,y:100}),[]);
 
-for (const kind of ['dungeonEntrance','dungeonExit','dungeonStairs','sideZoneEntrance','sideZoneExit','towerEntrance','towerStairs','towerExit','capitalGate','capitalExit','arenaGate','travelRouteGate','travelRouteExit','travelRouteReturnGate']) {
+for (const kind of ['dungeonEntrance','dungeonExit','dungeonStairs','sideZoneEntrance','sideZoneExit','capitalGate','capitalExit','arenaGate','travelRouteGate','travelRouteExit','travelRouteReturnGate']) {
   assert(isTravelInteraction({kind}),kind);
 }
 assert(isTravelInteraction({kind:'dungeonDoor',sideRoomTarget:{x:100,y:100}}));

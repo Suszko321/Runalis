@@ -372,19 +372,6 @@ export const ACT1_WORLD_MAP = {
       tags: ['boss', 'act finale'],
       description: 'The Act I boss arena at the root of the Last Dawn/Dawnspire dungeon path.'
     },
-    {
-      id: 'infiniteTower',
-      sourcePoiId: 'infiniteTower',
-      name: 'Infinite Tower',
-      type: 'tower',
-      category: 'Repeatable Dungeon',
-      x: L.infiniteTower[0],
-      y: L.infiniteTower[1],
-      icon: 'IT',
-      recommendedLevel: 5,
-      tags: ['repeatable', 'infinite dungeon'],
-      description: 'The Act I repeatable/infinite dungeon entrance.'
-    }
   ]
 };
 

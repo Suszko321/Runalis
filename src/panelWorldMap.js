@@ -28,7 +28,7 @@ export function renderWorldMap(player, game) {
   // player returns west. Unvisited global catalogue entries stay off the map.
   if(continent)for(const place of game.world.continentLocations||[]){
     const identity=place.poiId||place.dungeonId||place.id;
-    if(!['dungeonEntrance','sideZoneEntrance','towerEntrance','capitalGate','travelRouteEntrance'].includes(place.kind)||!player.discoveredLocations?.[identity]||known.some(k=>k.id===identity||k.sourcePoiId===identity))continue;
+    if(!['dungeonEntrance','sideZoneEntrance','capitalGate','travelRouteEntrance'].includes(place.kind)||!player.discoveredLocations?.[identity]||known.some(k=>k.id===identity||k.sourcePoiId===identity))continue;
     known.push({...place,id:identity,x:place.x/TILE,y:place.y/TILE,type:place.kind==='capitalGate'?'gate':'dungeon',icon:place.kind==='capitalGate'?'GT':'DG'});
   }
   const stones=(game.world.navStones||[]).filter(s=>memory.stones[s.id]);

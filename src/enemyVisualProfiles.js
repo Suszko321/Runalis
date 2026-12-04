@@ -31,7 +31,7 @@ export function getEnemyFaction(enemy) {
   if(/roadless|bandit|poach|robber|ambusher|cutthroat/.test(title))return 'roadless';
   if(/veyr/.test(title))return 'veyr';
   if(/network|unity|assimil/.test(title))return 'watcher';
-  const text=`${enemy?.name||''} ${enemy?.id||''} ${enemy?.majorPoiId||''} ${enemy?.dungeonThreatProfile||''} ${enemy?.faction||''} ${enemy?.infiniteDungeonRegionId||''}`.toLowerCase();
+  const text=`${enemy?.name||''} ${enemy?.id||''} ${enemy?.majorPoiId||''} ${enemy?.dungeonThreatProfile||''} ${enemy?.faction||''}`.toLowerCase();
   if (/covenant|aureate|ivory|lumen|avarra|radiant|sun.?oath|divine|concord|sacred|holy|oathbound|checkpoint|pilgrim|purifi|choir|chapel/.test(text)) return 'covenant';
   if (/last.?dawn|red.?seal/.test(text)) return 'lastDawn';
   if (/ember.?veil|cinder|ash.?cult|demon/.test(text)) return 'emberVeil';
@@ -64,7 +64,7 @@ const visualProfiles=new WeakMap();
 // Runtime presentation caches are never serialized or attached to enemies.
 const visualIdentityFields=['kind','archetype','name','id','species','isBoss','worldBoss','bossType',
   'bossRenderType','bossId','bossName','visualVictim','humanoid','visualFactionId',
-  'enemyVisualFactionInferred','majorPoiId','dungeonThreatProfile','faction','infiniteDungeonRegionId'];
+  'enemyVisualFactionInferred','majorPoiId','dungeonThreatProfile','faction'];
 export function getEnemyVisualProfile(enemy={}) {
   if (!enemy || typeof enemy!=='object') return buildEnemyVisualProfile(enemy);
   const cached=visualProfiles.get(enemy),phase=enemy.boss?.phase;

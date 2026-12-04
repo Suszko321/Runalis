@@ -11,7 +11,7 @@ import {resetEliteEnemy} from './eliteEncounterSystem.js';
 import {isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 
 const alive=e=>e&&!e.dead&&!e.remove&&e.hp>0;
-const protectedKinds=new Set(['navStone','campfire','capitalGate','towerEntrance','dungeonEntrance','travelRouteEntrance','travelRouteExit']);
+const protectedKinds=new Set(['navStone','campfire','capitalGate','dungeonEntrance','travelRouteEntrance','travelRouteExit']);
 const fieldCaches={
  aureateMarches:['Uncollected Harvest Tithe','dawnsage'],
  imperialHeartlands:['Sealed Freight Pannier','ironOre'],

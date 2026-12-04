@@ -40,7 +40,6 @@ export function guildPromotion(player,rank=guildRank(player)){
 
 export function guildBossProof(player,hunt){
   const recorded=Number(player.guildHunting?.kills?.[hunt.id])||0;
-  if(hunt.tower)return Math.max(recorded,Math.floor((Number(player.infiniteDungeons?.hearthmereFrontier?.highestFloor)||0)/10));
   if(!hunt.unique)return recorded;
   const named=Math.max(0,...(hunt.proof||[]).map(id=>Math.max(Number(player.bossKills?.[id])||0,player.completedBossFirstKills?.[id]?1:0)));
   const run=player.worldMemory?.dungeonRuns?.[hunt.dungeon];
@@ -131,8 +130,6 @@ export function handleGuildContract(player,action,log,chapter=1){
 }
 
 function inHunt(hunt,enemy,world){
-  if(hunt.tower)return world.mode==='tower'&&world.infiniteDungeonRegionId==='hearthmereFrontier'&&enemy.isBoss;
-  if(world.mode==='tower')return false;
   const site=world?.dungeonId||world?.poiId;
   if(hunt.dungeon&&hunt.dungeon!==site&&!(hunt.key==='malakar'&&/^(emberveil|dawnspireRoot)$/i.test(site)))return false;
   if(hunt.enemyId)return enemy.id===hunt.enemyId||!!enemy.bossId&&hunt.proof.includes(enemy.bossId);
@@ -147,7 +144,7 @@ function inHunt(hunt,enemy,world){
 }
 
 export function recordGuildHuntKill(player,enemy,world){
-  if(!player||player.livingAdventurer||!['overworld','dungeon','sideZone','travelRoute','tower'].includes(world?.mode)||
+  if(!player||player.livingAdventurer||!['overworld','dungeon','sideZone','travelRoute'].includes(world?.mode)||
     enemy.friendly||enemy.trainingDummy||enemy.rewardSuppressed||enemy.summonedBy||enemy.summonedByBoss)return;
   const matched=GUILD_HUNTS.filter(hunt=>inHunt(hunt,enemy,world));
   if(!matched.length)return;

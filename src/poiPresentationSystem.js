@@ -7,7 +7,6 @@ const ARRIVAL_PROFILES = Object.freeze({
   pilgrimRoadGate: ['Act II Expedition Route', 'Travel Preparation', 'Beyond this road, Orrakai ends.'],
   thornrootHollow: ['Root-Choked Descent', 'Danger: Moderate', 'The forest remembers every wound.'],
   oldHollowDungeon: ['Ancient Grave Descent', 'Danger: High', 'The oldest dead wait below.'],
-  infiniteTower: ['Endless Trial', 'Danger: Rising', 'Every floor remembers who fled.']
 });
 
 export function showPoiArrival(player, poi) {

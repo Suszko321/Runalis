@@ -465,6 +465,13 @@ export function openCharacterCreator(game) {
   }
 
   overlay.classList.add('active');
+  overlay.__creatorViewportAbort?.abort();
+  if(document.body.classList.contains('mobile-input')&&overlay.dataset.compactViewport!=='true'&&window.visualViewport){
+    const abort=new AbortController();overlay.__creatorViewportAbort=abort;
+    const resize=()=>{overlay.style.setProperty('--creator-mobile-height',`${window.visualViewport.height}px`);overlay.style.setProperty('--creator-mobile-top',`${window.visualViewport.offsetTop}px`);};
+    window.visualViewport.addEventListener('resize',resize,{signal:abort.signal});
+    window.visualViewport.addEventListener('scroll',resize,{signal:abort.signal});resize();
+  }
   renderCharacterCreator(overlay);
 }
 
@@ -472,6 +479,8 @@ export function closeCharacterCreator() {
   const overlay = document.getElementById('characterCreatorOverlay');
 
   if (overlay) {
+    overlay.__creatorViewportAbort?.abort();overlay.__creatorViewportAbort=null;
+    overlay.style.removeProperty('--creator-mobile-height');overlay.style.removeProperty('--creator-mobile-top');
     stopCreatorPreview(overlay);
     overlay.classList.remove('active');
     overlay.__runalisGame = null;

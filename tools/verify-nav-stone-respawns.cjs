@@ -36,10 +36,9 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
    check(ally.hp>0&&ally.x===original.x&&ally.y===original.y,'successful player revive stays in place');
    const {enterDungeon}=await import('/src/dungeonSystem.js');
    const {enterSideZone}=await import('/src/sideZoneSystem.js');
-   const {enterTower}=await import('/src/towerSystem.js');
-   for(const mode of ['dungeon','sideZone','tower']){
+   for(const mode of ['dungeon','sideZone']){
     const entrance={id:'verify-respawn-'+mode,name:'Verification',x:g.player.x,y:g.player.y};
-    if(mode==='dungeon')enterDungeon(g,entrance);else if(mode==='sideZone')enterSideZone(g,entrance);else enterTower(g,1,entrance);
+    if(mode==='dungeon')enterDungeon(g,entrance);else enterSideZone(g,entrance);
     check(g.world.mode===mode,'entered '+mode);
     g.player.hp=0;g.handlePlayerDefeated();finishDeath();
     check(g.world.mode==='overworld'&&g.world.navStones.some(s=>s.x===g.player.x&&s.y===g.player.y),'death in '+mode+' returns to surface stone');

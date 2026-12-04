@@ -11,11 +11,6 @@ export const RUNALIS_REGIONS = {
     recommendedLevelRange: [1, 18],
     safeSpawn: { x: 39, y: 29, hubId: 'hearthmereVillage' },
     sideZones: ['hollowGrove', 'abandonedMine', 'ashenFarmstead', 'graveyardCellar'],
-    infiniteDungeon: {
-      id: 'hearthmereDepths',
-      name: 'The Root Below',
-      theme: 'grave'
-    },
     environmentalMessages: [
       'The frontier road is quiet enough to hear Rot-touched things moving beyond the relief markers.',
       'Black roots bend toward Divine Age stone beneath the ruined farms.'
@@ -82,11 +77,6 @@ export const RUNALIS_REGIONS = {
     recommendedLevelRange: [18, 42],
     safeSpawn: { x: 10, y: 28, hubId: 'pilgrimRest' },
     sideZones: ['failedPurificationSite', 'confessionVault', 'choirReliquary'],
-    infiniteDungeon: {
-      id: 'aureateReliquary',
-      name: 'The Confession Vaults',
-      theme: 'holy'
-    },
     environmentalMessages: [
       'The white roads are clean. The confession walls are not.',
       'Every bell promises safety and asks for obedience.'
@@ -159,11 +149,6 @@ export const RUNALIS_REGIONS = {
     recommendedLevelRange: [42, 80],
     safeSpawn: { x: 10, y: 28, hubId: 'lastLanternCamp' },
     sideZones: ['lightstormScar', 'namelessVault', 'worldrootRift'],
-    infiniteDungeon: {
-      id: 'ascensionRift',
-      name: 'The Light Beneath Names',
-      theme: 'cosmic'
-    },
     environmentalMessages: [
       'The lightstorm speaks in voices that no longer remember their names.',
       'The road remains only because reality has not finished erasing it.'
@@ -233,8 +218,4 @@ export function getRegionData(regionId) {
 
 export function getRegionsByAct(actId) {
   return Object.values(RUNALIS_REGIONS).filter(region => region.actId === actId);
-}
-
-export function getRegionInfiniteDungeon(regionId) {
-  return getRegionData(regionId)?.infiniteDungeon || getRegionData('hearthmereFrontier').infiniteDungeon;
 }

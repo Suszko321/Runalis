@@ -6,7 +6,6 @@ import {createDialogueState} from '../src/dialogueSystem.js';
 import {requestPartyEntry,answerPartyEntry,updatePartyEntry,partyEntrySnapshot,receivePartyEntry,cancelPartyEntry,handlePartyEntryInput} from '../src/partyEntrySystem.js';
 import {enterDungeon,createDungeonWorld} from '../src/dungeonSystem.js';
 import {enterSideZone,createProceduralSideZoneWorld} from '../src/sideZoneSystem.js';
-import {enterTower} from '../src/towerSystem.js';
 import {updateDungeonArena} from '../src/dungeonArenaSystem.js';
 import {createSaveState,applySaveToGame} from '../src/gameSave.js';
 let now=1000;
@@ -46,10 +45,10 @@ try{
   const snapshot=partyEntrySnapshot(g,party(g)[2]);assert.equal(snapshot.self,2);assert(snapshot.members[0].ready);assert(!('commit'in snapshot));assert(!('world'in snapshot));
   const guest=game(1);receivePartyEntry(guest,JSON.parse(JSON.stringify(snapshot)));assert.equal(guest.partyEntryRemote.deadline-now,10000);receivePartyEntry(guest,null);assert.equal(guest.partyEntryRemote,null);cancelPartyEntry(g);
  });
- for(const type of ['dungeon','grove','tower'])check(`${type} entry by P2 defers world mutation, then gathers the full party`,()=>{
+ for(const type of ['dungeon','grove'])check(`${type} entry by P2 defers world mutation, then gathers the full party`,()=>{
   const g=game(4,createWorld()),originalWorld=g.world,entrance={id:'party-entry-'+type,dungeonId:'ashenOrchard',name:'Party entry review',sideZoneType:'hollowGrove',sourceRegionId:'hearthmereFrontier',x:g.player.x,y:g.player.y};
   const view={hostGame:g,player:party(g)[1]};
-  const result=type==='dungeon'?enterDungeon(view,entrance):type==='grove'?enterSideZone(view,entrance):enterTower(view,1,entrance);
+  const result=type==='dungeon'?enterDungeon(view,entrance):enterSideZone(view,entrance);
   assert.equal(result,false);assert.equal(g.world,originalWorld);assert.equal(g.overworldState,undefined);assert.equal(g.partyEntryReady.initiator,party(g)[1]);
   for(const p of party(g))answerPartyEntry(g,p,true);assert.notEqual(g.world,originalWorld);
   for(const p of party(g)){assert(Math.hypot(p.x-g.world.spawn.x,p.y-g.world.spawn.y)<150);assert(isActorPositionPassable(g.world,p.x,p.y,p.r||12));}

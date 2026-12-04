@@ -25,7 +25,7 @@ const SERVICE_KINDS = new Set([
   'classTrainerService',
   'shrine',
   'campfire',
-  'towerEntrance',
+
   'dungeonEntrance'
 ]);
 

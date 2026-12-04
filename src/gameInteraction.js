@@ -101,12 +101,6 @@ import { getPoi } from './worldContent.js';
 import { ACT1_OVERWORLD_DISPLAY_NAME, normalizePlayerFacingWorldName } from './worldNames.js';
 import { applyStoryFlags } from './storyProgress.js';
 
-import {
-  enterTower,
-  exitTower,
-  claimTowerReward,
-  updateTowerState
-} from './towerSystem.js';
 
 import {
   enterSideZone,
@@ -429,30 +423,6 @@ export function interact(game) {
       renderInteractionUI(game);
       return;
 
-    case 'towerEntrance':
-      enterTower(game, 1, nearest);
-      return;
-
-    case 'towerStairs':
-      updateTowerState(game.hostGame || game);
-      if (nearest.locked) {
-        game.log('The stairs are sealed until the floor is clear.');
-        return;
-      }
-      enterTower(game, (game.world?.floor || game.player?.tower?.currentFloor || 1) + 1, {
-        infiniteDungeonRegionId: game.world?.infiniteDungeonRegionId || game.world?.regionId
-      });
-      return;
-
-    case 'towerExit':
-      exitTower(game);
-      return;
-
-    case 'towerRewardChest':
-      claimTowerReward(game, nearest);
-      renderUI(game.player, game.logLines, game);
-      return;
-
     case 'worldCache':
       if(nearest.locked&&nearest.encounterEvent){game.log('Defeat the nearby encounter guards to claim these supplies.');return;}
       claimWorldCache(game, nearest);
@@ -631,11 +601,9 @@ export function unlockCapitalHub(game) {
   };
 
   player.capitalUnlocked = true;
-  player.tower = player.tower || {};
-  player.tower.unlocked = true;
 
   game.log('Orrakai is marked on your map. Its south gate returns to Act I roads; its north gate checks the Frontier Road expedition.');
-  game.log('Orrakai services unlocked: market, bank, blacksmith, alchemist, notice board, shrine, training yard, and Infinite Tower access.');
+  game.log('Orrakai services unlocked: market, bank, blacksmith, alchemist, notice board, shrine, training yard.');
 
   addQuestText(player, 'Orrakai Unlocked', {
     color: '#ffcc66',
@@ -660,7 +628,7 @@ export function noticeBoard(game, board = null) {
   }
 
   game.log('Notice Board: Orrakai services are inside town. Use the south gate for Act I roads and the north gate for the Frontier Road expedition.');
-  game.log('Guild payouts: Veyr Warden proof, Blighted Elk bounty, Malakar kill proof, and Tower floor 10 milestone.');
+  game.log('Guild payouts: Veyr Warden proof, Blighted Elk bounty, Malakar kill proof.');
   addStatusText(game.player, 'Notice Board Updated', {
     color: '#66f0ff'
   });

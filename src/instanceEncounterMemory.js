@@ -1,4 +1,4 @@
-// Compact mutations for repeatable side zones and regional tower floors.
+// Compact mutations for repeatable side zones.
 // Geography and seeded enemies are regenerated; re-entry never rerolls a run.
 import {resetFailedDungeonArena} from './dungeonArenaSystem.js';
 import {syncBossReturnPortals,recordBossReturnVictory} from './bossReturnPortals.js';
@@ -8,15 +8,15 @@ function plainClone(value){const seen=new WeakSet();return JSON.parse(JSON.strin
  if(['combatContributors','combatContributions','verdantWound','actor','owner','target','coop','questOwner'].includes(name))return undefined;
  if(item&&typeof item==='object'){if(seen.has(item))return undefined;seen.add(item);}return item;
 }));}
-const key=w=>w.mode==='tower'?`tower:${w.infiniteDungeonRegionId}:${w.floor}`:`side:${w.regionId}:${w.sideZoneType}:${w.sideZoneSeed}`;
+const key=w=>`side:${w.regionId}:${w.sideZoneType}:${w.sideZoneSeed}`;
 export function recordRepeatableEnemyDeath(world,player,enemy){
- if(!player||!['tower','sideZone'].includes(world?.mode)||enemy.summonedBy||enemy.summonedByBoss)return;
+ if(!player||!['sideZone'].includes(world?.mode)||enemy.summonedBy||enemy.summonedByBoss)return;
  player.worldMemory ||= {};const ledger=player.worldMemory.instanceEncounters ||= {},entry=ledger[key(world)] ||= {deadIds:[],wounds:{},objects:{},drops:[]};
  if(!entry.deadIds.includes(enemy.id))entry.deadIds.push(enemy.id);
  delete entry.wounds?.[enemy.id];
 }
 export function rememberRepeatableInstance(game,{failed=false}={}){
- const host=game?.hostGame||game,w=host?.world,p=host?.player;if(!p||!['tower','sideZone'].includes(w?.mode))return;
+ const host=game?.hostGame||game,w=host?.world,p=host?.player;if(!p||!['sideZone'].includes(w?.mode))return;
  if(failed&&w.dungeonState?.grove)resetFailedDungeonArena(w);
  p.worldMemory ||= {};const ledger=p.worldMemory.instanceEncounters ||= {},now=Number(p.worldMemory.elapsed)||0;
  const prior=ledger[key(w)],deadIds=[...(prior?.deadIds||[])],wounds={},objects={},eliteBudgets={};

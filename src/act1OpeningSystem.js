@@ -183,7 +183,6 @@ export function recoverInOrrakai(game) {
   game.player.mercyInOrrakai = { ...(game.player.mercyInOrrakai || {}), introPlayed: true, location: 'maraHouse' };
   game.player.discoveredLocations = game.player.discoveredLocations || {};
   game.player.discoveredLocations.orrakai = { id: 'orrakai', name: hub.name, discoveredAt: Date.now() };
-  game.player.tower = game.player.tower || {}; game.player.tower.unlocked = true;
   startQuest(game.player, 'mercy_in_orrakai');
   game.camera.x = game.player.x - game.canvas.width / 2;
   game.camera.y = game.player.y - game.canvas.height / 2;

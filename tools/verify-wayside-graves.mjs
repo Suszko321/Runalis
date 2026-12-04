@@ -27,7 +27,7 @@ for(const old of ['hearthmere-pilgrim-road-gate','frontierRoadQuartermaster','fr
 }
 assert(!runtime.allObjects.some(o=>o.majorPoiId==='frontierRoadGate'));
 assert.equal(createCapitalHubWorld().objects.find(o=>o.id==='orrakaiFrontierRoadGate').routeId,'pilgrimRoad');
-assert(runtime.findObject('infinite-tower-entrance'));
+assert(!runtime.findObject('infinite-tower-entrance'));
 assert(runtime.findObject('site-lantern-rest'));
 const local = runtime.allObjects.filter(o=>isInsideWaysideGraves(o.x,o.y));
 assert(!local.some(o=>o.kind.endsWith('Entrance')||o.kind.endsWith('Gate')||o.kind==='worldCache'));

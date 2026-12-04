@@ -217,7 +217,7 @@ export const MAIN_QUESTLINES = {
     rewards: {
       gold: 1600,
       xp: { renown: 2400, classSkill: 1400 },
-      unlocks: ['ending.choice', 'endgame.infiniteTower.ascensionModifiers']
+      unlocks: ['ending.choice']
     }
   }
 };

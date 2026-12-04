@@ -3,7 +3,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const baseline=process.argv.includes('--baseline'),root=path.resolve(baseline?'tmp/enemy-overhaul-baseline':'');
 const load=name=>import(pathToFileURL(path.join(root,'src',name)).href);
-const [{createWorld},{createRegionWorld,createTravelRouteWorld},{createDungeonWorld},{createTowerFloorWorld},{createProceduralSideZoneWorld},{createPlayer},legacy]=await Promise.all(['world.js','regionWorlds.js','dungeonSystem.js','towerSystem.js','sideZoneSystem.js','player.js','dungeon.js'].map(load));
+const [{createWorld},{createRegionWorld,createTravelRouteWorld},{createDungeonWorld},{createProceduralSideZoneWorld},{createPlayer},legacy]=await Promise.all(['world.js','regionWorlds.js','dungeonSystem.js','sideZoneSystem.js','player.js','dungeon.js'].map(load));
 const {getEnemyVisualProfile}=await import('../src/enemyVisualProfiles.js');
 const {getEnemyCollectiblePool}=await import('../src/enemyEquipmentLoot.js');
 let seed=1;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);Date.now=()=>1791374400000;
@@ -20,7 +20,6 @@ for(const theme of ['grave','mine','thorn','ruin','demon','holy','cosmic','castl
  seed=13579;const first=createDungeonWorld(options);for(let floor=1;floor<=first.totalFloors;floor++)inspect('dungeon:'+theme+':'+floor,()=>createDungeonWorld({...options,floor}));
 }
 inspect('legacy:hollowRootCellar',()=>legacy.createDungeonWorld('hollowRootCellar'));
-for(const region of ['hearthmereFrontier','aureateMarches','ascensionWastes'])for(let floor=1;floor<=30;floor++)inspect('tower:'+region+':'+floor,()=>createTowerFloorWorld(floor,p,region));
 for(const type of ['hollowGrove','abandonedMine','ashenFarmstead','graveyardCellar','failedPurificationSite','confessionVault','choirReliquary','lightstormScar','namelessVault'])inspect('side:'+type,()=>createProceduralSideZoneWorld({type,seed:'audit-'+type}));
 const filename=baseline?'roster-before.json':'roster-after.json';fs.writeFileSync('docs/enemy-visual-overhaul/'+filename,JSON.stringify({worlds,records},null,2));
 console.log(JSON.stringify({file:filename,worlds:worlds.length,enemies:records.length,kinds:[...new Set(records.map(r=>r.kind))],identities:[...new Set(records.map(r=>r.name))].length,unsupported:records.filter(r=>r.status==='missing').map(r=>({world:r.world,name:r.name,kind:r.kind}))},null,2));

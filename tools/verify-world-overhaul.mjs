@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {createWorld} from '../src/world.js';
 import {createOverworldMap} from '../src/overworldMap.js';
-import {createTowerFloorWorld} from '../src/towerSystem.js';
 import {createRegionWorld} from '../src/regionWorlds.js';
 import {createDungeonWorld,createOverworldReturnState,restoreOverworldFromState} from '../src/dungeonSystem.js';
 import {createCapitalHubWorld} from '../src/hubSystem.js';
@@ -55,5 +54,4 @@ for(const theme of ['grave','mine','thorn','ruin','demon','holy','cosmic']){
 }
 for(const region of ['aureateMarches','ascensionWastes']){const r=createRegionWorld(region);assert.equal(r.navStones.length,2);assert.equal(r.authoredLocations.length,5);}
 assert.equal(createCapitalHubWorld().authoredLocations.length,3);
-assert(createTowerFloorWorld(1,p).objects.some(o=>o.kind==='worldDressing'));
 console.log(JSON.stringify({result:'PASS',frontierObjects:count,frontierScenes:w.authoredLocations.length,stones:w.navStones.length,elapsedMs:Math.round(performance.now()-start)},null,2));

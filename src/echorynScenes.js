@@ -54,7 +54,7 @@ export function composeEchorynRegions(world){
  prop('watcherRidge','vault-station','townBuilding',0,-2,1,{buildingIndex:3,buildingHeight:128});
  prop('watcherRidge','overlook-w','ruinWall',-6,-12,1.4);prop('watcherRidge','overlook-e','ruinWall',6,-12,1.4);
  // Low-detail, geographically oriented skyline cues on the overlook's far plane.
- for(const [id,index,x,y,w,h] of [['veyr',2,15,-15,75,112],['chapel',6,-9,-15,55,78],['tower',2,-16,-14,32,67]])prop('watcherRidge','sightline-'+id,'distantLandmark',x,y,1,{artIndex:index,landmarkIndex:id==='veyr'?0:id==='chapel'?2:undefined,artWidth:w,artHeight:h});
+ for(const [id,index,x,y,w,h] of [['veyr',2,15,-15,75,112],['chapel',6,-9,-15,55,78]])prop('watcherRidge','sightline-'+id,'distantLandmark',x,y,1,{artIndex:index,landmarkIndex:id==='veyr'?0:id==='chapel'?2:undefined,artWidth:w,artHeight:h});
  for(const [i,[type,x,y]] of [['quarantineTent',-5,-5],['campfire',0,4],['prayerRibbons',4,-3],['lantern',-7,2],['lantern',7,2],['medicineCrates',-5,4]].entries())prop('lanternMarsh','refuge-'+i,type,x,y,1.2);
  for(const [i,[type,x,y]] of [['timberSupport',-6,-4],['timberSupport',6,-4],['harvestCart',-7,4],['woodPile',8,3],['cable',-7,-2],['cable',7,-2],['warningBell',-10,2],['crate',8,6]].entries())prop('ironMire','mine-yard-'+i,type,x,y,1.5);
  prop('abandonedMine','sorting-cart','harvestCart',5,5,1.1);prop('abandonedMine','ore-stores','crate',7,5,1.1);

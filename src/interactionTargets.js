@@ -1,4 +1,5 @@
 import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
+import {isRetiredTowerObject} from './retiredTowers.js';
 import {isQuestObjectVisible} from './questInteractables.js';
 import {hasLineOfSight} from './world.js';
 import {insideKeepBounds} from './lastDawnKeepLayout.js';
@@ -7,7 +8,7 @@ const TILE_STAIR_APPROACH = 40;
 const TRAVEL_KINDS = new Set([
   'navStone',
   'dungeonEntrance', 'dungeonExit', 'dungeonStairs',
-  'sideZoneEntrance', 'sideZoneExit', 'towerEntrance', 'towerStairs', 'towerExit',
+  'sideZoneEntrance', 'sideZoneExit',
   'capitalGate', 'capitalExit', 'arenaGate',
   'travelRouteGate', 'travelRouteExit', 'travelRouteReturnGate',
   'gothicCastle', 'castle', 'castleVeyr', 'demonCultLair', 'cultLair', 'demonLair'
@@ -34,7 +35,7 @@ export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE)
   let bestPriority = -Infinity;
 
   for (const object of world?.objects || []) {
-    if (!objectInInteractionRange(actor,object,range) || object.presentationRetired) continue;
+    if (!objectInInteractionRange(actor,object,range) || object.presentationRetired || isRetiredTowerObject(object)) continue;
     if (object.hiredAdventurer && (actor.isMoving||object.simulatedInCombat)) continue;
     if (!isQuestObjectVisible(object,actor)) continue;
     if (!canReachSurfaceRoom(world,actor,object,range)) continue;
@@ -64,7 +65,7 @@ function getInteractionPriority(object) {
   if (object.kind === 'poiInvestigation') return 62;
   if (object.kind === 'dungeonKey' || object.kind === 'dungeonChest' || object.kind === 'dungeonDoor' || object.kind === 'dungeonPuzzle' || object.kind === 'dungeonEvent') return 60;
   if (object.kind === 'dungeonEntrance' || object.kind === 'navStone') return 55;
-  if (object.kind === 'sideZoneEntrance' || object.kind === 'sideZoneExit' || object.kind === 'towerEntrance' || object.kind === 'towerStairs' || object.kind === 'towerExit' || object.kind === 'dungeonStairs') return 54;
+  if (object.kind === 'sideZoneEntrance' || object.kind === 'sideZoneExit' || object.kind === 'dungeonStairs') return 54;
   if (object.kind === 'capitalExit') return 52;
   if (object.kind === 'capitalGate' || object.kind === 'travelRouteGate' || object.kind === 'travelRouteExit' || object.kind === 'travelRouteReturnGate') return 50;
   if (['marketStall', 'blacksmithService', 'alchemistService', 'guildClerk', 'bankService', 'classTrainerService', 'arenaGate', 'noticeBoard'].includes(object.kind)) return 44;

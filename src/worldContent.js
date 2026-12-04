@@ -379,24 +379,6 @@ export const WORLD_POIS = {
     tags: ['graveyard', 'memorial']
   },
 
-  infiniteTower: {
-    id: 'infiniteTower',
-    name: 'Infinite Tower',
-    kind: 'towerEntrance',
-    factionId: 'gravecallers',
-    tileX: 44,
-    tileY: 27,
-    radius: 34,
-    recommendedLevel: 5,
-    description: 'A repeating trial whose upper floors refuse to stay in the same order.',
-    discoveredText: 'Infinite Tower discovered.',
-    mapIcon: 'tower',
-    theme: 'grave',
-    arrivalType: 'Endless Trial',
-    arrivalDanger: 'Danger: Rising',
-    arrivalSubtitle: 'Every floor remembers who fled.',
-    tags: ['tower', 'infiniteDungeon', 'repeatable']
-  },
 
   oldHollowDungeon: {
     id: 'oldHollowDungeon',

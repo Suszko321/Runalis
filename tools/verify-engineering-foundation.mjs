@@ -2,7 +2,7 @@
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const root = fileURLToPath(new URL('../',import.meta.url));
-const suites = ['audit-engineering-foundation.mjs','verify-profile-storage.mjs','verify-bubble-ward-save.mjs',
+const suites = ['audit-engineering-foundation.mjs','verify-profile-storage.mjs','verify-retired-towers.mjs','verify-bubble-ward-save.mjs',
   'verify-coop-session-state.mjs','verify-coop-readiness.mjs','verify-coop-polish.mjs','verify-continent-persistence.mjs',
   'verify-online-protocol.mjs','verify-party-entry.mjs','verify-player-trading.mjs','verify-banking.mjs','verify-mercy-aid-migration.mjs',
   'verify-long-term-progression.mjs','verify-hotbar-assignment.mjs'];

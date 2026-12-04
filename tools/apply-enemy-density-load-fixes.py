@@ -1,5 +1,4 @@
 exec(open(__file__.replace('load-fixes','integration'),encoding='utf-8').read().split("edit('src/world.js'")[0])
-edit('src/towerSystem.js',[("  const base=CONTINENT_REGIONS", "  if(floorType==='boss'){for(let y=9;y<=37;y++)for(let x=16;x<=63;x++)if((x===16||x===63||y===9||y===37)&&!(x===16&&y>=22&&y<=25))world.tiles[y][x]={biome:'wall',passable:false};}\n  const base=CONTINENT_REGIONS")])
 edit('src/enemyBehaviors.js',[("  if (!enemy.eliteModifier) return;", "  if (!enemy.eliteModifier || enemy.encounterStatsVersion) return;")])
 edit('src/data.js',[("      if (!entry?.item || !ITEMS[entry.item]) continue;", "      if (!entry?.item || !ITEMS[entry.item]) continue;\n      if(enemy?.encounterStatsVersion&&enemy.combatLevel<20&&['legendary','mythic','ancient'].includes(ITEMS[entry.item].rarity)&&!entry.guaranteed)continue;")])
 edit('enemy-density-lab.html',[("import {ELITE_MODIFIERS", "import {completeDungeonAfterBoss} from './src/dungeonCompletion.js';\nimport {ELITE_MODIFIERS"),("enemy.dead=enemy.hp<=0;}","enemy.dead=enemy.hp<=0;if(enemy.dead&&enemy.isBoss)completeDungeonAfterBoss(world,enemy);}")])

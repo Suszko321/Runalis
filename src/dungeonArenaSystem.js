@@ -21,7 +21,7 @@ export function bossRetryArrival(world){
  return gates.find(p=>!contains(a,p,-24)&&isActorPositionPassable(world,p.x,p.y,18))||world.spawn;
 }
 export function initializeDungeonArena(world){
- if(!['dungeon','tower'].includes(world?.mode)&&!(world?.mode==='sideZone'&&world.dungeonState?.grove))return null;
+ if(!['dungeon'].includes(world?.mode)&&!(world?.mode==='sideZone'&&world.dungeonState?.grove))return null;
  const bosses=(world.enemies||[]).filter(e=>e.isDungeonMainBoss||e.isBoss&&!e.miniBoss&&!e.summonedBy&&!e.summonedByBoss);
  if(isAct2Instance(world.dungeonId)&&!bosses.length&&!world.dungeonState?.cleared)return null;
  const room=(world.rooms||[]).find(r=>r.role==='boss')|| (bosses.length?(world.rooms||[]).find(r=>contains({x:r.x*TILE,y:r.y*TILE,w:r.w*TILE,h:r.h*TILE},bosses[0])):null);
@@ -65,7 +65,7 @@ function activateArena(world,a,party,bosses){
  for(const e of bosses)if(e.groveMother||e.orchardCustodian||e.veyreignLord||e.ironMireForeman||e.act2Boss){tuneDungeonBoss(e,party.length);e.dungeonBossPartyLocked=true;}
 }
 export function updateDungeonArena(world,player,game=null){
- if(!['dungeon','tower'].includes(world?.mode)&&!(world?.mode==='sideZone'&&world.dungeonState?.grove))return;
+ if(!['dungeon'].includes(world?.mode)&&!(world?.mode==='sideZone'&&world.dungeonState?.grove))return;
  const a=world.bossArena||initializeDungeonArena(world);if(!a)return;
  for(const e of world.enemies||[])prepareVeyreignTransformation(world,e);
  const state=world.dungeonState,bosses=(world.enemies||[]).filter(e=>a.bossIds.includes(e.id));

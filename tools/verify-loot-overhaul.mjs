@@ -23,7 +23,6 @@ import {rollEnemyCollectible} from '../src/enemyEquipmentLoot.js';
 import {createEnemyLootDrops,updateWorldLootPickups} from '../src/lootSystem.js';
 import {performEquipmentSlotUpgradeAction,performEquipmentActionButton,performCoterieActionButton} from '../src/panelInventory.js';
 import {readSkillScroll} from '../src/skillScrollSystem.js';
-import {claimTowerReward} from '../src/towerSystem.js';
 import {calculateDisplayWeaponDamage} from '../src/panelInventory.js';
 import {getAbilityMorphOptions,selectAbilityMorph} from '../src/abilityMorphSystem.js';
 
@@ -137,9 +136,6 @@ test('regional pools and rare chest rolls retain identity and tier-one rewards',
 test('world loot has one authoritative payout, player ownership, and tier-one pickup',()=>{
  const p=actor(),ally=actor(),w=world();p.slot=1;p.x=500;ally.slot=2;ally.x=290;p.coop={players:[ally]};const enemy={...foe(),kind:'demonCultist',name:'Last Dawn Cultist',isBoss:true};const old=Math.random;Math.random=()=>0;let drops;try{drops=createEnemyLootDrops(enemy,p,w);assert.equal(createEnemyLootDrops(enemy,p,w).length,0);}finally{Math.random=old;}
  assert.ok(drops.length);assert.ok(drops.every(d=>d.ownerSlot===2));for(const drop of drops){drop.x=ally.x;drop.y=ally.y;if(isTieredEquipment(ITEMS[drop.item]))assert.equal(drop.upgradeTier,1);}updateWorldLootPickups(w,p,.01,()=>{});assert.ok(ally.inventory.some(e=>isTieredEquipment(ITEMS[e.id])&&e.upgradeTier===1));const inventory=JSON.stringify(ally.inventory);updateWorldLootPickups(w,p,.01,()=>{});assert.equal(JSON.stringify(ally.inventory),inventory);
-});
-test('tower materials and currency support upgrades without double claiming',()=>{
- const p=actor(),g={player:p,world:{floor:20,infiniteDungeonRegionId:'ascensionWastes',name:'Ascension Tower'},log(){}},chest={claimed:false,locked:false};const gold=p.gold;assert.ok(claimTowerReward(g,chest));assert.equal(p.gold,gold+78);assert.ok(total(p,'arcaneDust')>=4);assert.ok(total(p,'towerFragment')>=1);assert.equal(claimTowerReward(g,chest),false);assert.equal(p.gold,gold+78);
 });
 
 let seed=0x2072026;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};

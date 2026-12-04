@@ -21,6 +21,7 @@ import {CONTINENT_VERSION,migrateContinentalPosition} from './continentDefinitio
 import {eastwatchLanding,eastwatchSafeLanding,hasEastwatchPassage,insideActOne} from './eastwatchBorder.js';
 import {isAct2Instance} from './act2CampaignData.js';
 import { handleMenuSheetInput, menuSheetItemVisible, revealMenuFocus } from './menuSheets.js';
+import {addStatusText} from './floatingText.js';
 // gameSave.js
 // Runalis save/profile/menu system.
 //
@@ -259,7 +260,7 @@ export function createSaveState(game) {
 
   captureContinentalState(game);
   rememberRepeatableInstance(game);
-  const isInstancedWorld = ['dungeon', 'tower', 'sideZone'].includes(game.world?.mode);
+  const isInstancedWorld = ['dungeon', 'sideZone'].includes(game.world?.mode);
   const hostPlayer = createHostPlayerSaveSnapshot(game.player);
 
   return slimSaveState({
@@ -288,7 +289,6 @@ export function createSaveState(game) {
     worldSeed: game.world?.sideZoneSeed || game.world?.seed || null,
     worldFloor: game.world?.floor || null,
     worldCleared: !!game.world?.cleared,
-    worldInfiniteDungeonRegionId: game.world?.infiniteDungeonRegionId || null,
     worldEncounterLayout:isInstancedWorld?sanitizeForSave({dungeonId:game.world.dungeonId,entranceId:game.world.entranceId,poiId:game.world.poiId,rooms:game.world.rooms,halls:game.world.halls,spawn:game.world.spawn,exit:game.world.exit,bossRoomCenter:game.world.bossRoomCenter,floorSeed:game.world.floorSeed,floorType:game.world.floorType}):null,
     worldDungeonState: isInstancedWorld
       ? sanitizeForSave(game.world.dungeonState || null)
@@ -332,7 +332,7 @@ export function slimSaveState(saveState) {
   if (!saveState) return null;
 
   const normalized = normalizeGameState(saveState);
-  const isInstancedWorld = ['dungeon', 'tower', 'sideZone'].includes(saveState.worldMode);
+  const isInstancedWorld = ['dungeon', 'sideZone'].includes(saveState.worldMode);
 
   return {
     ...normalized,
@@ -387,7 +387,7 @@ export function emergencySlimProfileCollection(profiles) {
     const state = profile.state || null;
     const player = sanitizeForSave(state?.player || {});
     const returnState = state?.overworldState;
-    const recoverInstance = ['dungeon', 'tower', 'sideZone'].includes(state?.worldMode);
+    const recoverInstance = ['dungeon', 'sideZone'].includes(state?.worldMode);
     const recoveryMode = recoverInstance ? (['overworld','travelRoute'].includes(returnState?.mode) ? 'overworld' : 'capital') : state?.worldMode;
     if (recoverInstance && returnState?.returnPoint) Object.assign(player, returnState.returnPoint);
     if (recoverInstance) player.currentZone = recoveryMode === 'capital' ? 'Orrakai' : (returnState?.name || ACT1_OVERWORLD_DISPLAY_NAME);
@@ -643,12 +643,11 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   const worldDepth = normalizedState?.worldDepth || null;
   const worldTier = normalizedState?.worldTier || null;
   let worldRegionId = normalizedState?.worldRegionId || player.regions?.currentRegionId || 'hearthmereFrontier';
-  const worldActId = normalizedState?.worldActId || null;
+  let worldActId = normalizedState?.worldActId || null;
   const worldRouteId = normalizedState?.worldRouteId || null;
   const worldSideZoneType = normalizedState?.worldSideZoneType || null;
   const worldSeed = normalizedState?.worldSeed || null;
   const worldFloor = normalizedState?.worldFloor || null;
-  const worldInfiniteDungeonRegionId = normalizedState?.worldInfiniteDungeonRegionId || null;
   const worldDungeonState = normalizedState?.worldDungeonState || null;
   let continentalSurface = ['overworld', 'travelRoute'].includes(worldMode);
   const legacyGeography = Number(normalizedState?.geographyVersion || 0) < CONTINENT_VERSION;
@@ -675,7 +674,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     ? migrateContinentalPosition(returnState.regionId,returnPoint.x,returnPoint.y) : returnPoint;
   const savedDungeonId=normalizedState?.worldEncounterLayout?.dungeonId||worldDungeonState?.dungeonId;
   const sealedInstance=!hasEastwatchPassage(player)&&(worldMode==='saintOrvane'||
-    ['dungeon','tower','sideZone'].includes(worldMode)&&
+    ['dungeon','sideZone'].includes(worldMode)&&
     (isAct2Instance(savedDungeonId)||savedDungeonId==='ascensionSpire'||
       (returnPosition?!insideActOne(returnPosition.x,returnPosition.y):worldRegionId!=='hearthmereFrontier')));
   if(sealedInstance){
@@ -684,10 +683,10 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     worldName='Runalis';
     worldRegionId='hearthmereFrontier';
   }
-  const hasSavedInstance = ['dungeon', 'tower', 'sideZone'].includes(worldMode) &&
+  const hasSavedInstance = ['dungeon', 'sideZone'].includes(worldMode) &&
     Array.isArray(normalizedState?.worldTiles) &&
     normalizedState.worldTiles.length > 0;
-  const freshWorld = worldMode === 'saintOrvane' ? createSaintOrvane() : worldMode === 'capital'
+  let freshWorld = worldMode === 'saintOrvane' ? createSaintOrvane() : worldMode === 'capital'
     ? createCapitalHubWorld()
     : worldMode === 'act1Opening'
     ? createCaravanOpeningWorld(player)
@@ -710,14 +709,23 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
       ? createRegionWorld(worldRegionId)
       : hasSavedInstance
         ? { tiles: [], objects: [], enemies: [], drops: [], terrainFeatures: null }
-      : worldRegionId !== 'hearthmereFrontier' && !['dungeon', 'tower', 'sideZone'].includes(worldMode)
+      : worldRegionId !== 'hearthmereFrontier' && !['dungeon', 'sideZone'].includes(worldMode)
         ? createRegionWorld(worldRegionId)
         : createWorld();
 
-  const isInstancedWorld = ['dungeon', 'tower', 'sideZone'].includes(worldMode);
+  if(player.retiredTowerRelocationPending&&(player.retiredTowerNeedsFallback||
+    !isActorPositionPassable(freshWorld,player.x,player.y,player.radius||player.r||12))){
+    freshWorld=createCapitalHubWorld();worldMode='capital';worldName='Orrakai';worldRegionId='hearthmereFrontier';worldActId='act1';continentalSurface=false;
+    for(const actor of [player,...(player.coop?.players||[])])Object.assign(actor,freshWorld.spawn,{currentZone:'Orrakai'});
+  }
+  const isInstancedWorld = ['dungeon', 'sideZone'].includes(worldMode);
   if (continentalSurface && freshWorld.continentId === 'runalis') worldMode='overworld';
   const isCapitalWorld = worldMode === 'capital';
-  if (isCapitalWorld) migrateOrrakaiPosition(freshWorld, player);
+  const retiredReturn=player.retiredTowerRelocationPending&&!player.retiredTowerNeedsFallback?{x:player.x,y:player.y}:null;
+  if (isCapitalWorld) {
+    migrateOrrakaiPosition(freshWorld, player);
+    if(retiredReturn&&isActorPositionPassable(freshWorld,retiredReturn.x,retiredReturn.y,player.radius||player.r||12))Object.assign(player,retiredReturn);
+  }
   let eastwatchRelocated=false;
   if(continentalSurface)for(const actor of [player,...(player.coop?.players||[])]){
     const landing=sealedInstance?eastwatchSafeLanding(freshWorld):eastwatchLanding(freshWorld,actor,hasEastwatchPassage(player));
@@ -787,10 +795,20 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     overworldState.geographyVersion = CONTINENT_VERSION;
   }
 
+  const relocated=[player,...(player.coop?.players||[])].filter(actor=>actor.retiredTowerRelocationPending);
+  for(const [index,actor] of relocated.entries()){
+    const radius=actor.radius||actor.r||12;
+    const candidate={x:player.x+index*32,y:player.y};
+    const nearest=candidate&&findNearestActorPassablePoint(freshWorld,candidate.x,candidate.y,radius,6);
+    const landing=nearest&&isActorPositionPassable(freshWorld,nearest.x,nearest.y,radius)?nearest:freshWorld.spawn;
+    Object.assign(actor,landing,{currentPosition:{...landing},currentZone:freshWorld.name||worldName});
+    delete actor.retiredTowerRelocationPending;delete actor.retiredTowerNeedsFallback;
+  }
   const logLines = Array.isArray(normalizedState?.logLines)
     ? normalizedState.logLines.slice(0, 40)
     : ['Profile loaded.'];
 
+  if(relocated.length)logLines.unshift('The Infinite Towers are retired. Your party has been relocated safely. Your belongings and progress are unchanged.');
   const camera = normalizedState?.camera &&
     Number.isFinite(normalizedState.camera.x) &&
     Number.isFinite(normalizedState.camera.y)
@@ -814,12 +832,14 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     : [];
 
   player.floatingTexts = [];
+  if(relocated.length)addStatusText(player,'Returned safely · Infinite Towers retired',{ttl:4,color:'#e4cb91'});
   player.combatEffects = [];
 
   ensurePlayerDialogueAndQuestState(player);
 
   return {
     player,
+    retiredTowerRelocated:relocated.length>0,
     worldRuntime: freshWorld,
     worldMode: continentalSurface ? 'overworld' : worldMode,
     worldName,
@@ -833,7 +853,6 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     worldSeed,
     worldFloor,
     worldCleared: !!normalizedState?.worldCleared,
-    worldInfiniteDungeonRegionId,
     worldDungeonState:sealedInstance?null:worldDungeonState,
     worldEncounterLayout:sealedInstance?null:normalizedState?.worldEncounterLayout||null,
     worldTiles,
@@ -866,7 +885,7 @@ export function cleanCooldownMap(map) {
 function isOrrakaiHubSave(worldMode, worldName, player) {
   if (worldMode === 'pvpArena') return true;
   if (worldMode === 'capital' || worldMode === 'hub' || worldMode === 'town') return true;
-  if (['overworld','travelRoute','dungeon','tower','sideZone','act1Opening','saintOrvane','maraHouse','adventurersLounge'].includes(worldMode)) {
+  if (['overworld','travelRoute','dungeon','sideZone','act1Opening','saintOrvane','maraHouse','adventurersLounge'].includes(worldMode)) {
     // A previous safe haven is not the player's current saved world. Only the
     // old surface save explicitly named Orrakai represents a legacy town save.
     return worldMode==='overworld' && ['orrakai','capital gate district'].includes(String(worldName||'').trim().toLowerCase());
@@ -1400,7 +1419,9 @@ export function applySaveToGame(game, saveState) {
   const migrated = migrateSaveState(saveState, game.world, game.player);
 
   game.player = migrated.player;
+  const retiredParty=migrated.retiredTowerRelocated?game.player.coop:null;
   clearCouchCoopRuntimeState(game.player);
+  if(retiredParty)game.player.coop=retiredParty;
 
   // Continental runtime methods close over their factory world. Keep that identity.
   game.world = Object.assign(migrated.worldRuntime || {}, {
@@ -1417,7 +1438,6 @@ export function applySaveToGame(game, saveState) {
     seed: migrated.worldSeed,
     floor: migrated.worldFloor,
     cleared: migrated.worldCleared,
-    infiniteDungeonRegionId: migrated.worldInfiniteDungeonRegionId,
     width: migrated.worldRuntime?.width || migrated.worldTiles?.[0]?.length || 0,
     height: migrated.worldRuntime?.height || migrated.worldTiles?.length || 0,
     dungeonState: migrated.worldDungeonState || null,
@@ -1437,13 +1457,12 @@ export function applySaveToGame(game, saveState) {
   if(game.world.mode==='sideZone'&&game.world.sideZoneType==='hollowGrove'&&game.world.regionId==='hearthmereFrontier'&&!game.world.dungeonState?.grove){
     game.world=createProceduralSideZoneWorld({type:'hollowGrove',regionId:'hearthmereFrontier',seed:game.world.seed});Object.assign(game.player,game.world.spawn);
   }
-  if(['dungeon','tower','sideZone'].includes(game.world.mode)){
+  if(['dungeon','sideZone'].includes(game.world.mode)){
     const w=game.world;
     if(!w.rooms?.length&&w.dungeonState?.arenas){const a=w.dungeonState.arenas[w.floor||1];if(a)w.rooms=[{role:'boss',x:a.x/32,y:a.y/32,w:a.w/32,h:a.h/32}];}
-    if(w.mode==='tower'&&!w.rooms?.length){w.floorType=w.floor%10===0?'boss':'combat';w.rooms=[w.floorType==='boss'?{role:'boss',x:17,y:10,w:46,h:27,cx:40,cy:23}:{x:7,y:8,w:59,h:31}];}
     w.dungeonId ||= w.dungeonState?.dungeonId||w.dungeonState?.poiId||w.dungeonState?.entranceId;
     const base=CONTINENT_REGIONS.find(r=>r.id===w.regionId)?.levels[0]||1,level=base+Math.max(0,(w.floor||1)-1);
-    const profile=w.mode==='tower'?{id:`${w.regionId}:tower:${w.floor}`,levels:[level,level+2],eliteChance:.12,rareChance:.03,championChance:.006}:dungeonEncounterProfile(w);
+    const profile=dungeonEncounterProfile(w);
     for(const e of w.enemies){configureEncounterEnemy(e,profile,`${w.floorSeed||w.seed}:${e.id}`,{dungeon:true});e.eliteHealing=e.eliteGuardActive=false;e.eliteAttackPauseTimer=0;e.bossTell=e.telegraph=null;if(e.boss){e.boss.pendingSpecial=null;e.boss.recoveryUntil=0;e.boss.specialTimer=Math.max(2,e.boss.specialTimer||0);}}
     for(const o of w.objects||[])if(o.pendingSpawnDelay!=null){o.pendingSpawnDelay=1.5;w.effects.push({kind:'bossTelegraph',x:o.x,y:o.y,radius:80,ttl:1.5,color:'#bd91d4'});}
     repairSeraphWorld(w);

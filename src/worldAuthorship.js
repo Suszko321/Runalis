@@ -139,7 +139,7 @@ export function dressWorld(world) {
     const rooms=world.objects.filter(o=>o.groundRoom).map(o=>o.groundRoom);if(rooms.length)world.rooms=rooms;
     return world;
   }
-  if(['dungeon','tower','sideZone'].includes(world.mode)){dressDungeon(world);return world;}
+  if(['dungeon','sideZone'].includes(world.mode)){dressDungeon(world);return world;}
   if(!['overworld','travelRoute','capital'].includes(world.mode))return world;
   const frontier=world.mode==='overworld'&&world.width>300;
   if(!frontier&&world.mode!=='capital'){

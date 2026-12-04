@@ -875,7 +875,7 @@ function drawFallbackTileTerrain(ctx, world, camera, bounds = null) {
 
   const safeBounds = bounds || getVisibleTileBounds(ctx, world, camera);
 
-  if (typeof document !== 'undefined' && ['dungeon', 'tower', 'sideZone'].includes(world.mode)) {
+  if (typeof document !== 'undefined' && ['dungeon', 'sideZone'].includes(world.mode)) {
     drawCachedFallbackTerrain(ctx, world, camera, safeBounds);
     return;
   }
@@ -1085,7 +1085,7 @@ function drawFallbackDetailLayer(ctx, world, camera, bounds) {
 
 function getFallbackEnvironmentStyle(world) {
   const theme = getDungeonThemeId(world);
-  const isDungeon = Boolean(world?.mode === 'dungeon' || world?.mode === 'tower' || world?.dungeon?.active);
+  const isDungeon = Boolean(world?.mode === 'dungeon' || world?.dungeon?.active);
   const isTown = Boolean(world?.mode === 'capital' || world?.mode === 'hub' || world?.mode === 'town');
 
   return {
@@ -1115,7 +1115,7 @@ function getFallbackVisualBiome(world, tile) {
 }
 
 function isDungeonLike(world) {
-  return Boolean(world?.mode === 'dungeon' || world?.mode === 'tower' || world?.dungeon?.active);
+  return Boolean(world?.mode === 'dungeon' || world?.dungeon?.active);
 }
 
 function getDungeonThemeId(world) {

@@ -12,6 +12,7 @@ import { migrateLegendarySummonAccess } from './skillScrollSystem.js';
 import { affinityMultiplier, getClassAffinities, weaponProficiency } from './progressionProfiles.js';
 import { safeXP, levelStat, levelPower } from './progressionMath.js';
 import { normalizeAbilityMastery } from './abilityMasterySystem.js';
+import {retireTowerPlayerState} from './retiredTowers.js';
 // player.js
 // Player creation, inventory, equipment, XP, classes, derived stats,
 // combat level and stat scaling.
@@ -413,20 +414,6 @@ export function createPlayer(name = 'Wayfarer') {
     discoveredLocations: {},
     discoveredPois: {},
     poiEncounters: {},
-    tower: {
-      unlocked: false,
-      highestFloor: 0,
-      currentFloor: 0,
-      rewardsClaimed: {}
-    },
-    infiniteDungeons: {
-      hearthmereFrontier: {
-        unlocked: true,
-        highestFloor: 0,
-        currentFloor: 0,
-        rewardsClaimed: {}
-      }
-    },
     sideZones: {},
     crafting: {
       unlocked: true,
@@ -733,8 +720,7 @@ export function migratePlayer(player) {
   player.discoveredLocations = normalizeMap(player.discoveredLocations || player.discoveredPois);
   player.discoveredPois = normalizeMap(player.discoveredPois || player.discoveredLocations);
   player.poiEncounters = normalizeMap(player.poiEncounters);
-  player.tower = normalizeTower(player.tower);
-  player.infiniteDungeons = normalizeInfiniteDungeons(player.infiniteDungeons, player.tower);
+  retireTowerPlayerState(player);
   player.sideZones = normalizeMap(player.sideZones);
   player.crafting = normalizeCrafting(player.crafting);
 
@@ -987,42 +973,6 @@ function normalizeSafeLocation(value, player) {
     recordedAt: Number(source.recordedAt || 0),
     reason: source.reason || null
   };
-}
-
-function normalizeTower(tower) {
-  const source = tower && typeof tower === 'object' ? tower : {};
-
-  return {
-    unlocked: !!source.unlocked,
-    highestFloor: Math.max(0, Number(source.highestFloor || source.record || 0)),
-    currentFloor: Math.max(0, Number(source.currentFloor || 0)),
-    rewardsClaimed: normalizeMap(source.rewardsClaimed)
-  };
-}
-
-function normalizeInfiniteDungeons(value, legacyTower) {
-  const source = value && typeof value === 'object' ? value : {};
-  const normalized = {};
-
-  for (const [regionId, state] of Object.entries(source)) {
-    normalized[regionId] = normalizeTower(state);
-  }
-
-  const legacy = normalizeTower(legacyTower);
-  const hearthmere = normalizeTower(normalized.hearthmereFrontier);
-  normalized.hearthmereFrontier = {
-    ...legacy,
-    ...hearthmere,
-    unlocked: true,
-    highestFloor: Math.max(legacy.highestFloor, hearthmere.highestFloor),
-    currentFloor: Math.max(legacy.currentFloor, hearthmere.currentFloor),
-    rewardsClaimed: {
-      ...(legacy.rewardsClaimed || {}),
-      ...(hearthmere.rewardsClaimed || {})
-    }
-  };
-
-  return normalized;
 }
 
 function normalizeCrafting(crafting) {

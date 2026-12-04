@@ -13,7 +13,7 @@ GENERATED_FIELDS.push('encounterStatsVersion','encounterTier','encounterRegion',
 GENERATED_FIELDS.push('deathHandled','eliteHealRemaining');
 GENERATED_FIELDS.push('fastCombatVersion');
 GENERATED_FIELDS.push('stamina','maxStamina','spirit','maxSpirit','subclassId');
-const PERSISTENT_OBJECT_KINDS = new Set(['npc', 'navStone', 'worldSecret', 'worldRelic', 'worldChest', 'worldCache', 'chest', 'cache', 'supplyCache', 'poiInvestigation', 'dungeonEntrance', 'sideZoneEntrance', 'towerEntrance', 'travelRouteEntrance', 'travelRouteExit', 'travelCheckpoint', 'dungeonDoor', 'event', 'worldEvent', 'herb', 'reed', 'gravecap', 'bone', 'ore', 'rock', 'tree', 'log', 'deadwood', 'rareTree', 'fish', 'runestone', 'ashFruit', 'lanternMoss', 'bell']);
+const PERSISTENT_OBJECT_KINDS = new Set(['npc', 'navStone', 'worldSecret', 'worldRelic', 'worldChest', 'worldCache', 'chest', 'cache', 'supplyCache', 'poiInvestigation', 'dungeonEntrance', 'sideZoneEntrance', 'travelRouteEntrance', 'travelRouteExit', 'travelCheckpoint', 'dungeonDoor', 'event', 'worldEvent', 'herb', 'reed', 'gravecap', 'bone', 'ore', 'rock', 'tree', 'log', 'deadwood', 'rareTree', 'fish', 'runestone', 'ashFruit', 'lanternMoss', 'bell']);
 const record = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const finite = value => Number.isFinite(Number(value));
 const safeId = value => typeof value === 'string' && value.length > 0 && value.length <= 240 && !['__proto__', 'prototype', 'constructor'].includes(value);

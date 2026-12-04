@@ -17,7 +17,7 @@ export function worldMemory(player) {
   m.elapsed=Math.max(0,Number(m.elapsed)||0);m.version=1;
   return m;
 }
-const keyOf=w=>['overworld','capital'].includes(w.mode)?`${w.mode}:${w.regionId||w.name}`:`${w.mode}:${w.dungeonId||w.sideZoneType||w.routeId||w.infiniteDungeonId||w.theme||w.name}:${w.floor||1}`;
+const keyOf=w=>['overworld','capital'].includes(w.mode)?`${w.mode}:${w.regionId||w.name}`:`${w.mode}:${w.dungeonId||w.sideZoneType||w.routeId||w.theme||w.name}:${w.floor||1}`;
 // Harvests and discovered sites belong to their original physical identity,
 // even while a continuous world's player moves through several regions.
 export function worldEntityMemoryKey(world,entity){
@@ -37,10 +37,10 @@ export function updateWorldExploration(game,dt) {
   w.navStones ||= (w.objects||[]).filter(o=>o.kind==='navStone');
   w.authoredLocations ||= (w.objects||[]).filter(o=>o.authoredSite).map(o=>({...o,id:o.locationId}));
   w.landscapes ||= w.authoredLocations.filter(o=>o.type&&o.radius);
-  if(!w.rooms&&['dungeon','tower','sideZone'].includes(w.mode))w.rooms=(w.objects||[]).filter(o=>o.groundRoom).map(o=>o.groundRoom);
+  if(!w.rooms&&['dungeon','sideZone'].includes(w.mode))w.rooms=(w.objects||[]).filter(o=>o.groundRoom).map(o=>o.groundRoom);
   const m=worldMemory(p);m.elapsed+=Math.max(0,dt||0);
   const local=ecologyAt(w,p.x,p.y),epoch=Math.floor(m.elapsed/210);
-  const indoor=['dungeon','tower','sideZone'].includes(w.mode);
+  const indoor=['dungeon','sideZone'].includes(w.mode);
   const options=ECOLOGIES[local].weather;
   w.worldAtmosphere={ecology:local,time:m.elapsed,night:(m.elapsed%WORLD_DAY_SECONDS)>780,weather:indoor?'indoor':options[Math.floor(hashWorld(`${local}:${epoch}`)*options.length)]};
   w.explorationTick=(w.explorationTick||0)-dt;if(w.explorationTick>0)return;w.explorationTick=.4;
