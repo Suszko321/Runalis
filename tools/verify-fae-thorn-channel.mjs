@@ -32,15 +32,19 @@ assert(resolved.channelProfile);assert.equal(resolved.canCharge,false);assert.eq
 assert.equal(resolved.channelProfile.costPerSecond,12.5);
 assert.equal(resolved.channelProfile.movementMode,'free');
 assert.equal(resolved.cost,3);
-assert.match(abilitySummary(resolved),/butterflies.*curve.*12.5 Spirit/);
+assert.match(abilitySummary(resolved),/three violet butterflies per pulse.*curve.*12.5 Spirit/);
 assert(useAbility(0,f.p,f.w,()=>{},f.now,aim));
-tick(f,.05);const first=getSubclassCombatState(f.p).shots[0];assert(first,'No target required to emit');
+tick(f,.05);
+const firstBarrage=getSubclassCombatState(f.p).shots;
+assert.equal(firstBarrage.length,3,'A pulse launches exactly three butterflies without needing a target');
+const [first,left,right]=firstBarrage;
+assert(left.y<first.y&&first.y<right.y,'Side butterflies visibly fan out');
 assert(first.speed>260*2);const start={x:first.x,y:first.y,aim:{...first.aim}};
 tick(f,.1);
 assert(first.x>start.x);assert.equal(first.y,start.y);assert.deepEqual(first.aim,start.aim,'Untargeted shot continues straight');
-const emitted=new Set([first]);
+const emitted=new Set(firstBarrage);
 for(let t=.15;t<=.5;t+=.05){tick(f,t);for(const shot of getSubclassCombatState(f.p).shots)emitted.add(shot);}
-assert(emitted.size>=2,'Held channel repeatedly emits projectiles; faster shots can leave the arena sooner');
+assert(emitted.size>=6,'Held channel emits another full barrage');
 const existing=getSubclassCombatState(f.p).shots.map(shot=>({shot,aim:{...shot.aim}}));
 tick(f,.55,{...aim,combatAimX:0,combatAimY:1});
 for(const entry of existing)assert.deepEqual(entry.shot.aim,entry.aim,'Steering affects only future shots');
@@ -49,6 +53,17 @@ assert(getSubclassCombatState(f.p).shots.some(shot=>shot.aim.y>.5),'New shots fo
 tick(f,1.05,{...aim,ability0Held:false,ability0Released:true});assert.equal(f.p.activeChannel,null);
 for(let t=1.1;t<=3;t+=.05)tick(f,t,{...aim,ability0Held:false});
 assert.equal(getSubclassCombatState(f.p).shots.length,0,'Released stream finishes without new shots');
+const convergence=fixture(),priority=foe();convergence.w.enemies=[priority];
+assert(useAbility(0,convergence.p,convergence.w,()=>{},convergence.now,aim));tick(convergence,.05);
+const barrage=getSubclassCombatState(convergence.p).shots;
+for(let step=2;step<=8;step++)tick(convergence,step*.05,{...aim,ability0Held:false});
+assert(barrage.every(shot=>shot.hit.has(priority)),'All three butterflies can hit the aimed target');
+assert.equal(getSubclassCombatState(convergence.p).afflictions.get(priority).effects.get('fae').stacks,1,'A barrage grants one Faerie Fire stack per target');
+const spread=fixture(),center=foe(490),upper=foe(490,248),lower=foe(490,382);
+spread.w.enemies=[center,upper,lower];
+assert(useAbility(0,spread.p,spread.w,()=>{},spread.now,aim));tick(spread,.05);
+for(let step=2;step<=12;step++)tick(spread,step*.05,{...aim,ability0Held:false});
+assert(spread.w.enemies.every(e=>e.hp<e.maxHp),'One barrage can hit three different foes across the aim lane');
 // Off-axis aim assist tracks a moving foe at both common and slower frame rates.
 for(const dt of [1/60,.1]){
  const lock=fixture(),target=foe(440,390);lock.w.enemies=[target];

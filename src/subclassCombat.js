@@ -31,6 +31,8 @@ import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 
 // Encounter state is bounded, owner-specific and never serialized into profiles.
 const states=new WeakMap();
+const FAE_LASH_SPREAD=[0,-.25,.25];
+const FAE_LASH_FAN_DISTANCE=48;
 const activeFamilies=p=>new Set((p.loadout?.abilitySlots||[]).map(id=>getSelectedAbilityMorph(p,id)).filter(Boolean));
 const morphBonuses=(p,a,h)=>getSubclassPassiveBonuses(p,{tree:SUBCLASS_CLASS_TREES[a.classId],bonuses:h.bonuses?.()||{}},a.subclassId);
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly;
@@ -114,6 +116,7 @@ function butterflyTarget(w,origin,aim,range,angle){
   return best;
 }
 function guideButterfly(shot,w,dt){
+  if(shot.travelled<shot.guideAfter)return;
   if(!alive(shot.target)||!(w.enemies||[]).includes(shot.target)||!sight(w,shot.x,shot.y,shot.target)){
     shot.target=butterflyTarget(w,shot,shot.aim,shot.a.range-shot.travelled,shot.a.projectileLockAngle);
   }
@@ -258,7 +261,7 @@ export function applyFaeSpellFocus(p,w,a,e,now){
   s.faeRecoveryUntil=now+2.5;
   advanceFaeMark(s,e,now);
 }
-function hit(p,w,a,e,power,h,extra={}){
+function hit(p,w,a,e,power,h,extra={},barrageContacts){
   if(!alive(e))return false;
   const sub=SUBCLASSES[a.subclassId],s=state(p,w),now=h.now,entry=affliction(s,e,now,a);
   const bonuses=morphBonuses(p,a,h),focus=1+Math.min(20,bonuses.subclassFocusPct||0)/100;
@@ -291,6 +294,9 @@ function hit(p,w,a,e,power,h,extra={}){
   s.lastHit=now;
   if(a.oathMorph)onOathkeeperMorphHit(p,w,a,e,dealt,s,h,oathAPI,extra);
   if(extra.dot)return true;
+  // Each butterfly deals damage. One pulse advances on-hit effects once per foe.
+  if(barrageContacts?.has(e))return true;
+  barrageContacts?.add(e);
   if(a.subclassSecondary==='bind')control(p,e,now,'root',.7,a);
   entry.ability=a;entry.until=now+5;entry.damage=Math.max(1,power*.12);entry.stacks=Math.min(3,entry.stacks+1);
   if(['sunken','holyknight','deathknight','acolyte'].includes(sub.id))e.subclassWeakenedEffectiveness=getAbilityEffectiveness(p,a);
@@ -643,9 +649,17 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       const a=c.ability,shape=mythicalChannelGeometry(p,c),aim={x:shape.dirX,y:shape.dirY};
       if(a.oathMorph){updateOathkeeperChannel(p,w,a,s,h,oathAPI,c.damage*shape.damageMultiplier);return;}
       if(c.subclassMode==='projectileChannel'){
-        if(s.shots.length>=32)s.shots.shift();
+        const overflow=s.shots.length+FAE_LASH_SPREAD.length-32;
+        if(overflow>0)s.shots.splice(0,overflow);
         const origin={x:p.x,y:p.y-6};
-        s.shots.push({a,...origin,aim:{...aim},target:butterflyTarget(w,origin,aim,a.range,a.projectileLockAngle),travelled:0,power:c.damage*shape.damageMultiplier,hit:new Set(),speed:a.projectileSpeed,until:now+2,channelTick:true,trail:[],nextTrailAt:0});
+        const facing=Math.atan2(aim.y,aim.x),power=c.damage*shape.damageMultiplier/FAE_LASH_SPREAD.length;
+        const barrageContacts=new Set();
+        for(const [lane,spread] of FAE_LASH_SPREAD.entries()){
+          const angle=facing+spread,heading={x:Math.cos(angle),y:Math.sin(angle)};
+          const target=butterflyTarget(w,origin,heading,a.range,a.projectileLockAngle-Math.abs(spread));
+          s.shots.push({a,...origin,aim:heading,target,travelled:0,power,hit:new Set(),barrageContacts,speed:a.projectileSpeed,
+            until:now+2,channelTick:true,trail:[],nextTrailAt:0,guideAfter:spread?FAE_LASH_FAN_DISTANCE:0,wingPhase:lane*.08});
+        }
         if(now>=(c.nextAudioAt||0)){c.nextAudioAt=now+.8;h.audio?.('channelLoop',a);}
         return;
       }
@@ -722,8 +736,9 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       const travelled=Math.hypot(end.x-start.x,end.y-start.y);shot.travelled+=travelled;
       if(shot.channelTick&&shot.travelled>=shot.nextTrailAt){shot.nextTrailAt=shot.travelled+12;shot.trail.push({x:shot.x,y:shot.y});if(shot.trail.length>8)shot.trail.shift();}
       for(const e of line(w,start.x,start.y,shot.aim,travelled+5,shot.channelTick?14:10,shot.a.maxHits))if(!shot.hit.has(e)){
-        shot.hit.add(e);hit(p,w,shot.a,e,shot.power,h,{projectile:true,ranged:true,channelTick:!!shot.channelTick});
-        if(shot.channelTick)emit(h,p,shot.a,'butterflyImpact',{x:e.x,y:e.y-10,ttl:.35,radius:24});
+        const alreadyHit=shot.barrageContacts?.has(e);
+        shot.hit.add(e);hit(p,w,shot.a,e,shot.power,h,{projectile:true,ranged:true,channelTick:!!shot.channelTick},shot.barrageContacts);
+        if(shot.channelTick&&!alreadyHit)emit(h,p,shot.a,'butterflyImpact',{x:e.x,y:e.y-10,ttl:.35,radius:24});
         if(shot.a.subclassMode==='bolt'||shot.hit.size>=shot.a.maxHits){shot.until=now;break;}
       }
       if(travelled<distance-4||shot.travelled>=shot.a.range)shot.until=now;

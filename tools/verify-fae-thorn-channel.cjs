@@ -1,5 +1,6 @@
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
 const fs=require('node:fs'),assert=require('node:assert/strict');
+const artifacts=process.env.RUNALIS_FAE_ARTIFACTS||'docs/fae-thorn-channel';
 (async()=>{
  const browser=await chromium.launch({channel:'msedge',headless:true});
  try{
@@ -13,9 +14,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   await page.mouse.move(box.x+box.width*.58,box.y+box.height*320/600);
   await page.keyboard.down('4');await page.waitForTimeout(700);
   const state=await page.evaluate(async()=>{const {getSubclassCombatState}=await import('/src/subclassCombat.js');const p=combatReview.game.player;return {channel:p.activeChannel?.subclassMode,shots:getSubclassCombatState(p)?.shots.map(s=>({x:s.x,y:s.y,speed:s.speed,aim:s.aim})),spirit:p.spirit};});
-  assert.equal(state.channel,'projectileChannel');assert(state.shots.length>=1);
+  assert.equal(state.channel,'projectileChannel');assert(state.shots.length>=3);
+  assert(new Set(state.shots.map(s=>Math.round(s.y))).size>=3,'The live barrage fans out into distinct lanes');
   assert(state.shots.every(s=>Math.abs(s.speed-620*1.15)<.01));
-  fs.mkdirSync('docs/fae-thorn-channel',{recursive:true});await page.locator('#arena').screenshot({path:'docs/fae-thorn-channel/stream.png'});
+  fs.mkdirSync(artifacts,{recursive:true});await page.locator('#arena').screenshot({path:`${artifacts}/stream.png`});
   await page.keyboard.up('4');await page.waitForTimeout(100);
   assert.equal(await page.evaluate(()=>combatReview.game.player.activeChannel),null);
   const frames=await page.evaluate(async()=>{
@@ -26,7 +28,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
    return {distinct:new Set(fingerprints).size};
   });
   assert(frames.distinct>=3,'Butterfly visibly flaps through multiple pixel frames');
-  await page.locator('#butterfly-frames').screenshot({path:'docs/fae-thorn-channel/butterfly-frames.png'});
-  assert.deepEqual(errors,[]);fs.writeFileSync('docs/fae-thorn-channel/browser-verification.json',JSON.stringify({pass:true,state,errors},null,2));console.log(JSON.stringify({pass:true,shots:state.shots.length,errors}));
+  await page.locator('#butterfly-frames').screenshot({path:`${artifacts}/butterfly-frames.png`});
+  assert.deepEqual(errors,[]);fs.writeFileSync(`${artifacts}/browser-verification.json`,JSON.stringify({pass:true,state,errors},null,2));console.log(JSON.stringify({pass:true,shots:state.shots.length,errors}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

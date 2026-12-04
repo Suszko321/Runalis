@@ -180,9 +180,7 @@ export function drawSubclassEntities(ctx,p,camera){
         ctx.fillRect(Math.round(point.x-camera.x),Math.round(point.y-camera.y),3,3);
         ctx.fillRect(Math.round(point.x-camera.x-shot.aim.y*offset),Math.round(point.y-camera.y+shot.aim.x*offset),1,1);
       }
-      ctx.globalAlpha=.5;
-      if(trail.length>4){const rider=trail[trail.length-5];drawFaeButterfly(ctx,rider.x-camera.x,rider.y-camera.y,shot.aim,shot.travelled/shot.speed+.09,['#ba78e5','#f4d6ff'],1);}
-      ctx.globalAlpha=1;drawFaeButterfly(ctx,x,y,shot.aim,shot.travelled/shot.speed,['#cc91f4','#ecbeff']);
+      ctx.globalAlpha=1;drawFaeButterfly(ctx,x,y,shot.aim,shot.travelled/shot.speed+(shot.wingPhase||0),['#cc91f4','#ecbeff']);
     }else if(shot.a.subclassId==='fae'){
       drawFaeButterfly(ctx,shot.x-camera.x,shot.y-camera.y,shot.aim,shot.travelled/shot.speed,['#c180e9','#f0d2ff'],2);
     }else motif(ctx,SUBCLASSES[shot.a.subclassId],shot.x-camera.x,shot.y-camera.y,12,0);
