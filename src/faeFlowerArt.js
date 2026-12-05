@@ -1,5 +1,4 @@
-// Stable ground positions and authored pixel blossoms, shared by the live field
-// and its visual. No random flicker, raster filtering or moving healing radius.
+// Stable offsets and authored pixel blossoms, centered on the moving field.
 export function createFaeFlowerLayout(radius){
   const flowers=[];
   for(let i=0;i<64;i++){
@@ -18,7 +17,7 @@ export function drawFaeFlowerField(ctx,fx,camera){
   const visual=fx.flowerVisual;if(!visual?.active)return;
   const elapsed=(fx.flowerAge||0)+(fx.age||0),duration=visual.duration;
   if(elapsed>=duration)return;
-  const x=Math.round(fx.x-camera.x),y=Math.round(fx.y-camera.y),radius=fx.radius;
+  const x=Math.round((visual.x??fx.x)-camera.x),y=Math.round((visual.y??fx.y)-camera.y),radius=fx.radius;
   if(x+radius<0||y+radius<0||x-radius>ctx.canvas.width||y-radius>ctx.canvas.height)return;
   const colors=fx.colors||['#d29ee4','#a5f1ef','#446b57'];
   const palette=['','#382b45',colors[0],colors[1],'#f6dec2','#45645d','#91cbb7'];

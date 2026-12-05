@@ -31,6 +31,7 @@ import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 
 // Encounter state is bounded, owner-specific and never serialized into profiles.
 const states=new WeakMap();
+const flowerLayouts=new WeakMap();
 const FAE_LASH_LANES=[0,-.3,.3];
 const FAE_LASH_SHOT_GAP=.055;
 const FAE_LASH_STRAIGHT_DISTANCE=12;
@@ -443,6 +444,17 @@ function emitFlowerField(p,h,f){
   emit(h,p,f.a,'flowerField',{x:f.x,y:f.y,radius:f.radius,layer:'behind',
     ttl:Math.max(.01,f.until-h.now),flowerAge:h.now-f.startedAt,flowerVisual:f.flowerVisual});
 }
+function updateFlowerField(f,p,w,now){
+  const visual=f.flowerVisual;
+  f.x=visual.x=p.x;f.y=visual.y=p.y;
+  let layout=flowerLayouts.get(visual);
+  // Resample blooms near cover as the caster walks while moving the whole field every tick.
+  if(layout&&(!w.tiles?.length||now<layout.nextAt||Math.hypot(f.x-layout.x,f.y-layout.y)<16))return;
+  layout={flowers:layout?.flowers||createFaeFlowerLayout(f.radius),x:f.x,y:f.y,nextAt:now+.15};
+  flowerLayouts.set(visual,layout);
+  visual.flowers=w.tiles?.length?layout.flowers.filter(({x,y})=>
+    isPassable(w,f.x+x,f.y+y)&&sight(w,f.x,f.y,{x:f.x+x,y:f.y+y})):layout.flowers;
+}
 function emitSoulField(p,h,f){
   emit(h,p,f.a,'soulSiphonField',{x:f.x,y:f.y,radius:f.radius,layer:'behind',
     ttl:Math.max(.01,f.until-h.now),soulAge:h.now-f.startedAt,soulVisual:f.soulVisual});
@@ -498,7 +510,7 @@ export function executeSubclassAbility(p,w,a,slot,h){
   if(!a?.subclassId||!SUBCLASSES[a.subclassId])return false;
   const s=state(p,w),aim=h.aim,mode=a.subclassMode;
   s.bonuses=morphBonuses(p,a,h);
-  a={...a,range:a.range*(1+Math.min(40,s.bonuses.subclassRangePct||0)/100),subclassRadius:a.subclassRadius*(a._charge?.radiusMultiplier||1)*(1+Math.min(40,s.bonuses.aoeRadiusPct||0)/100),duration:a.petalStorm?PETAL_STORM.duration:(a.duration||4)*(a.oathMorph?1:1+Math.min(50,s.bonuses.subclassDurationPct||0)/100)};
+  a={...a,range:a.range*(1+Math.min(40,s.bonuses.subclassRangePct||0)/100),subclassRadius:a.subclassRadius*(a._charge?.radiusMultiplier||1)*(1+Math.min(40,s.bonuses.aoeRadiusPct||0)/100),duration:a.petalStorm||a.faeFlowerField?PETAL_STORM.duration:(a.duration||4)*(a.oathMorph?1:1+Math.min(50,s.bonuses.subclassDurationPct||0)/100)};
   if(a.oathMorph)return executeOathkeeperMorph(p,w,a,slot,s,h,oathAPI);
   if(a.hellSkill||a.hunterMorph){
     const raw=h.bonuses?.()||{};
@@ -566,10 +578,10 @@ export function executeSubclassAbility(p,w,a,slot,h){
     }else if(a.faeFlowerField){
       for(const f of s.fields)if(f.a.id===a.id)cancelField(f);
       s.fields=s.fields.filter(f=>f.a.id!==a.id);
-      const flowers=createFaeFlowerLayout(a.subclassRadius).filter(f=>!w.tiles?.length||(isPassable(w,p.x+f.x,p.y+f.y)&&sight(w,p.x,p.y,{x:p.x+f.x,y:p.y+f.y})));
       const f=addField(s,a,h,p,{startedAt:h.now,until:h.now+a.duration,nextTick:h.now+.6,
         healingPower:5*(a._mastery?.damage||1),
-        flowerVisual:{active:true,duration:a.duration,flowers}});
+        flowerVisual:{active:true,duration:a.duration}});
+      updateFlowerField(f,p,w,h.now);
       heal(p,w,a,4*(a._mastery?.damage||1),f.x,f.y,f.radius,h,.4);
       emitFlowerField(p,h,f);
     }else{
@@ -726,22 +738,24 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
   for(const f of s.fields){
     if(f.a.petalStorm){if(!getPetalStorm(p,now)){cancelField(f);f.until=now;continue;}f.x=p.x;f.y=p.y;f.stormVisual.elapsed=now-f.startedAt;}
     if(f.until<=now)continue;
-    const foes=f.a.petalStorm||f.a.faeFlowerField||f.a.soulSiphonField||f.a.cryoSkill
-      ? nearby(w,f.x,f.y,f.radius,Infinity).filter(e=>Math.hypot(e.x-f.x,e.y-f.y)<=f.radius)
-      : nearby(w,f.x,f.y,f.radius,f.a.maxHits);
-    const ready=!f.trap||now>=f.armAt&&foes.length>0;
+    if(f.a.faeFlowerField)updateFlowerField(f,p,w,now);
+    const scan=!f.a.faeFlowerField||now>=f.nextTick;
+    const fullRadius=f.a.petalStorm||f.a.faeFlowerField||f.a.soulSiphonField||f.a.cryoSkill;
+    const foes=scan?nearby(w,f.x,f.y,f.radius,fullRadius?Infinity:f.a.maxHits):[];
+    const targets=fullRadius?foes.filter(e=>Math.hypot(e.x-f.x,e.y-f.y)<=f.radius):foes;
+    const ready=!f.trap||now>=f.armAt&&targets.length>0;
     if(ready&&now>=f.nextTick){f.nextTick=now+(f.a.petalStorm?PETAL_STORM.interval:f.a.cryoFieldInterval||.8);
-      for(const [index,e] of foes.entries()){hit(p,w,f.a,e,f.power*(f.a.soulSiphonField ? .3 : 1),h,{proc:true,channelTick:!f.trap,stormImpact:!!f.a.petalStorm&&index<6,
+      for(const [index,e] of targets.entries()){hit(p,w,f.a,e,f.power*(f.a.soulSiphonField ? .3 : 1),h,{proc:true,channelTick:!f.trap,stormImpact:!!f.a.petalStorm&&index<6,
         ...(f.a.soulSiphonField?{soulBurnPower:f.power,quiet:true}:{}),...(f.a.faeFlowerField?{flowerField:true,quiet:true,faeQuiet:index>=6}:{})});if(f.a.subclassSecondary==='pull')moveFoe(w,e,f.x,f.y,14);}
       // Ground effects retain status application but use their own capped cadence.
-      if(!f.trap)for(const e of foes){if(f.a.hellSkill||f.a.hunterMorph)continue;const sub=SUBCLASSES[f.a.subclassId];if(['sunken','petalknight'].includes(sub.id)&&!(f.a.gardenGraveMorph&&sub.id==='petalknight'))control(p,e,now,sub.id==='petalknight'?'root':'slow',.8,f.a);const entry=affliction(s,e,now,f.a);entry.ability=f.a;entry.until=now+(f.a.cryoSkill?5:2);}
+      if(!f.trap)for(const e of targets){if(f.a.hellSkill||f.a.hunterMorph)continue;const sub=SUBCLASSES[f.a.subclassId];if(['sunken','petalknight'].includes(sub.id)&&!(f.a.gardenGraveMorph&&sub.id==='petalknight'))control(p,e,now,sub.id==='petalknight'?'root':'slow',.8,f.a);const entry=affliction(s,e,now,f.a);entry.ability=f.a;entry.until=now+(f.a.cryoSkill?5:2);}
       if(!f.a.soulSiphonField&&['heal','blessing'].includes(f.a.subclassSecondary)){
         heal(p,w,f.a,f.a.bloomFieldHeal?f.a.bloomFieldHeal*(f.a._mastery?.damage||1):f.a.cryoFieldHeal?f.a.cryoFieldHeal*(f.a._mastery?.damage||1):f.a.faeFlowerField?f.healingPower:Math.max(2,f.power/getAbilityEffectiveness(p,f.a)*.3),f.x,f.y,f.radius,h,f.a.faeFlowerField?.4:f.a.cryoFieldHeal||f.a.gardenGraveMorph?.25:1);
       }
       if(f.a.cryoFieldCleanse)cleanseCryoAllies(p,w,f.a,h,f.x,f.y,f.radius);
       if(f.a.subclassSecondary==='ward')ward(p,w,f.a,h,.2,1,f.x,f.y,f.radius);
       if(f.a.gardenGraveMorph&&f.a.subclassId==='petalknight'&&f.a.roseWard&&Math.hypot(p.x-f.x,p.y-f.y)<=f.radius&&sight(w,f.x,f.y,p))roseGuard(s,f.a,f.power,now,false,1);
-      if(f.trap){for(const e of foes)control(p,e,now,'root',1,f.a);f.until=now;emit(h,p,f.a,'burst',{x:f.x,y:f.y,radius:f.radius});}
+      if(f.trap){for(const e of targets)control(p,e,now,'root',1,f.a);f.until=now;emit(h,p,f.a,'burst',{x:f.x,y:f.y,radius:f.radius});}
     }
     if(now>=f.nextVisual){f.nextVisual=now+.3;
       if(f.a.petalStorm){for(const layer of ['behind','front'])if(!w.effects?.some(fx=>fx.stormVisual===f.stormVisual&&fx.layer===layer))emit(h,p,f.a,'petalStorm',{radius:f.radius,ttl:f.until-now,stormVisual:f.stormVisual,layer});}

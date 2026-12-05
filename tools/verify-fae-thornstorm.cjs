@@ -1,10 +1,12 @@
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
 const fs=require('node:fs'),assert=require('node:assert/strict');
+const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
+const artifacts=process.env.RUNALIS_FAE_ARTIFACTS||'docs/fae-thornstorm';
 (async()=>{
  const browser=await chromium.launch({channel:'msedge',headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:8768/combat-overhaul-lab.html?skill=thornbinderThornstorm&morph=fae');
+  await page.goto(`${base}/combat-overhaul-lab.html?skill=thornbinderThornstorm&morph=fae`);
   await page.waitForFunction(()=>window.combatReview?.game.player);
   await page.evaluate(async()=>{
    const g=combatReview.game,w=g.world;
@@ -33,23 +35,31 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
    };
   });
   await page.waitForTimeout(500);
-  fs.mkdirSync('docs/fae-thornstorm',{recursive:true});
-  await page.evaluate(()=>{flowerReview.step(.45);flowerReview.draw('emerging');});await page.locator('#flower-scene').screenshot({path:'docs/fae-thornstorm/emerging.png'});
-  await page.evaluate(()=>{flowerReview.step(1.3);flowerReview.draw('flower field');});await page.locator('#flower-scene').screenshot({path:'docs/fae-thornstorm/flower-field.png'});
+  fs.mkdirSync(artifacts,{recursive:true});
+  await page.evaluate(()=>{flowerReview.step(.45);flowerReview.draw('emerging');});await page.locator('#flower-scene').screenshot({path:`${artifacts}/emerging.png`});
+  await page.evaluate(()=>{flowerReview.step(1.3);flowerReview.draw('flower field');});await page.locator('#flower-scene').screenshot({path:`${artifacts}/flower-field.png`});
   const report=await page.evaluate(async()=>{
    const r=flowerReview,f=r.state.getSubclassCombatState(r.p).fields[0],fx=r.w.effects.find(e=>e.geometry==='flowerField'),{drawFaeFlowerField}=await import('/src/faeFlowerArt.js');
    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=530;const ctx=canvas.getContext('2d'),pixels=[];
-   for(const age of [.45,1.5,7.7,8.01]){ctx.clearRect(0,0,600,530);drawFaeFlowerField(ctx,{...fx,age,flowerAge:0},{x:0,y:0});const d=ctx.getImageData(0,0,600,530).data;let painted=0;for(let i=3;i<d.length;i+=4)if(d[i])painted++;pixels.push({age,painted});}
+   for(const age of [.45,1.5,6.7,7.01]){ctx.clearRect(0,0,600,530);drawFaeFlowerField(ctx,{...fx,age,flowerAge:0},{x:0,y:0});const d=ctx.getImageData(0,0,600,530).data;let painted=0;for(let i=3;i<d.length;i+=4)if(d[i])painted++;pixels.push({age,painted});}
    return {playerHealed:r.p.hp-r.before.player,allyHealed:r.ally.hp-r.before.ally,outsideHealed:r.outside.hp-r.before.outside,insideDamage:10000-r.w.enemies[0].hp,outsideDamage:10000-r.w.enemies[1].hp,
     radius:f.radius,duration:f.until-f.startedAt,flowers:f.flowerVisual.flowers.length,channel:r.p.activeChannel?.abilityId||null,pixels};
   });
   assert.ok(report.playerHealed>0&&report.allyHealed>0&&report.insideDamage>0);assert.equal(report.outsideHealed,0);assert.equal(report.outsideDamage,0);assert.equal(report.channel,null);
-  assert.equal(report.radius,180);assert.equal(report.duration,8);assert.equal(report.flowers,64);
+  assert.equal(report.radius,180);assert.equal(report.duration,7);assert.equal(report.flowers,64);
   assert.ok(report.pixels[1].painted>report.pixels[0].painted);assert.ok(report.pixels[2].painted<report.pixels[1].painted);assert.equal(report.pixels[3].painted,0);
-  await page.evaluate(()=>{flowerReview.step(5.95);flowerReview.draw('fading');});await page.locator('#flower-scene').screenshot({path:'docs/fae-thornstorm/fading.png'});
+  const moved=await page.evaluate(()=>{
+   const r=flowerReview;r.p.x=500;r.p.y=320;
+   r.step(.85);r.draw('following the caster');
+   const flower=r.w.effects.find(e=>e.geometry==='flowerField').flowerVisual;
+   return {x:flower.x,y:flower.y,allyHP:r.outside.hp,faerieFire:r.w.enemies[1].subclassWeakenedUntil>r.t+r.time};
+  });
+  assert.deepEqual([moved.x,moved.y],[500,320]);assert(moved.allyHP>10&&moved.faerieFire);
+  await page.locator('#flower-scene').screenshot({path:`${artifacts}/moving.png`});
+  await page.evaluate(()=>{flowerReview.step(4.1);flowerReview.draw('fading');});await page.locator('#flower-scene').screenshot({path:`${artifacts}/fading.png`});
   await page.evaluate(()=>flowerReview.step(.5));assert.equal(await page.evaluate(()=>flowerReview.state.getSubclassCombatState(flowerReview.p).fields.length),0);
   const uiPage=await browser.newPage({viewport:{width:1280,height:900}});uiPage.on('pageerror',e=>errors.push(e.message));
-  await uiPage.route('**/src/main.js*',r=>r.fulfill({contentType:'text/javascript',body:''}));await uiPage.goto('http://127.0.0.1:8768/');
+  await uiPage.route('**/src/main.js*',r=>r.fulfill({contentType:'text/javascript',body:''}));await uiPage.goto(`${base}/`);
   await uiPage.evaluate(async()=>{
    const ui=await import('/src/ui.js'),players=await import('/src/player.js'),loadout=await import('/src/abilityLoadoutSystem.js'),mastery=await import('/src/abilityMasterySystem.js'),morphs=await import('/src/abilityMorphSystem.js');
    const p=players.createPlayer('Flower field');players.chooseClass(p,'thornbinder');loadout.unlockActiveAbility(p,'thornbinderThornstorm',{autoAssignEmpty:false});mastery.getAbilityMastery(p,'thornbinderThornstorm',true).level=20;morphs.selectAbilityMorph(p,'thornbinderThornstorm','fae');
@@ -58,9 +68,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
   });
   await uiPage.locator('[data-tab="skills"]').evaluate(e=>e.click());
   const detail=await uiPage.locator('.ability-detail-pane').innerText(),facts=await uiPage.locator('.ability-detail-pane .information-facts').innerText();
-  assert.match(detail,/eight-second circle of Fae flowers/);assert.match(detail,/standing inside/);assert.match(detail,/Faerie Fire damage/);
-  assert.match(facts,/Press to use/);assert.match(facts,/5\.6-tile radius/);assert.match(facts,/8s before tree bonuses/);assert.match(facts,/every 0\.8s/);assert.doesNotMatch(facts,/channel|\/s|Hold/i);
-  report.abilityPanelVerified=true;await uiPage.locator('.ability-detail-pane').screenshot({path:'docs/fae-thornstorm/ability-panel.png'});
-  assert.deepEqual(errors,[]);fs.writeFileSync('docs/fae-thornstorm/browser-verification.json',JSON.stringify({pass:true,...report,errors},null,2));console.log(JSON.stringify({pass:true,...report,errors}));
+  assert.match(detail,/moves with you/);assert.match(detail,/Faerie Fire to visible enemies/);
+  assert.match(facts,/Press to use/);assert.match(facts,/5\.6-tile radius/);assert.match(facts,/Duration\s*7s/);assert.match(facts,/every 0\.8s/);assert.doesNotMatch(facts,/channel|\/s|Hold/i);
+  report.abilityPanelVerified=true;await uiPage.locator('.ability-detail-pane').screenshot({path:`${artifacts}/ability-panel.png`});
+  assert.deepEqual(errors,[]);fs.writeFileSync(`${artifacts}/browser-verification.json`,JSON.stringify({pass:true,...report,moved,errors},null,2));console.log(JSON.stringify({pass:true,...report,moved,errors}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -82,12 +82,13 @@ export function drawSubclassEffect(ctx,fx,camera){
   if(fx.geometry==='soulSiphonField'){drawSoulSiphonField(ctx,fx,camera);return;}
   if(fx.geometry==='soulBurnImpact'){drawSoulBurnImpact(ctx,fx,camera);return;}
   if(fx.geometry==='flowerField'){
+    if(!fx.flowerVisual?.active)return;
     drawFaeFlowerField(ctx,fx,camera);
-    const age=fx.age||0,alpha=Math.min(1,age/.3,Math.max(0,fx.ttl-age)/.5);
+    const age=fx.age||0,elapsed=(fx.flowerAge||0)+age,alpha=Math.min(1,elapsed/.3,Math.max(0,fx.flowerVisual.duration-elapsed)/.5);
     ctx.save();ctx.globalAlpha*=alpha*.7;
     for(let i=0;i<3;i++){
       const a=age*.8+i*TAU/3,r=fx.radius*.7;
-      drawFaeButterfly(ctx,fx.x-camera.x+Math.cos(a)*r,fx.y-camera.y+Math.sin(a)*r*.72-9,
+      drawFaeButterfly(ctx,(fx.flowerVisual?.x??fx.x)-camera.x+Math.cos(a)*r,(fx.flowerVisual?.y??fx.y)-camera.y+Math.sin(a)*r*.72-9,
         {x:-Math.sin(a),y:Math.cos(a)},age+i*.13,['#be86ed','#e9c8ff'],1);
     }
     ctx.restore();return;

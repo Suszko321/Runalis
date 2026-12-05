@@ -16,6 +16,7 @@ import {tuneOathBlades,OATH_BLADE_ID} from './oathbladeProfiles.js';
 import {applyOathkeeperTuning,OATHKEEPER_MORPHS} from './oathkeeperMorphs.js';
 import {isThornbinderForm,resolveThornbinderForm} from './thornbinderFormProfiles.js';
 import {tuneFaeSkill} from './faeTuning.js';
+import {PETAL_STORM} from './petalStormSustain.js';
 
 // An explicit inventory: one row for EVERY participating class ability. Columns
 // follow PLAN_FAMILIES, independently of mastery/display order. Each row uses its own canonical ability ID.
@@ -259,8 +260,8 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   }
   if(base.id==='thornbinderThornstorm'&&sub.id==='fae'){
     Object.assign(ability,{
-      desc:'Plant a circle of Fae flowers at your feet for eight seconds. It immediately tends wounded allies and pulses healing and Faerie Fire. Step away to keep attacking while the flowers remain. 13 Spirit.',
-      faeFlowerField:true,role:'support',subclassRadius:180,range:180,duration:8,
+      desc:`Surround yourself with Fae flowers for ${PETAL_STORM.duration} seconds. The field moves with you, heals you and nearby allies, and applies Faerie Fire to visible enemies inside. 13 Spirit.`,
+      faeFlowerField:true,role:'support',subclassRadius:180,range:180,duration:PETAL_STORM.duration,
       cost:13,costType:'spirit',cd:12,rechargeTime:12,maxHits:128,
       damageMultiplier:base.damageMultiplier*sub.traits.damage*.48,
       channelProfile:undefined,effectProfile:undefined,canCharge:false,maxChargeTime:0,

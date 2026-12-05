@@ -20,12 +20,18 @@ const cast=f=>assert.ok(useAbility(0,f.p,f.w,()=>{},f.t+f.time,aim));
 const foe=(x,y,extra={})=>({id:`foe-${x}-${y}`,name:'Target',kind:'rat',x,y,hp:10000,maxHp:10000,radius:12,aggro:3,combatTargetKind:'player',combatTargetId:'flower-test',...extra});
 const test=(name,fn)=>{fn();console.log('PASS '+name);};
 
-test('tap creates a stationary eight-second circle at the caster, pays once and uses a normal cooldown',()=>{
+test('tap creates a seven-second aura that follows the caster, pays once and uses a normal cooldown',()=>{
  const f=setup(),hp=f.p.hp,spirit=f.p.spirit;cast(f);const field=getSubclassCombatState(f.p).fields[0],a=resolveSubclassAbility(f.p,id);
- assert.equal(field.x,400);assert.equal(field.y,400);assert.equal(field.radius,180);assert.equal(field.until-f.t,8);assert.ok(!f.p.activeChannel);
+ assert.equal(field.x,400);assert.equal(field.y,400);assert.equal(field.radius,180);assert.equal(field.until-f.t,7);assert.ok(!f.p.activeChannel);
  const healed=f.p.hp;
  assert(healed>hp);assert.ok(f.p.spirit<spirit);assert.equal(a.cd,12);assert.match(abilitySummary(a,f.p),/13 Spirit/);
- assert.equal(useAbility(0,f.p,f.w,()=>{},f.t+.1,aim),false);f.p.x=700;step(f,1);assert.equal(field.x,400);assert.equal(field.y,400);assert.equal(f.p.hp,healed);
+ assert.equal(useAbility(0,f.p,f.w,()=>{},f.t+.1,aim),false);
+ const old=foe(400,420),ahead=foe(745,450),ally=actor('new ally');Object.assign(ally,{hp:10,x:715,y:500});
+ f.p.coop={players:[ally]};f.w.enemies=[old,ahead];
+ Object.assign(f.p,{x:700,y:460});step(f,1);
+ assert.equal(field.x,700);assert.equal(field.y,460);assert.equal(field.flowerVisual.x,700);assert.equal(field.flowerVisual.y,460);
+ assert(f.p.hp>healed&&ally.hp>10);assert.equal(old.hp,old.maxHp);assert.equal(old.subclassWeakenedUntil,undefined);
+ assert(ahead.subclassWeakenedUntil>f.t+f.time,'Faerie Fire follows the caster into the new area');
 });
 test('owner and living allies heal on successive pulses, stop outside, and resume on returning',()=>{
  const f=setup(),ally=actor('ally'),outside=actor('outside'),inactive=actor('inactive'),dead=actor('dead');
@@ -49,11 +55,14 @@ test('terrain blocks healing, damage and flower growth beyond walls',()=>{
  const f=setup(),ally=actor('sheltered');ally.hp=10;ally.x=480;f.p.coop={players:[ally]};f.w.enemies=[foe(480,400)];
  for(let y=0;y<f.w.height;y++)f.w.tiles[y][14].passable=false;cast(f);step(f,1);
  assert.equal(ally.hp,10);assert.equal(f.w.enemies[0].hp,10000);const flowers=getSubclassCombatState(f.p).fields[0].flowerVisual.flowers;assert.ok(flowers.length>0&&flowers.length<64);assert.ok(flowers.every(flower=>f.p.x+flower.x<448));
+ f.p.x=496;step(f,1);
+ assert(ally.hp>10&&f.w.enemies[0].subclassWeakenedUntil>f.t+f.time);
+ assert(getSubclassCombatState(f.p).fields[0].flowerVisual.flowers.every(flower=>f.p.x+flower.x>=480),'Flower clipping refreshes from the caster’s new side of the wall');
 });
 test('natural expiry, death, world transition and changing morph stop both gameplay and flowers',()=>{
  for(const reason of ['expiry','death','world','morph']){
   const f=setup();f.w.enemies=[foe(420,400)];cast(f);step(f,1);const visual=getSubclassCombatState(f.p).fields[0].flowerVisual;
-  if(reason==='expiry')step(f,7.1);if(reason==='death'){f.p.hp=0;step(f,.1);}if(reason==='world')updateCombat(f.p,world(),{},.05,f.t+1.1,()=>{});if(reason==='morph')clearAbilityMorphCombatState(f.p,id);
+  if(reason==='expiry')step(f,6.05);if(reason==='death'){f.p.hp=0;step(f,.1);}if(reason==='world')updateCombat(f.p,world(),{},.05,f.t+1.1,()=>{});if(reason==='morph')clearAbilityMorphCombatState(f.p,id);
   assert.equal(visual.active,false);assert.ok(!getSubclassCombatState(f.p)?.fields.length);const hp=f.w.enemies[0].hp;step(f,.5);assert.equal(f.w.enemies[0].hp,hp);
  }
 });
@@ -65,6 +74,7 @@ test('recasts replace the old garden; save loading preserves the choice without 
 });
 test('Original retains its channel; Petalknight uses its requested single-press storm',()=>{
  const p=actor(),base=getAbilityById(id);assert.ok(base.channelProfile);const rose=resolveAbilityMorph(p,base,'petalknight');assert.equal(rose.channelProfile,undefined);assert.equal(rose.petalStorm,true);assert.equal(rose.duration,7);
+ assert.equal(resolveAbilityMorph(p,base,'fae').duration,rose.duration);
  assert.equal(base.faeFlowerField,undefined);assert.equal(base.cd,0);
 });
 console.log('Fae Thornstorm flower-field verification complete.');
