@@ -31,9 +31,9 @@ const artifacts=process.env.RUNALIS_FAE_ARTIFACTS||'docs/fae-thorn-channel';
    const dx=ahead.x-behind.x,dy=ahead.y-behind.y;
    assert(Math.abs(dx*lead.aim.y-dy*lead.aim.x)<1,'Empty-air butterflies follow the same lane');
    const gap=(dx*lead.aim.x+dy*lead.aim.y)/lead.speed;
-   assert(gap>.03&&gap<.08,`Butterflies follow each other within a frame of the intended cadence, saw ${gap}s`);
+   assert(Math.abs(gap-.055)<.025,`Expected a 55 ms launch gap within browser frame timing, saw ${gap}s`);
   }
-  assert(state.shots.every(s=>Math.abs(s.speed-620*1.15)<.01));
+  assert(state.shots.every(s=>Math.abs(s.speed-570*1.15)<.01));
   fs.mkdirSync(artifacts,{recursive:true});await page.locator('#arena').screenshot({path:`${artifacts}/stream.png`});
   await page.keyboard.up('4');await page.waitForTimeout(100);
   assert.equal(await page.evaluate(()=>combatReview.game.player.activeChannel),null);

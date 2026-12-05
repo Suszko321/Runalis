@@ -32,6 +32,7 @@ assert(resolved.channelProfile);assert.equal(resolved.canCharge,false);assert.eq
 assert.equal(resolved.channelProfile.costPerSecond,12.5);
 assert.equal(resolved.channelProfile.movementMode,'free');
 assert.equal(resolved.cost,3);
+assert.equal(resolved.projectileSpeed,570);
 assert.match(abilitySummary(resolved),/three violet butterflies per pulse.*curve.*12.5 Spirit/);
 assert(useAbility(0,f.p,f.w,()=>{},f.now,aim));
 tick(f,.05);
