@@ -42,6 +42,20 @@ test('owner and living allies heal on successive pulses, stop outside, and resum
  ally.x=470;step(f,1);assert.ok(ally.hp>allyHp);assert.equal(f.p.floatingTexts?.length||0,floats);
  ally.hp=ally.maxHp;step(f,1);assert.equal(ally.hp,ally.maxHp);
 });
+test('initial heal and pulses reach both players’ living summons, even when the ally casts',()=>{
+ const f=setup(),host=actor('host');host.coop={players:[f.p]};f.p.questOwner=host;
+ const pet=(x,y,extra={})=>({kindTag:'summon',alive:true,x,y,hp:10,maxHp:100,...extra});
+ const own=pet(405,410),allied=pet(420,430),outside=pet(610,400),blocked=pet(480,400);
+ const dead=pet(350,400,{hp:0,dead:true}),dismissed=pet(370,390,{dismissed:true}),full=pet(390,390,{hp:100});
+ f.p.summons=[own,dead,full];host.summons=[allied,own,outside,blocked,dismissed];
+ for(let y=0;y<f.w.height;y++)f.w.tiles[y][14].passable=false;
+ cast(f);
+ assert(own.hp>10&&allied.hp>10);assert.equal(own.hp,allied.hp,'Shared reference is healed once');
+ const after=own.hp;step(f,.75);assert(own.hp>after&&allied.hp>after);
+ for(const summon of [outside,blocked,dismissed])assert.equal(summon.hp,10);
+ assert.equal(dead.hp,0);assert.equal(full.hp,100);
+ allied.x=620;const previous=allied.hp;step(f,1);assert.equal(allied.hp,previous);
+});
 test('all enemies inside take Faerie Fire over time; outside, dead, friendly and bosses obey boundaries',()=>{
  const f=setup();f.w.enemies=Array.from({length:14},(_,i)=>foe(420+i*6,420));
  const outside=foe(581,400),diagonal=foe(550,550),friendly=foe(420,400,{friendly:true}),dead=foe(440,400,{hp:0,dead:true}),boss=foe(450,460,{isBoss:true});f.w.enemies.push(outside,diagonal,friendly,dead,boss);

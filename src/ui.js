@@ -4272,7 +4272,7 @@ function renderAbilityFacts(player,ability) {
   if(ability.range>0&&!ability.summonType)rows.push(['Reach',`${informationNumber(ability.range/32)} tiles${ability.canCharge?' before charge':''}`]);
   if(ability.faeFlowerField){
     rows[rows.findIndex(([label])=>label==='Reach')]=['Area',`${informationNumber(ability.subclassRadius/32)}-tile radius around you, follows your movement`];
-    rows.push(['Duration',`${informationNumber(ability.duration)}s`],['Pulse','Heals allies and applies Faerie Fire to visible enemies every 0.8s']);
+    rows.push(['Duration',`${informationNumber(ability.duration)}s`],['Pulse','Heals allied players and summons and applies Faerie Fire to visible enemies every 0.8s']);
   }
   if(ability.petalStorm){
     const reach=rows.findIndex(([label])=>label==='Reach');if(reach>=0)rows[reach]=['Area',`${informationNumber(ability.subclassRadius/32)}-tile radius, follows you`];

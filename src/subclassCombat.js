@@ -44,7 +44,7 @@ const elite=e=>!!(e.elite||e.isElite||e.eliteModifier);
 const supportParties=new WeakMap();
 export function setSubclassSupportParty(p,party){supportParties.set(p,party||[]);}
 const validParty=p=>getLivingPartyMembers(p,supportParties.get(p)||[]);
-const supportTargets=(p,a)=>['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(a.id)
+const supportTargets=(p,a)=>a.faeFlowerField||['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(a.id)
   ?getLivingPartySupportTargets(p,supportParties.get(p)||[]):validParty(p);
 export function getSubclassCombatState(p){return p?.networkPresentation?p.networkPresentation.subclassState:states.get(p)||null;}
 export function clearSubclassCombatState(p,reason='cancelled'){

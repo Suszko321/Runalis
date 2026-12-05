@@ -260,7 +260,7 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   }
   if(base.id==='thornbinderThornstorm'&&sub.id==='fae'){
     Object.assign(ability,{
-      desc:`Surround yourself with Fae flowers for ${PETAL_STORM.duration} seconds. The field moves with you, heals you and nearby allies, and applies Faerie Fire to visible enemies inside. 13 Spirit.`,
+      desc:`Surround yourself with Fae flowers for ${PETAL_STORM.duration} seconds. The field moves with you and heals you, nearby allied players, and living summons on your team. It applies Faerie Fire to visible enemies inside. 13 Spirit.`,
       faeFlowerField:true,role:'support',subclassRadius:180,range:180,duration:PETAL_STORM.duration,
       cost:13,costType:'spirit',cd:12,rechargeTime:12,maxHits:128,
       damageMultiplier:base.damageMultiplier*sub.traits.damage*.48,
