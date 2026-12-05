@@ -10,6 +10,7 @@ import {applyTargetDamage} from '../src/enemyBehaviors.js';
 import {getTauntTarget} from '../src/tankTaunt.js';
 import {getAbilityIconPath} from '../src/combatTechniqueIcons.js';
 import {wireClone,parseWire} from '../src/onlineProtocol.js';
+import {beginFaeSpiritMotion,finishFaeSpiritMotion} from '../src/faeSpiritMotion.js';
 import {getSubclassCombatState} from '../src/subclassCombat.js';
 import {sanitizeForSave} from '../src/gameSave.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
@@ -155,6 +156,32 @@ test('a surviving Fairy wards the player, retreats and lands its secondary range
  const distance=Math.hypot(fairy.x-e.x,fairy.y-e.y);tick(p,w,.35);
  assert(Math.hypot(fairy.x-e.x,fairy.y-e.y)>distance);
  tick(p,w,3.25);assert(e.hp<e.maxHp);assert(!p.buffs.defense?.faeSpiritWard);assert.deepEqual(p.summons,[fairy]);
+});
+
+test('ground spirits walk while following, hold their facing vertically, and plant their feet when stopped',()=>{
+ const p=actor(ids[0]),w=world();spawn(p,w);
+ const ground=p.summons.filter(s=>s.faeSpiritRole!=='fairy');
+ Object.assign(p,{dirX:1,dirY:0});tick(p,w,1.5);
+ for(const s of ground)assert.equal(s.faeSpiritPose.frame,0);
+ const seen=ground.map(()=>new Set());
+ for(let frame=0;frame<155;frame++){
+  p.x+=2.5;tick(p,w,1/60);
+  if(frame>20)ground.forEach((s,i)=>seen[i].add(s.faeSpiritPose.frame));
+ }
+ for(const frames of seen)assert.deepEqual([...frames].sort(),[1,2,3]);
+ tick(p,w,1);for(const s of ground)assert.equal(s.faeSpiritPose.frame,0);
+ for(const s of ground){
+  const facing=s.faeSpiritPose.facing;
+  for(let i=0;i<24;i++){
+   const before=beginFaeSpiritMotion(s,w);
+   s.moving=true;s.dirX=i%2?.03:-.03;s.x+=s.dirX;s.y+=2.8;
+   finishFaeSpiritMotion(s,before,1/60);assert.equal(s.faeSpiritPose.facing,facing);
+  }
+  const before=beginFaeSpiritMotion(s,w);s.x+=700;finishFaeSpiritMotion(s,before,1/60);
+  assert.equal(s.faeSpiritPose.frame,0,'A recall should land on the idle sprite');
+  const snapshot=parseWire(JSON.stringify(wireClone(s)));assert.deepEqual(snapshot.faeSpiritPose,s.faeSpiritPose);
+  assert.equal(sanitizeForSave(s).faeSpiritPose,undefined);
+ }
 });
 
 test('all five mastery thresholds increase role strength and survive the host snapshot codec',()=>{

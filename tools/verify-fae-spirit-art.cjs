@@ -56,19 +56,33 @@ const roles=['golem','fairy','hunter'];
           for(const value of ctx.getImageData(0,0,300,300).data){hash=(hash*31+value)>>>0;if(value)count++;}
           if(!count)throw Error('Empty rendering');return hash;
         };
-        const first=sample(0),held=sample(.2),advanced=sample(.45);
         const step=faeSpiritRole==='golem'?.24:.22;
+        const first=sample(0),held=sample(.2),advanced=sample(faeSpiritRole==='fairy'?.45:step*2+.001);
         const gait=faeSpiritRole==='fairy'?null:Array.from({length:6},(_,i)=>sample(i*step+.001));
         const wrapped=gait?sample(6*step+.001):first;
         s.reviewAnimation='attack';const windup=sample(.05),release=sample(.2);
         s.reviewAnimation='idle';const idle=sample(0);s.dirX=-1;const reversed=sample(0);
-        const planted=!gait||(gait[2]===idle&&gait[5]===idle&&gait[1]===gait[4]&&
-          new Set(gait).size===4&&wrapped===first);
-        return {faeSpiritRole,held:first===held,advanced:first!==advanced,planted,attack:windup!==release,mirrored:idle!==reversed};
+        const planted=!gait||(gait[0]===gait[1]&&gait[3]===gait[4]&&gait[2]===gait[5]&&
+          new Set(gait).size===3&&!gait.includes(idle)&&wrapped===first);
+        let stable=true;
+        if(faeSpiritRole!=='fairy'){
+          delete s.reviewAnimation;delete s.reviewAnimationTime;
+          const frames=[];
+          const sampleContext={save(){},restore(){},translate(){},scale(x){this.facing=x;},
+            drawImage(image,sx){frames.push([sx/128,this.facing]);}};
+          s.faeSpiritPose={frame:2,facing:1};
+          for(let i=0;i<8;i++){
+            s.dirX=i%2?.015:-.015;s.moving=i%4!==3;
+            drawFaeSpirit(sampleContext,s,{tier:3,scale:1.125},150,220);
+          }
+          s.faeSpiritPose={frame:0,facing:1};drawFaeSpirit(sampleContext,s,{tier:3,scale:1.125},150,220);
+          stable=frames.length===9&&frames.slice(0,8).every(([frame,side])=>frame===2&&side===1)&&frames[8][0]===0;
+        }
+        return {faeSpiritRole,held:first===held,advanced:first!==advanced,planted,stable,attack:windup!==release,mirrored:idle!==reversed};
       });}finally{performance.now=clock;}
     },roles);
-    for(const r of result)assert(r.held&&r.advanced&&r.planted&&r.attack&&r.mirrored,JSON.stringify(r));
+    for(const r of result)assert(r.held&&r.advanced&&r.planted&&r.stable&&r.attack&&r.mirrored,JSON.stringify(r));
     assert.deepEqual(errors,[]);
-    console.log('PASS live atlas loading, 200ms walk holds, six-step planted gait/cycle duration, walk/attack transitions, mirroring and no actor mutation');
+    console.log('PASS atlas loading, planted footfalls, continuous walk loop, steady simulation pose and facing across repeated draws, and unchanged attack crops');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -605,7 +605,7 @@ export function sanitizeForSave(value) {
     if (key === 'effects') return [];
     if (key === 'summons' && Array.isArray(val)) return val.filter(summon=>!summon?.techniqueTemporary&&summon?.kind!=='vampireBat');
     if (key === 'supportOwner' || key === 'subclassControlOwner' || key.startsWith('subclass') && key.endsWith('Until')) return undefined;
-    if ((key === 'defense' && val?.faeSpiritWard) || key === 'faeSpiritMelee') return undefined;
+    if ((key === 'defense' && val?.faeSpiritWard) || key === 'faeSpiritMelee' || key === 'faeSpiritPose') return undefined;
     if (key === 'downedState' || key === 'reviveAction') return undefined;
     if (key === 'lifeState' && ['downed', 'beingRevived', 'dead', 'respawning'].includes(String(val))) return 'alive';
     if (['vampireForm','vampireFrenzyUntil','vampireInstinct','activeChannel','dawncarverChannel','combatContributors','techniqueMarks','verdantWound','masteryMilestoneEvent','abilityProjectiles','abilityCharge'].includes(key)) return undefined;

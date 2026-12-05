@@ -10,7 +10,7 @@ Three independent sprite atlases replace the procedural Fae Thornling bodies. Th
 
 Each atlas is 768 × 560: six 128 × 112 cells per row, five mastery rows (1, 5, 10, 20, 50). Ground pivot is (64, 104). Columns are idle, left contact, passing, right contact, anticipation/casting and release. All poses within a stage use a common registration and scale. Existing evolution presentation applies world scale. Rendering mirrors toward the current horizontal facing.
 
-Golem and Hunter walking holds each pose for 240/220 ms respectively using contact/passing/planted/opposite-contact/passing/planted. The planted transition reuses the approved neutral cell; full stride cycles last 1.44/1.32 seconds. Fairy movement uses small floating pose changes at 400 ms and a one-pixel hover. Attack presentation uses anticipation/release cells, without changing simulation timing. The existing ward effect remains separate.
+Golem and Hunter advance their walk by measured travel in simulation, before formation separation. Each cycle holds a footfall on each side and uses the passing cell between them. The shortest full stride cycles are 1.44 and 1.32 seconds, respectively. A short settling window protects the transition to idle, and small steering changes preserve horizontal facing. Fairy movement uses small floating pose changes at 400 ms and a one-pixel hover. Attack presentation uses anticipation/release cells, without changing simulation timing. The existing ward effect remains separate.
 
 ## Production and provenance
 

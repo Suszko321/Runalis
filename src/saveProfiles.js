@@ -135,8 +135,9 @@ export function normalizeProfileSave(profile, options = {}) {
 
   player.summons = Array.isArray(player.summons) ? player.summons.map(summon=>{
     const temporaryDefense=summon?.buffs?.defense?.faeSpiritWard||['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(summon?.buffs?.defense?.sourceAbilityId);
-    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil&&!temporaryDefense)return summon;
+    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil&&!temporaryDefense&&!summon?.faeSpiritPose)return summon;
     const copy={...summon};clearSessionBubbleWard(copy);
+    delete copy.faeSpiritPose;
     if(temporaryDefense)delete copy.buffs.defense;
     return copy;
   }) : [];

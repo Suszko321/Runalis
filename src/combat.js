@@ -82,6 +82,7 @@ import { ITEMS, ABILITIES, getAbilityById, getAbilitySkillRequirement } from './
 import {configureLichSummon,configureBoundDeadSummon,isBoundDeadMorph,onLichSummonHit,emitLichArrival} from './lichSummonSystem.js';
 import {beginGravecallerMotion,finishGravecallerMotion} from './gravecallerSummonMotion.js';
 import {beginWaveriderMotion,finishWaveriderMotion} from './waveriderSummonMotion.js';
+import {beginFaeSpiritMotion,finishFaeSpiritMotion} from './faeSpiritMotion.js';
 import {beginPetalSummonMotion,finishPetalSummonMotion} from './petalknightSummonArt.js';
 import {hellstalkerDamageInvestment} from './hellstalkerSkills.js';
 import {fellhunterAbilityPower,fellhunterToolAnimation} from './fellhunterWeapons.js';
@@ -6226,11 +6227,17 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
     const petalBefore=beginPetalSummonMotion(summon);
     if(petalBefore)petalMotion.set(summon,petalBefore);
     const waveriderBefore=beginWaveriderMotion(summon);
+    const faeBefore=beginFaeSpiritMotion(summon,world);
 
     if (summon.expiresAt && summon.expiresAt <= now) { summon.alive=false; continue; }
     if(summon.kind==='wolf' && (summon.mythicalSetPieces||0)!==(getMythicalSetCounts(player).beastSovereign||0)){summon.alive=false;summon.dismissed=true;continue;}
     updateSummon(summon, player, world, dt, now, log);
-    if(summon.alive!==false)finishWaveriderMotion(summon,waveriderBefore,dt);
+    if(summon.alive!==false){
+      finishWaveriderMotion(summon,waveriderBefore,dt);
+      // Sample navigation before formation separation so a planted summon
+      // cannot play its walk just because a neighbour nudged it.
+      finishFaeSpiritMotion(summon,faeBefore,dt);
+    }
   }
 
   separateCompanions(player,world,dt,now);
