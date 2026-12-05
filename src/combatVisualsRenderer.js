@@ -1,4 +1,5 @@
 import {drawVampireEffect} from './vampireArt.js';
+import {drawFaeSpiritWard} from './faeSpiritArt.js';
 import {drawEncounterEffects} from './encounterArt.js';
 import {drawClassMovement} from './classMovementArt.js';
 import {drawWorkshopStrike} from './workshopArt.js';
@@ -322,6 +323,7 @@ export function drawActionStateVisuals(ctx, player, camera) {
   if (!ctx || !player || !camera) return;
 
   const p = screen(player, camera);
+  drawFaeSpiritWard(ctx,player,p.x,p.y);
   const state = player.actionState || {};
 
   if (playerIsDashing(player)) {
@@ -788,6 +790,7 @@ function hasActiveHydromancerBubbleWard(player) {
 }
 
 export function drawSummonSupportVisuals(ctx,summon,camera){
+  drawFaeSpiritWard(ctx,summon,summon.x-camera.x,summon.y-camera.y);
   if(!hasActiveHydromancerBubbleWard(summon))return;
   const p=screen(summon,camera),scale=clamp((summon.radius||14)/14,.75,1.8);
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale,scale);

@@ -26,41 +26,57 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       if(!mobile){
         await page.evaluate(async()=>{
           const {asset}=await import('/src/spriteArt.js');
-          window.faeStageAtlases=['summons-core','summons-ancient','summon-evolution-fae-thornling',
-            'summon-evolution-fae-elder'].map(asset);
+          window.faeStageAtlases=['summons-ancient','summon-evolution-fae-elder'].map(asset);
         });
         await page.waitForFunction(()=>faeStageAtlases.every(atlas=>atlas?.ready));
         const visuals=await page.evaluate(async()=>{
           const {drawSummonAsset}=await import('/src/codeAssets.js');
           const {synchronizeSummonEvolution}=await import('/src/summonEvolution.js');
+          const {hudPortraitUrl}=await import('/src/hudPortrait.js');
           const canvas=document.createElement('canvas');canvas.width=200;canvas.height=166;
           const ctx=canvas.getContext('2d',{willReadFrequently:true});
-          return ['thornling','elderThornbeast'].map(evolutionStage=>{
-            const mastery=[1,5,10,20,50].map(level=>{
-              const id=evolutionStage==='thornling'?'thornbinderSummonThornlings':'thornbinderSummonElderThornbeast';
+          const sheet=document.createElement('canvas');sheet.width=790;sheet.height=414;
+          const preview=sheet.getContext('2d');preview.fillStyle='#202b27';preview.fillRect(0,0,sheet.width,sheet.height);
+          preview.fillStyle='#e8d4aa';preview.font='14px Georgia';
+          const results=['golem','fairy','hunter',null].map((role,row)=>{
+            const columns=[1,5,10,20,50];
+            const mastery=columns.map((level,column)=>{
+              const id=role?'thornbinderSummonThornlings':'thornbinderSummonElderThornbeast';
               const p={abilityMastery:{[id]:{level}}};
-              const s={kind:'thornbeast',summonMorph:'fae',evolutionStage,sourceAbilityId:id,
-                x:0,y:0,dirX:1,hp:50,maxHp:100};
+              const s={kind:'thornbeast',summonMorph:'fae',evolutionStage:role?'thornling':'elderThornbeast',sourceAbilityId:id,
+                faeSpiritRole:role,x:0,y:0,dirX:1,hp:50,maxHp:100,walkTime:.8};
               synchronizeSummonEvolution(s,p);
               return ['idle','walk','attack'].map(animation=>{
                 Object.assign(s,{reviewAnimation:animation,reviewAnimationTime:.17});
                 ctx.clearRect(0,0,200,166);
                 drawSummonAsset(ctx,s,p,100,132);
+                if(role&&animation==='idle')drawSummonAsset(preview,s,p,235+column*117,123+row*126);
                 const bytes=ctx.getImageData(0,0,200,166).data;
                 let hash=0,count=0;
                 for(let i=0;i<bytes.length;i+=4){
                   if(!bytes[i+3])continue;
+                  if(role&&bytes[i+3]!==255)throw Error('Fae spirit sprite has a soft alpha edge');
                   count++;hash=(hash*31+bytes[i]+bytes[i+1]*3+bytes[i+2]*5+i)>>>0;
                 }
                 return count?hash:null;
               });
             });
             return {distinctTiers:new Set(mastery.map(tier=>tier[0])).size,animated:mastery.every(frames=>
-              !frames.includes(null)&&new Set(frames).size>=2)};
+              !frames.includes(null)&&new Set(frames).size>=(role?3:2))};
           });
+          ['Fae Tree Golem','Fae Forest Fairy','Fae Hunter Spirit'].forEach((label,i)=>preview.fillText(label,20,105+i*126));
+          [1,5,10,20,50].forEach((level,i)=>preview.fillText(`Mastery ${level}`,200+i*117,24));
+          const portraits=['golem','fairy','hunter'].map(faeSpiritRole=>hudPortraitUrl({kind:'thornbeast',summonMorph:'fae',
+            evolutionStage:'thornling',faeSpiritRole,summonVisualMastery:20},{}));
+          return {results,portraitCount:new Set(portraits).size,sheet:sheet.toDataURL('image/png')};
         });
-        assert.deepEqual(visuals,Array.from({length:2},()=>({distinctTiers:5,animated:true})));
-        console.log('PASS animated Fae Thornling and Elder art at all five mastery tiers');
+        assert.deepEqual(visuals.results,Array.from({length:4},()=>({distinctTiers:5,animated:true})));
+        assert.equal(visuals.portraitCount,3,'Each spirit gets a separate HUD portrait');
+        if(process.env.RUNALIS_FAE_PREVIEW){
+          fs.mkdirSync(process.env.RUNALIS_FAE_PREVIEW,{recursive:true});
+          fs.writeFileSync(path.join(process.env.RUNALIS_FAE_PREVIEW,'fae-spirit-evolutions.png'),Buffer.from(visuals.sheet.split(',')[1],'base64'));
+        }
+        console.log('PASS animated Golem, Fairy, Hunter and Elder art at all five mastery tiers');
       }
       await page.evaluate(async()=>{
         const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js');
@@ -134,10 +150,11 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
         e.telegraph={kind:'slam',radius:28,time:.9,maxTime:1.1,locked:true,color:'#ff9d72'};
         if(!heal)throw Error('Could not trace the healing flight to the Acolyte');
         window.faeReview={effects:w.effects.map(e=>({...e})),p2:p};
-        return {allyHealing:a.hp-before,army:a.summons.length,fae:p.summons.length,injuredTarget:e.hp<e.maxHp,
+        return {allyHealing:a.hp-before,army:a.summons.length,fae:p.summons.map(s=>s.faeSpiritRole),injuredTarget:e.hp<e.maxHp,
           pursuit:p.summons.some(s=>s.targetEnemyId===e.id),label:getFaeCombatLabel(p,now+2.6)};
       });
-      assert(combat.allyHealing>0&&combat.army>=2&&combat.fae===3&&combat.injuredTarget&&combat.pursuit,JSON.stringify(combat));
+      assert(combat.allyHealing>0&&combat.army>=2&&combat.injuredTarget&&combat.pursuit,JSON.stringify(combat));
+      assert.deepEqual(combat.fae,['golem','fairy','hunter']);
       assert.match(combat.label,/Wings Unbound/);
       if(process.env.RUNALIS_FAE_PREVIEW){
         const out=process.env.RUNALIS_FAE_PREVIEW;
@@ -151,7 +168,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       });
       await ready.first().click();await ready.last().click();
       await page.waitForFunction(()=>faeGame().world.floor===2&&!faeReview.p2.buffs.faeWings);
-      assert.equal(await page.evaluate(()=>faeReview.p2.summons.length),3,'Floor travel retains the live formation');
+      assert.deepEqual(await page.evaluate(()=>faeReview.p2.summons.map(s=>s.faeSpiritRole)),['golem','fairy','hunter'],'Floor travel retains the live formation');
       await page.evaluate(()=>{
         const g=faeGame(),p=g.player.coop.players[0];
         g.world.enemies=[];

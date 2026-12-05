@@ -16,7 +16,7 @@ export function hudPortraitUrl(actor,owner=null){
  const summon=owner!==null;
  const stage=summon?(actor.evolutionStage||getSummonEvolutionStage(actor.kind,owner)):null;
  const ready=spriteArtStatus().filter(a=>a.ready).length;
- const key=JSON.stringify([ready,summon?['summon',actor.kind,stage,actor.summonMorph,actor.reefFragment,summonVisualTier(actor.summonVisualMastery)]:['human',
+ const key=JSON.stringify([ready,summon?['summon',actor.kind,stage,actor.summonMorph,actor.reefFragment,actor.faeSpiritRole,summonVisualTier(actor.summonVisualMastery)]:['human',
   actor.bodyType,actor.hairStyle,actor.skin,actor.hair,actor.shirt,actor.pants,actor.boots,
   actor.classId,actor.appearance,actor.faceStyle,actor.eyeColor,actor.facialHair,
   actor.accessory,actor.cloak,actor.marking,actor.accent,
@@ -28,7 +28,8 @@ export function hudPortraitUrl(actor,owner=null){
  else {
   const sprite=document.createElement('canvas');sprite.width=256;sprite.height=256;
   const art=sprite.getContext('2d');
-  drawSummonAsset(art,{...actor,evolutionStage:stage,x:0,y:0,attackCooldown:0},owner,128,210);
+  const pose=actor.faeSpiritRole?{moving:false,attackAnimationUntil:0,reviewAnimation:'idle'}:{};
+  drawSummonAsset(art,{...actor,...pose,evolutionStage:stage,x:0,y:0,attackCooldown:0},owner,128,210);
   const pixels=art.getImageData(0,0,256,256).data;
   let left=256,right=-1,top=256,bottom=-1;
   for(let y=0;y<256;y++)for(let x=0;x<256;x++)if(pixels[(y*256+x)*4+3]){

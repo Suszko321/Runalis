@@ -178,9 +178,9 @@ export function drawThornbinderFormEffect(ctx,fx,camera) {
     const u=Math.min(1,age/fx.travel),previous=point(Math.max(0,u-.025)),[px,py]=point(u);
     for(let i=1;i<=6;i++){
       const [bx,by]=point(Math.max(0,u-i*.035));
-      pixel(ctx,bx,by,i%2?'#a5f1ef':'#e7d79b',i<3?3:2);
+      pixel(ctx,bx,by,i%2?(fx.spiritMend?'#f3acd4':'#a5f1ef'):'#e7d79b',i<3?3:2);
     }
-    drawFaeButterfly(ctx,px,py,{x:px-previous[0],y:py-previous[1]},age,mendWings,2);
+    drawFaeButterfly(ctx,px,py,{x:px-previous[0],y:py-previous[1]},age,fx.spiritMend?['#e99ac9','#fff0b8']:mendWings,2);
   } else if(fx.phase==='reflect'||fx.phase==='guard'){
     drawThornShield(ctx,x+aim.x*17,y-19+aim.y*7,aim,true);
     if(fx.phase==='reflect'){
@@ -193,7 +193,7 @@ export function drawThornbinderFormEffect(ctx,fx,camera) {
   } else if(fx.phase==='mendArrival'){
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4,r=8+t*15;
-      pixel(ctx,x+Math.cos(a)*r,y+Math.sin(a)*r*.6-t*6,'#a5f1ef',3);
+      pixel(ctx,x+Math.cos(a)*r,y+Math.sin(a)*r*.6-t*6,fx.spiritMend?(i%2?'#f3acd4':'#ffe2a4'):'#a5f1ef',3);
     }
   } else if(fx.family==='fae'){
     if(fx.phase==='impact')for(let i=-2;i<=2;i++){

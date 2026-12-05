@@ -5,39 +5,54 @@ import {unlockActiveAbility,assignAbilityToSlot} from '../src/abilityLoadoutSyst
 import {getAbilityMastery} from '../src/abilityMasterySystem.js';
 import {selectAbilityMorph} from '../src/abilityMorphSystem.js';
 import {resolveSubclassAbility} from '../src/subclassVariants.js';
-import {useAbility,updateSummons,updateCombat} from '../src/combat.js';
+import {useAbility,updateSummons,updateCombat,updateEnemies} from '../src/combat.js';
+import {applyTargetDamage} from '../src/enemyBehaviors.js';
+import {getTauntTarget} from '../src/tankTaunt.js';
+import {getAbilityIconPath} from '../src/combatTechniqueIcons.js';
+import {wireClone,parseWire} from '../src/onlineProtocol.js';
 import {getSubclassCombatState} from '../src/subclassCombat.js';
 import {sanitizeForSave} from '../src/gameSave.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
 import {abilitySummary,abilityScaling} from '../src/uiInformation.js';
 
 const ids=['thornbinderSummonThornlings','thornbinderSummonElderThornbeast'];
-const now=()=>performance.now()/1000;
+let seconds=100;
+const now=()=>seconds;
+Object.defineProperty(performance,'now',{configurable:true,value:()=>seconds*1000});
 const world=()=>({mode:'dungeon',width:32,height:24,tiles:Array.from({length:24},()=>Array.from({length:32},()=>({passable:true,biome:'grass'}))),enemies:[],objects:[],effects:[],drops:[]});
 const actor=(id,morph='fae')=>{const p=createPlayer('Fae review');chooseClass(p,'thornbinder');
  for(const skill of Object.values(p.skillState.skills))skill.level=20;migratePlayer(p);
  Object.assign(p,{id:'fae-review',x:260,y:320,spiritAwakened:true,maxSpirit:1000,spirit:1000});
  unlockActiveAbility(p,id,{autoAssignEmpty:false});getAbilityMastery(p,id,true).level=20;assert.ok(assignAbilityToSlot(p,0,id).ok);
  if(morph)assert.ok(selectAbilityMorph(p,id,morph).ok);return p;};
-const tick=(p,w,seconds)=>{const t=now();for(let i=1;i<=Math.ceil(seconds*60);i++){updateCombat(p,w,{},1/60,t+i/60,()=>{});updateSummons(1/60,p,w,()=>{},t+i/60);}};
+const tick=(p,w,duration)=>{for(let i=1;i<=Math.ceil(duration*60);i++){seconds+=1/60;updateCombat(p,w,{},1/60,now(),()=>{});updateSummons(1/60,p,w,()=>{},now());}};
 const test=(name,fn)=>{fn();console.log('PASS '+name);};
 const spawn=(p,w)=>{assert.ok(useAbility(0,p,w,()=>{},now(),{combatAimX:1,combatAimY:0,hasAim:true}));return p.summons;};
 for(const [index,id] of ids.entries()){
- test(`${id}: persistent Fae companions retain original stats, roles and summon controls`,()=>{
+ test(`${id}: persistent Fae companions retain summon controls`,()=>{
   const p=actor(id),q=actor(id,null),w=world(),originalWorld=world();spawn(p,w);spawn(q,originalWorld);
   assert.equal(p.summons.length,index?1:3);assert.equal(p.summons.length,q.summons.length);
   for(let i=0;i<p.summons.length;i++){
    const a=p.summons[i],b=q.summons[i];assert.equal(a.kind,'thornbeast');assert.equal(a.summonMorph,'fae');assert.match(a.displayName,/^Fae /);
    assert.equal(a.evolutionStage,index?'elderThornbeast':'thornling');assert.equal(a.expiresAt,undefined);
-   for(const key of ['maxHp','damage','speed','attackRate','attackRange','summonPath','thornlingRole'])assert.equal(a[key],b[key],key);
+   for(const key of ['maxHp','damage','speed','attackRate','attackRange','summonPath','thornlingRole']){
+    if(index||key==='summonPath')assert.equal(a[key],b[key],key);
+   }
+  }
+  if(!index){
+   const [golem,fairy,hunter]=p.summons;
+   assert.deepEqual(p.summons.map(s=>s.faeSpiritRole),['golem','fairy','hunter']);
+   assert(golem.armour>hunter.armour&&golem.maxHp>hunter.maxHp&&hunter.maxHp>fairy.maxHp);
+   assert(hunter.damage>golem.damage&&golem.damage>=fairy.damage);
   }
   tick(p,w,61);assert.equal(p.summons.length,index?1:3);
   const spirit=p.spirit;assert.ok(useAbility(0,p,w,()=>{},now()));assert.equal(p.spirit,spirit);
   tick(p,w,.05);assert.equal(p.summons.length,0);assert.equal(useAbility(0,p,w,()=>{},now()),false);
   const a=resolveSubclassAbility(p,id);assert.equal(a.summonType,'thornbeast');assert(a.cost<getAbilityById(id).cost);
-  assert.match(abilitySummary(a,p),/wounded players receive healing/);assert.match(abilityScaling(a),/Summoning.*Warding/);
+  assert.match(abilitySummary(a,p),index?/wounded players receive healing/:/fairy heals and wards wounded allies/);assert.match(abilityScaling(a),/Summoning.*Warding/);
+  if(!index){assert.equal(a.name,'Summon Fae Spirits');assert.notEqual(getAbilityIconPath(a),getAbilityIconPath(getAbilityById(id)));}
  });
- test(`${id}: targeted healing prioritizes an injured ally, falls back to the owner and stays quiet`,()=>{
+ if(index)test(`${id}: targeted healing prioritizes an injured ally, falls back to the owner and stays quiet`,()=>{
   const p=actor(id),ally=actor(id),w=world();p.coop={players:[ally]};spawn(p,w);
   const floats=p.floatingTexts?.length||0;p.hp-=Math.min(20,p.maxHp-1);ally.hp-=10;const before=p.hp,allyBefore=ally.hp;
   tick(p,w,2.3);assert.equal(p.hp,before);assert(ally.hp>allyBefore);assert.equal(p.floatingTexts?.length||0,floats);
@@ -58,7 +73,7 @@ for(const [index,id] of ids.entries()){
  test(`${id}: saves retain the Fae body, source skill and passive healing`,()=>{
   const p=actor(id),w=world();spawn(p,w);const loaded=normalizeProfileSave(sanitizeForSave(p));migratePlayer(loaded);
   assert.equal(loaded.summons.length,index?1:3);loaded.summons.forEach(s=>{assert.equal(s.summonMorph,'fae');assert.equal(s.sourceAbilityId,id);});
-  loaded.hp-=10;const before=loaded.hp;tick(loaded,world(),5);assert.ok(loaded.hp>before);
+  loaded.hp=Math.floor(loaded.maxHp*.72);const before=loaded.hp;tick(loaded,world(),5);assert.ok(loaded.hp>before);
  });
 }
 test('Fae pack and elder identities remain correct when both old evolution nodes are learned',()=>{
@@ -70,5 +85,94 @@ test('terrain blocks companion damage and Faerie Fire through a wall',()=>{
  for(let y=0;y<w.height;y++)w.tiles[y][10].passable=false;
  const e={id:'wall-target',kind:'rat',x:340,y:320,hp:10000,maxHp:10000,radius:12,aggro:3,combatTargetKind:'summon',combatTargetId:s.id};w.enemies=[e];tick(p,w,.2);
  assert.equal(e.hp,e.maxHp);assert.equal(e.subclassWeakenedUntil,undefined);
+});
+
+test('the Golem taunts multiple engaged foes, absorbs damage, and the Hunter adapts when control changes',()=>{
+ const p=actor(ids[0]),w=world();spawn(p,w);
+ const [golem,fairy,hunter]=p.summons;
+ Object.assign(golem,{x:320,y:320});Object.assign(fairy,{x:280,y:385});Object.assign(hunter,{x:300,y:355});
+ const foe=(id,x,y,owner=p)=>({id,kind:'rat',x,y,hp:10000,maxHp:10000,radius:12,aggro:3,
+  attackCooldown:90,combatTargetKind:owner===p?'player':'summon',combatTargetId:owner.id});
+ const first=foe('first',347,320),second=foe('second',364,345,fairy),boss={...foe('boss',350,295),isBoss:true};
+ w.enemies=[first,second,boss];tick(p,w,.12);
+ assert.equal(getTauntTarget(first,w,now()),golem);assert.equal(getTauntTarget(second,w,now()),golem);
+ assert.equal(getTauntTarget(boss,w,now()),null);
+ updateEnemies(.016,p,w,()=>{},now());assert.equal(first.combatTargetKind,'summon');assert.equal(first.combatTargetId,golem.id);
+ tick(p,w,.25);assert(hunter.faeSpiritMelee,'The Hunter closes while the Golem holds aggro');
+ const frontline={x:golem.x,y:golem.y};
+ golem.x+=220;tick(p,w,.03);assert(!hunter.faeSpiritMelee,'The Hunter switches to range when its tank is out of reach');
+ Object.assign(golem,frontline);tick(p,w,.03);assert(hunter.faeSpiritMelee,'The Hunter closes again once its tank returns');
+ assert(w.effects.some(fx=>fx.geometry==='faeSpiritStrike'));
+ const unwarded=applyTargetDamage(first,golem,20,w,()=>{},{now:now()}).hpDamage;
+ assert(unwarded>0&&unwarded<20,'Golem armour mitigates a real enemy hit');
+ golem.hp=0;tick(p,w,.05);assert.equal(getTauntTarget(first,w,now()),null);
+ Object.assign(first,{combatTargetKind:'summon',combatTargetId:hunter.id});
+ const distance=Math.hypot(first.x-hunter.x,first.y-hunter.y);tick(p,w,.3);
+ assert(!hunter.faeSpiritMelee&&hunter.attackRange>=90);
+ assert(Math.hypot(first.x-hunter.x,first.y-hunter.y)>distance,'The Hunter disengages and creates firing distance');
+ tick(p,w,1.25);assert(w.effects.some(fx=>fx.geometry==='faeSpiritBolt'),'The remaining spirits can use ranged attacks');
+});
+
+test('the Fairy shields its wounded Golem first and delivers healing to companions and co-op allies',()=>{
+ const p=actor(ids[0]),partner=actor(ids[1]),w=world();p.coop={players:[partner]};spawn(p,w);
+ const [golem,fairy,hunter]=p.summons;
+ Object.assign(golem,{x:300,y:320,hp:golem.maxHp*.72,lastHitAt:now()});
+ Object.assign(fairy,{x:260,y:337});Object.assign(hunter,{x:235,y:290});
+ Object.assign(partner,{x:260,y:360,hp:partner.maxHp*.8});
+ tick(p,w,.02);assert(golem.buffs.defense.faeSpiritWard);assert(!partner.buffs?.defense?.faeSpiritWard);
+ const hit={x:golem.x+15,y:golem.y};
+ const protectedDamage=applyTargetDamage(hit,golem,12,w,()=>{},{now:now()}).hpDamage;
+ assert(protectedDamage<Math.ceil(12*(1-golem.armour/100)),'A ward mitigates a real enemy hit on a companion');
+ const before=golem.hp;tick(p,w,1.2);assert(golem.hp>before,'Pink-gold healing flight can land on a companion');
+ assert(w.effects.some(fx=>fx.phase==='mendArrival'&&fx.spiritMend));
+ partner.hp=partner.maxHp*.42;const partnerHp=partner.hp;
+ tick(p,w,3.1);assert(partner.hp>partnerHp,'The Fairy heals an injured co-op player');
+ assert(!golem.buffs.defense,'The ward expires normally');
+ const restored=normalizeProfileSave(sanitizeForSave(p));
+ assert.deepEqual(restored.summons.map(s=>s.faeSpiritRole),['golem','fairy','hunter']);
+ assert(!restored.summons.some(s=>s.buffs?.defense?.faeSpiritWard));
+});
+
+test('legacy Fae Thornlings upgrade once without replenishing casualties or changing IDs',()=>{
+ const p=actor(ids[0],null),w=world();spawn(p,w);p.summons.pop();
+ p.summons.forEach(s=>{s.summonMorph='fae';s.hp=s.maxHp*.5;});
+ const idsBefore=p.summons.map(s=>s.id);
+ assert(selectAbilityMorph(p,ids[0],'fae',now()).ok);
+ tick(p,w,.05);assert.deepEqual(p.summons.map(s=>s.id),idsBefore);
+ assert.deepEqual(p.summons.map(s=>s.faeSpiritRole),['golem','fairy']);
+ const health=p.summons.map(s=>s.maxHp);
+ tick(p,w,.05);assert.deepEqual(p.summons.map(s=>s.maxHp),health);
+ assert.ok(p.summons.every(s=>Math.abs(s.hp/s.maxHp-.5)<.02));
+});
+
+test('a surviving Fairy wards the player, retreats and lands its secondary ranged attack',()=>{
+ const p=actor(ids[0]),w=world();tick(p,w,.02);spawn(p,w);
+ const [golem,fairy,hunter]=p.summons;golem.hp=hunter.hp=0;
+ p.hp=p.maxHp*.73;Object.assign(fairy,{x:p.x+45,y:p.y});
+ const e={id:'pressure',kind:'rat',x:fairy.x+10,y:fairy.y,radius:12,hp:10000,maxHp:10000,
+  combatTargetKind:'summon',combatTargetId:fairy.id};
+ w.enemies=[e];tick(p,w,.02);assert(p.buffs.defense?.faeSpiritWard);
+ const distance=Math.hypot(fairy.x-e.x,fairy.y-e.y);tick(p,w,.35);
+ assert(Math.hypot(fairy.x-e.x,fairy.y-e.y)>distance);
+ tick(p,w,3.25);assert(e.hp<e.maxHp);assert(!p.buffs.defense?.faeSpiritWard);assert.deepEqual(p.summons,[fairy]);
+});
+
+test('all five mastery thresholds increase role strength and survive the host snapshot codec',()=>{
+ let earlierWard=0,earlierDamage=0;
+ for(const level of [1,5,10,20,50]){
+  const p=actor(ids[0]),w=world();tick(p,w,.02);p.hp=p.maxHp;spawn(p,w);
+  getAbilityMastery(p,ids[0],true).level=level;
+  const [golem,fairy,hunter]=p.summons;
+  Object.assign(golem,{x:305,y:320,hp:golem.maxHp*.72,lastHitAt:now()});
+  Object.assign(fairy,{x:245,y:352});Object.assign(hunter,{x:313,y:337});
+  const e={id:'target',kind:'rat',x:328,y:320,hp:100000,maxHp:100000,radius:12,aggro:3,combatTargetKind:'player',combatTargetId:p.id};
+  w.enemies=[e];tick(p,w,.05);
+  const ward=golem.buffs.defense.reduction,damage=e.maxHp-e.hp;
+  assert(ward>earlierWard);assert(damage>=earlierDamage&&damage>0);
+  earlierWard=ward;earlierDamage=damage;
+  const remote=parseWire(JSON.stringify(p.summons.map(s=>wireClone(s))));
+  assert.deepEqual(remote.map(s=>s.faeSpiritRole),['golem','fairy','hunter']);
+  assert(remote.every(s=>s.summonVisualMastery===level));assert(remote[2].faeSpiritMelee);
+ }
 });
 console.log('Fae summon verification complete.');

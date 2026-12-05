@@ -22,6 +22,7 @@ export function summonEvolutionPresentation(s,owner){
  const ability=summonVisualAbility(s);if(!ability)return {tier:2,scale:1,art:null};
  // Host-stamped mastery also works when a guest does not have the owner's skill map.
  const tier=summonVisualTier(s.summonVisualMastery??owner?.abilityMastery?.[ability]?.level);
+ if(s.faeSpiritRole)return {tier,scale:growth[tier],art:null};
  const elder=s.evolutionStage==='elderThornbeast',fae=s.kind==='thornbeast'&&s.summonMorph==='fae';
  const art=fae&&['thornling','elderThornbeast'].includes(s.evolutionStage)?(elder?'fae-elder':'fae-thornling'):s.kind==='thornbeast'&&s.summonMorph==='petalknight'&&elder?'rose-siegebeast':null;
  const morph=s.summonMorph||'base';

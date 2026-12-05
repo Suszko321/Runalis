@@ -755,7 +755,11 @@ function isSourceCenteredTelegraph(kind) {
 
 function chooseEnemyTarget(enemy, player, world=null) {
   const challenged=getTauntTarget(enemy,world);
-  if(challenged&&!questNpcRefugeAt(world,challenged)){enemy.combatTargetId=getEnemyTargetId(challenged);enemy.combatTargetKind="player";return {target:challenged,kind:"player",distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};}
+  if(challenged&&!questNpcRefugeAt(world,challenged)){
+    const kind=challenged.kindTag==='summon'?'summon':'player';
+    enemy.combatTargetId=getEnemyTargetId(challenged);enemy.combatTargetKind=kind;
+    return {target:challenged,kind,distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};
+  }
   const candidates = [];
 
   for (const member of getEnemyTargetablePlayers(player)) {

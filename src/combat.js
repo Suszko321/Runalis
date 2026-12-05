@@ -11,6 +11,7 @@ import {isBossEnemy,clearBossDisablingConditions} from './enemyControl.js';
 import {IRONROOT_SLAM,isThornbinderForm} from './thornbinderFormProfiles.js';
 import {castThornbinderForm,clearThornbinderForms,findFaeHealTarget,hasWildshape,ironrootGuardIsReady,openThornGuardWindow,requestWildshapeAttack,sendFaeHealingButterfly,updateThornbinderForms,wildshapeGuardSlot} from './thornbinderForms.js';
 import {activeFaeWings,FAE_WINGS,faeCompanionTier} from './faeTuning.js';
+import {FAE_SPIRIT_ROLES,configureFaeSpirit,normalizeFaeSpiritPack,updateFaeSpirit,updateFaeSpiritWard,faeSpiritThreat,launchFaeSpiritBolt,faeSpiritDamage} from './faeSpiritSystem.js';
 import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {applyTankTaunt,getTauntTarget} from './tankTaunt.js';
 import {assistAbilityAim,usesAbilityAimAssist} from './abilityAimAssist.js';
@@ -361,6 +362,7 @@ export function updateCombat(player, world, input, dt, now, log) {
 
   const safeInput = input || buildFallbackInputFromPlayer(player);
 
+  updateFaeSpiritWard(player,now);
   if (player.classId==='thornbinder' || player.thornbinderFormVisual) updateThornbinderForms(player,world,thornbinderFormHooks(player,world,log,now));
   updateVampire(player,world,safeInput,dt,now,combatTechniqueHooks(player,world,log,now,safeInput));
   updateOutOfCombatRecovery(player,world,safeInput,dt,now);
@@ -1450,7 +1452,7 @@ export function canUseAbility(player, ability, log, now) {
 
   // Active summon abilities are always available as a dismiss command.
   // Their resummon cooldown begins only after the entire summoned group is gone.
-  if (ability.summonType && hasActiveSummonGroup(player, ability.summonType)) {
+  if (ability.summonType && getActiveSummonGroup(player,ability.summonType).some(s=>summonBelongsToAbility(s,ability))) {
     return true;
   }
 
@@ -5154,12 +5156,11 @@ function useSummonAbility(player, world, ability, log, now) {
   const summonRules = ability.faeSummon||ability.gardenSummon
     ? {path:elderFae?'evolved':'swarm',evolve:!!elderFae,maxCount:elderFae?1:3,stage:elderFae?'elderThornbeast':'thornling'}
     : getSummonRules(player, ability.summonType, ability.id);
-  const ownGroup=s=>ability.summonType!=='thornbeast'||(s.sourceAbilityId||s.summonAbilityId||'thornbinderSummonThornlings')===ability.id;
-  const existingSummons = getActiveSummonGroup(player, ability.summonType).filter(ownGroup);
+  const existingSummons = getActiveSummonGroup(player, ability.summonType).filter(s=>summonBelongsToAbility(s,ability));
 
   if (existingSummons.length) {
     for (const existing of player.summons) {
-      if (!existing || existing.kind !== ability.summonType || existing.legendaryTemporary || !ownGroup(existing)) continue;
+      if (!existing || existing.kind !== ability.summonType || existing.legendaryTemporary || !summonBelongsToAbility(existing,ability)) continue;
       existing.alive = false;
       existing.dismissed = true;
       existing.dead = true;
@@ -5190,6 +5191,7 @@ function useSummonAbility(player, world, ability, log, now) {
     if(ability.summonType==='greaterLich')configureLichSummon(summon,ability);
     if(ability.id==='summonLich')configureBoundDeadSummon(summon,ability);
     if(ability.gardenSummon)configureGardenSummon(summon,ability);
+    if(ability.faeSpirits)configureFaeSpirit(summon,FAE_SPIRIT_ROLES[index]);
     if(ability.waveriderSummon)configureWaveriderSummon(summon,ability.subclassId);
     summon.expertiseBaseMaxHp=Math.ceil(summon.maxHp*(ability._mastery?.damage||1));
     summon.expertiseHealthMultiplier=getAbilityEffectiveness(player,ability);
@@ -5199,7 +5201,7 @@ function useSummonAbility(player, world, ability, log, now) {
     summon.summonMorph=ability.subclassId||'base';
     summon.summonAbilityId = ability.id;
     summon.sourceAbilityId = ability.id;
-    if(ability.faeSummon){summon.summonMorph='fae';summon.displayName=`Fae ${summon.displayName}`;}
+    if(ability.faeSummon&&!ability.faeSpirits)summon.displayName=`Fae ${summon.displayName}`;
     summon.ownerId = player.profileId || player.id || player.slot || 1;
     synchronizeSummonEvolution(summon,player);
     summon.cooldownStarted = false;
@@ -5361,7 +5363,10 @@ function updateEnemyBehavior(enemy, player, world, dt, now, log) {
 
 function chooseEnemyTarget(enemy, player, world=null) {
   const challenged=getTauntTarget(enemy,world);
-  if(challenged&&!questNpcRefugeAt(world,challenged))return {target:challenged,kind:"player",distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};
+  if(challenged&&!questNpcRefugeAt(world,challenged)){
+    const info={target:challenged,kind:challenged.kindTag==='summon'?'summon':'player',distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};
+    rememberEnemyCombatTarget(enemy,info);return info;
+  }
   if (!enemy || !player) return null;
 
   const candidates = [];
@@ -5912,11 +5917,12 @@ function refreshSummonOffence(player){
     if(!s||s.hp<=0||s.alive===false||s.legendaryTemporary||s.techniqueTemporary||cache.actors.has(s))continue;
     // Rebuild only offensive stats on a progression/gear change or save load.
     // Preserve health, identity, gait, formation, cooldowns and active morphs.
-    const rules={path:s.summonPath,stage:s.evolutionStage,maxCount:WAVERIDER_SUMMONS[s.kind]?1:s.formationCount||1};
+    const rules={path:s.summonPath,stage:s.evolutionStage,maxCount:s.faeSpiritRole?3:WAVERIDER_SUMMONS[s.kind]?1:s.formationCount||1};
     const fresh=createSummon(player,s.kind,rules,s.formationIndex||0);
     if(s.kind==='greaterLich')configureLichSummon(fresh,{subclassId:s.summonMorph});
     if(s.kind==='lich')configureBoundDeadSummon(fresh,{subclassId:s.summonMorph});
     if(s.gardenSummon)configureGardenSummon(fresh,{gardenSummon:true,subclassId:s.summonMorph});
+    if(s.faeSpiritRole)configureFaeSpirit(fresh,s.faeSpiritRole);
     if(WAVERIDER_SUMMONS[s.kind])configureWaveriderSummon(fresh,s.summonMorph,s.reefFragment);
     s.damage=fresh.damage;cache.actors.add(s);
   }
@@ -6160,8 +6166,8 @@ function getActiveSummonGroup(player, kind) {
   });
 }
 
-function hasActiveSummonGroup(player, kind) {
-  return getActiveSummonGroup(player, kind).length > 0;
+function summonBelongsToAbility(s,ability) {
+  return ability.summonType!=='thornbeast'||(s.sourceAbilityId||s.summonAbilityId||'thornbinderSummonThornlings')===ability.id;
 }
 
 function getSummonAbilityIdForKind(kind) {
@@ -6176,6 +6182,7 @@ function getSummonAbilityIdForKind(kind) {
 }
 
 function getSummonGroupName(kind, count = 1, summons = []) {
+  if(summons.some(s=>s.faeSpiritRole))return 'Fae Spirits';
   if (count <= 1) return summons[0]?.displayName || summonName(kind);
   if (kind === 'lich') return 'Bone Coterie';
   if (kind === 'thornbeast') return 'Thornling pack';
@@ -6202,6 +6209,7 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
     player.summons = [];
     return;
   }
+  if(player.classId==='thornbinder')normalizeFaeSpiritPack(player);
   updateLegendarySummons(player, now);
   resolveReefSplits(player,world,now);
   for(const summon of player.summons)synchronizeBatBeastEvolution(summon,player);
@@ -6256,7 +6264,7 @@ function startEndedSummonGroupCooldowns(player, log, now) {
     if (group.some(summon => summon.alive !== false && summon.hp > 0)) continue;
     if (group.every(summon => summon.cooldownStarted)) continue;
 
-    const ability = getAbilityById(abilityId);
+    const ability = group.some(s=>s.faeSpiritRole)?resolveAbilityMorph(player,abilityId,'fae'):getAbilityById(abilityId);
     if (!ability) continue;
 
     startAbilityCooldown(player, ability, now);
@@ -6272,7 +6280,7 @@ function startEndedSummonGroupCooldowns(player, log, now) {
 function updateSummon(summon, player, world, dt, now, log) {
   summonOwners.set(summon,player);
   summon.kindTag = 'summon';
-  if(summon.buffs?.defense?.timer>0)summon.buffs.defense.timer=Math.max(0,summon.buffs.defense.timer-dt);
+  if(!updateFaeSpiritWard(summon,now)&&summon.buffs?.defense?.timer>0)summon.buffs.defense.timer=Math.max(0,summon.buffs.defense.timer-dt);
   summon.moving=false;
   summon.attackCooldown = Math.max(0, (summon.attackCooldown || 0) - dt);
   summon.elderDevourCooldown = Math.max(0, Number(summon.elderDevourCooldown || 0) - dt);
@@ -6322,6 +6330,22 @@ function updateSummon(summon, player, world, dt, now, log) {
     return;
   }
   const target = findSummonCombatTarget(summon, world, now, player);
+  if(summon.faeSpiritRole&&updateFaeSpirit(summon,player,world,target,now,source,{
+    effect:(geometry,actor,radius,ttl,layer='front')=>spawnWorldEffect(world,{kind:'subclassAbility',subclassId:'fae',geometry,x:actor.x,y:actor.y-9,radius,ttl,layer}),
+    cast:(radius,ttl)=>{
+      retreatSummon(summon,player,world,dt,85);
+      summon.attackAnimationUntil=performance.now()/1000+.28;
+      spawnWorldEffect(world,{kind:'subclassAbility',subclassId:'fae',geometry:'faeSpiritCast',x:summon.x,y:summon.y-9,radius,ttl});
+    },
+    impact:enemy=>attackSummonTarget(summon,enemy,player,world,log,now,true),
+    heal:(patient,amount)=>sendFaeHealingButterfly(player,world,summon,source,thornbinderFormHooks(player,world,log,now),{target:patient,amount,healCap:.16,companions:true}),
+    approach:patient=>{
+      if(retreatSummon(summon,player,world,dt,80))return;
+      const point=companionNavigationPoint(summon,world,findCompanionRoom(summon,player,world,patient,now),now);
+      const dx=point.x-summon.x,dy=point.y-summon.y,distance=Math.hypot(dx,dy);
+      if(distance>8)moveSummonToward(summon,player,world,dx/distance,dy/distance,dt,distance);
+    }
+  }))return;
 
   if (target) {
     summon.targetEnemyId = target.id || null;
@@ -6335,7 +6359,7 @@ function updateSummon(summon, player, world, dt, now, log) {
 
 function applyThornbeastPassiveHeal(summon, player, world, dt, now, log) {
   if (summon.kind !== 'thornbeast') return;
-  if(summon.gardenSummon)return;
+  if(summon.gardenSummon||summon.faeSpiritRole)return;
   if (summon.summonPath === 'swarm' && Number(summon.formationIndex || 0) > 0) return;
 
   summon.healPulseTimer = (summon.healPulseTimer ?? 1.5) - dt;
@@ -6435,6 +6459,21 @@ function followPlayer(summon, player, world, dt, now) {
     summon.dirY = dirY;
 }
 
+function retreatSummon(summon,player,world,dt,minimum){
+  let escapeX=0,escapeY=0;
+  for(const enemy of world.enemies||[]){
+    if(!isLivingEnemy(enemy)||enemy.friendly||summon.faeSpiritRole&&(enemy.arenaDormant||enemy.dormant))continue;
+    const ex=summon.x-enemy.x,ey=summon.y-enemy.y,distance=Math.hypot(ex,ey);
+    if(distance>=minimum||!hasLineOfSight(world,summon.x,summon.y,enemy.x,enemy.y))continue;
+    const weight=1-distance/minimum;
+    escapeX+=(distance>.01?ex/distance:-summon.dirX||-1)*weight;
+    escapeY+=(distance>.01?ey/distance:-summon.dirY||0)*weight;
+  }
+  const escapeLength=Math.hypot(escapeX,escapeY);
+  if(escapeLength<=.01)return false;
+  moveSummonToward(summon,player,world,escapeX/escapeLength,escapeY/escapeLength,dt);return true;
+}
+
 function summonFightTarget(summon, target, player, world, dt, log, now) {
   const targetDx = target.x - summon.x;
   const targetDy = target.y - summon.y;
@@ -6446,18 +6485,8 @@ function summonFightTarget(summon, target, player, world, dt, log, now) {
   if(tactics.ranged){
     // Casters keep firing while making room, including when they hold aggro.
     summon.dirX=targetDirX;summon.dirY=targetDirY;
-    let escapeX=0,escapeY=0;
-    for(const enemy of world.enemies||[]){
-      if(!isLivingEnemy(enemy)||enemy.friendly)continue;
-      const ex=summon.x-enemy.x,ey=summon.y-enemy.y,distance=Math.hypot(ex,ey);
-      if(distance>=tactics.minimum||!hasLineOfSight(world,summon.x,summon.y,enemy.x,enemy.y))continue;
-      const weight=1-distance/tactics.minimum;
-      escapeX+=(distance>.01?ex/distance:-targetDirX||-1)*weight;
-      escapeY+=(distance>.01?ey/distance:-targetDirY)*weight;
-    }
-    const escapeLength=Math.hypot(escapeX,escapeY);
-    if(escapeLength>.01)moveSummonToward(summon,player,world,escapeX/escapeLength,escapeY/escapeLength,dt);
-    else if(targetDistance>tactics.range*.9||!hasLineOfSight(world,summon.x,summon.y,target.x,target.y)){
+    if(!retreatSummon(summon,player,world,dt,tactics.minimum)&&
+      (targetDistance>tactics.range*.9||!hasLineOfSight(world,summon.x,summon.y,target.x,target.y))){
       const room=findCompanionRoom(summon,player,world,companionCombatPoint(summon,target,player),now,target);
       const point=companionNavigationPoint(summon,world,room,now);
       const dx=point.x-summon.x,dy=point.y-summon.y,distance=Math.hypot(dx,dy);
@@ -6503,14 +6532,22 @@ function summonFightTarget(summon, target, player, world, dt, log, now) {
     return;
   }
 
-  if(summon.kind==='greaterLich'||summon.kind==='reefGolem'||isBoundDeadMorph(summon)){summon.dirX=targetDirX;summon.dirY=targetDirY;}
+  if(summon.faeSpiritRole||summon.kind==='greaterLich'||summon.kind==='reefGolem'||isBoundDeadMorph(summon)){summon.dirX=targetDirX;summon.dirY=targetDirY;}
   attackSummonTarget(summon, target, player, world, log, now);
 }
 
-function attackSummonTarget(summon, target, player, world, log, now = performance.now()/1000) {
-  if(target.veyreignTransform!=null||(summon.kind==='vampireBat'||WAVERIDER_SUMMONS[summon.kind])&&(target.invulnerable||target.invulnerableUntil>now))return;
-  if (summon.attackCooldown > 0 || Math.hypot(target.x-summon.x,target.y-summon.y) > (summon.attackRange || 34) + (target.radius || 0)) return;
-  if (!hasLineOfSight(world,summon.x,summon.y,target.x,target.y)) return;
+function attackSummonTarget(summon, target, player, world, log, now = performance.now()/1000, rangedImpact=false) {
+  if(target.veyreignTransform!=null||(summon.faeSpiritRole||summon.kind==='vampireBat'||WAVERIDER_SUMMONS[summon.kind])&&(target.invulnerable||target.invulnerableUntil>now))return;
+  if(!rangedImpact){
+    if (summon.attackCooldown > 0 || Math.hypot(target.x-summon.x,target.y-summon.y) > (summon.attackRange || 34) + (target.radius || 0)) return;
+    if (!hasLineOfSight(world,summon.x,summon.y,target.x,target.y)) return;
+    if(summon.faeSpiritRole&&summon.attackRange>=90){
+      launchFaeSpiritBolt(summon,world,target,now,fx=>{spawnWorldEffect(world,fx);return world.effects.at(-1);});
+      summon.attackCooldown=summon.attackRate/(faeCompanionTier(summon)?.cadence||1);
+      summon.attackAnimationUntil=performance.now()/1000+.28;
+      return;
+    }
+  }
 
   if(summon.kind==='vampireBat'){
     const dx=target.x-summon.x,dy=target.y-summon.y,d=Math.hypot(dx,dy)||1;
@@ -6524,7 +6561,7 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
   const summonMastery = offensiveBonusMultiplier((applyAbilityMastery(player,summonAbility)?._mastery?.damage || 1)-1, getAbilityEffectiveness(player,summonAbility)-1, Number(getBloodlineCombatModifiers(player).abilityDamagePct || 0)/100);
   const fae=faeCompanionTier(summon);
   const pressure=fae?(getFaeFocus(player,world,now)===target?1.14:1.06):1;
-  let damage = Math.ceil((summon.damage || 5) * summonMastery * pressure * (empowered ? 1.25 : 1) * (elderDevour ? 1.75 : 1));
+  let damage = Math.ceil((summon.damage || 5) * summonMastery * pressure * faeSpiritDamage(summon,rangedImpact) * (empowered ? 1.25 : 1) * (elderDevour ? 1.75 : 1));
   const procPower=damage;
   damage=Math.ceil(damage*equipmentDamageMultiplier(player,target,
     ['greaterLich','lich'].includes(summon.kind)?'necrotic':summon.kind==='thornbeast'?'nature':WAVERIDER_SUMMONS[summon.kind]?'water':null));
@@ -6541,8 +6578,8 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
       bonusPct:gravecallerLifestealBonus(player),healingPct:modifiers.lifestealHealingPct||0});
   }
   if(actualDamage>0){
-    const heavy=elderDevour||summon.kind==='reefGolem'&&!summon.reefFragment;
-    recordEnemyHitReaction(target,{heavy,magic:['greaterLich','seaNymph'].includes(summon.kind),dirX:target.x-summon.x,dirY:target.y-summon.y});
+    const heavy=elderDevour||summon.faeSpiritRole==='golem'||summon.kind==='reefGolem'&&!summon.reefFragment;
+    recordEnemyHitReaction(target,{heavy,magic:rangedImpact||['greaterLich','seaNymph'].includes(summon.kind),dirX:target.x-summon.x,dirY:target.y-summon.y});
     recordEnemyContactImpact(target,summon,world,{heavy,skill:'summoning'});
     if(WAVERIDER_SUMMONS[summon.kind])onWaveriderSummonHit(summon,player,world,target,actualDamage,now,getEnemyControlScalar,fx=>spawnWorldEffect(world,fx));
   }
@@ -6551,7 +6588,7 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
     sourceAbilityId: summon.sourceAbilityId || summon.summonAbilityId || getSummonAbilityIdForKind(summon.kind),
     summonKind: summon.kind
   });
-  summon.attackAnimationUntil = performance.now()/1000 + .22;
+  if(!rangedImpact)summon.attackAnimationUntil = performance.now()/1000 + .22;
   if (summon.kind === 'wolf' || summon.kind === 'miniDemon') {
     spawnWorldEffect(world,{kind:summon.kind==='wolf'?'slash':'hitSpark',x:target.x,y:target.y-6,dirX:target.x-summon.x,dirY:target.y-summon.y,ttl:.2,radius:summon.kind==='wolf'?12:22,color:summon.kind==='wolf'?'#dbf5f1':'#68f4df'});
     target.staggerTimer=Math.max(target.staggerTimer||0,summon.kind==='miniDemon'?.13:.06);
@@ -6581,7 +6618,8 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
     if(summon.summonMorph==='fae'){
       const now=performance.now()/1000,a=resolveAbilityMorph(player,summon.sourceAbilityId||summon.summonAbilityId,'fae');
       applyFaeSummonHit(player,world,a,target,now);
-      spawnWorldEffect(world,{kind:'subclassAbility',subclassId:'fae',geometry:'faerieFire',x:target.x,y:target.y-9,radius:12,ttl:.25});
+      spawnWorldEffect(world,{kind:'subclassAbility',subclassId:'fae',geometry:summon.faeSpiritRole&&!rangedImpact?'faeSpiritStrike':'faerieFire',x:target.x,y:target.y-9,
+        radius:summon.faeSpiritRole==='golem'?34:16,dirX:target.x-summon.x,dirY:target.y-summon.y,ttl:.28});
     }else if(summon.gardenSummon){
       const a=resolveAbilityMorph(player,summon.sourceAbilityId,summon.summonMorph);applyGardenCompanionHit(player,world,a,target,procPower,now);
       spawnWorldEffect(world,{kind:'subclassAbility',subclassId:summon.summonMorph,geometry:'impact',x:target.x,y:target.y-9,radius:16,ttl:.24});
@@ -6623,7 +6661,7 @@ function attackSummonTarget(summon, target, player, world, log, now = performanc
     target.dead = true;
   }
 
-  summon.attackCooldown = (summon.attackRate||1.1)/(fae?.cadence||1);
+  if(!rangedImpact)summon.attackCooldown = (summon.attackRate||1.1)/(fae?.cadence||1);
 }
 
 function findSummonCombatTarget(summon, world, now, owner) {
@@ -6633,9 +6671,12 @@ function findSummonCombatTarget(summon, world, now, owner) {
       !e.returningHome&&!e.invulnerable&&!(e.invulnerableUntil>now)&&e.veyreignTransform==null&&
       Math.hypot(e.x-owner.x,e.y-owner.y)<=fae.pursuit);
     const focus=getFaeFocus(owner,world,now,true);
+    const threat=summon.faeSpiritRole==='golem'&&findClosestEnemyMatching(summon,candidates,e=>faeSpiritThreat(e,owner,world,now),fae.pursuit);
+    if(threat)return threat;
     if(candidates.includes(focus))return focus;
     const rally=e=>isEnemyTargetingSummon(e,summon)||!!focus&&Math.hypot(e.x-owner.x,e.y-owner.y)<235||
-      e.combatTargetKind==='player'&&[owner.id,owner.profileId,owner.slot].includes(e.combatTargetId);
+      e.combatTargetKind==='player'&&[owner.id,owner.profileId,owner.slot].includes(e.combatTargetId)||
+      !!summon.faeSpiritRole&&owner.summons.some(ally=>ally?.faeSpiritRole&&ally.alive!==false&&ally.hp>0&&isEnemyTargetingSummon(e,ally));
     return findClosestEnemyMatching(summon,candidates,rally,fae.pursuit);
   }
   const aquatic=!!WAVERIDER_SUMMONS[summon.kind];

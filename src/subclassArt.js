@@ -99,7 +99,21 @@ export function drawSubclassEffect(ctx,fx,camera){
   if(x< -600||y< -600||x>ctx.canvas.width+600||y>ctx.canvas.height+600)return;
   const t=Math.min(1,(fx.age||0)/(fx.ttl||.35)),g=fx.geometry;
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.globalAlpha=(1-t)*.85;ctx.strokeStyle=s.colors[0];ctx.fillStyle=s.colors[2];ctx.lineWidth=2;
-  if(g==='faeMend'){
+  if(g==='faeSpiritBolt'){
+    const p=Math.min(1,(fx.age||0)/(fx.travel||.3)),dx=fx.endX-fx.x,dy=fx.endY-fx.y;
+    const bx=x+dx*p,by=y+dy*p-Math.sin(p*Math.PI)*14;
+    ctx.globalAlpha=.85;drawFaeButterfly(ctx,bx,by,{x:dx,y:dy},fx.age||0,['#d180dc','#ffdcbd']);
+    ctx.fillStyle='#f2da92';ctx.fillRect(Math.round(bx-dx*.045),Math.round(by-dy*.045),2,2);
+  }else if(g==='faeSpiritStrike'||g==='faeSpiritTaunt'||g==='faeSpiritCast'){
+    const taunt=g==='faeSpiritTaunt',strike=g==='faeSpiritStrike';
+    if(taunt){ctx.strokeStyle='#d1b477';ctx.beginPath();ctx.ellipse(x,y+7,4+r*t,3+r*t*.46,0,0,TAU);ctx.stroke();}
+    for(let i=0;i<(taunt?9:5);i++){
+      const a=TAU*i/(taunt?9:5)+.2,dx=Math.cos(a),dy=Math.sin(a),d=(.2+t*.76)*r;
+      const px=x+dx*d,py=y+dy*d*.48;
+      if(strike){ctx.strokeStyle=i%2?'#a07a57':'#93a561';stroke(ctx,[[px,py],[px+dx*6,py-4],[px+dx*10,py-3]]);}
+      ctx.fillStyle=i%2?'#e49ec7':'#ffe2a4';ctx.fillRect(Math.round(px),Math.round(py-t*10),3,2);
+    }
+  }else if(g==='faeMend'){
     drawFaeButterfly(ctx,x+6*t,y-12*t,{x:0,y:-1},fx.age||0,['#9fe6cf','#fff0b9'],1);
   }else if(g==='faeArrival'||g==='faeBurst'){
     for(let i=0;i<4;i++){

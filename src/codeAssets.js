@@ -4,6 +4,7 @@ import {drawHipFocus} from './sheathedWeaponArt.js';
 import {summonEvolutionPresentation} from './summonEvolution.js';
 import {drawWaveriderSummon} from './waveriderSummonArt.js';
 import {drawSummonEvolutionArt} from './summonEvolutionArt.js';
+import {drawFaeSpirit} from './faeSpiritArt.js';
 import {drawGravecallerEvolutionArt,gravecallerEvolutionFrame} from './gravecallerEvolutionArt.js';
 // codeAssets.js
 // Runalis equipment and summon presentation. Generated raster assets are used
@@ -158,6 +159,7 @@ function isEldritchSummonKind(kind) {
 
 export function drawSummonAsset(ctx, summon, player, x, y) {
   const presentation=summonEvolutionPresentation(summon,player);
+  if(drawFaeSpirit(ctx,summon,presentation,x,y))return;
   if(drawWaveriderSummon(ctx,summon,presentation,x,y))return;
   if(drawGravecallerEvolutionArt(ctx,summon,presentation,x,y))return;
   if(drawSummonEvolutionArt(ctx,summon,presentation,x,y))return;

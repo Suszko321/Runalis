@@ -7,6 +7,8 @@ const spacingRadius=s=>s.kind==='greaterLich'?(s.summonMorph==='deathknight'?30:
 const spacingGap=(a,b)=>Math.max(42,spacingRadius(a)+spacingRadius(b)+12);
 // Foot positions need more vertical room because tall sprites extend upward.
 const spacingDistance=(x,y)=>Math.hypot(x,y*.72);
+const spiritOrder={golem:1,fairy:2,hunter:3};
+const spiritSlots={golem:[62,20],fairy:[-64,-43],hunter:[-26,61]};
 function wideRoom(s,w){
  return [[-20,0],[20,0],[0,-20],[0,20]].filter(([x,y])=>isActorPositionPassable(w,s.x+x,s.y+y,companionRadius(s))).length>=3;
 }
@@ -19,7 +21,8 @@ export function summonTactics(s){
  return {ranged,range,minimum:ranged?Math.max(70,range*.55):0,preferred:ranged?Math.max(95,range*.76):Math.min(36,range-4)};
 }
 export function assignCompanionFormation(player,now){
- const active=(player.summons||[]).filter(s=>alive(s)&&(!s.expiresAt||s.expiresAt>now)).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+ const active=(player.summons||[]).filter(s=>alive(s)&&(!s.expiresAt||s.expiresAt>now)).sort((a,b)=>
+  (spiritOrder[a.faeSpiritRole]||0)-(spiritOrder[b.faeSpiritRole]||0)||String(a.id).localeCompare(String(b.id)));
  const groups=new Map(),ranks=[[],[]];
  for(const s of active){
   const key=`${s.kind}:${s.summonPath||'default'}`;
@@ -34,6 +37,8 @@ export function assignCompanionFormation(player,now){
 }
 export function companionFollowPoint(s,p){
  const count=Math.max(1,s.companionCount||1),index=s.companionIndex||0,facing=Math.atan2(p.dirY??1,p.dirX||0);
+ const slot=spiritSlots[s.faeSpiritRole];
+ if(slot){const dx=Math.cos(facing),dy=Math.sin(facing);return {x:p.x+slot[0]*dx-slot[1]*dy,y:p.y+slot[0]*dy+slot[1]*dx};}
  const angle=count===1?facing+Math.PI:facing+Math.PI/2+index*Math.PI*2/count;
  const radius=count===1?48:Math.max(60,40+count*9);
  const point={x:p.x+Math.cos(angle)*radius,y:p.y+Math.sin(angle)*radius*.8};

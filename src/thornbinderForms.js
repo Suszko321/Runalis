@@ -1,5 +1,5 @@
 import {hasLineOfSight} from './world.js';
-import {getLivingPartyMembers} from './partySupport.js';
+import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
 import {isBossEnemy} from './enemyControl.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {IRONROOT_SLAM, WILDSHAPE, IRONROOT_GUARD_WINDOW, WILDSHAPE_BUTTERFLY_SPEED, WILDSHAPE_SWINGS, ironrootShape} from './thornbinderFormProfiles.js';
@@ -327,7 +327,7 @@ export function sendFaeHealingButterfly(owner, world, origin, ability, hooks, he
   if(!target)return false;
   const travel=Math.max(.43,Math.min(.83,Math.hypot(origin.x-target.x,origin.y-target.y)/420));
   const effect={kind:'thornbinderForm',phase:'mend',family:'fae',x:origin.x,y:origin.y-9,
-    endX:target.x,endY:target.y-17,travel,ttl:travel+.08,layer:'front'};
+    endX:target.x,endY:target.y-17,travel,ttl:travel+.08,layer:'front',spiritMend:!!healing.companions};
   const state=stateFor(owner,world);
   state.heals.push({target,ability,healing,arrives:hooks.now+travel,effect:hooks.effect(effect)});
   return true;
@@ -337,8 +337,9 @@ function updateHealingFlight(player,{target,ability,healing,arrives,effect},hook
   effect.endX=target.x;
   effect.endY=target.y-17;
   if (hooks.now<arrives) return true;
-  if (getLivingPartyMembers(player).includes(target) && hooks.heal(target,ability,healing)>0) {
-    hooks.effect({kind:'thornbinderForm',phase:'mendArrival',family:'fae',x:target.x,y:target.y-13,ttl:.42});
+  const recipients=healing.companions?getLivingPartySupportTargets(player):getLivingPartyMembers(player);
+  if (recipients.includes(target) && hooks.heal(target,ability,healing)>0) {
+    hooks.effect({kind:'thornbinderForm',phase:'mendArrival',family:'fae',x:target.x,y:target.y-13,ttl:.42,spiritMend:!!healing.companions});
   }
   return false;
 }

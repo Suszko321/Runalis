@@ -2688,6 +2688,7 @@ function summonUnitFrame(summon,player) {
   const hp = Math.max(0, summon.hp ?? summon.maxHp ?? 1);
   const maxHp = Math.max(1, summon.maxHp ?? hp ?? 1);
   const kind = summon.kind || 'summon';
+  const role = {golem:'Tank',fairy:'Healer',hunter:'Adaptive DPS'}[summon.faeSpiritRole]||'Summon';
 
   return `
     <div class="unit-frame summon-unit-frame">
@@ -2698,7 +2699,7 @@ function summonUnitFrame(summon,player) {
       <div class="unit-frame-body">
         <div class="unit-title-row">
           <b>${escapeHtml(summon.displayName || summonName(kind))}</b>
-          <span>Summon</span>
+          <span>${role}</span>
         </div>
 
         ${unitBar('HP', hp, maxHp, 'hp summon-hp')}
@@ -3109,7 +3110,8 @@ function isSummonAbilityActive(player, ability) {
   if (!ability?.summonType) return false;
 
   return (player.summons || []).some(s => {
-    return s.alive !== false && s.kind === ability.summonType;
+    return s.alive !== false && s.hp>0 && s.kind === ability.summonType &&
+      (s.kind!=='thornbeast'||(s.sourceAbilityId||s.summonAbilityId||'thornbinderSummonThornlings')===ability.id);
   });
 }
 

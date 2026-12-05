@@ -134,10 +134,10 @@ export function normalizeProfileSave(profile, options = {}) {
   player.skillTreeProgress = normalizeRecordMap(player.skillTreeProgress || player.skillTree?.spent);
 
   player.summons = Array.isArray(player.summons) ? player.summons.map(summon=>{
-    const waterDefense=['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(summon?.buffs?.defense?.sourceAbilityId);
-    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil&&!waterDefense)return summon;
+    const temporaryDefense=summon?.buffs?.defense?.faeSpiritWard||['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(summon?.buffs?.defense?.sourceAbilityId);
+    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil&&!temporaryDefense)return summon;
     const copy={...summon};clearSessionBubbleWard(copy);
-    if(waterDefense)delete copy.buffs.defense;
+    if(temporaryDefense)delete copy.buffs.defense;
     return copy;
   }) : [];
   player.traps = Array.isArray(player.traps) ? player.traps : [];
@@ -190,9 +190,10 @@ function clearSessionBubbleWard(actor){
 }
 
 function scrubHeavyAttackRuntimeState(player) {
-  if(player.buffs?.faeWings){
+  if(player.buffs?.faeWings||player.buffs?.defense?.faeSpiritWard){
     player.buffs={...player.buffs};
     delete player.buffs.faeWings;
+    if(player.buffs.defense?.faeSpiritWard)delete player.buffs.defense;
   }
   player.combatState={};
   player.actionState={};

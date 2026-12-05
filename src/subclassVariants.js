@@ -248,8 +248,9 @@ export function resolveAbilityMorph(player,abilityOrId,morphId){
   if(mode==='summon'&&sub.id==='fae'){
     const elder=base.id==='thornbinderSummonElderThornbeast';
     Object.assign(ability,{
-      desc:`Call ${elder?'one Fae Elder Thornbeast with a slowing presence and a devouring bite':'three Fae Thornlings that harry your target'} for ${elder?16:12} Spirit. Attack a foe to direct their pursuit. Nearby wounded players receive healing. Mastery improves pursuit, attack cadence and healing range${elder?', and the elder learns a short cleave at mastery 10':''}. Cast again to dismiss.`,
-      role:'summon',summonType:base.summonType,faeSummon:true,animationFamily:'ritual',
+      ...(elder?{}:{name:'Summon Fae Spirits',baseName:'Summon Fae Spirits'}),
+      desc:elder?'Call one Fae Elder Thornbeast with a slowing presence and a devouring bite for 16 Spirit. Attack a foe to direct their pursuit. Nearby wounded players receive healing. Mastery improves pursuit, attack cadence and healing range, and the elder learns a short cleave at mastery 10. Cast again to dismiss.':'Call the Fae Tree Golem, Forest Fairy and Hunter Spirit for 12 Spirit. The golem taunts lesser enemies. The fairy heals and wards wounded allies, including companions. The hunter shoots from range and closes in when the golem holds its target. Mastery improves all three. Cast again to dismiss the surviving spirits.',
+      role:'summon',summonType:base.summonType,faeSummon:true,faeSpirits:!elder,animationFamily:'ritual',
       damage:base.damage,damageMultiplier:base.damageMultiplier,cost:elder?16:12,cd:elder?13:11,
       range:base.range,canCharge:base.canCharge,maxChargeTime:base.maxChargeTime,
       maxCharges:1,noUseCharges:true,noChargeUpgrade:true,isChargeUpgradeEligible:false,
