@@ -168,7 +168,7 @@ test('ground spirits walk while following, hold their facing vertically, and pla
   p.x+=2.5;tick(p,w,1/60);
   if(frame>20)ground.forEach((s,i)=>seen[i].add(s.faeSpiritPose.frame));
  }
- for(const frames of seen)assert.deepEqual([...frames].sort((a,b)=>a-b),[6,7,8,9,10,11,12,13]);
+ for(const frames of seen)assert.deepEqual([...frames].sort((a,b)=>a-b),[1,2,3]);
  tick(p,w,1);for(const s of ground)assert.equal(s.faeSpiritPose.frame,0);
  for(const s of ground){
   const facing=s.faeSpiritPose.facing;
@@ -184,22 +184,21 @@ test('ground spirits walk while following, hold their facing vertically, and pla
  }
 });
 
-test('Fairy wings continue through travel, idle and casts while tiny steering cannot flip her body',()=>{
- const s={faeSpiritRole:'fairy',x:0,y:0,dirX:1,attackAnimationUntil:0},w={};
- const seen=new Set();let last=0,changes=0;
+test('Fairy travels and hovers with complete original wing poses and resumes the loop after casting',()=>{
+ const s={faeSpiritRole:'fairy',x:0,y:0,dirX:1,attackAnimationUntil:0},reference={...s},w={};
+ const seen=new Set(),attacks=new Set();
  for(let i=0;i<180;i++){
-  const before=beginFaeSpiritMotion(s,w);
+  const before=beginFaeSpiritMotion(s,w),resting=beginFaeSpiritMotion(reference,w);
   s.moving=i<60||i>=120;s.dirX=i%2?.02:-.02;
   if(s.moving){s.x+=s.dirX;s.y+=2;}
   if(i===90)s.attackAnimationUntil=1;
-  finishFaeSpiritMotion(s,before,1/60);
+  finishFaeSpiritMotion(s,before,1/60);finishFaeSpiritMotion(reference,resting,1/60);
   assert.equal(s.faeSpiritPose.facing,1);
-  const flap=s.faeSpiritPose.flap;seen.add(flap);
-  if(flap!==last){assert.equal(flap,(last+1)%6,'A movement/cast transition must not reset the flap');changes++;}
-  last=flap;
+  const frame=s.faeSpiritPose.frame;
+  if(frame>=4)attacks.add(frame);
+  else{seen.add(frame);assert.equal(frame,reference.faeSpiritPose.frame,'Movement and casting do not reset the hover cycle');}
  }
- assert.deepEqual([...seen].sort(),[0,1,2,3,4,5]);
- assert(changes>=18&&changes<=19,'The flap uses its real 0.96-second period');
+ assert.deepEqual([...seen].sort(),[0,1,2,3]);assert.deepEqual([...attacks],[4,5]);
  const before=beginFaeSpiritMotion(s,w),pose={...s.faeSpiritPose};
  finishFaeSpiritMotion(s,before,0);assert.deepEqual(s.faeSpiritPose,pose,'Paused simulation does not advance wings');
 });

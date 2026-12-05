@@ -1,10 +1,18 @@
-// Ground spirits take steps from actual travel; Fairy wings run continuously.
-// The small published pose is
-// shared by each camera and the host's guest snapshots, never by saves.
+// Publish the same motion pose to every camera and to guests, never to saves.
 const motions=new WeakMap();
 const walk={golem:{stride:195,period:1.44},hunter:{stride:205,period:1.32}};
-export const FAE_SPIRIT_GAIT=[6,7,8,9,10,11,12,13];
-export const FAE_FAIRY_FLAP_SECONDS=.96;
+// Original full-body cells. The Golem's passing pose plants the opposite
+// foot, while the Hunter has two distinct contacts around its passing pose.
+const gait={golem:[1,1,3,2,2,2,3,1],hunter:[1,1,2,3,3,3,2,1]};
+const fairyFlight=[0,3,1,3,0,2];
+const fairyPeriod=.96;
+function faeSpiritTravelFrame(role,phase){
+  const frames=role==='fairy'?fairyFlight:gait[role];
+  return frames[Math.floor(phase*frames.length)%frames.length];
+}
+export function faeSpiritReviewFrame(role,time){
+  return faeSpiritTravelFrame(role,Math.max(0,time)/(walk[role]?.period??fairyPeriod));
+}
 
 export function beginFaeSpiritMotion(s,world){
   const profile=walk[s.faeSpiritRole];
@@ -46,9 +54,8 @@ export function finishFaeSpiritMotion(s,before,dt){
     if(attacked||m.turn>=.14){m.facing=side;m.turn=0;m.nextFacing=0;}
   }
 
-  if(!profile)m.flap=(m.flap+step/FAE_FAIRY_FLAP_SECONDS)%1;
-  const frame=m.attack>0?(m.attack>.18?4:5):profile&&m.settle?FAE_SPIRIT_GAIT[Math.floor(m.phase*FAE_SPIRIT_GAIT.length)]:0;
-  const flap=Math.floor(m.flap*6);
-  if(s.faeSpiritPose?.frame!==frame||s.faeSpiritPose?.facing!==m.facing||s.faeSpiritPose?.flap!==flap)
-    s.faeSpiritPose={frame,facing:m.facing,flap};
+  if(!profile)m.flap=(m.flap+step/fairyPeriod)%1;
+  const travel=profile?(m.settle?faeSpiritTravelFrame(s.faeSpiritRole,m.phase):0):faeSpiritTravelFrame('fairy',m.flap);
+  const frame=m.attack>0?(m.attack>.18?4:5):travel;
+  if(s.faeSpiritPose?.frame!==frame||s.faeSpiritPose?.facing!==m.facing)s.faeSpiritPose={frame,facing:m.facing};
 }

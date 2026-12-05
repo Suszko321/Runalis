@@ -1,11 +1,8 @@
 // Generated pixel-art atlases. Animation state is presentation-only.
 import {asset} from './spriteArt.js';
-import {FAE_SPIRIT_GAIT,FAE_FAIRY_FLAP_SECONDS} from './faeSpiritMotion.js';
-const motion=new WeakMap();
+import {faeSpiritReviewFrame} from './faeSpiritMotion.js';
 const sheets=Object.fromEntries(['golem','fairy','hunter'].map(role=>[role,asset('fae-spirit-'+role)]));
-const locomotionSheets=Object.fromEntries(['golem','fairy','hunter'].map(role=>[role,asset(`fae-spirit-${role}-${role==='fairy'?'flap':'walk'}`)]));
 const scales={golem:1.45,fairy:1.12,hunter:1.23};
-const walkingPoseSeconds={golem:1.44/8,hunter:1.32/8};
 const deep='#663675',petal='#dd91be',pale='#ffcfdf',gold='#f3dc93',cream='#fff2c8';
 function pixels(c,color,points){c.fillStyle=color;for(let i=0;i<points.length;i+=2)c.fillRect(points[i],points[i+1],1,1);}
 function bloom(c,x,y,large=false){
@@ -15,36 +12,22 @@ function bloom(c,x,y,large=false){
   if(large)pixels(c,cream,[x-3,y-3,x+4,y-3,x+3,y+3]);
 }
 
-function animatedSpiritFrame(s,role,now){
-  const previous=motion.get(s);
-  const swing=previous&&(s.attackCooldown||0)>previous.cooldown+.09;
-  const until=swing?now+.34:previous?.until||0;
-  const attacking=s.reviewAnimation==='attack'||now<until||now<(s.attackAnimationUntil||0);
-  const walking=s.moving||s.reviewAnimation==='walk';
-  const state=attacking?'attack':walking?'walk':'idle';
-  const started=previous?.state===state&&!swing?previous.started:now;
-  motion.set(s,{cooldown:s.attackCooldown||0,until,state,started});
-  const elapsed=Number.isFinite(s.reviewAnimationTime)?s.reviewAnimationTime:now-started;
-  if(attacking)return elapsed<.16?4:5;
-  if(!walking)return 0;
-  return FAE_SPIRIT_GAIT[Math.floor(elapsed/walkingPoseSeconds[role])%FAE_SPIRIT_GAIT.length];
+function reviewSpiritFrame(s,role){
+  const time=s.reviewAnimationTime||0;
+  if(s.reviewAnimation==='attack')return time<.16?4:5;
+  if(s.reviewAnimation==='walk'||s.reviewAnimation==='run')return faeSpiritReviewFrame(role,time);
+  return 0;
 }
 
 export function drawFaeSpirit(ctx,s,presentation,x,y){
   const role=s.faeSpiritRole;
   if(!Object.hasOwn(sheets,role))return false;
-  let sheet=sheets[role];
+  const sheet=sheets[role];
   if(!sheet?.ready)return true;
   const now=performance.now()/1000;
   const simulated=typeof s.reviewAnimation!=='string';
-  let pose=simulated?s.faeSpiritPose?.frame??0:role==='fairy'?0:animatedSpiritFrame(s,role,now);
-  if(role==='fairy'){
-    // Wings continue through idle/travel/casting. Starting movement never
-    // restarts the flap and tiny steering corrections cannot mirror the body.
-    sheet=locomotionSheets[role];
-    pose=simulated?(s.faeSpiritPose?.flap??0):Math.floor(Math.max(0,s.reviewAnimationTime||0)/FAE_FAIRY_FLAP_SECONDS*6)%6;
-  }else if(pose>=6){sheet=locomotionSheets[role];pose-=6;}
-  if(!sheet?.ready)return true;
+  const frame=simulated?s.faeSpiritPose?.frame:reviewSpiritFrame(s,role);
+  const pose=Number.isInteger(frame)&&frame>=0&&frame<6?frame:0;
   const facing=simulated?(s.faeSpiritPose?.facing??(s.dirX<-.25?-1:1)):(s.dirX<0?-1:1);
   const tier=Math.max(0,Math.min(4,presentation.tier||0));
   const scale=scales[role]*presentation.scale;
