@@ -26,7 +26,9 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       if(!mobile){
         await page.evaluate(async()=>{
           const {asset}=await import('/src/spriteArt.js');
-          window.faeStageAtlases=['summons-ancient','summon-evolution-fae-elder'].map(asset);
+          window.faeStageAtlases=['summons-ancient','summon-evolution-fae-elder',
+            ...['golem','fairy','hunter'].flatMap(role=>[`fae-spirit-${role}`,
+              `fae-spirit-${role}-${role==='fairy'?'flap':'walk'}`])].map(asset);
         });
         await page.waitForFunction(()=>faeStageAtlases.every(atlas=>atlas?.ready));
         const visuals=await page.evaluate(async()=>{
@@ -47,7 +49,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
                 faeSpiritRole:role,x:0,y:0,dirX:1,hp:50,maxHp:100,walkTime:.8};
               synchronizeSummonEvolution(s,p);
               return ['idle','walk','attack'].map(animation=>{
-                Object.assign(s,{reviewAnimation:animation,reviewAnimationTime:.17});
+                Object.assign(s,{reviewAnimation:animation,reviewAnimationTime:role==='fairy'&&animation==='idle'?0:.17});
                 ctx.clearRect(0,0,200,166);
                 drawSummonAsset(ctx,s,p,100,132);
                 if(role&&animation==='idle')drawSummonAsset(preview,s,p,235+column*117,123+row*126);
@@ -62,7 +64,8 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
               });
             });
             return {distinctTiers:new Set(mastery.map(tier=>tier[0])).size,animated:mastery.every(frames=>
-              !frames.includes(null)&&new Set(frames).size>=(role?3:2))};
+              !frames.includes(null)&&new Set(frames).size>=(role&&role!=='fairy'?3:2)&&
+              (role!=='fairy'||frames[1]===frames[2]))};
           });
           ['Fae Tree Golem','Fae Forest Fairy','Fae Hunter Spirit'].forEach((label,i)=>preview.fillText(label,20,105+i*126));
           [1,5,10,20,50].forEach((level,i)=>preview.fillText(`Mastery ${level}`,200+i*117,24));
