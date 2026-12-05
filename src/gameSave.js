@@ -1,4 +1,6 @@
 import {decodeProfileCollection,encodeProfileCollection} from './profileStorage.js';
+import {faeWingsEndStamp} from './faeTuning.js';
+import {WILDSHAPE} from './thornbinderFormProfiles.js';
 import {installMalakarSanctum} from './malakarEncounter.js';
 import {cancelPartyEntry} from './partyEntrySystem.js';
 import {syncBossReturnPortals} from './bossReturnPortals.js';
@@ -596,6 +598,8 @@ export function sanitizeForSave(value) {
       if(this.vampireForm?.active)clocks.royalBatBeast=stamp;
       if(this.activeChannel?.profile==='vampire')clocks.sanguineLance=stamp;
       if((this.summons||[]).some(s=>s.kind==='vampireBat'))clocks.callBatBeast=stamp;
+      const wildshapeEndedAt=faeWingsEndStamp(this,stamp);
+      if(wildshapeEndedAt!==null)clocks[WILDSHAPE]=wildshapeEndedAt;
       return clocks;
     }
     if (key === 'floatingTexts' || key === 'lootCollections') return [];

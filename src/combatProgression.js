@@ -1,7 +1,7 @@
 import {playerPartyXpRate} from './adventurerPartyXp.js';
 import {rememberAdventurer} from './adventurerMind.js';
 import {trainingPriority, weaponTraining, wornTraining, abilityTraining} from './trainingProfiles.js';
-import { recordAbilityDamage, recordEnemyAbilityStatistics, grantAbilityMasteryXp } from './abilityMasterySystem.js';
+import { recordAbilityDamage, recordEnemyAbilityStatistics, grantAbilityMasteryXp, HOTBAR_MASTERY_XP_SHARE } from './abilityMasterySystem.js';
 import { onTechniqueDamage, notifyTechniqueDeath } from './combatExpansion.js';
 import { ITEMS, getAbilityById } from './data.js';
 import { addFloatingText } from './floatingText.js';
@@ -9,7 +9,7 @@ import { gainXp, getWeaponSkill, refreshClassUnlocks } from './player.js';
 import { addCombatXP, syncLegacySkills, COMBAT_SKILL_IDS } from './skills.js';
 import { affinityMultiplier } from './progressionProfiles.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
-import { ensureContribution, recordSupportContribution, addTrainingEvidence } from './encounterLedger.js';
+import { ensureContribution, recordSupportContribution, addTrainingEvidence, equippedAbilityIds } from './encounterLedger.js';
 import { safeXP } from './progressionMath.js';
 import {restorePetalStormHealth} from './petalStormSustain.js';
 
@@ -104,9 +104,7 @@ export function allocateEncounterMastery(contribution, budget) {
     amount > 0 && getAbilityById(id) && (!getAbilityById(id).summonType || contribution.hotbar?.some(a => a.id === id)));
   const total = eligible.reduce((sum, [, amount]) => sum + amount, 0);
   const xp = safeXP(budget);
-  const assigned = new Set((contribution.hotbar || []).map(ability => ability.id));
-  const awards = new Map();
-  for (const id of assigned) awards.set(id, xp * .02 / assigned.size);
+  const awards = new Map(equippedAbilityIds(contribution.actor).map(id=>[id,xp * HOTBAR_MASTERY_XP_SHARE]));
   for (const [id, amount] of eligible) {
     awards.set(id, (awards.get(id) || 0) + xp * .18 * amount / total);
   }
@@ -144,6 +142,7 @@ export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
   const recipients=credited?.livingAdventurer?[...qualifying,{actor:credited}]:qualifying;
   for (const contribution of recipients) {
     const actor = contribution.actor, budget = reward * (actor === credited ? 1 : .5);
+    const masteryAwards = actor.livingAdventurer ? [] : allocateEncounterMastery(contribution,budget);
     const combat = addCombatXP(actor, budget, {log});
     if(actor.livingAdventurer){
       if(enemy.isBoss||combat.leveledUp)rememberAdventurer(actor.adventurerMind,'event',
@@ -166,7 +165,7 @@ export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
     // These proficiency shares distribute the victory XP already awarded above.
     // They must not award the same mastery XP a second time.
     for (const award of awards) gainXp(actor, award.skillId, award.amount, log, { skipClassXpMultiplier:true, allocated:true });
-    for (const mastery of allocateEncounterMastery(contribution,budget)) grantAbilityMasteryXp(actor,mastery.id,mastery.amount,performance.now()/1000,log,{allocated:true});
+    for (const mastery of masteryAwards) grantAbilityMasteryXp(actor,mastery.id,mastery.amount,performance.now()/1000,log,{allocated:true});
     syncLegacySkills(actor);
     const rate=playerPartyXpRate(actor);
     actor.lastCombatReward = { combatXP:combat.xpAdded, allocationBudget:budget*rate, awards:awards.map(award=>({...award,amount:award.amount*rate})), enemyName:enemy.name || enemy.kind || 'Enemy' };

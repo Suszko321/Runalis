@@ -41,21 +41,20 @@ export function openTailor(view,npc) {
   dialog.setAttribute('aria-labelledby','tailorTitle');
   dialog.innerHTML = `
     <h2 id="tailorTitle">The Quiet Stitch</h2>
-    <p>Choose a worn piece and preview its new colour.</p>
     <div class="tailor-layout">
       <canvas width="152" height="184" aria-label="Outfit preview"></canvas>
-      <div>
-        <div class="tailor-controls" data-tailor-pieces></div>
-        <div class="tailor-controls" aria-label="Dye colours">${SWATCHES.map(colour=>`<button type="button" data-dye="${colour}" aria-label="Dye ${colour}" style="--swatch:${colour}"></button>`).join('')}</div>
-        <label>Custom colour <input type="color" aria-label="Custom dye colour"></label>
+      <div class="tailor-options">
+        <div class="tailor-controls" role="group" aria-label="Worn armour" data-tailor-pieces></div>
+        <div class="tailor-controls" role="group" aria-label="Dye colours">${SWATCHES.map(colour=>`<button type="button" data-dye="${colour}" aria-label="Dye ${colour}" style="--swatch:${colour}"></button>`).join('')}</div>
         <div class="tailor-controls">
+          <label>Custom dye <input type="color" aria-label="Custom dye colour"></label>
           <button type="button" data-reset>Original colour</button>
           <button type="button" data-rotate>Turn preview</button>
         </div>
       </div>
     </div>
-    <p role="status"></p>
-    <div class="tailor-controls">
+    <div class="tailor-controls tailor-actions">
+      <p role="status"></p>
       <button type="button" data-apply>Apply dye</button>
       <button type="button" data-close>Done</button>
     </div>`;
@@ -66,6 +65,7 @@ export function openTailor(view,npc) {
   const draft = {...actor.appearance?.gearDyes};
   let selected = worn[0], direction = 0, frame;
   const picker = dialog.querySelector('input');
+  const swatches = dialog.querySelectorAll('[data-dye]');
   const status = dialog.querySelector('[role="status"]');
   const buttons = dialog.querySelector('[data-tailor-pieces]');
   const ctx = dialog.querySelector('canvas').getContext('2d');
@@ -74,7 +74,9 @@ export function openTailor(view,npc) {
   const valid = () => game.world === world && inReach(game,actor,npc);
   const sync = () => {
     for (const button of buttons.children) button.setAttribute('aria-pressed',String(button.dataset.slot===selected.slot));
-    picker.value = gearDye(preview,selected.slot) || '#827364';
+    const colour=gearDye(preview,selected.slot);
+    picker.value = colour || '#827364';
+    for(const button of swatches)button.setAttribute('aria-pressed',String(button.dataset.dye===colour));
     status.textContent = '';
   };
   for (const entry of worn) {
@@ -86,7 +88,7 @@ export function openTailor(view,npc) {
     buttons.append(button);
   }
   const choose = colour => {if(validDyeColour(colour))draft[selected.item.id]=colour;sync();};
-  for (const button of dialog.querySelectorAll('[data-dye]')) button.onclick = () => choose(button.dataset.dye);
+  for (const button of swatches) button.onclick = () => choose(button.dataset.dye);
   picker.oninput = () => choose(picker.value);
   dialog.querySelector('[data-reset]').onclick = () => {delete draft[selected.item.id];sync();};
   dialog.querySelector('[data-rotate]').onclick = () => {direction=(direction+1)%4;};

@@ -1,8 +1,13 @@
-export const FAE_WINGS = Object.freeze({id:'faeWingsUnbound', duration:6, cooldown:30, movement:1.2, damage:1.25});
+export const FAE_WINGS = Object.freeze({duration:17, cooldown:7, movement:1.2, damage:1.25});
 
 export function activeFaeWings(actor, now=performance.now()/1000) {
   const wings=actor?.buffs?.faeWings;
   return actor?.classId==='thornbinder' && actor.hp>0 && wings?.until>now ? wings : null;
+}
+
+export function faeWingsEndStamp(actor,now){
+  const until=actor?.buffs?.faeWings?.until;
+  return Number.isFinite(until)?Math.min(until,now):null;
 }
 
 export const FAE_VOLLEY = Object.freeze({healRange:300, healFraction:.12, healCap:.17, spiritReturn:4, finalRatio:2.08});

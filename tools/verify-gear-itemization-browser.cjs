@@ -18,6 +18,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');fs.mkdirSync('d
  let sales=0,deconstructions=0;
  for(let slot=0;slot<4;slot++){
   await page.evaluate(i=>gearModules.openMarketShop(gearReview.games[i]),slot);
+  await page.locator('[data-market-category="sell"]').click();
   const before=await page.evaluate(()=>gearReview.party.map(p=>({gold:p.gold,gear:gearModules.gearBagCount(p)})));
   await page.locator('[data-market-gear-sell]').first().click();assert.deepEqual(await page.evaluate(()=>gearReview.party.map(p=>({gold:p.gold,gear:gearModules.gearBagCount(p)}))),before);
   await page.locator('[data-market-gear-sell]').first().focus();await page.evaluate(()=>gearModules.handleMarketShopControllerInput({confirmPressed:true}));
@@ -42,6 +43,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');fs.mkdirSync('d
  await page.evaluate(()=>{document.getElementById('inventory').style.display='none';document.getElementById('marketShopOverlay').style.removeProperty('display');gearModules.openMarketShop(gearReview.root);});
  await page.locator('[data-market-category="gear"]').click();await page.locator('[data-market-offer="pilgrimsFocus"]').click();
  const full=await page.evaluate(()=>({gold:gearReview.party[0].gold,count:gearModules.gearBagCount(gearReview.party[0])}));assert(await page.locator('[data-market-buy="pilgrimsFocus"]').isDisabled());await page.locator('[data-market-buy="pilgrimsFocus"]').evaluate(e=>e.click());assert.deepEqual(await page.evaluate(()=>({gold:gearReview.party[0].gold,count:gearModules.gearBagCount(gearReview.party[0])})),full);
+ await page.locator('[data-market-category="sell"]').click();
  await page.locator('[data-market-gear-sell]').first().focus();await page.evaluate(()=>{for(let i=0;i<19;i++)gearModules.handleMarketShopControllerInput({downPressed:true});});assert(await page.locator('[data-market-gear-sell]').last().evaluate(e=>document.activeElement===e));await page.locator('[data-market-close]').click();
  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>gearModules.openWorkshopService(gearReview.root,gearReview.npc,'all'));await page.locator('[data-workshop-category="deconstruct"]').click();await page.screenshot({path:'docs/gear-itemization/mobile-blacksmith.png'});
  const fits=await page.locator('.workshop-panel').evaluate(e=>e.getBoundingClientRect().width<=innerWidth);assert(fits);

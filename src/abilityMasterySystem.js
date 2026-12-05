@@ -14,6 +14,7 @@ import { getBalancedAbility } from './abilityCombatProfiles.js';
 import {abilityDisciplines, armourHandling} from './trainingProfiles.js';
 
 export const MASTERY_MILESTONES = [5, 10, 20, 30, 50, 100, 250, 500];
+export const HOTBAR_MASTERY_XP_SHARE = .02;
 const supportSources = new WeakMap();
 const number = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
 const empty = () => ({level:1,xp:0,lifetimeKills:0,lifetimeContributingKills:0,lifetimeSuccessfulUses:0,lifetimeDamage:0,lastMasteryGainAt:0});

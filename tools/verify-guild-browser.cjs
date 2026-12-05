@@ -92,6 +92,17 @@ async function check(browser,base,mobile=false) {
   }else await firstRow.press('Enter');
   await page.waitForFunction(id=>getGuildGame().marketShop.guildSnapshot.sold.includes(id),firstOffer);
   assert.match(await firstRow.innerText(),/Sold out/i);
+  const guildSale=await page.evaluate(async()=>{
+    const {addItem}=await import('/src/player.js');
+    const p=getGuildGame().player;p.inventory=[];addItem(p,'fieldstone',6);return {gold:p.gold};
+  });
+  const use=async selector=>{const control=shop.locator(selector);if(mobile)await control.tap();else await control.press('Enter');};
+  await use('[data-market-category="sell"]');
+  await use('[data-market-sell-all]');await use('[data-market-sell-all]');
+  assert.equal(await page.evaluate(()=>getGuildGame().player.inventory.length),0);
+  await use('[data-market-sale-view="buyback"]');await use('[data-market-sale-row="0"]');
+  assert.deepEqual(await page.evaluate(()=>{const p=getGuildGame().player;return {gold:p.gold,qty:p.inventory[0]?.qty};}),{gold:guildSale.gold,qty:6});
+  await use('[data-market-category="all"]');
   await page.evaluate(async()=>{
     const {WORLD_DAY_SECONDS}=await import('/src/worldExploration.js');
     getGuildGame().player.worldMemory.elapsed=WORLD_DAY_SECONDS;
@@ -106,14 +117,19 @@ async function check(browser,base,mobile=false) {
     const remote=createPlayer('Remote buyer');
     joinGuild(remote);
     Object.assign(remote,{x:vendor.x,y:vendor.y+24,gold:1000,networkRemote:true,networkMenuBusy:true});
-    const packets=[],record={actor:remote,ready:true,guildShopNpcId:vendor.id,wire:{send:packet=>packets.push(packet)}};
+    const packets=[],outgoing=[],connection={};
+    const record={connection,actor:remote,ready:true,guildShopNpcId:vendor.id,wire:{send:packet=>packets.push(packet)}};
     const snapshot=guildShopSnapshot(g.player),offer=guildShopOffers(snapshot)[0];
-    const packet={type:'guildShopBuy',itemId:offer.id,day:snapshot.day};
-    await g.onlineSession.hostMessage(record,packet);
-    await g.onlineSession.hostMessage(record,packet);
-    return packets.length===2&&packets[0].economy?.gold===1000-offer.price&&packets[0].tradeRevision===1&&packets[1].economy===null;
+    const guest={role:'guest',ready:true,game:{player:{...remote,gold:1025}},wire:{send:packet=>outgoing.push(packet)},commitCharacter:g.onlineSession.commitCharacter};
+    g.onlineSession.requestGuildPurchase.call(guest,offer.id,snapshot.day);
+    g.onlineSession.clients.set(connection,record);
+    try{
+      for(const packet of outgoing)await g.onlineSession.hostMessage(record,packet);
+      await g.onlineSession.hostMessage(record,outgoing[1]);
+    }finally{g.onlineSession.clients.delete(connection);}
+    return {types:outgoing.map(p=>p.type),responses:packets.map(p=>p.type),gold:packets[1]?.economy?.gold,expected:1025-offer.price,revision:packets[1]?.tradeRevision,repeated:packets[2]?.economy};
   });
-  assert(remotePurchase);
+  assert.deepEqual(remotePurchase,{types:['character','guildShopBuy'],responses:['character-accepted','guildShopResult','guildShopResult'],gold:remotePurchase.expected,expected:remotePurchase.expected,revision:1,repeated:null});
   assert.deepEqual(errors,[]);
   await page.close();
 }
@@ -123,10 +139,10 @@ async function check(browser,base,mobile=false) {
   const url='http://127.0.0.1:'+server.address().port;
   try{
     const edge=await chromium.launch({channel:'msedge',headless:true});
-    try{await check(edge,url);console.log('PASS Edge desktop Guild menus, keyboard purchase and day rollover.');}
+    try{await check(edge,url);console.log('PASS Edge desktop Guild menus, keyboard purchase and day rollover, Sell All and Buy Back.');}
     finally{await edge.close();}
     const mobile=await webkit.launch({headless:true});
-    try{await check(mobile,url,true);console.log('PASS mobile WebKit Guild menus, touch purchase and day rollover.');}
+    try{await check(mobile,url,true);console.log('PASS mobile WebKit Guild menus, touch purchase and day rollover, Sell All and Buy Back.');}
     finally{await mobile.close();}
   }finally{server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

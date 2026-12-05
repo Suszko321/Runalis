@@ -3,25 +3,32 @@ import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport
 import {isBossEnemy} from './enemyControl.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {IRONROOT_SLAM, WILDSHAPE, IRONROOT_GUARD_WINDOW, WILDSHAPE_BUTTERFLY_SPEED, WILDSHAPE_SWINGS, ironrootShape} from './thornbinderFormProfiles.js';
-import {FAE_VOLLEY,FAE_WINGS} from './faeTuning.js';
+import {FAE_VOLLEY,activeFaeWings,faeWingsEndStamp} from './faeTuning.js';
 
 const forms = new WeakMap();
 const REFLECT_LIMIT = 30;
 const REFLECT_HIT_LIMIT = 12;
 
-function stateFor(player, world) {
+function stateFor(player, world, now=performance.now()/1000) {
   let state = forms.get(player);
   if (!state || state.world !== world) {
     if (state?.wildshape) player.thornbinderFormVisual=null;
-    if (state && player.buffs?.faeWings) delete player.buffs.faeWings;
+    if (state) finishFaeWings(player,now);
     state = {world, flights:[], heals:[], reflections:[], guardAt:-Infinity, empoweredUntil:0};
     forms.set(player, state);
   }
   return state;
 }
 
-export function clearThornbinderForms(player) {
-  if (player?.buffs?.faeWings) delete player.buffs.faeWings;
+export function finishFaeWings(player,now){
+  const endedAt=faeWingsEndStamp(player,now);
+  if(endedAt===null)return;
+  (player.cooldowns||={})[WILDSHAPE]=endedAt;
+  delete player.buffs.faeWings;
+}
+
+export function clearThornbinderForms(player,now=performance.now()/1000) {
+  finishFaeWings(player,now);
   const state = forms.get(player);
   if (!state) return;
   forms.delete(player);
@@ -93,19 +100,16 @@ export function onThornGuard(player, attacker, world, now, blockedDamage) {
 }
 
 export function castThornbinderForm(player, world, ability, hooks) {
-  const state = stateFor(player, world);
+  const state = stateFor(player, world,hooks.now);
   const family = ability.subclassId || 'base';
   if (ability.id === WILDSHAPE) {
-    if (activeWildshape(state, hooks.now) || player.combatState?.attacking || !hooks.pay(ability)) return false;
-    hooks.cooldown(ability);
+    if (activeWildshape(state, hooks.now) || activeFaeWings(player,hooks.now) || player.combatState?.attacking || !hooks.pay(ability)) return false;
+    if(family!=='fae')hooks.cooldown(ability);
     state.wildshape = {ability, family, power:hooks.power, step:0, until:hooks.now+ability.duration,
       nextAt:hooks.now, reflectRemaining:REFLECT_LIMIT, healed:false,
       reach:1+Math.max(0,hooks.bonuses().rosebiteRadiusPct||0)/100};
     player.thornbinderFormVisual = {family,remaining:3,until:state.wildshape.until};
-    if(family==='fae' && hooks.now-(player.cooldowns?.[FAE_WINGS.id]??-Infinity)>=FAE_WINGS.cooldown){
-      (player.cooldowns ||= {})[FAE_WINGS.id]=hooks.now;
-      (player.buffs ||= {}).faeWings={startedAt:hooks.now,until:hooks.now+FAE_WINGS.duration};
-    }
+    if(family==='fae')(player.buffs ||= {}).faeWings={startedAt:hooks.now,until:state.wildshape.until};
     hooks.effect({kind:'thornbinderForm',phase:'grow',family,x:player.x,y:player.y,dirX:hooks.aim.x,dirY:hooks.aim.y,ttl:.42});
     return true;
   }
@@ -151,11 +155,11 @@ export function updateThornbinderForms(player, world, hooks) {
   const state = forms.get(player);
   if (!state) return;
   if (world !== state.world || player.classId !== 'thornbinder' || !(player.hp>0)) {
-    clearThornbinderForms(player);
+    clearThornbinderForms(player,hooks.now);
     return;
   }
   const now = hooks.now;
-  if (player.buffs?.faeWings?.until<=now) delete player.buffs.faeWings;
+  if (player.buffs?.faeWings?.until<=now) finishFaeWings(player,now);
   if (state.tellGuard) {
     state.tellGuard = false;
     hooks.effect({kind:'thornbinderForm',phase:'guard',family:'petalknight',x:player.x,y:player.y,

@@ -2,6 +2,7 @@
 
 ## Fae Thornbinder combat and presentation
 
+- Fae Wildshape now grants Wings Unbound on each cast for 17 seconds. The existing +20% movement speed and +25% personal direct damage remain active after the three volleys are spent, and ordinary attacks resume. The seven-second cooldown starts at expiry or earlier interruption. The transient form is cleared on load, and any accrued recovery is rebased through the normal cooldown map. Contracts cover delayed updates, release order, saved recovery and the full window after the final volley.
 - Reproduced an out-of-combat movement defect after restoring the original art. The Fae trio crossed up to 135.7 world units as a stationary owner changed aim. At a steady 45 units per second, each spirit stopped on 77 of 90 frames while following. The formation now turns from the owner's actual travel direction and followers ease into pace near their slots. Tests cover stationary aim, slow and normal travel, and settling after a stop. The combat chase and art paths are unchanged.
 - Golem and Hunter followers reused the renderer's walk clock and flipped on the sign of `dirX`. Near-vertical corrections could flip their sprites while intermittent formation movement restarted the gait. Their simulation now advances strides from actual travel before nearby companions nudge their positions, stabilizes facing, and publishes the pose to all views. Idle and recall return to planted feet. Regressions cover following, stopping, vertical corrections, snapshot encoding and repeated browser draws.
 - Fae Thornstorm's healing pulses and enemy Faerie Fire now follow the caster for the same seven seconds as Petalknight's storm. The visible bloom layout follows the same center and refreshes against nearby cover as the caster moves. Enemy visibility scans run on pulse ticks. Movement, cover changes, healing, Faerie Fire and field expiry have focused regression cases.
@@ -125,6 +126,11 @@
 - Weapon knockback/stagger, Bastion Bash, Red Maw pulls, morph chain/pull helpers and separation now honor shared boss identity. Boss decisions clear external slow, root, stun, stagger, freeze and silence timers. Damage conditions, vulnerability debuffs and ordinary-enemy control remain intact. Basic strikes use one locked cone for warnings and real party/summon hits; dead/inactive arenas cancel unfinished strikes.
 - Passing: `verify-boss-pressure.mjs` covers 17 controller/type cases, pursuit under attempted control, delayed real damage, stationary windups, dodging behind the cone, cancellation, terrain/cover, pause, a secondary player and real bash/heavy hits without displacement. `verify-boss-pressure-browser.cjs` verifies Alder in his authored arena in Edge and mobile WebKit: walking, visible warning, dodge, repeat-view invariance and serial signature windup. Enemy combat 16/16, pursuit, boss summons, Malakar climax, Veyreign feral, Orchard, Grove, Act II campaign, 152 morphs/456 casts, engineering 13/13 and build passed. Physical handheld and live online play were not tested.
 - Iron Mire's first seven combat/quest checks pass, but its line-88 Ash Coin inventory-count assertion fails (0 versus 80). The identical failure was reproduced in an isolated archive of starting commit `7f5bb58`; it is not counted as passing coverage or attributed to this boss change.
+
+## Waverider Maelstrom balance
+
+- Maelstrom and Abyssal Maelstrom use a 175-unit base radius (previously 205), a base activation cost of 7 Spirit (previously 6), and 27 Spirit per second before modifiers (previously 21). The existing Flow bonuses and shared damage and visual boundary still apply. The original form retains its existing Waverider cast refund.
+- Passing: Sunken simulation and Edge combat-lab suites, Waverider identity browser checks, the full skill-morph suite, engineering 16/16 and the Pages build. The legacy Cryomancer suite also fails its initial morph selection in an isolated checkout of the starting revision. The full skill-morph suite passes its Cryomancer casts.
 
 ## Waverider support includes allied summons
 
@@ -973,6 +979,8 @@ memory, security or gameplay readiness claim follows solely from a green build.
 - Fixed-budget progression from effective combat actions, equipment and selected priority. Light Armour, Heavy Armour, Channeling, Close Combat and Area Control give handling benefits. Three universal Wayfarer scrolls broaden class access to these playstyles.
 - Effective abilities share 18% of victory Combat XP as mastery. Five distinct assigned abilities share 2% even on weapon-only victories. Preserved legacy ranks and morphs. At Combat Level 47, a full-hotbar model reaches M29 on the most-used ability. The new cap curves soften permanent damage stacking while retaining conditional combat effects.
 - Four-slot encounter and healing checks, 11-class Wayfarer checks, save and browser tests, Grimoire and Spirit recovery regressions, engineering gate and build verified. Campaign balance and physical-controller use still need playtesting.
+- Follow-up gives each distinct hotbar skill its own 2% of qualifying victory Combat XP. Assignment is read at settlement before level-up auto-assignment. Weapon-only victories train every equipped skill, and effective use still draws from the existing 18% bonus. The Abilities menu explains the rule and displays fractional mastery XP. The fixed proficiency allocation uses its existing first-contribution snapshot.
+- Passing: the hotbar mastery, ability training, party XP and skill-morph suites, Edge victory and reload, engineering 16/16 and the production build. The older progression-overhaul suite's affinity assertion fails at the same values on the starting revision.
 
 ### E50 — Ability and morph progression labels
 
@@ -1030,6 +1038,13 @@ memory, security or gameplay readiness claim follows solely from a green build.
 - The Quiet Stitch is a walk-in house on the southwest edge of Orrakai, with a needle-and-thread radar marker. A valid nearby interaction opens the tailor for the interacting actor.
 - Dye presets and custom colours preview through the normal human renderer. Dye remaps RGB in the fitted helm atlas and garment texture samples while preserving alpha. Changes are character cosmetics keyed by armour design and exclude weapons and accessories.
 - Browser contracts covered 126 armour designs in 1,008 body/direction renders, dye apply/reset, profile reload, radar classification, radius-aware house access and mobile panel width. The historical reconstruction fixture still stops at the banker's existing NPC identity mismatch.
+- The outfit preview had inherited the gameplay canvas's full viewport height. The preview now uses its intrinsic aspect ratio beside the compact dye controls. The layout, real interaction, preview/apply/reset and save round trip passed at three Edge desktop sizes and in emulated mobile landscape. The older full armour audit still stops on an armour entry without fitted art, also reproduced with the unchanged test fixture.
+
+### Vendor Sell tab and visit buyback
+
+- The shared market, practice merchants, Saint Orvane vendors and Guild Shop use the same Sell tab. Single sales and Sell All confirm the quoted items and gold. Equipped copies, locked gear and stacks, quest items, currency and other protected entries are excluded. Old salvage prices are preserved and the expanded ordinary stock prices were checked against purchase prices.
+- Buy Back is scoped to the current shop visit. It restores the sold item at the original sale price, preserves exact gear identity and metadata, and checks available gold and gear capacity before consuming the receipt. Pending guest sales synchronize through the existing character update before a Guild purchase reaches the host. Leaving the vendor or replacing the online scene ends the visit.
+- Passing: four-owner inventory/transaction checks, inventory and gear browser suites, real Orrakai merchant dialogue/purchases, Edge and WebKit Guild Sell All/Buy Back, simulated guest-to-host Guild request ordering, engineering and production build. The broader mobile menu scroll suite timed out on the Character tab before opening the shop. Live online sessions were not exercised.
 
 ### Living Adventurers
 

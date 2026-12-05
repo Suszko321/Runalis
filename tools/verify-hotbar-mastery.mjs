@@ -38,7 +38,16 @@ gainXp(idle,'fishing',100);
 for (const id of hotbar) close(total(idle,id),0);
 hit(basic,idle);
 grantSharedCombatKillXp(idle,basic,100);
-for (const id of hotbar) close(total(idle,id),.4);
+for (const id of hotbar) close(total(idle,id),2);
+const restored = normalizeProfileSave(sanitizeForSave(idle));
+for (const id of hotbar) close(total(restored,id),2);
+
+const oneSkill = actor(1), soloFoe = foe();
+oneSkill.loadout.abilitySlots = [ray];
+hit(soloFoe,oneSkill);
+grantSharedCombatKillXp(oneSkill,soloFoe,100);
+close(total(oneSkill,ray),total(idle,ray));
+close(total(oneSkill,aid),0);
 
 for (let finisher=0; finisher<4; finisher++) {
   const players = [1,2,3,4].map(actor);
@@ -56,7 +65,7 @@ for (let finisher=0; finisher<4; finisher++) {
     close(p.lastCombatReward.combatXP,reward);
     close(Object.values(awards(p)).reduce((a,b)=>a+b,0),reward);
     const used = new Map([[first,sweep],[healer,aid],[ranged,ray]]).get(p);
-    for (const id of hotbar) close(total(p,id),reward*.02/5+(used===id?reward*.18:0));
+    for (const id of hotbar) close(total(p,id),reward*.02+(used===id?reward*.18:0));
   }
   assert(awards(tank).defence>0);
   const saved = JSON.stringify(players.map(p=>p.abilityMastery));
@@ -70,15 +79,16 @@ recordSupportContribution(p,[e],aid,10);
 p.loadout.abilitySlots = ['summonDemon',null,null,null,null];
 recordEnemyCombatContribution(e,p,'summoning',50,{source:'summon',sourceAbilityId:'summonDemon'});
 grantSharedCombatKillXp(p,e,100);
-close(total(p,ray),14.8);
-close(total(p,aid),4);
-close(total(p,sweep),.4);
-close(total(p,'summonDemon'),0);
+close(total(p,ray),14.4);
+close(total(p,aid),3.6);
+close(total(p,sweep),0);
+close(total(p,'summonDemon'),2);
 for (const flag of ['trainingDummy','friendly','rewardSuppressed','summonedByBoss','summonedBy']) {
   const enemy = {...foe(), [flag]:true};
   hit(enemy,p,ray);
   grantSharedCombatKillXp(p,enemy,100);
-  close(total(p,ray),14.8);
+  close(total(p,ray),14.4);
+  close(total(p,'summonDemon'),2);
 }
 
 const plate = ITEMS.knightChest;
@@ -88,8 +98,8 @@ const malformed = actor(1), malformedFoe = foe();
 malformed.loadout.abilitySlots = ['thornLash','vineWhip',null,'invalid','block',ray];
 hit(malformedFoe,malformed);
 grantSharedCombatKillXp(malformed,malformedFoe,100);
-close(total(malformed,'thornbinderThornLash'),1);
-close(total(malformed,'block'),1);
+close(total(malformed,'thornbinderThornLash'),2);
+close(total(malformed,'block'),2);
 close(total(malformed,ray),0);
 
 const armoured = actor(1), training = foe();
@@ -113,7 +123,8 @@ for (const level of [10,25,47,75]) {
   hit(target,specialist,ray);
   grantSharedCombatKillXp(specialist,target,target.xp);
   assert.equal(specialist.skillState.combat.level,level);
-  if (level===47) assert.equal(getAbilityMastery(specialist,ray).level,29);
+  close(total(specialist,ray),target.xp*.20);
+  close(total(specialist,aid),target.xp*.02);
   console.log('Combat Level',level,'single-ability Mastery',getAbilityMastery(specialist,ray).level);
 }
 const veteran = actor(1);

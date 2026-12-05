@@ -24,11 +24,13 @@ import {applyMythicalAbilityModifiers} from './mythicalEquipmentSystem.js';
 import {renderSubclassTreeChoice,bindSubclassTreeControls,handleSubclassTreeControls,renderAbilityMorphChoices,bindAbilityMorphControls} from './abilityMorphUi.js';
 import {getPlayerExpertise,getAbilityEffectiveness,expertiseEffectText} from './skillExpertiseSystem.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
+import {activeFaeWings} from './faeTuning.js';
+import {WILDSHAPE} from './thornbinderFormProfiles.js';
 import {getLastRiteSpiritCost} from './abilityCombatProfiles.js';
 import {getSubclassTreeNode,getPlayerSubclass,getClassSubclasses} from './subclassSystem.js';
 import {getAbilityIconRoleLabel} from './combatTechniqueIcons.js';
 import { getClassAffinities, CORE_ATTRIBUTES, COMBAT_PROFICIENCIES } from './progressionProfiles.js';
-import { getMasteryProgress, getMasteryBonuses, applyAbilityMastery } from './abilityMasterySystem.js';
+import { getMasteryProgress, getMasteryBonuses, applyAbilityMastery, HOTBAR_MASTERY_XP_SHARE } from './abilityMasterySystem.js';
 import { getAbilityBindingLabel } from './abilityBindings.js';
 import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
@@ -3069,7 +3071,8 @@ function hudAbilitySlot(player, ability, key, now, lockedReason) {
   const availability = getAbilityAvailability(player,ability);
   const effective=ability;
   const cost = getDisplayedAbilityCost(player, effective);
-  const resourceFailed = (player[effective.costType || 'stamina'] || 0) < (effective.heldBlock?2:cost);
+  const wings=ability.id===WILDSHAPE&&ability.subclassId==='fae'&&activeFaeWings(player,now);
+  const resourceFailed = !wings&&(player[effective.costType || 'stamina'] || 0) < (effective.heldBlock?2:cost);
   const activeChannel = ability.heldBlock ? !!player.actionState?.blocking && !player.actionState?.guardBroken : player.activeChannel?.abilityId===ability.id;
   const holdCharge = player.abilityCharge?.active && player.abilityCharge.abilityId===ability.id;
   const skillLevel = getSkillLevel(player.skillState, ability.skill);
@@ -3084,18 +3087,18 @@ function hudAbilitySlot(player, ability, key, now, lockedReason) {
     icon: HUD_ABILITY_ICONS[ability.id] || createAbilityFallbackIcon(ability),
     abilityId: ability.id,
     iconPlayer:ability.subclassId?player:null,
-    desc: activeSummon
+    desc: wings ? `Wings Unbound · ${Math.ceil(wings.until-now)}s remaining` : activeSummon
       ? 'Active — press again to dismiss'
       : levelLocked
         ? `${skillLabel(ability.skill)} ${skillLevel}/${skillRequirement}`
         : abilityDescriptionShort(ability),
-    ready: (!onCooldown && availability.usable && !resourceFailed) || activeSummon || activeChannel,
+    ready: (!wings && !onCooldown && availability.usable && !resourceFailed) || activeSummon || activeChannel,
     mastery: getMasteryProgress(player,ability.id).level,
     channelActive: activeChannel,
     holdProgress: holdCharge ? player.abilityCharge.progress : 0,
     resourceFailed,
-    cooldownPercent: onCooldown && !activeSummon ? percent : 0,
-    cooldownText: onCooldown && !activeSummon ? remaining.toFixed(1) : '',
+    cooldownPercent: onCooldown && !activeSummon && !wings ? percent : 0,
+    cooldownText: onCooldown && !activeSummon && !wings ? remaining.toFixed(1) : '',
     chargeText: useChargeState.maxCharges > 1
       ? `${useChargeState.charges}/${useChargeState.maxCharges}`
       : '',
@@ -4103,7 +4106,7 @@ function worldSkillPerks(skillId) {
     closeCombat:['Reduces the cost of close-range techniques'],
     areaControl:['Extends the reach of area techniques'],
     grimoire:['Raises Grimoire attack power through weapon proficiency'],
-    summoning:['Raises companion health, damage and armour','Assigned summons gain a little mastery from victories and more when they contribute'],
+    summoning:['Raises companion health, damage and armour','Summon skills on your hotbar gain mastery from victories even when unused'],
     foraging: ['Higher material yield and better rare-find odds', 'Level 5: Gravecap can yield Pale Essence', 'Level 8 plus a foraging tool: rare roots and herbs'],
     mining: ['Higher material yield and better rare-find odds', 'Level 6 plus a mining tool: magical crystals', 'Level 10 plus a Tier 3 tool: Deepstone and Hollow Gems'],
     fishing: ['Better rare-fish odds; rods and tackle also help', 'Level 8 plus a Tier 2 rod: Tideglass Koi', 'Level 10 plus a Tier 3 rod: Pale Kingfin'],
@@ -4235,9 +4238,9 @@ function renderAbilityDetail(player, ability) {
     <p class="detail-copy information-purpose">${escapeHtml(abilitySummary(effective,player))}</p>
     ${renderAbilityFacts(player,effective)}
     ${availability.usable?'':`<p class="tag bad-text">${escapeHtml(availability.reason)}</p>`}
-    <div class="stat-row"><span>Mastery ${mastery.level}</span><b>${Math.floor(mastery.xp)} / ${Math.ceil(mastery.next)} XP</b></div>
+    <div class="stat-row"><span>Mastery ${mastery.level}</span><b>${informationNumber(mastery.xp)} / ${Math.ceil(mastery.next)} XP</b></div>
     <div class="mastery-progress"><i style="width:${Math.round(mastery.progress*100)}%"></i></div>
-    <p class="tag">Equipped abilities share a small amount of training XP and mastery on qualifying victories. Effective use earns more.</p>
+    <p class="tag">Each skill on your hotbar earns ${HOTBAR_MASTERY_XP_SHARE*100}% of your victory XP as mastery, even when unused. Effective use earns bonus mastery.</p>
     ${mastery.level>1&&!ability.heldBlock?`<details class="information-extra"><summary>Mastery benefits</summary><p class="tag">+${((bonus.damage-1)*100).toFixed(1)}% potency · +${((bonus.range-1)*100).toFixed(1)}% reach · ${((1-(effective.channelProfile ? bonus.channelEfficiency : bonus.efficiency))*100).toFixed(1)}% lower ${effective.channelProfile?'channel upkeep':'cost'}.</p></details>`:''}
     </div>
   `;
@@ -4273,6 +4276,10 @@ function renderAbilityFacts(player,ability) {
   if(ability.faeFlowerField){
     rows[rows.findIndex(([label])=>label==='Reach')]=['Area',`${informationNumber(ability.subclassRadius/32)}-tile radius around you, follows your movement`];
     rows.push(['Duration',`${informationNumber(ability.duration)}s`],['Pulse','Heals allied players and summons and applies Faerie Fire to visible enemies every 0.8s']);
+  }
+  if(ability.id===WILDSHAPE&&ability.subclassId==='fae'){
+    rows[rows.findIndex(([label])=>label==='Recovery')]=['Recovery',`${informationNumber(profile.rechargeTime)}s after the form ends`];
+    rows.push(['Duration',`${ability.duration}s`],['While active','+20% movement speed · +25% personal direct damage']);
   }
   if(ability.petalStorm){
     const reach=rows.findIndex(([label])=>label==='Reach');if(reach>=0)rows[reach]=['Area',`${informationNumber(ability.subclassRadius/32)}-tile radius, follows you`];

@@ -11,6 +11,9 @@ export function combatActorId(actor) {
   if (!actorIds.has(actor)) actorIds.set(actor, `combat-actor-${nextActor++}`);
   return actorIds.get(actor);
 }
+export function equippedAbilityIds(actor) {
+  return [...new Set((actor?.loadout?.abilitySlots || []).slice(0,HOTBAR_SLOT_COUNT).map(id=>getAbilityById(id)?.id).filter(Boolean))];
+}
 export function ensureContribution(enemy, actor) {
   const id = combatActorId(actor);
   enemy.combatContributors ||= {};
@@ -18,7 +21,7 @@ export function ensureContribution(enemy, actor) {
     actor, actorId: id, hits: 0, damage: 0, skills: {}, weapons: {}, abilities: {}, support: {},
     offenceTraining: {}, armourTraining: {}, actionTraining: {}, actionTotals: {},
     // Lock the encounter specialization at first contribution, not at death.
-    hotbar: [...new Set((actor.loadout?.abilitySlots || []).slice(0,HOTBAR_SLOT_COUNT).map(id=>getAbilityById(id)?.id).filter(Boolean))].map(id=>resolveSubclassAbility(actor,getAbilityById(id))).filter(Boolean).map(a =>
+    hotbar: equippedAbilityIds(actor).map(id=>resolveSubclassAbility(actor,getAbilityById(id))).filter(Boolean).map(a =>
       ({ id: a.id, summon: !!a.summonType || (a.subclassId?a.subclassMode==='spirits':/DeathEcho|Corpsebloom/.test(a.id)), categories: abilityProgressionCategories(a), training: abilityTraining(a) })),
     playerParticipation: false
   };

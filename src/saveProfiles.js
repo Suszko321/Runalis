@@ -7,6 +7,8 @@
 
 import { createPlayer, migratePlayer } from './player.js';
 import {retireTowerPlayerState,retireTowerSave} from './retiredTowers.js';
+import {faeWingsEndStamp} from './faeTuning.js';
+import {WILDSHAPE} from './thornbinderFormProfiles.js';
 import {ITEMS} from './data.js';
 import {DYE_SLOTS,validDyeColour} from './gearDye.js';
 import { retireRemovedQuestState } from './questRoster.js';
@@ -117,6 +119,8 @@ export function normalizeProfileSave(profile, options = {}) {
   if(profile?.vampireForm?.active)player.cooldowns.royalBatBeast=endedAt;
   if(profile?.activeChannel?.profile==='vampire')player.cooldowns.sanguineLance=endedAt;
   if(profile?.summons?.some(s=>s.kind==='vampireBat'))player.cooldowns.callBatBeast=endedAt;
+  const wildshapeEndedAt=faeWingsEndStamp(profile,endedAt);
+  if(wildshapeEndedAt!==null)player.cooldowns[WILDSHAPE]=wildshapeEndedAt;
   const cooldownClock=performance.now()/1000;
   player.cooldowns = rebaseCooldownMap(player.cooldowns,profile?.cooldownClockSeconds,cooldownClock);
   // Runtime recharge timestamps use the active session clock. Skill-tree

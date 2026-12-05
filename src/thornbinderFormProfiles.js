@@ -1,3 +1,5 @@
+import {FAE_WINGS} from './faeTuning.js';
+
 // The original IDs still own the slot, cooldown, mastery and saved morph.
 export const IRONROOT_SLAM = 'thornbinderBriarHook';
 export const WILDSHAPE = 'thornbinderRosebiteBurst';
@@ -19,7 +21,7 @@ export function resolveThornbinderForm(base, subclass) {
     formPreview:slam ? (petal ? 'Rose-shield bash' : 'Piercing thorn spears') :
       (petal ? 'Rose blade and guard' : 'Butterfly volleys'),
     range:slam ? (petal ? 91 : 278) : (petal ? 80 : 260),
-    ...(petal?{}:slam?{cost:7,range:330,chargeCostMultiplier:[1,1.12,1.28]}:{cost:8,range:295,duration:7}),
+    ...(petal?{}:slam?{cost:7,range:330,chargeCostMultiplier:[1,1.12,1.28]}:{cost:8,range:295,duration:FAE_WINGS.duration,cd:FAE_WINGS.cooldown}),
     damageMultiplier:base.damageMultiplier*(petal ? 1.12 : slam ? 1.48 : 1.14),
     desc:slam
       ? petal
@@ -27,7 +29,7 @@ export function resolveThornbinderForm(base, subclass) {
         : 'Trace an aimed firing lane, then pierce enemies with violet thorn spears. Hold to widen the lane and increase damage. Returns 3 Spirit on the first hit. Costs 7, 8 or 9 Spirit before bonuses.'
       : petal
         ? 'Grow a rose-thorn blade and shield for the next three basic attacks. Hold Block or hold this skill again during Wildshape to guard and reflect a capped share of damage blocked.'
-        : 'Spend 8 Spirit for three aimed butterfly volleys within seven seconds. The heavy final volley returns 4 Spirit on its first hit and sends one healing butterfly to a nearby wounded ally, or yourself. Every 30 seconds, activation also grants Wings Unbound for six seconds: +20% movement and +25% personally dealt direct damage. Summons, damage over time and secondary effects do not inherit it.'
+        : `Spend 8 Spirit to gain +20% movement speed and +25% personal direct damage for ${FAE_WINGS.duration} seconds. Your next three basic attacks become butterfly volleys, then normal attacks resume while the wings stay active. The final volley returns 4 Spirit on its first hit and sends a healing butterfly to a wounded ally or yourself. Recovery lasts ${FAE_WINGS.cooldown} seconds after the form ends.`
   };
 }
 

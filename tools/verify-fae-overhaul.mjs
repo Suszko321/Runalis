@@ -27,7 +27,7 @@ let now=100;
 Object.defineProperty(performance,'now',{configurable:true,value:()=>now*1000});
 const scene=()=>({mode:'dungeon',width:50,height:25,tiles:Array.from({length:25},()=>Array.from({length:50},()=>({passable:true}))),
   objects:[],enemies:[],effects:[],drops:[]});
-function setup(chosen, weapon='rootStaff', withWings=true){
+function setup(chosen, weapon='rootStaff'){
   now=100;
   const p=createPlayer('Fae'),w=scene();
   chooseClass(p,'thornbinder');
@@ -45,7 +45,6 @@ function setup(chosen, weapon='rootStaff', withWings=true){
   }
   Object.assign(p,{id:'fae',x:320,y:330,spiritAwakened:true});
   updateCombat(p,w,{},0,now,log);p.spirit=p.maxSpirit=1000;
-  if(!withWings)p.cooldowns[FAE_WINGS.id]=now-1;
   return {p,w};
 }
 function enemy(w,x=465,y=330,hp=10000){
@@ -81,8 +80,9 @@ for(const gear of ['rootStaff','hunterBow','oldKnife',null]){
 console.log(`PASS ${ids.length} Fae morphs cast and spend Spirit with a staff, bow, dagger and unarmed`);
 
 const spellDamage=(id,wings)=>{
-  const f=setup([wildshape,id],'rootStaff',wings), e=enemy(f.w);
-  assert(cast(f,0));assert(cast(f,1));
+  const f=setup([wildshape,id]),e=enemy(f.w);
+  if(wings)assert(cast(f,0));
+  assert(cast(f,1));
   step(f,.73);
   return e.maxHp-e.hp;
 };
@@ -90,8 +90,9 @@ const direct=spellDamage(ironroot,false),winged=spellDamage(ironroot,true);
 assert(direct>0&&Math.abs(winged/direct-1.25)<.05,[direct,winged]);
 assert.equal(spellDamage(storm,false),spellDamage(storm,true));
 const minionDamage=wings=>{
-  const f=setup([wildshape,summon],'rootStaff',wings),e=enemy(f.w,395);
-  assert(cast(f,0));assert(cast(f,1));
+  const f=setup([wildshape,summon]),e=enemy(f.w,395);
+  if(wings)assert(cast(f,0));
+  assert(cast(f,1));
   step(f,2);
   return e.maxHp-e.hp;
 };
@@ -99,8 +100,9 @@ const minion=minionDamage(false);
 assert(minion>0);
 assert.equal(minionDamage(true),minion,'Wings cannot buff companions');
 const weaponDamage=wings=>{
-  const f=setup([wildshape],'oldKnife',wings);
+  const f=setup([wildshape],'oldKnife');
   assert(cast(f,0));
+  if(!wings)delete f.p.buffs.faeWings;
   for(let i=0;i<3;i++){
     assert(attack(f.p,f.w,log,now,aim));
     step(f,.45);
@@ -121,7 +123,9 @@ assert.equal(wingedBasic,Math.ceil(basic*1.25));
   const prior=getPlayerMovementMultiplier(f.p);
   assert(cast(f,0));
   assert.equal(getPlayerMovementMultiplier(f.p),prior*1.2);
-  assert.match(getFaeCombatLabel(f.p,now),/Wings Unbound 6s.*Volleys 3\/3/);
+  assert.match(getFaeCombatLabel(f.p,now),/Wings Unbound 17s.*Volleys 3\/3/);
+  assert.equal(activeFaeWings(f.p,now).until,now+FAE_WINGS.duration);
+  assert.equal(f.p.cooldowns[wildshape],undefined);
   const attacker=makeEnemy('hollowling','threat','Threat',f.p.x/32+.6,f.p.y/32,{hp:900,damage:38});
   Object.assign(attacker,{aggro:4,attackCooldown:0,combatTargetKind:'player',combatTargetId:getEnemyTargetId(f.p)});
   f.w.enemies.push(attacker);
@@ -133,20 +137,35 @@ assert.equal(wingedBasic,Math.ceil(basic*1.25));
   f.w.enemies=[];
   const saved=normalizeProfileSave(sanitizeForSave({...f.p,cooldownClockSeconds:now}));
   assert(!saved.buffs.faeWings);
-  assert.equal(saved.cooldowns[FAE_WINGS.id],100);
+  assert.equal(saved.cooldowns[wildshape],now);
+  assert.equal(f.p.cooldowns[wildshape],undefined,'Saving only stamps the snapshot');
   assert.equal(saved.abilityMorphs[wildshape],'fae');
   assert.deepEqual(saved.loadout.abilitySlots,f.p.loadout.abilitySlots);
-  step(f,6.02);
+  now=116.99;updateCombat(f.p,f.w,{},.01,now,log);
+  assert(activeFaeWings(f.p,now));assert(!cast(f,0));
+  now=117;assert(!cast(f,0),'Recovery starts at expiry even when input runs before the update');
+  assert.equal(f.p.cooldowns[wildshape],117);
   assert(!activeFaeWings(f.p,now));
   assert.equal(getPlayerMovementMultiplier(f.p),prior);
-  step(f,6);
-  assert(cast(f,0));assert(!activeFaeWings(f.p,now),'A second Wildshape cannot refresh Wings before 30 seconds');
-  step(f,18);
-  assert(cast(f,0));assert(activeFaeWings(f.p,now));
-  updateCombat(f.p,scene(),{},.02,now+.02,log);
+  now=123.99;assert(!cast(f,0));
+  now=124;assert(cast(f,0));assert(activeFaeWings(f.p,now));
+  now+=.02;updateCombat(f.p,scene(),{},.02,now,log);
   assert(!activeFaeWings(f.p,now));
+  assert.equal(f.p.cooldowns[wildshape],now,'An interrupted form starts recovery immediately');
 }
-console.log('PASS Wings movement, direct damage, duration, no periodic/companion double-dip, punishment, 30-second recovery and cleanup');
+console.log('PASS Wings movement, direct damage, 17-second duration, 7-second post-form recovery, save and interruption handling');
+
+{
+  const f=setup([wildshape]);assert(cast(f,0));
+  now=120;updateCombat(f.p,f.w,{},.05,now,log);
+  assert.equal(f.p.cooldowns[wildshape],117,'A delayed update still uses the scheduled end time');
+  assert(!f.p.thornbinderFormVisual);
+  const snapshot=sanitizeForSave({...f.p,cooldownClockSeconds:now});
+  now=500;const loaded=normalizeProfileSave(snapshot);
+  assert.equal(loaded.cooldowns[wildshape],497,'Reloading preserves the four seconds of recovery left');
+  assert(!useAbility(0,loaded,f.w,log,503.99,aim));
+  assert(useAbility(0,loaded,f.w,log,504,aim));
+}
 
 {
   const f=setup([wildshape,ironroot]), p=f.p;
@@ -167,6 +186,8 @@ console.log('PASS Wings movement, direct damage, duration, no periodic/companion
     step(f,.63);hits.push(before-onLane.hp);
   }
   assert(hits[2]>hits[1]*1.6,hits);
+  assert(!p.thornbinderFormVisual&&activeFaeWings(p,now),'Spending the three volleys leaves the full Wings window active');
+  assert.equal(p.cooldowns[wildshape],undefined);assert(!cast(f,0));
   assert(f.w.effects.some(e=>e.phase==='mend'&&e.endX===ally.x));
   step(f,.9);
   assert(ally.hp>35&&ally.floatingTexts.some(e=>String(e.text).includes('Fae Mend')));

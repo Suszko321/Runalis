@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import {ITEMS} from '../src/data.js';
 import {GEAR_RARITIES} from '../src/gearRarity.js';
 import {createPlayer,chooseClass,addItem,countItem} from '../src/player.js';
-import {setItemLocked,isItemLocked,makeGearSaleQuote,commitGearSale,inventoryDisposalKey} from '../src/gearServices.js';
+import {setItemLocked,isItemLocked,makeGearSaleQuote,commitGearSale,inventoryDisposalKey,makeMarketSaleQuote,commitMarketSales,commitMarketBuyback} from '../src/gearServices.js';
 import {salvageInventoryItem} from '../src/craftingSystem.js';
-import {sellMarketSalvage} from '../src/shopSystem.js';
+import {marketOffersForStock,sellMarketSalvage} from '../src/shopSystem.js';
 import {equipGearEntry,unequipGearEntry,makeUpgradeQuote,commitGearUpgrade} from '../src/equipmentProgressionSystem.js';
 import {performInventorySalvageAction,performEquipmentActionButton,performCoterieActionButton} from '../src/panelInventory.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
@@ -45,3 +45,39 @@ console.log('PASS locked material stacks survive bulk sale, legacy duplicate sta
  const p=actor();addItem(p,'oldKnife',1,meta('rare'));const entry=p.inventory[0],g=workshopFixture(p);g.uiState={};const row={dataset:{inventoryItemIndex:'0'}};assert(!performInventorySalvageAction(p,row,g));const first=g.uiState.pendingInventorySalvageKey;setItemLocked(p,entry,true);setItemLocked(p,entry,false);assert(!performInventorySalvageAction(p,row,g),'Old inventory confirmation must not deconstruct after lock/unlock');assert.notEqual(g.uiState.pendingInventorySalvageKey,first);assert(performInventorySalvageAction(p,row,g));
 }
 console.log('PASS Bone Coterie transfer/save/retrieval retains lock and old inventory deconstruction confirmation is invalidated by lock/unlock');
+
+for(let slot=1;slot<=4;slot++){
+ const p=actor(slot);
+ addItem(p,'oldKnife',1,{...meta('rare'),upgradeTier:8});
+ addItem(p,'oldKnife',1,meta('common'));
+ addItem(p,'fieldstone',5);
+ addItem(p,'concordantRelic_lastStandBastion');
+ const [gear,lockedGear,stack,questItem]=p.inventory;
+ assert(setItemLocked(p,lockedGear,true));
+ const lockedStack={id:stack.id,qty:2,locked:true};p.inventory.push(lockedStack);
+ p.equippedGear.helm={id:'graveboundHelm',instanceId:'worn-duplicate',qty:1};
+ p.inventory.push({...p.equippedGear.helm});
+ const quotes=p.inventory.map(entry=>makeMarketSaleQuote(p,entry)).filter(Boolean);
+ assert.deepEqual(quotes.map(q=>q.entry),[gear,stack]);
+ const originalGold=p.gold,total=quotes.reduce((gold,quote)=>gold+quote.gold,0);
+ assert(setItemLocked(p,stack,true));assert.equal(commitMarketSales(p,quotes),null);assert.equal(p.gold,originalGold);assert(p.inventory.includes(gear));
+ assert(setItemLocked(p,stack,false));quotes[1]=makeMarketSaleQuote(p,stack);
+ const receipts=commitMarketSales(p,quotes);
+ assert.equal(p.gold,originalGold+total);assert(p.inventory.includes(lockedGear)&&p.inventory.includes(lockedStack)&&p.inventory.includes(questItem));
+ assert.equal(commitMarketSales(p,quotes),null);
+ const [gearReceipt,stackReceipt]=receipts;
+ assert(!commitMarketBuyback(actor(slot+1),receipts,gearReceipt));
+ p.gold=0;assert(!commitMarketBuyback(p,receipts,gearReceipt));p.gold=originalGold+total;
+ const beforeSpace=p.inventory.length;
+ while(addItem(p,'oldKnife',1,meta('common'))){}
+ assert(!commitMarketBuyback(p,receipts,gearReceipt));p.inventory.length=beforeSpace;
+ assert(commitMarketBuyback(p,receipts,gearReceipt));assert(p.inventory.includes(gear));assert(!commitMarketBuyback(p,receipts,gearReceipt));
+ assert(commitMarketBuyback(p,receipts,stackReceipt));assert(p.inventory.includes(stack));assert.equal(lockedStack.qty,2);
+ assert.equal(p.gold,originalGold);assert.equal(gear.upgradeTier,8);assert.equal(gear.gearRarity,'rare');assert.equal(receipts.length,0);
+}
+for(const stock of [null,'blacksmith','alchemist','orvaneExchange','orvaneApothecary','orvaneCanticles'])for(const offer of marketOffersForStock(stock)){
+ const p=actor();assert(addItem(p,offer.id,offer.qty,{gearRarity:offer.gearRarity||ITEMS[offer.id].rarity,rarityRollVersion:1,upgradeTier:1}));
+ const proceeds=p.inventory.reduce((gold,entry)=>gold+(makeMarketSaleQuote(p,entry)?.gold||0),0);
+ assert(proceeds<offer.price,`${offer.id} can be resold at its purchase price or better`);
+}
+console.log('PASS four-owner Market Sell All and Buy Back, stale quotes, full bags, exact copies, protected items, and non-Guild price spreads');

@@ -6,7 +6,7 @@ import {CLASS_SUBCLASSES} from '../src/subclassData.js';
 import {getAbilityMorphOptions,selectAbilityMorph,normalizeAbilityMorphs,getSelectedAbilityMorph} from '../src/abilityMorphSystem.js';
 import {resolveAbilityMorph} from '../src/subclassVariants.js';
 import {useAbility,updateCombat} from '../src/combat.js';
-import {getAbilityMastery} from '../src/abilityMasterySystem.js';
+import {applyAbilityMastery,getAbilityMastery} from '../src/abilityMasterySystem.js';
 import {unlockActiveAbility} from '../src/abilityLoadoutSystem.js';
 import {getSunkenPressureState,clearSunkenPressure,SUNKEN_PRESSURE,applySunkenPressure} from '../src/sunkenPressureSystem.js';
 import {sanitizeForSave} from '../src/gameSave.js';
@@ -63,11 +63,33 @@ test('Depth is time based, burn does not recursively refresh itself, and disenga
  assert.equal(getSunkenPressureState(c.p).targets.get(c.e).depth,0,'Same-frame multi-hits cannot ramp Depth');
  for(let i=0;i<Math.ceil((SUNKEN_PRESSURE.encounterGrace+.25)/.05);i++)c.tick();assert(!getSunkenPressureState(c.p)?.targets.size,'Burn and encounter pressure must expire without fresh direct damage');c.p.spirit=10000;c.p.cooldowns={};c.p.abilityUseCharges={};assert(c.cast());assert.equal(getSunkenPressureState(c.p).targets.get(c.e).depth,0);
 });
-test('Torrent damages nearby targets while Maelstrom covers a larger accurate area and stops on release',()=>{
+test('Torrent damages only nearby targets within its cone',()=>{
  const c=setup();c.w.enemies.push({...c.e,id:'side',x:560,y:420},{...c.e,id:'outside',x:560,y:510});c.cast();assert(c.w.enemies[1].hp<100000);assert.equal(c.w.enemies[2].hp,100000);
- const m=setup('waveriderMaelstrom');m.e.x=590;m.w.enemies.push({...m.e,id:'edge-outside',x:700});m.cast();for(let i=0;i<8;i++)m.tick();assert(m.e.hp<100000);assert.equal(m.w.enemies[1].hp,100000);
- const channel=m.p.activeChannel,fx=m.w.effects.find(f=>f.profile==='maelstrom'&&f.phase==='active');assert(channel.range>=205);assert(fx.radius>=channel.range);assert.equal(fx.layer,'behind');
- m.input.ability0Held=false;m.input.ability0Released=true;m.tick();assert.equal(m.p.activeChannel,null);
+});
+test('Maelstrom and Abyssal Maelstrom share the smaller radius and higher Spirit costs',()=>{
+ const base=getAbilityById('waveriderMaelstrom');
+ assert.equal(base.range,175);assert.equal(base.cost,7);assert.equal(base.channelProfile.costPerSecond,27);
+ for(const morph of ['base','sunken']){
+  const m=setup(base.id,morph);
+  m.tick(0);
+  const ability=applyAbilityMastery(m.p,base),spirit=m.p.spirit=30;
+  assert(m.cast());
+  // The original form still receives the existing Waverider cast refund.
+  assert.equal(spirit-m.p.spirit,ability.cost-(morph==='base'?8:0));
+  const afterCast=m.p.spirit;
+  const channel=m.p.activeChannel;
+  assert.equal(channel.range,ability.range);assert.equal(channel.costPerSecond,ability.channelProfile.costPerSecond);
+  const radius=channel.range*(1+m.p.passiveState.hydromancerFlowStacks*.08);
+  m.e.x=m.p.x+radius+m.e.radius-1;
+  m.w.enemies.push({...m.e,id:'edge-outside',x:m.e.x+2});
+  m.tick(.13);
+  assert(m.e.hp<100000);assert.equal(m.w.enemies[1].hp,100000);
+  const fx=m.w.effects.find(f=>f.profile==='maelstrom'&&f.phase==='active');
+  assert.equal(fx.radius,radius);assert.equal(fx.layer,'behind');
+  m.tick(.13);
+  assert(Math.abs(afterCast-m.p.spirit-channel.costPerSecond*.25)<1e-8);
+  m.input.ability0Held=false;m.input.ability0Released=true;m.tick();assert.equal(m.p.activeChannel,null);
+ }
 });
 test('Sunken expertise scales direct damage and burn once; other classes, scrolls and normal forms do not build Depth',()=>{
  const opening=[];for(const expertise of [null,'sunken','cryomancer']){

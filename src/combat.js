@@ -8,8 +8,8 @@ import {vampireActionCommitted,prepareVampireCombat,executeVampireAbility,update
 import {vampireHealthCost,vampireAbilityMultiplier,royalActive,vampirePerk,vampireOutsideHealing} from './vampireRules.js';
 import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
 import {isBossEnemy,clearBossDisablingConditions} from './enemyControl.js';
-import {IRONROOT_SLAM,isThornbinderForm} from './thornbinderFormProfiles.js';
-import {castThornbinderForm,clearThornbinderForms,findFaeHealTarget,hasWildshape,ironrootGuardIsReady,openThornGuardWindow,requestWildshapeAttack,sendFaeHealingButterfly,updateThornbinderForms,wildshapeGuardSlot} from './thornbinderForms.js';
+import {IRONROOT_SLAM,WILDSHAPE,isThornbinderForm} from './thornbinderFormProfiles.js';
+import {castThornbinderForm,clearThornbinderForms,finishFaeWings,findFaeHealTarget,hasWildshape,ironrootGuardIsReady,openThornGuardWindow,requestWildshapeAttack,sendFaeHealingButterfly,updateThornbinderForms,wildshapeGuardSlot} from './thornbinderForms.js';
 import {activeFaeWings,FAE_WINGS,faeCompanionTier} from './faeTuning.js';
 import {FAE_SPIRIT_ROLES,configureFaeSpirit,normalizeFaeSpiritPack,updateFaeSpirit,updateFaeSpiritWard,faeSpiritThreat,launchFaeSpiritBolt,faeSpiritDamage} from './faeSpiritSystem.js';
 import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
@@ -343,7 +343,7 @@ export function updateCombat(player, world, input, dt, now, log) {
   ensureAbilityProjectileState(player);
 
   if (isPvpActorEliminated(player, world)) {
-    clearThornbinderForms(player);
+    clearThornbinderForms(player,now);
     clearSunkenPressure(player);
     clearSubclassCombatState(player,'controlLocked');
     cancelHeavyAttackCharge(player, world);
@@ -352,7 +352,7 @@ export function updateCombat(player, world, input, dt, now, log) {
   }
 
   if (isActorControlLockedByRevive(player)) {
-    clearThornbinderForms(player);
+    clearThornbinderForms(player,now);
     endVampireForm(player,now);
     clearSunkenPressure(player);
     clearSubclassCombatState(player,'controlLocked');
@@ -1463,6 +1463,10 @@ export function canUseAbility(player, ability, log, now) {
 
   player.cooldowns = player.cooldowns || {};
 
+  if(ability.id===WILDSHAPE&&ability.subclassId==='fae'){
+    if(activeFaeWings(player,now)){log?.('Wildshape is still active.');return false;}
+    finishFaeWings(player,now);
+  }
   if(ability.channelEndCooldown&&now-(player.cooldowns[ability.id]??-Infinity)<ability.cd){log?.('The blood beam is recovering.');return false;}
   const useChargeState = getAbilityUseChargeState(player, ability, now);
 

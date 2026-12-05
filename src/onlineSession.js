@@ -6,7 +6,7 @@ import {joinOnlineCoopPlayer,leaveCouchCoopPlayer} from './couchCoop.js';
 import {updateDialogueInput,closeDialogue} from './dialogueSystem.js';
 import {GUILD_HUNT_BY_ID} from './guildHuntData.js';
 import {openWorkshopService,closeWorkshopService} from './workshopService.js';
-import {openMarketShop,updateGuildMarketShop} from './shopSystem.js';
+import {openMarketShop,closeMarketShop,updateGuildMarketShop,finishGuildMarketPurchase} from './shopSystem.js';
 import {canShopAtGuild,guildShopSnapshot,purchaseGuildOffer} from './guildShop.js';
 import {closeCharacterCreator} from './characterCreator.js';
 import {renderOnlineFishing,handleFishingMiniGameInput} from './survivalSkills.js';
@@ -298,7 +298,7 @@ class OnlineSession {
     this.saveGuest(false);
    }
    this.game.log(packet.message);
-   updateGuildMarketShop(this.game,packet.snapshot,true);
+   finishGuildMarketPurchase(this.game,packet.snapshot);
    return;
   }
   if(packet.type==='initial'){
@@ -310,6 +310,7 @@ class OnlineSession {
    clearTimeout(this.connectTimer);this.connecting=false;this.role='guest';this.ready=false;this.initializing=true;
    this.syncClock(packet.clock);
    this.game.trading?.reset();this.game.banking?.reset();this.tradeRevision=packet.tradeRevision||0;
+   if(this.game.marketShop?.active)closeMarketShop(this.game,{announce:false});
    applySaveToGame(this.game,packet.state);this.game.setUiOwner(this.game.player);this.game.player.networkRemote=false;
    this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.initializing=false;this.ready=true;this.lastSnapshot=Date.now();this.menu.close();this.menu.clearPassword();this.setStatus(resuming?'Reconnected to the host’s world.':'Joined the host’s world.');this.wire.send({type:'ready'});return;
   }
@@ -478,7 +479,9 @@ class OnlineSession {
  sendFishing(cancel=false){if(this.role!=='guest')return false;this.wire?.send({type:'fishing',cancel});return true;}
  cancelCharges(){if(this.role==='guest')this.wire?.send({type:'cancelCharge'});}
  requestGuildPurchase(itemId,day){
-  if(this.role!=='guest'||!this.ready||!this.wire)return false;
+  if(this.role!=='guest'||!this.ready||!this.wire||this.leaving||this.game.trading?.isBusy(this.game.player))return false;
+  // Send any menu-owned sales before the host checks the Guild purchase.
+  this.commitCharacter();
   this.wire.send({type:'guildShopBuy',itemId,day});return true;
  }
  sendPartyEntryAnswer(id,accept){if(this.role==='guest'&&this.ready)this.wire?.send({type:'party-entry',id,accept});}
@@ -582,7 +585,7 @@ class OnlineSession {
   // Give the reliable channel time to deliver the last authoritative profile.
   if((wasHost||sentDeparture)&&peer)setTimeout(()=>peer.destroy(),500);else peer?.destroy();
   if(this.nativeNow){if(this.performanceDescriptor)Object.defineProperty(performance,'now',this.performanceDescriptor);else delete performance.now;this.nativeNow=null;}
-  if(wasGuest&&restore&&state&&!this.game.destroyed){closeWorkshopService(this.game);closeCharacterCreator();document.querySelector('#marketShopOverlay')?.classList.remove('active');document.querySelector('.panel')?.classList.remove('open');this.game.uiState.activeMainTab=null;this.game.marketShop=null;this.game.applySave(state);this.game.setUiOwner(this.game.player);this.game.blur();}
+  if(wasGuest&&restore&&state&&!this.game.destroyed){closeWorkshopService(this.game);closeCharacterCreator();closeMarketShop(this.game,{announce:false});document.querySelector('.panel')?.classList.remove('open');this.game.uiState.activeMainTab=null;this.game.applySave(state);this.game.setUiOwner(this.game.player);this.game.blur();}
   this.backup=null;this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.wasMenuBusy=false;this.hostPaused=false;this.hostPartyWipe=false;this.pendingInput=null;this.menuCommitPending=false;this.lastAudioId=0;this.audioQueue=[];this.audioTimes.clear();
   if(wasGuest&&state){
    const saved=this.lastSaveSucceeded===true;

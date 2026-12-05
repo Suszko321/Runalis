@@ -4,7 +4,7 @@ import {ORRAKAI_PRACTICE_OFFERS,practiceMerchantKind} from './commonWeaponData.j
 import {ORRAKAI_BEGINNER_ARMOUR_STOCK} from './beginnerArmourData.js';
 import {armourWeightLabel} from './trainingProfiles.js';
 import {itemIconMarkup} from './gearVisualStyle.js';
-import {makeGearSaleQuote,commitGearSale,isItemLocked} from './gearServices.js';
+import {makeMarketSaleQuote,commitMarketSales,MARKET_SALVAGE_IDS,marketGoodsSalePrice,marketBuybackBlock,commitMarketBuyback,isItemLocked} from './gearServices.js';
 import {GEAR_RARITIES,canonicalGearRarity} from './gearRarity.js';
 import {guildRank} from './adventurersGuildContracts.js';
 import {canShopAtGuild,guildShopSnapshot,guildShopOffers,guildOfferBlock,purchaseGuildOffer} from './guildShop.js';
@@ -46,60 +46,23 @@ const MARKET_OFFERS = [
   { id: 'arcaneDust', qty: 1, price: 28, label: 'Arcane Dust', detail: 'Used in runecraft and higher upgrades.' }
 ];
 
-const SELLABLES = [
-  'crackedRelic',
-  'banditToken',
-  'stolenPurse',
-  'hollowEye',
-  'watcherGlass',
-  'redSealFragment',
-  'dungeonRelicShard',
-  'shadowResidue',
-  'redGlassIchor',
-  'fieldstone',
-  'blackironOre',
-  'oathsteelShard',
-  'graveSilver',
-  'tideglassCrystal',
-  'lumenQuartz',
-  'thornstone',
-  'hollowGem',
-  'deepstone',
-  'echorynSoftwood',
-  'sturdyHardwood',
-  'ashwoodLog',
-  'thornwoodBranch',
-  'ironwoodCore',
-  'spiritwoodSplinter',
-  'gravewoodRoot',
-  'briarheartTimber',
-  'amberResin',
-  'blackSap',
-  'moonpetal',
-  'bloodmoss',
-  'thornsilkVine',
-  'spiritFern',
-  'dawnsage',
-  'redSealPoppy',
-  'fishOil',
-  'fishboneHook'
-];
-
 const MARKET_CATEGORIES = [
   { id: 'all', label: 'All' },
   { id: 'skills', label: 'Skill Scrolls' },
   { id: 'tools', label: 'Tools' },
   { id: 'gear', label: 'Gear' },
   { id: 'food', label: 'Food' },
-  { id: 'materials', label: 'Materials' }
+  { id: 'materials', label: 'Materials' },
+  { id: 'sell', label: 'Sell' }
 ];
-const GUILD_MARKET_CATEGORIES=MARKET_CATEGORIES.filter(category=>['all','gear','materials'].includes(category.id));
+const GUILD_MARKET_CATEGORIES=MARKET_CATEGORIES.filter(category=>['all','gear','materials','sell'].includes(category.id));
 
 export function openMarketShop(game, merchant = null, {guild=false,snapshot=null}={}) {
   if (!game?.player) return false;
   const hostGame = game.hostGame || game;
   if(guild&&!snapshot&&!canShopAtGuild(game.player,hostGame.world,merchant))return false;
   if(game.player.networkRemote&&hostGame.onlineSession?.delegateService(game.player,{type:guild?'guildShop':'shop'},merchant))return true;
+  if(hostGame.marketShop?.active&&document.getElementById('marketShopOverlay')?.classList.contains('active'))return hostGame.marketShop.actor===game.player;
   hostGame.setUiOwner?.(game.player);
 
   injectShopStyles();
@@ -124,6 +87,8 @@ export function openMarketShop(game, merchant = null, {guild=false,snapshot=null
     stockId: guild?'guild':merchant?.orvaneStock || practiceMerchantKind(merchant),
     merchant,
     guildSnapshot:guild?(snapshot||guildShopSnapshot(hostGame.player)):null,
+    saleView:'sell',
+    buyback:[],
     lastPurchaseAt: 0
   };
   game.marketShop = hostGame.marketShop;
@@ -176,17 +141,14 @@ export function handleMarketShopControllerInput(input) {
     return true;
   }
 
-  if (input?.xPressed&&state.stockId!=='guild') {
-    sellMarketSalvage(game);
-    refreshMarketShop(game, overlay);
+  if (input?.xPressed && state.categoryId!=='sell') {
+    overlay.querySelector('[data-market-category="sell"]')?.click();
     return true;
   }
 
-  if (!offers.length) return true;
-
   const direction=menuDirection(input);
   if(direction){
-    const sales=[...overlay.querySelectorAll('[data-market-gear-sell]')],saleIndex=sales.indexOf(document.activeElement);
+    const sales=[...overlay.querySelectorAll('[data-market-sale-row]:enabled')],saleIndex=sales.indexOf(document.activeElement);
     if(saleIndex>=0&&['up','down'].includes(direction)){
       const next=sales[saleIndex+(direction==='down'?1:-1)];
       if(next){next.focus({preventScroll:true});next.scrollIntoView({block:'nearest',inline:'nearest'});return true;}
@@ -195,13 +157,14 @@ export function handleMarketShopControllerInput(input) {
     const current=items.includes(document.activeElement)?document.activeElement:overlay.querySelector('.market-offer-row.selected');
     const next=directionalMenuItem(items,current,direction);
     if(next?.matches('[data-market-row]'))next.click();
-    else if(next){overlay.querySelectorAll('.shop-controller-focus').forEach(e=>e.classList.remove('shop-controller-focus'));next.classList.add('shop-controller-focus');next.focus({preventScroll:true});}
+    else if(next){overlay.querySelectorAll('.shop-controller-focus').forEach(e=>e.classList.remove('shop-controller-focus'));next.classList.add('shop-controller-focus');next.focus({preventScroll:true});next.scrollIntoView({block:'nearest',inline:'nearest'});}
     return true;
   }
 
   if (input?.confirmPressed) {
     const focused=document.activeElement;
     if(overlay.contains(focused)&&focused.matches('button:not([data-market-row])')){focused.click();return true;}
+    if(state.categoryId==='sell')return true;
     const selected = offers[clampIndex(state.selectedIndex || 0, offers.length)];
     if (selected) {
       buyMarketOffer(game, selected.id);
@@ -213,49 +176,13 @@ export function handleMarketShopControllerInput(input) {
   return true;
 }
 
-function createMarketShopHtmlLegacy(player) {
-  return cleanMarketShopText(`
-    <div class="market-shop-panel" role="dialog" aria-modal="true" aria-label="Market shop">
-      <div class="market-shop-header">
-        <span>Capital Market</span>
-        <h2>Survival Goods</h2>
-        <p>Gold: <b>${Math.max(0, Number(player.gold || 0))}</b>. Tools improve world skills. Rations heal and fund long travel.</p>
-      </div>
-
-      <div class="market-shop-grid">
-        ${MARKET_OFFERS.map(offer => marketOfferCardLegacy(player, offer)).join('')}
-      </div>
-
-      <div class="market-shop-actions">
-        <button type="button" data-market-sell>Sell Salvage</button>
-        <button type="button" data-market-close>Leave</button>
-      </div>
-    </div>
-  `);
-}
-
-function marketOfferCardLegacy(player, offer) {
-  const item = ITEMS[offer.id];
-  const owned = countItem(player, offer.id);
-  const canBuy = (player.gold || 0) >= offer.price;
-  const duplicateTool = (item?.type === 'tool' && !item.stack && owned > 0) || (item?.type === 'scroll' && (owned > 0 || player.knownAbilities?.includes(item.learnsAbility)));
-  const disabled = !canBuy || duplicateTool || !!gearAcquisitionReason(player,offer.id,offer.qty);
-
-  return `
-    <button type="button" class="market-offer-card" data-market-buy="${offer.id}" ${disabled ? 'disabled' : ''}>
-      <b>${escapeHtml(offer.label)}</b>
-      <span>${offer.price} gold${owned ? ` • Owned ${owned}` : ''}</span>
-      <small>${escapeHtml(duplicateTool ? 'Already owned.' : offer.detail)}</small>
-    </button>
-  `;
-}
-
 function createMarketShopHtml(player, state = null) {
   const safeState = state || {};
   const categoryId = MARKET_CATEGORIES.some(category => category.id === safeState.categoryId)
     ? safeState.categoryId
     : 'all';
   const guild=safeState.stockId==='guild';
+  const selling=categoryId==='sell';
   const offers = getFilteredMarketOffers(safeState);
   const selectedIndex = clampIndex(safeState.selectedIndex || 0, offers.length);
   const selected = offers[selectedIndex] || offers[0] || null;
@@ -274,25 +201,55 @@ function createMarketShopHtml(player, state = null) {
         ${(guild?GUILD_MARKET_CATEGORIES:MARKET_CATEGORIES).map(category => marketCategoryButton(category, categoryId)).join('')}
       </div>
 
-      <div class="market-shop-body">
+      ${selling ? marketSalePanel(player,safeState) : `<div class="market-shop-body">
         <div class="market-shop-list" role="listbox" aria-label="Market goods">
           ${offers.map((offer, index) => marketOfferRow(player, offer, index, index === selectedIndex)).join('')}
         </div>
         <div class="market-shop-detail">
           ${marketOfferDetail(player, selected)}
         </div>
-      </div>
+      </div>`}
 
       <div class="market-shop-actions">
-        ${guild?'':'<button type="button" data-market-sell>Sell Salvage</button>'}
-        <span class="market-shop-hint">${guild?'One lot per offer each day':'D-pad select  A buy  X sell salvage  LB/RB category'}</span>
+        <span class="market-shop-hint">${selling?'D-pad select · A confirm · LB/RB category':guild?'One lot per offer each day':'D-pad select · A buy · X Sell tab · LB/RB category'}</span>
         <span>Gear bag: ${gearBagCount(player)} / 20</span>
         <button type="button" data-market-close>Leave</button>
       </div>
-      <section ${guild?'hidden':''} aria-label="Sell carried gear" style="max-height:180px;overflow:auto;padding:12px"><h3>Sell carried gear</h3>
-      ${(player.inventory||[]).map(entry=>{const q=makeGearSaleQuote(player,entry.instanceId);return q?`<button type="button" data-market-gear-sell="${escapeHtml(q.instanceId)}" style="display:block;width:100%;text-align:left;color:${GEAR_RARITIES[q.rarity].color}">${safeState.pendingGearSale?.instanceId===q.instanceId?'Confirm sale:':'Sell'} ${escapeHtml(GEAR_RARITIES[q.rarity].name+' '+ITEMS[q.itemId].name)} · Tier ${q.tier} · ${q.gold} Ash Coins</button>`:'';}).join('')||'<p>No unequipped gear to sell.</p>'}</section>
     </div>
   `);
+}
+
+function marketSaleQuotes(player){
+  return (player.inventory||[]).map(entry=>makeMarketSaleQuote(player,entry)).filter(Boolean);
+}
+
+function marketSalePanel(player,state){
+  const buyingBack=state.saleView==='buyback';
+  const rows=buyingBack?state.buyback:marketSaleQuotes(player);
+  const pending=state.pendingSale;
+  const total=rows.reduce((gold,row)=>gold+row.gold,0);
+  const busy=state.guildPurchasePending;
+  return `
+    <div class="market-sale-toolbar">
+      <button type="button" data-market-sale-view="sell" aria-pressed="${!buyingBack}">Inventory</button>
+      <button type="button" data-market-sale-view="buyback" aria-pressed="${buyingBack}">Buy Back (${state.buyback.length})</button>
+      ${buyingBack?'':`<button type="button" data-market-sell-all ${!rows.length||busy?'disabled':''}>${pending?.all?'Confirm Sell All':'Sell All'} · ${pending?.all?pending.gold:total}g</button>`}
+    </div>
+    <p class="market-sale-status" role="status">${escapeHtml(busy?'Finishing Guild purchase…':state.saleNotice||(buyingBack?'Sold items can be bought back at the same price until you leave this shop.':'Locked, equipped and protected items are kept.'))}</p>
+    <div class="market-shop-list market-sale-list" role="group" aria-label="${buyingBack?'Buyback items':'Items you can sell'}">
+      ${rows.map((row,index)=>marketSaleRow(player,row,index,buyingBack,pending,busy)).join('')||`<p class="market-empty">${buyingBack?'Nothing sold during this visit.':'No items available to sell.'}</p>`}
+    </div>`;
+}
+
+function marketSaleRow(player,{entry,gold,gear},index,buyingBack,pending,busy){
+  const item=ITEMS[entry.id];
+  const grade=gear?GEAR_RARITIES[gear.rarity]:null;
+  const label=grade?`${grade.name} ${item.name}`:item.name;
+  const blocked=buyingBack?marketBuybackBlock(player,{entry,gold}):'';
+  const action=buyingBack?'Buy back':pending?.quotes[0]?.entry===entry&&!pending.all?'Confirm sale':'Sell';
+  return `<button type="button" class="market-sale-row" data-market-sale-row="${index}" ${gear?`data-market-gear-sell="${escapeHtml(gear.instanceId)}"`:''} ${blocked||busy?'disabled':''}>
+    <span ${grade?`style="color:${grade.color}"`:''}>${escapeHtml(label)}${entry.qty>1?` ×${entry.qty}`:''}</span>
+    ${gear?`<small>Tier ${gear.tier}</small>`:''}<b>${blocked||`${action} · ${gold}g`}</b></button>`;
 }
 
 function marketCategoryButton(category, currentId) {
@@ -364,20 +321,14 @@ function marketOfferDetail(player, offer) {
 }
 
 function bindMarketShopEvents(game, overlay) {
-  overlay.querySelectorAll('[data-market-gear-sell]').forEach(button=>button.onclick=()=>{
-    const state=getMarketShopState(game,overlay),quote=makeGearSaleQuote(game.player,button.dataset.marketGearSell);
-    if(!quote)return;
-    if(JSON.stringify(state.pendingGearSale)===JSON.stringify(quote)){
-      if(commitGearSale(game.player,quote))game.log?.(`Sold ${ITEMS[quote.itemId].name} for ${quote.gold} Ash Coins.`);
-      state.pendingGearSale=null;
-    }else state.pendingGearSale=quote;
-    refreshMarketShop(game,overlay);
-  });
+  if(overlay.dataset.marketCategoryId==='sell')bindMarketSaleEvents(game,overlay);
   overlay.querySelectorAll('[data-market-category]').forEach(button => {
     button.addEventListener('click', () => {
       const state = getMarketShopState(game, overlay);
       state.categoryId = button.dataset.marketCategory || 'all';
       state.selectedIndex = 0;
+      state.pendingSale = null;
+      state.saleNotice = '';
       refreshMarketShop(game, overlay);
     });
   });
@@ -395,11 +346,6 @@ function bindMarketShopEvents(game, overlay) {
       buyMarketOffer(game, button.dataset.marketBuy);
       refreshMarketShop(game, overlay);
     });
-  });
-
-  overlay.querySelector('[data-market-sell]')?.addEventListener('click', () => {
-    sellMarketSalvage(game);
-    refreshMarketShop(game, overlay);
   });
 
   overlay.querySelector('[data-market-close]')?.addEventListener('click', () => {
@@ -428,12 +374,58 @@ function bindMarketShopEvents(game, overlay) {
   };
 }
 
+function bindMarketSaleEvents(game,overlay){
+  const state=getMarketShopState(game,overlay),player=game.player;
+  const buyingBack=state.saleView==='buyback';
+  const rows=buyingBack?[...state.buyback]:marketSaleQuotes(player);
+  const refresh=()=>refreshMarketShop(game,overlay);
+  const confirmSale=(quotes,all)=>{
+    if(!quotes.length||state.guildPurchasePending)return;
+    const pending=state.pendingSale;
+    if(pending&&pending.all===all&&(all||pending.quotes[0].entry===quotes[0].entry)){
+      const sold=commitMarketSales(player,pending.quotes);
+      state.pendingSale=null;
+      state.saleNotice=sold?`Sold ${pending.qty} item${pending.qty===1?'':'s'} for ${pending.gold} gold. Buy Back is available until you leave.`:'Inventory changed. Review the sale and try again.';
+      if(sold){
+        state.buyback.unshift(...sold);
+        game.log?.(state.saleNotice);
+        playSfx('ui',{volume:.7,throttle:.08});
+      }
+    }else{
+      const gold=quotes.reduce((sum,q)=>sum+q.gold,0),qty=quotes.reduce((sum,q)=>sum+q.qty,0);
+      state.pendingSale={all,quotes,gold,qty};
+      state.saleNotice=`Confirm to sell ${qty} item${qty===1?'':'s'} for ${gold} gold.`;
+    }
+    refresh();
+  };
+  overlay.querySelector('[data-market-sell-all]')?.addEventListener('click',()=>confirmSale(rows,true));
+  overlay.querySelectorAll('[data-market-sale-view]').forEach(button=>button.onclick=()=>{
+    state.saleView=button.dataset.marketSaleView;
+    state.pendingSale=null;
+    state.saleNotice='';
+    refresh();
+  });
+  overlay.querySelectorAll('[data-market-sale-row]').forEach(button=>button.onclick=()=>{
+    const row=rows[Number(button.dataset.marketSaleRow)];
+    if(!row||state.guildPurchasePending)return;
+    if(!buyingBack){confirmSale([row],false);return;}
+    const restored=commitMarketBuyback(player,state.buyback,row);
+    state.saleNotice=restored?`Bought back ${ITEMS[row.entry.id].name} for ${row.gold} gold.`:marketBuybackBlock(player,row)||'This sale is no longer available.';
+    if(restored){game.log?.(state.saleNotice);playSfx('loot',{volume:.74});}
+    refresh();
+  });
+}
+
 export function buyMarketOffer(game, itemId) {
   if(!game?.player)return false;
   const state = getMarketShopState(game, document.getElementById('marketShopOverlay'));
   if(state.stockId==='guild'){
     const host=game.hostGame||game;
-    if(host.onlineSession?.role==='guest')return host.onlineSession.requestGuildPurchase(itemId,state.guildSnapshot.day);
+    if(host.onlineSession?.role==='guest'){
+      if(state.guildPurchasePending)return false;
+      state.guildPurchasePending=host.onlineSession.requestGuildPurchase(itemId,state.guildSnapshot.day);
+      return state.guildPurchasePending;
+    }
     const result=purchaseGuildOffer(host,game.player,state.merchant,itemId,state.guildSnapshot.day);
     state.guildSnapshot=guildShopSnapshot(host.player);
     game.log?.(result.message);
@@ -489,13 +481,13 @@ export function sellMarketSalvage(game) {
   let soldValue = 0;
   let soldCount = 0;
 
-  for (const itemId of SELLABLES) {
+  for (const itemId of MARKET_SALVAGE_IDS) {
     let remaining=itemId==='crackedRelic'?1:3;
     for(const entry of [...(player.inventory||[])]){
       if(entry.id!==itemId||isItemLocked(entry)||remaining<=0)continue;
       const sellQty=Math.min(Math.max(0,Number(entry.qty)||0),remaining);if(!sellQty)continue;
       entry.qty-=sellQty;if(entry.qty<=0)player.inventory.splice(player.inventory.indexOf(entry),1);
-      remaining-=sellQty;soldValue+=Math.max(1,Math.floor((ITEMS[itemId]?.value||4)*.65))*sellQty;soldCount+=sellQty;
+      remaining-=sellQty;soldValue+=marketGoodsSalePrice(ITEMS[itemId])*sellQty;soldCount+=sellQty;
     }
   }
 
@@ -536,6 +528,8 @@ function changeMarketCategory(game, overlay, direction) {
 
   state.categoryId = categories[nextIndex].id;
   state.selectedIndex = 0;
+  state.pendingSale = null;
+  state.saleNotice = '';
   refreshMarketShop(game, overlay);
 }
 
@@ -554,6 +548,7 @@ export function marketOffersForStock(stockId){
   return stockId==='alchemist'?[...gear,...SKILL_SCROLL_OFFERS.filter(o=>o.id==='summonWolfScroll')]:gear;
 }
 function getFilteredMarketOffers({categoryId='all',stockId,merchant,guildSnapshot}) {
+  if(categoryId==='sell')return [];
   const offers=stockId==='guild'?guildShopOffers(guildSnapshot,merchant.guildChapter):marketOffersForStock(stockId);
   if (categoryId === 'all') return offers;
 
@@ -593,14 +588,18 @@ function refreshMarketShop(game, overlay) {
   // The event handler has already updated state. Reading the previous DOM here
   // would undo the selected category/row before the new ledger is rendered.
   const state = getMarketShopState(game);
-  const restoreScroll=overlay.dataset.marketCategoryId===state.categoryId?captureTouchMenuScroll(overlay):()=>{};
+  const sameView=overlay.dataset.marketCategoryId===state.categoryId&&(state.categoryId!=='sell'||overlay.dataset.saleView===state.saleView);
+  const restoreScroll=sameView?captureTouchMenuScroll(overlay):()=>{};
+  const focused=overlay.contains(document.activeElement)?document.activeElement:null;
+  const saleFocus=focused?.hasAttribute('data-market-sell-all')?'[data-market-sell-all]:enabled':focused?.matches('[data-market-sale-row]')&&sameView?`[data-market-sale-row="${focused.dataset.marketSaleRow}"]:enabled`:null;
   const offers = getFilteredMarketOffers(state);
   state.selectedIndex = clampIndex(state.selectedIndex || 0, offers.length);
   overlay.dataset.marketSelectedIndex = String(state.selectedIndex);
   overlay.dataset.marketCategoryId = state.categoryId || 'all';
+  overlay.dataset.saleView=state.saleView;
   overlay.innerHTML = createMarketShopHtml(game.player, state);
   bindMarketShopEvents(game, overlay);
-  applyMarketShopFocus(overlay);
+  applyMarketShopFocus(overlay,saleFocus);
   restoreScroll();
 }
 
@@ -618,7 +617,12 @@ export function updateGuildMarketShop(game,snapshot=null,force=false){
   if(overlay?.__runalisGame)refreshMarketShop(overlay.__runalisGame,overlay);
 }
 
-function closeMarketShop(game) {
+export function finishGuildMarketPurchase(game,snapshot){
+  if(game.marketShop?.stockId==='guild')game.marketShop.guildPurchasePending=false;
+  updateGuildMarketShop(game,snapshot,true);
+}
+
+export function closeMarketShop(game,{announce=true}={}) {
   const hostGame = game?.hostGame || game;
   const overlay = document.getElementById('marketShopOverlay');
   if (overlay) {
@@ -638,23 +642,25 @@ function closeMarketShop(game) {
     game.marketShop = null;
   }
 
-  game?.log?.('You leave the market.');
+  if(announce)game?.log?.('You leave the market.');
 }
 
 function getMarketShopFocusableElements(overlay) {
-  return Array.from(overlay.querySelectorAll('.market-offer-row, .market-buy-button, .market-category-button, .market-shop-actions button, [data-market-gear-sell]')).filter(element => {
+  return Array.from(overlay.querySelectorAll('button')).filter(element => {
     if (!element || element.disabled) return false;
     const rect = element.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0;
   });
 }
 
-function applyMarketShopFocus(overlay) {
+function applyMarketShopFocus(overlay,saleFocus=null) {
   overlay.querySelectorAll('.shop-controller-focus').forEach(element => {
     element.classList.remove('shop-controller-focus');
   });
 
-  const selected = overlay.querySelector('.market-offer-row.selected') || overlay.querySelector('.market-offer-row');
+  const selected = overlay.dataset.marketCategoryId==='sell'
+    ?(saleFocus&&overlay.querySelector(saleFocus))||overlay.querySelector('[data-market-sale-view][aria-pressed="true"]')
+    :overlay.querySelector('.market-offer-row.selected')||overlay.querySelector('.market-category-button.active');
   if (!selected) return;
 
   selected.classList.add('shop-controller-focus');
@@ -812,12 +818,37 @@ function injectShopStyles() {
 
     .market-shop-tabs {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 6px;
       flex-shrink: 0;
     }
 
-    .market-shop-tabs.guild-shop-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .market-shop-tabs.guild-shop-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .market-sale-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .market-sale-toolbar button { min-height: 40px; }
+    .market-sale-toolbar [data-market-sell-all] { margin-left: auto; }
+    .market-sale-toolbar [aria-pressed="true"] { border-color: #d9ad4f; color: #ffe08a; }
+    .market-sale-status { margin: 0; min-height: 1.3em; color: #c7ceda; }
+    .market-sale-list { flex: 1 1 auto; }
+    .market-sale-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      margin-bottom: 5px;
+      text-align: left;
+    }
+    .market-sale-row span { flex: 1; }
+    .market-sale-row b { color: #f0c775; text-align: right; }
+    .market-sale-row:disabled,.market-sale-toolbar button:disabled { opacity: .65; cursor: default; }
 
     .market-category-button {
       min-height: 32px;
@@ -1009,6 +1040,19 @@ function injectShopStyles() {
 
       .market-shop-tabs {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      [data-market-category-id="sell"] .market-shop-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    @media (min-height: 350px) {
+      html:root body.mobile-input #marketShopOverlay[data-market-category-id="sell"] .market-shop-panel {
+        display: flex !important;
+        overflow: hidden !important;
+      }
+      html:root body.mobile-input #marketShopOverlay[data-market-category-id="sell"] .market-sale-list {
+        overflow-y: auto !important;
+        touch-action: pan-y;
+        overscroll-behavior: contain;
       }
     }
   `;

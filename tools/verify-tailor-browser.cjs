@@ -4,13 +4,37 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES+'/playwright');
 (async()=>{
   const browser = await chromium.launch({channel:'msedge',headless:true});
   try {
+    const url = process.env.RUNALIS_URL||'http://127.0.0.1:8885';
+    const desktop=await browser.newPage({viewport:{width:1366,height:768}});
+    await desktop.goto(url+'/art-lab.html');
+    await desktop.addStyleTag({url:url+'/style.css'});
+    await desktop.evaluate(async()=>{
+      const {createPlayer}=await import('/src/player.js');
+      const {createCapitalHubWorld}=await import('/src/hubSystem.js');
+      const {openTailor}=await import('/src/tailorService.js');
+      const player=createPlayer('Desktop Tailor'),world=createCapitalHubWorld(),npc=world.objects.find(o=>o.tailorService);
+      Object.assign(player,{x:npc.x,y:npc.y+24,equipment:{helm:'graveboundHelm',chest:'patchedRoadLeathers',legs:'graveboundGreaves'}});
+      if(!openTailor({player,world,log(){}},npc))throw Error('Tailor could not open');
+    });
+    for(const [width,height] of [[1366,768],[1024,600],[800,450]]){
+      await desktop.setViewportSize({width,height});
+      const layout=await desktop.locator('#tailorOverlay').evaluate(dialog=>{
+        const bounds=dialog.getBoundingClientRect();
+        return {inside:bounds.top>=0&&bounds.bottom<=innerHeight&&bounds.left>=0&&bounds.right<=innerWidth,
+          fits:dialog.scrollHeight<=dialog.clientHeight&&dialog.scrollWidth<=dialog.clientWidth,
+          allVisible:[...dialog.querySelectorAll('canvas,button,input')].every(node=>{
+            const r=node.getBoundingClientRect();return r.top>=bounds.top&&r.bottom<=bounds.bottom&&r.left>=bounds.left&&r.right<=bounds.right;
+          })};
+      });
+      assert.deepEqual(layout,{inside:true,fits:true,allVisible:true},`${width}×${height}`);
+    }
+    await desktop.locator('[data-close]').click();await desktop.close();
     const page = await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
     const errors = [];
     page.on('pageerror',error=>errors.push(error.message));
-    const url = process.env.RUNALIS_URL||'http://127.0.0.1:8885';
     await page.goto(url+'/art-lab.html');
     await page.addStyleTag({url:url+'/style.css'});
-    const report = await page.evaluate(async()=>{
+    const report = await page.evaluate(async layoutOnly=>{
       const {ITEMS,TILE}=await import('/src/data.js');
       const {createPlayer}=await import('/src/player.js');
       const {createCapitalHubWorld}=await import('/src/hubSystem.js');
@@ -46,6 +70,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES+'/playwright');
       const dialog=document.querySelector('#tailorOverlay');
       check(dialog?.open,'Interact opened the tailor');
       check(dialog.getBoundingClientRect().width<=innerWidth,'Tailor fits mobile');
+      check(dialog.scrollHeight<=dialog.clientHeight,'Tailor fits mobile landscape without scrolling');
       check(dialog.querySelectorAll('[data-slot]').length===3,'Only worn armour is listed');
       dialog.querySelector('[data-dye]').click();
       check(!gearDye(player,'helm'),'Preview is isolated');
@@ -57,6 +82,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES+'/playwright');
       check(!gearDye(player,'helm'),'Restored original');
       dialog.querySelector('[data-close]').click();
       await new Promise(requestAnimationFrame);
+      if(layoutOnly)return {desktopViewports:3,mobileLandscape:true,reachable:true,saveRoundTrip:true};
 
       const garments=Object.values(ITEMS).filter(i=>i.type==='armour');
       for(const item of garments)asset(fittedWearable(item.id).sheet);
@@ -87,7 +113,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES+'/playwright');
         poses++;
       }
       return {garments:garments.length,poses,reachable:true,saveRoundTrip:true};
-    });
+    },process.argv.includes('--layout-only'));
     assert.deepEqual(errors,[]);
     console.log('PASS',report);
   } finally {await browser.close();}

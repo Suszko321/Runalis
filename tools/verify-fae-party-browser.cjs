@@ -156,7 +156,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       });
       assert(combat.allyHealing>0&&combat.army>=2&&combat.injuredTarget&&combat.pursuit,JSON.stringify(combat));
       assert.deepEqual(combat.fae,['golem','fairy','hunter']);
-      assert.match(combat.label,/Wings Unbound/);
+      assert.match(combat.label,/^Wings Unbound 15s$/,'The wings are still active after all three volleys');
       if(process.env.RUNALIS_FAE_PREVIEW){
         const out=process.env.RUNALIS_FAE_PREVIEW;
         fs.mkdirSync(out,{recursive:true});
