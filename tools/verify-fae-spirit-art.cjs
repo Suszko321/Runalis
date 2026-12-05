@@ -56,14 +56,19 @@ const roles=['golem','fairy','hunter'];
           for(const value of ctx.getImageData(0,0,300,300).data){hash=(hash*31+value)>>>0;if(value)count++;}
           if(!count)throw Error('Empty rendering');return hash;
         };
-        const first=sample(0),held=sample(.05),advanced=sample(.45);
+        const first=sample(0),held=sample(.2),advanced=sample(.45);
+        const step=faeSpiritRole==='golem'?.24:.22;
+        const gait=faeSpiritRole==='fairy'?null:Array.from({length:6},(_,i)=>sample(i*step+.001));
+        const wrapped=gait?sample(6*step+.001):first;
         s.reviewAnimation='attack';const windup=sample(.05),release=sample(.2);
         s.reviewAnimation='idle';const idle=sample(0);s.dirX=-1;const reversed=sample(0);
-        return {faeSpiritRole,held:first===held,advanced:first!==advanced,attack:windup!==release,mirrored:idle!==reversed};
+        const planted=!gait||(gait[2]===idle&&gait[5]===idle&&gait[1]===gait[4]&&
+          new Set(gait).size===4&&wrapped===first);
+        return {faeSpiritRole,held:first===held,advanced:first!==advanced,planted,attack:windup!==release,mirrored:idle!==reversed};
       });}finally{performance.now=clock;}
     },roles);
-    for(const r of result)assert(r.held&&r.advanced&&r.attack&&r.mirrored,JSON.stringify(r));
+    for(const r of result)assert(r.held&&r.advanced&&r.planted&&r.attack&&r.mirrored,JSON.stringify(r));
     assert.deepEqual(errors,[]);
-    console.log('PASS live atlas loading, held walk poses, walk/attack transitions, mirroring and no actor mutation');
+    console.log('PASS live atlas loading, 200ms walk holds, six-step planted gait/cycle duration, walk/attack transitions, mirroring and no actor mutation');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -3,6 +3,10 @@ import {asset} from './spriteArt.js';
 const motion=new WeakMap();
 const sheets=Object.fromEntries(['golem','fairy','hunter'].map(role=>[role,asset('fae-spirit-'+role)]));
 const scales={golem:1.45,fairy:1.12,hunter:1.23};
+// Two deliberate footfalls with a planted transition between sides. Reuse the
+// approved neutral cell rather than accelerating through alternating contacts.
+const walkingPoses=[1,2,0,3,2,0];
+const walkingPoseSeconds={golem:.24,hunter:.22};
 const deep='#663675',petal='#dd91be',pale='#ffcfdf',gold='#f3dc93',cream='#fff2c8';
 function pixels(c,color,points){c.fillStyle=color;for(let i=0;i<points.length;i+=2)c.fillRect(points[i],points[i+1],1,1);}
 function bloom(c,x,y,large=false){
@@ -28,7 +32,7 @@ export function drawFaeSpirit(ctx,s,presentation,x,y){
   const elapsed=Number.isFinite(s.reviewAnimationTime)?s.reviewAnimationTime:now-started;
   let pose=0;
   if(attacking)pose=elapsed<.16?4:5;
-  else if(walking)pose=role==='fairy'?[1,2,3,0][Math.floor(elapsed/.4)%4]:[1,2,3,2][Math.floor(elapsed/(role==='golem'?.19:.16))%4];
+  else if(walking)pose=role==='fairy'?[1,2,3,0][Math.floor(elapsed/.4)%4]:walkingPoses[Math.floor(elapsed/walkingPoseSeconds[role])%walkingPoses.length];
   const tier=Math.max(0,Math.min(4,presentation.tier||0));
   const scale=scales[role]*presentation.scale;
   const hover=role==='fairy'?Math.round(Math.sin(now*2.2)*1):0;
