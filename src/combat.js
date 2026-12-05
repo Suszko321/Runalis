@@ -87,7 +87,7 @@ import {beginPetalSummonMotion,finishPetalSummonMotion} from './petalknightSummo
 import {hellstalkerDamageInvestment} from './hellstalkerSkills.js';
 import {fellhunterAbilityPower,fellhunterToolAnimation} from './fellhunterWeapons.js';
 import {resolveSummonMovementSpeed} from './summonMovementSpeed.js';
-import {assignCompanionFormation,companionFollowPoint,companionCombatPoint,findCompanionRoom,separateCompanions,summonTactics,companionNavigationPoint} from './summonPositioning.js';
+import {assignCompanionFormation,companionFollowPoint,companionCombatPoint,findCompanionRoom,separateCompanions,summonTactics,companionNavigationPoint,updateFaeFollowFormation,faeFollowStep} from './summonPositioning.js';
 import {updateOutOfCombatRecovery,refillExplorationStamina} from './outOfCombatRecovery.js';
 import {beginBasicEnemyAttack,updateBasicEnemyAttack,cancelEnemyAttackPresentation,getBasicEnemyAttack,getEnemyCharge} from './enemyAttackPresentation.js';
 import {completeDungeonAfterBoss} from './dungeonCompletion.js';
@@ -5210,6 +5210,7 @@ function useSummonAbility(player, world, ability, log, now) {
     summoned.push(summon);
   }
   assignCompanionFormation(player,now);
+  if(ability.faeSpirits)updateFaeFollowFormation(player,world,0);
   for(const summon of summoned){
     const position=findCompanionRoom(summon,player,world,companionFollowPoint(summon,player),now);
     summon.x=position.x;summon.y=position.y;
@@ -6217,6 +6218,7 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
   for(const summon of player.summons)synchronizeSummonEvolution(summon,player);
   refreshSummonOffence(player);
   assignCompanionFormation(player,now);
+  if(player.summons.some(s=>s?.faeSpiritRole&&s.alive!==false&&s.hp>0))updateFaeFollowFormation(player,world,dt);
 
   const graveMotion = new Map();
   const petalMotion = new Map();
@@ -6456,14 +6458,15 @@ function followPlayer(summon, player, world, dt, now) {
   const dy = desiredY - summon.y;
   const dist = Math.hypot(dx, dy);
 
-  if (dist < 8) return;
+  const step=summon.faeSpiritRole?faeFollowStep(player,dist,dt):dist<8?0:dist;
+  if (!step) return;
 
   const dirX = dx / (dist || 1);
   const dirY = dy / (dist || 1);
 
-    moveSummonToward(summon,player,world,dirX,dirY,dt,dist);
-    summon.dirX = dirX;
-    summon.dirY = dirY;
+  moveSummonToward(summon,player,world,dirX,dirY,dt,step);
+  summon.dirX = dirX;
+  summon.dirY = dirY;
 }
 
 function retreatSummon(summon,player,world,dt,minimum){

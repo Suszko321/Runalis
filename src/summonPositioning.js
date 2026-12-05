@@ -9,6 +9,31 @@ const spacingGap=(a,b)=>Math.max(42,spacingRadius(a)+spacingRadius(b)+12);
 const spacingDistance=(x,y)=>Math.hypot(x,y*.72);
 const spiritOrder={golem:1,fairy:2,hunter:3};
 const spiritSlots={golem:[62,20],fairy:[-64,-43],hunter:[-26,61]};
+const faeFormations=new WeakMap();
+
+export function updateFaeFollowFormation(p,w,dt){
+ const previous=faeFormations.get(p),step=Math.min(.05,Math.max(0,dt));
+ if(!previous||previous.world!==w){
+  faeFormations.set(p,{world:w,x:p.x,y:p.y,facing:Math.atan2(p.dirY??1,p.dirX||0),travelling:false});return;
+ }
+ if(!step)return;
+ const dx=p.x-previous.x,dy=p.y-previous.y,distance=Math.hypot(dx,dy);
+ previous.x=p.x;previous.y=p.y;
+ previous.travelling=distance>step*4&&distance<Math.max(24,step*1200);
+ if(!previous.travelling)return;
+ // Aim can turn the owner without moving them. Rotate the formation from
+ // travel direction, and ease around corners instead of swapping sides at once.
+ const delta=Math.atan2(dy,dx)-previous.facing;
+ const turn=Math.atan2(Math.sin(delta),Math.cos(delta)),limit=step*6;
+ previous.facing+=Math.max(-limit,Math.min(limit,turn));
+}
+
+export function faeFollowStep(p,distance,dt){
+ const stopDistance=faeFormations.get(p)?.travelling ? .5 : 3;
+ if(distance<=stopDistance)return 0;
+ // Companions can still sprint to catch up, then ease into the owner's pace.
+ return -distance*Math.expm1(-10*Math.min(.05,Math.max(0,dt)));
+}
 function wideRoom(s,w){
  return [[-20,0],[20,0],[0,-20],[0,20]].filter(([x,y])=>isActorPositionPassable(w,s.x+x,s.y+y,companionRadius(s))).length>=3;
 }
@@ -38,7 +63,7 @@ export function assignCompanionFormation(player,now){
 export function companionFollowPoint(s,p){
  const count=Math.max(1,s.companionCount||1),index=s.companionIndex||0,facing=Math.atan2(p.dirY??1,p.dirX||0);
  const slot=spiritSlots[s.faeSpiritRole];
- if(slot){const dx=Math.cos(facing),dy=Math.sin(facing);return {x:p.x+slot[0]*dx-slot[1]*dy,y:p.y+slot[0]*dy+slot[1]*dx};}
+ if(slot){const heading=faeFormations.get(p)?.facing??facing,dx=Math.cos(heading),dy=Math.sin(heading);return {x:p.x+slot[0]*dx-slot[1]*dy,y:p.y+slot[0]*dy+slot[1]*dx};}
  const angle=count===1?facing+Math.PI:facing+Math.PI/2+index*Math.PI*2/count;
  const radius=count===1?48:Math.max(60,40+count*9);
  const point={x:p.x+Math.cos(angle)*radius,y:p.y+Math.sin(angle)*radius*.8};

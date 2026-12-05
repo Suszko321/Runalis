@@ -203,6 +203,32 @@ test('Fairy travels and hovers with complete original wing poses and resumes the
  finishFaeSpiritMotion(s,before,0);assert.deepEqual(s.faeSpiritPose,pose,'Paused simulation does not advance wings');
 });
 
+test('Fae spirits hold formation when a stationary owner turns to aim',()=>{
+ const p=actor(ids[0]),w=world();spawn(p,w);tick(p,w,1.5);
+ const start=p.summons.map(({x,y})=>({x,y}));
+ let farthest=0;
+ for(const [dirX,dirY] of [[-1,0],[0,-1],[1,0],[0,1]]){
+  Object.assign(p,{dirX,dirY,isMoving:false});tick(p,w,.5);
+  p.summons.forEach((s,i)=>{farthest=Math.max(farthest,Math.hypot(s.x-start[i].x,s.y-start[i].y));});
+ }
+ assert(farthest<3,`Stationary aiming made spirits travel ${farthest.toFixed(1)} units`);
+});
+
+test('Fae spirits match an owner’s steady pace without alternating between running and stopping',()=>{
+ for(const speed of [45,205]){
+  const p=actor(ids[0]),w=world();spawn(p,w);tick(p,w,1.5);
+  const spirits=[...p.summons],stops=spirits.map(()=>0);
+  for(let frame=0;frame<132;frame++){
+   const previous=spirits.map(({x,y})=>({x,y}));
+   Object.assign(p,{x:p.x+speed/60,dirX:-1,dirY:0,isMoving:true});tick(p,w,1/60);
+   if(frame>=42)spirits.forEach((s,i)=>{if(Math.hypot(s.x-previous[i].x,s.y-previous[i].y)<speed/120)stops[i]++;});
+  }
+  assert(stops.every(count=>count<=2),`At ${speed} units/s the spirits stopped on ${stops} of 90 frames`);
+  assert(spirits.find(s=>s.faeSpiritRole==='golem').x>p.x,'The formation faces movement even when the owner aims backward');
+  tick(p,w,1.25);assert(spirits.filter(s=>s.faeSpiritRole!=='fairy').every(s=>s.faeSpiritPose.frame===0));
+ }
+});
+
 test('all five mastery thresholds increase role strength and survive the host snapshot codec',()=>{
  let earlierWard=0,earlierDamage=0;
  for(const level of [1,5,10,20,50]){
