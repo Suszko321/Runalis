@@ -58,3 +58,11 @@ const flankId=side=>Array.from({length:100},(_,i)=>'flank-'+i).find(id=>visualHa
  const samples=enemyTacticsStats(w).samples;for(let i=0;i<10;i++)prepareEnemyTactics(w,now+.01);assert.equal(enemyTacticsStats(w).samples,samples);
  console.log('PASS terrain-safe repositioning, blocked shots and sampled awareness cadence');
 }
+{
+ const w=world();
+ w.enemies=Array.from({length:144},(_,i)=>foe('roadlessBandit',`crowd-${i}`,350+i%12*16,350+Math.floor(i/12)*16));
+ prepareEnemyTactics(w,now);
+ assert.deepEqual(enemyTacticsSnapshot(w.enemies[0]).allies,w.enemies.slice(1,11).map(enemy=>enemy.id));
+ assert(enemyTacticsStats(w).candidates<=w.enemies.length*11,'Dense packs stop scanning after collecting ten allies');
+ console.log('PASS dense tactical groups keep their ally order and stop once the list is full');
+}

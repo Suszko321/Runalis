@@ -31,9 +31,10 @@ import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 
 // Encounter state is bounded, owner-specific and never serialized into profiles.
 const states=new WeakMap();
-const FAE_LASH_SHOTS=3;
+const FAE_LASH_LANES=[0,-.3,.3];
 const FAE_LASH_SHOT_GAP=.055;
 const FAE_LASH_STRAIGHT_DISTANCE=12;
+const FAE_LASH_SIDE_LEAD=40;
 const activeFamilies=p=>new Set((p.loadout?.abilitySlots||[]).map(id=>getSelectedAbilityMorph(p,id)).filter(Boolean));
 const morphBonuses=(p,a,h)=>getSubclassPassiveBonuses(p,{tree:SUBCLASS_CLASS_TREES[a.classId],bonuses:h.bonuses?.()||{}},a.subclassId);
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly;
@@ -86,11 +87,24 @@ function state(p,w){
 }
 function sight(w,x,y,e){return !w.tiles?.length||hasLineOfSight(w,x,y,e.x,e.y,{startSkip:1,endSkip:1});}
 function nearby(w,x,y,r,max=8){return (w.enemies||[]).filter(e=>alive(e)&&Math.hypot(e.x-x,e.y-y)<=r+(e.r||e.radius||14)&&sight(w,x,y,e)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,max);}
-function line(w,x,y,aim,range,width,max=8,onlyTarget=null){return (onlyTarget?[onlyTarget]:w.enemies||[]).filter(e=>{
-  if(!alive(e)||!sight(w,x,y,e))return false;
+function lineDistance(e,x,y,aim,range,width){
   const dx=e.x-x,dy=e.y-y,along=dx*aim.x+dy*aim.y;
-  return along>=-8&&along<=range&&Math.abs(dx*aim.y-dy*aim.x)<=width+(e.r||e.radius||14);
+  return along>=-8&&along<=range&&Math.abs(dx*aim.y-dy*aim.x)<=width+(e.r||e.radius||14)?along:Infinity;
+}
+function line(w,x,y,aim,range,width,max=8){return (w.enemies||[]).filter(e=>{
+  return alive(e)&&lineDistance(e,x,y,aim,range,width)<Infinity&&sight(w,x,y,e);
 }).sort((a,b)=>((a.x-x)*aim.x+(a.y-y)*aim.y)-((b.x-x)*aim.x+(b.y-y)*aim.y)).slice(0,max);}
+function butterflyContact(w,x,y,aim,range,target){
+  if(alive(target))return lineDistance(target,x,y,aim,range,14)<Infinity&&sight(w,x,y,target)?target:null;
+  let closest=null,distance=Infinity;
+  for(const foe of w.enemies||[]){
+    if(!alive(foe))continue;
+    const along=lineDistance(foe,x,y,aim,range,14);
+    if(along>=distance||!sight(w,x,y,foe))continue;
+    closest=foe;distance=along;
+  }
+  return closest;
+}
 function point(p,w,aim,range){
   let x=p.x,y=p.y;
   for(let d=Math.min(8,range);d>0;d=Math.min(range,d+8)){
@@ -103,28 +117,36 @@ function hunterGroundPoint(p,w,aim,range){
   const target=line(w,p.x,p.y,aim,range,24,1)[0];
   return point(p,w,aim,target?Math.min(range,Math.hypot(target.x-p.x,target.y-p.y)):range);
 }
-function butterflyTargets(w,origin,aim,range,angle){
-  const candidates=[],minAlignment=Math.cos(angle);
+function butterflyTarget(w,origin,aim,range,angle,{assigned,lane=aim,visibility}={}){
+  const candidates=[],minAlignment=Math.cos(angle),rangeScale=.3/Math.max(1,range);
   for(const e of w.enemies||[]){
-    if(!alive(e)||!sight(w,origin.x,origin.y,e))continue;
-    const dx=e.x-origin.x,dy=e.y-6-origin.y,d=Math.hypot(dx,dy);
-    if(d<1||d>range+(e.radius||14))continue;
-    const alignment=(dx*aim.x+dy*aim.y)/d;
-    if(alignment<minAlignment)continue;
-    const score=(1-alignment)*2+d/Math.max(1,range)*.3;
-    candidates.push({e,score});
+    if(!alive(e))continue;
+    const dx=e.x-origin.x,dy=e.y-6-origin.y,along=dx*aim.x+dy*aim.y;
+    if(along<=0)continue;
+    const d=Math.hypot(dx,dy);
+    if(d<1||d>range+(e.radius||14)||along<d*minAlignment)continue;
+    const score=(1-(dx*lane.x+dy*lane.y)/d)*2+d*rangeScale;
+    candidates.push({e,score,assigned:assigned?.includes(e)?1:0});
   }
-  return candidates.sort((a,b)=>a.score-b.score).map(candidate=>candidate.e);
+  // Rank cheap geometric candidates first. Stop tracing as soon as the volley
+  // has enough clear lanes, preferring enemies without an assigned butterfly.
+  candidates.sort((a,b)=>a.assigned-b.assigned||a.score-b.score);
+  for(const {e} of candidates){
+    if(visibility?.has(e)){if(visibility.get(e))return e;continue;}
+    const visible=sight(w,origin.x,origin.y,e);
+    visibility?.set(e,visible);
+    if(visible)return e;
+  }
+  return null;
 }
-const butterflyTarget=(...args)=>butterflyTargets(...args)[0]||null;
 function guideButterfly(shot,w,dt){
-  if(shot.travelled<FAE_LASH_STRAIGHT_DISTANCE)return;
   const target=shot.target;
-  if(!alive(target)||!(w.enemies||[]).includes(target)||!sight(w,shot.x,shot.y,target)||
-    (target.x-shot.x)*shot.aim.x+(target.y-6-shot.y)*shot.aim.y< -8){
-    const candidates=butterflyTargets(w,shot,shot.aim,shot.a.range-shot.travelled,shot.a.projectileLockAngle);
+  const lead=shot.barrageIndex?FAE_LASH_SIDE_LEAD:FAE_LASH_STRAIGHT_DISTANCE;
+  if(shot.travelled<lead&&(!target||Math.hypot(target.x-shot.x,target.y-shot.y)>lead))return;
+  if(!alive(target)||(target.x-shot.x)*shot.aim.x+(target.y-6-shot.y)*shot.aim.y< -8||
+    !(w.enemies||[]).includes(target)||!sight(w,shot.x,shot.y,target)){
     const assigned=shot.barrage.targets;
-    shot.target=assigned[shot.barrageIndex]=candidates.find(foe=>!assigned.includes(foe))||candidates[0]||null;
+    shot.target=assigned[shot.barrageIndex]=butterflyTarget(w,shot,shot.aim,shot.a.range-shot.travelled,shot.a.projectileLockAngle,{assigned});
   }
   if(!shot.target)return;
   const dx=shot.target.x-shot.x,dy=shot.target.y-6-shot.y;
@@ -653,16 +675,17 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       const a=c.ability,shape=mythicalChannelGeometry(p,c),aim={x:shape.dirX,y:shape.dirY};
       if(a.oathMorph){updateOathkeeperChannel(p,w,a,s,h,oathAPI,c.damage*shape.damageMultiplier);return;}
       if(c.subclassMode==='projectileChannel'){
-        const overflow=s.shots.length+FAE_LASH_SHOTS-32;
+        const overflow=s.shots.length+FAE_LASH_LANES.length-32;
         if(overflow>0)s.shots.splice(0,overflow);
         const origin={x:p.x,y:p.y-6};
-        const candidates=butterflyTargets(w,origin,aim,a.range,a.projectileLockAngle).slice(0,FAE_LASH_SHOTS);
         const barrage={contacts:new Set(),targets:[]};
-        const power=c.damage*shape.damageMultiplier/FAE_LASH_SHOTS;
-        for(let index=0;index<FAE_LASH_SHOTS;index++){
-          const target=candidates.length?candidates[index%candidates.length]:null;
+        const facing=Math.atan2(aim.y,aim.x),visibility=new Map();
+        const power=c.damage*shape.damageMultiplier/FAE_LASH_LANES.length;
+        for(const [index,offset] of FAE_LASH_LANES.entries()){
+          const lane={x:Math.cos(facing+offset),y:Math.sin(facing+offset)};
+          const target=butterflyTarget(w,origin,aim,a.range,a.projectileLockAngle,{assigned:barrage.targets,lane,visibility});
           barrage.targets.push(target);
-          s.shots.push({a,...origin,aim:{...aim},target,travelled:0,power,hit:new Set(),barrage,barrageIndex:index,speed:a.projectileSpeed,
+          s.shots.push({a,...origin,aim:lane,target,travelled:0,power,hit:new Set(),barrage,barrageIndex:index,speed:a.projectileSpeed,
             until:now+2,channelTick:true,trail:[],nextTrailAt:0,launchDelay:index*FAE_LASH_SHOT_GAP});
         }
         if(now>=(c.nextAudioAt||0)){c.nextAudioAt=now+.8;h.audio?.('channelLoop',a);}
@@ -748,9 +771,10 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       const travelled=Math.hypot(end.x-start.x,end.y-start.y);shot.travelled+=travelled;
       if(shot.channelTick&&shot.travelled>=shot.nextTrailAt){shot.nextTrailAt=shot.travelled+12;shot.trail.push({x:shot.x,y:shot.y});if(shot.trail.length>8)shot.trail.shift();}
       // A locked butterfly can slip past a different foe to reach its own target.
-      const lockedTarget=shot.channelTick&&alive(shot.target)?shot.target:null;
+      const contact=shot.channelTick?butterflyContact(w,start.x,start.y,shot.aim,travelled+5,shot.target):null;
+      const targets=shot.channelTick?(contact?[contact]:[]):line(w,start.x,start.y,shot.aim,travelled+5,10,shot.a.maxHits);
       const contacts=shot.barrage?.contacts;
-      for(const e of line(w,start.x,start.y,shot.aim,travelled+5,shot.channelTick?14:10,shot.a.maxHits,lockedTarget))if(!shot.hit.has(e)){
+      for(const e of targets)if(!shot.hit.has(e)){
         const alreadyHit=contacts?.has(e);
         shot.hit.add(e);hit(p,w,shot.a,e,shot.power,h,{projectile:true,ranged:true,channelTick:!!shot.channelTick},contacts);
         if(shot.channelTick&&!alreadyHit)emit(h,p,shot.a,'butterflyImpact',{x:e.x,y:e.y-10,ttl:.35,radius:24});

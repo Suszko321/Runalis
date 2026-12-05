@@ -6,6 +6,7 @@ import {enemyWithinTargetView} from './enemyVisibility.js';
 // Awareness is sampled at 4Hz. Decisions, observations and navigation goals are
 // runtime-only; loading a save cannot restore an old flank or reaction timer.
 const worlds=new WeakMap(),actors=new WeakMap(),CELL=320;
+const MAX_TACTICAL_ALLIES=10;
 const live=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.dormant&&!e.arenaDormant;
 const eligible=e=>live(e)&&!e.isBoss&&!e.worldBoss&&!e.bossId&&!e.bossType&&!e.boss&&!e.malakarSolo&&!e.summonedByBoss&&!e.trainingDummy&&!e.friendly&&!e.nonCombatant&&!e.safeZoneNpc&&!e.simulatedPlayer&&!e.isSimulatedPlayer;
 const group=e=>e.dynamicEncounterId||e.populationAreaId||e.encounterGroupId||e.majorPoiId||null;
@@ -22,9 +23,13 @@ export function prepareEnemyTactics(world,now){
  for(const e of world.enemies||[]){if(!eligible(e))continue;const s=state(e);s.profile=getEnemyVisualProfile(e);s.group=group(e);const key=`${Math.floor(e.x/CELL)},${Math.floor(e.y/CELL)}`;if(!r.cells.has(key))r.cells.set(key,[]);r.cells.get(key).push(e);}
  for(const cell of r.cells.values())for(const e of cell){
   const s=state(e);s.allies.length=0;const cx=Math.floor(e.x/CELL),cy=Math.floor(e.y/CELL);
-  for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)for(const other of r.cells.get(`${cx+x},${cy+y}`)||[]){
-   r.candidates++;if(other===e||s.allies.length>=10||Math.hypot(e.x-other.x,e.y-other.y)>CELL||!compatible(e,other))continue;
-   if(hasLineOfSight(world,e.x,e.y,other.x,other.y))s.allies.push(other);
+  scan: for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++)for(const other of r.cells.get(`${cx+x},${cy+y}`)||[]){
+   r.candidates++;
+   if(other===e||!compatible(e,other))continue;
+   const dx=e.x-other.x,dy=e.y-other.y;
+   if(dx*dx+dy*dy>CELL*CELL||!hasLineOfSight(world,e.x,e.y,other.x,other.y))continue;
+   s.allies.push(other);
+   if(s.allies.length===MAX_TACTICAL_ALLIES)break scan;
   }
  }
 }

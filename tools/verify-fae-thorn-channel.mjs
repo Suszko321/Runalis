@@ -47,7 +47,7 @@ assert(second.travelled>0&&third.travelled===0,'The second follows the lead befo
 assert(first.x>start.x);assert.equal(first.y,start.y);assert.deepEqual(first.aim,start.aim,'Untargeted shot continues straight');
 tick(f,.15);
 assert(first.x>second.x&&second.x>third.x,'All three are traveling with a short gap between them');
-assert(firstBarrage.every(shot=>shot.y===first.y),'The butterflies share one launch lane in empty air');
+assert(second.y<first.y&&third.y>first.y,'The followers open left and right of the lead butterfly');
 const emitted=new Set(firstBarrage);
 for(let t=.2;t<=.5;t+=.05){tick(f,t);for(const shot of getSubclassCombatState(f.p).shots)emitted.add(shot);}
 assert(emitted.size>=6,'Held channel emits another full barrage');
@@ -59,7 +59,7 @@ assert(getSubclassCombatState(f.p).shots.some(shot=>shot.aim.y>.5),'New shots fo
 tick(f,1.05,{...aim,ability0Held:false,ability0Released:true});assert.equal(f.p.activeChannel,null);
 for(let t=1.1;t<=3;t+=.05)tick(f,t,{...aim,ability0Held:false});
 assert.equal(getSubclassCombatState(f.p).shots.length,0,'Released stream finishes without new shots');
-const convergence=fixture(),priority=foe();convergence.w.enemies=[priority];
+const convergence=fixture(),priority=foe(430,357);convergence.w.enemies=[priority];
 assert(useAbility(0,convergence.p,convergence.w,()=>{},convergence.now,aim));tick(convergence,.05);
 const barrage=getSubclassCombatState(convergence.p).shots;
 assert(barrage.every(shot=>shot.target===priority),'All three butterflies lock the sole target');
@@ -75,6 +75,14 @@ for(const count of [2,3]){
  for(let step=2;step<=12;step++)tick(spread,step*.05,{...aim,ability0Held:false});
  assert(shots.every((shot,i)=>shot.hit.has([center,upper,count===2?center:lower][i])),'Each butterfly reaches its assigned foe even in a tight pack');
 }
+const laneTest=fixture(),centerFoe=foe(480),leftFoe=foe(465,253),rightFoe=foe(465,388);
+const nearCenterLeft=foe(485,300),nearCenterRight=foe(485,340);
+laneTest.w.enemies=[nearCenterRight,leftFoe,nearCenterLeft,rightFoe,centerFoe];
+assert(useAbility(0,laneTest.p,laneTest.w,()=>{},laneTest.now,aim));tick(laneTest,.05);
+const laneShots=getSubclassCombatState(laneTest.p).shots;
+assert.deepEqual(laneShots.map(shot=>shot.target),[centerFoe,leftFoe,rightFoe],'Side butterflies prefer foes near their own paths over central candidates');
+for(let step=2;step<=12;step++)tick(laneTest,step*.05,{...aim,ability0Held:false});
+assert(laneShots.every((shot,index)=>shot.hit.has([centerFoe,leftFoe,rightFoe][index])),'The spread reaches all three lane targets');
 // Off-axis aim assist tracks a moving foe at both common and slower frame rates.
 for(const dt of [1/60,.1]){
  const lock=fixture(),target=foe(440,390);lock.w.enemies=[target];
@@ -97,6 +105,15 @@ const blocked=fixture();blocked.w.enemies=[foe(500)];for(const row of blocked.w.
 assert(useAbility(0,blocked.p,blocked.w,()=>{},blocked.now,aim));for(let t=.05;t<=2;t+=.05)tick(blocked,t);
 assert.equal(blocked.w.enemies[0].hp,100000,'Walls stop projectiles');
 assert(getSubclassCombatState(blocked.p).shots.every(shot=>!shot.target),'Occluded enemies cannot be locked');
+function terrainProbesForMiss(enemies){
+ const test=fixture();let probes=0;
+ test.w.enemies=enemies;test.w.continentRuntime={blocksAt(){probes++;return false;}};
+ assert(useAbility(0,test.p,test.w,()=>{},test.now,aim));
+ for(let step=1;step<=30;step++)tick(test,step*.05);
+ return probes;
+}
+const crowd=Array.from({length:144},(_,index)=>foe(96+index%12*8,248+Math.floor(index/12)*12));
+assert.equal(terrainProbesForMiss(crowd),terrainProbesForMiss([]),'Firing away from a crowd does no extra terrain tracing');
 const comparisons=[];
 for(const isHost of [false,true]){
  const test=fixture(isHost);test.w.enemies=[foe()];const before=test.p.spirit;

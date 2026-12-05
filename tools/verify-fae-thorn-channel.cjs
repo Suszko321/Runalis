@@ -18,7 +18,7 @@ const artifacts=process.env.RUNALIS_FAE_ARTIFACTS||'docs/fae-thorn-channel';
     const p=combatReview.game.player,shots=getSubclassCombatState(p)?.shots||[];
     for(const lead of shots.filter(s=>s.barrageIndex===0)){
      const volley=shots.filter(s=>s.barrage===lead.barrage&&s.travelled>0);
-     if(volley.length===3)return {channel:p.activeChannel?.subclassMode,shots:volley.map(s=>({x:s.x,y:s.y,speed:s.speed,aim:s.aim})),spirit:p.spirit};
+     if(volley.length===3)return {channel:p.activeChannel?.subclassMode,shots:volley.map(s=>({x:s.x,y:s.y,speed:s.speed,aim:s.aim,travelled:s.travelled})),spirit:p.spirit};
     }
     return null;
    };
@@ -27,10 +27,12 @@ const artifacts=process.env.RUNALIS_FAE_ARTIFACTS||'docs/fae-thorn-channel';
   const state=await (await page.waitForFunction(()=>window.readLashBarrage())).jsonValue();
   assert.equal(state.channel,'projectileChannel');
   const [lead,second,third]=state.shots;
+  const side=shot=>(shot.y-lead.y)*lead.aim.x-(shot.x-lead.x)*lead.aim.y;
+  assert(side(second)<0&&side(third)>0,'The live barrage opens left and right of the lead');
+  const angle=shot=>Math.atan2(shot.aim.y*lead.aim.x-shot.aim.x*lead.aim.y,shot.aim.x*lead.aim.x+shot.aim.y*lead.aim.y);
+  assert(Math.abs(angle(second)+.3)<.01&&Math.abs(angle(third)-.3)<.01,'The live side lanes have the authored spread');
   for(const [ahead,behind] of [[lead,second],[second,third]]){
-   const dx=ahead.x-behind.x,dy=ahead.y-behind.y;
-   assert(Math.abs(dx*lead.aim.y-dy*lead.aim.x)<1,'Empty-air butterflies follow the same lane');
-   const gap=(dx*lead.aim.x+dy*lead.aim.y)/lead.speed;
+   const gap=(ahead.travelled-behind.travelled)/lead.speed;
    assert(Math.abs(gap-.055)<.025,`Expected a 55 ms launch gap within browser frame timing, saw ${gap}s`);
   }
   assert(state.shots.every(s=>Math.abs(s.speed-570*1.15)<.01));
