@@ -44,6 +44,11 @@ export function getSinMeter(p){
   if(p.networkPresentation)return p.networkPresentation.sin??null;
   return usesSin(p)?states.get(p)?.sin||0:null;
 }
+export function spendActiveSin(p){
+  const s=states.get(p);
+  if(!s?.sin||!usesSin(p))return 0;
+  const spent=s.sin;s.sin=0;return spent;
+}
 const morphBonuses=(p,a,h)=>getSubclassPassiveBonuses(p,{tree:SUBCLASS_CLASS_TREES[a.classId],bonuses:h.bonuses?.()||{}},a.subclassId);
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly;
 const boss=e=>isBossEnemy(e)||!!e.massive;

@@ -6,10 +6,11 @@ import {actorPresentation} from '../src/onlinePresentation.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
 import {sanitizeForSave} from '../src/gameSave.js';
 import {resolveSubclassAbility} from '../src/subclassVariants.js';
+import {selectAbilityMorph} from '../src/abilityMorphSystem.js';
 import {updateCombat} from '../src/combat.js';
 import {abilityScaling} from '../src/uiInformation.js';
 
-const strike='oathkeeperOathStrike',leap='oathkeeperDivineLeap',swords='oathkeeperHallowedBlades';
+const strike='oathkeeperOathStrike',leap='oathkeeperDivineLeap',swords='oathkeeperHallowedBlades',heavenbreaker='oathkeeperHeavenbreakerJudgment';
 const run=(c,duration)=>{for(let t=0;t<duration;t+=.025)c.tick();};
 const sin=(c,enemy={kind:'roadlessBandit',hp:0})=>onSubclassKill(c.p,enemy,c.w,c.now());
 const fill=(c,count=10)=>{for(let i=0;i<count;i++)sin(c);};
@@ -53,6 +54,32 @@ test('Full Sin increases damage and actual melee and channel coverage',()=>{
   assert.equal(base[1],0);assert(full[1]>0,ability);
   assert.deepEqual(measure('holyknight',10),measure('holyknight',0));
  }
+});
+
+test('Gravecleaver, Heavenbreaker and Requiem spend every stack once for damage',()=>{
+ for(const [id,original] of [[strike,false],[heavenbreaker,true],[heavenbreaker,false]]){
+  const measure=stacks=>{
+   const c=fixture(original?[id,strike]:[id],'sinner');
+   if(original)assert(selectAbilityMorph(c.p,id,'base',c.now()).ok);
+   fill(c,stacks);
+   const spirit=c.p.spirit;c.p.spirit=0;
+   assert(!c.cast());assert.equal(getSinMeter(c.p),stacks,'Rejected casts leave Sin intact');
+   c.p.spirit=spirit;
+   assert(c.cast());assert.equal(getSinMeter(c.p),0,'Accepted casts empty Sin immediately');
+   if(id===heavenbreaker&&!original){
+    assert.equal(c.damage(),0,'Requiem still waits for its warning');
+    fill(c,2);run(c,.7);assert.equal(getSinMeter(c.p),2,'The pending blast leaves newly earned Sin intact');
+   }
+   return c.damage();
+  };
+  const base=measure(0),half=measure(5),full=measure(10);
+  assert(base>0);assert(Math.abs(half/base-1.6)<.06);assert(Math.abs(full/base-2.2)<.06);
+ }
+ const holy=fixture([heavenbreaker,strike],'sinner');
+ assert(selectAbilityMorph(holy.p,heavenbreaker,'holyknight',holy.now()).ok);
+ fill(holy);assert(holy.cast());assert.equal(getSinMeter(holy.p),10,'Heavenfall keeps its Resolve rules');
+ const lethal=fixture([strike],'sinner');fill(lethal);lethal.w.enemies[0].hp=1;
+ assert(lethal.cast());assert.equal(getSinMeter(lethal.p),1,'A kill can refill Sin after the spend');
 });
 
 test('Wraithstep detonates at the launch and the collision-checked landing',()=>{

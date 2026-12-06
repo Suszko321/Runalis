@@ -1,4 +1,4 @@
-import {OATHKEEPER_MORPHS,sinDamageMultiplier,sinReachMultiplier} from './oathkeeperMorphs.js';
+import {OATHKEEPER_MORPHS,sinDamageMultiplier,sinReachMultiplier,sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
 import {startAbilityChannel} from './abilityChannelSystem.js';
 import {moveActorWithCollision} from './world.js';
 import {isBossEnemy} from './enemyControl.js';
@@ -48,11 +48,13 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
   // Snapshot the meter so kills from a cast strengthen the next cast.
   const reach=sinReachMultiplier(sin);
   a={...a,range:a.range*reach,subclassRadius:a.subclassRadius*reach,sinReach:reach};
-  h={...h,power:h.power*sinDamageMultiplier(sin)};
+  h={...h,power:h.power*(c.spendSin?sinSpendDamageMultiplier(sin):sinDamageMultiplier(sin))};
  }
  const o=owned(s),aim=h.aim,mode=c.mode,duration=a.duration*(1+Math.min(50,s.bonuses?.subclassDurationPct||0)/100);
  const target=['mark','chain'].includes(mode)?api.line(w,p.x,p.y,aim,a.range,24,1)[0]:null;
  if(['mark','chain'].includes(mode)&&!target){h.log?.('Aim at a living enemy.');return false;}
+ // Spend before any hits so Sin earned by this cast starts the next meter.
+ if(c.spendSin)s.sin=0;
  if(a.channelProfile){
   const channel=startAbilityChannel(p,a,slot,h.now,aim,{subclassId:a.subclassId,subclassMode:mode,ability:a,damage:h.power,range:a.range,profile:'subclass',mythicalMode:a._mythChannel});
   if(!channel)return false;

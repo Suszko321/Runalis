@@ -58,7 +58,8 @@ import { playAbilityAudioEvent } from './abilityAudio.js';
 import { getBalancedAbility, getLastRiteSpiritCost } from './abilityCombatProfiles.js';
 import {applyCombatTempo,directHitMultiplier,attackRecoveryMultiplier,attackProjectileSpeed} from './combatTempo.js';
 import {resolveSubclassAbility,resolveAbilityMorph} from './subclassVariants.js';
-import {executeSubclassAbility,updateSubclassCombat,clearSubclassCombatState,mitigateSubclassDamage,getSubclassMovementMultiplier,onSubclassKill,applyFaeSummonHit,applyGardenCompanionHit,getFaeFocus,applyFaeSpellFocus,getSinMeter} from './subclassCombat.js';
+import {executeSubclassAbility,updateSubclassCombat,clearSubclassCombatState,mitigateSubclassDamage,getSubclassMovementMultiplier,onSubclassKill,applyFaeSummonHit,applyGardenCompanionHit,getFaeFocus,applyFaeSpellFocus,getSinMeter,spendActiveSin} from './subclassCombat.js';
+import {sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
 import {configureGardenSummon} from './gardenRecovery.js';
 import {isSunkenDamage,sunkenDirectMultiplier,applySunkenPressure,updateSunkenPressure,clearSunkenPressure} from './sunkenPressureSystem.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
@@ -2343,6 +2344,7 @@ function useOathkeeperHeavenbreakerJudgment(player, world, ability, log, now, in
   }
 
   startAbilityCooldown(player, ability, now);
+  const spentSin = spendActiveSin(player);
   const bonuses = getSkillTreeBonuses(player);
   const radius = (ability.range || 132) *
     Number(ability._charge?.radiusMultiplier || 1) *
@@ -2355,7 +2357,7 @@ function useOathkeeperHeavenbreakerJudgment(player, world, ability, log, now, in
   const damage = Math.ceil(calculateAbilityDamage(player, {
     ...ability,
     damageMultiplier: (ability.damageMultiplier || 2.0) * convictionScalar
-  }) * (1 + Math.max(0, bonuses.holyDamagePct || 0) / 100));
+  }) * (1 + Math.max(0, bonuses.holyDamagePct || 0) / 100) * sinSpendDamageMultiplier(spentSin));
 
   spawnWorldEffect(world, {
     kind: 'oathkeeperHeavenbreaker',
