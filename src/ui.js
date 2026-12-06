@@ -3,7 +3,7 @@ import {getSinMeter} from './subclassCombat.js';
 import {MAX_SIN} from './oathkeeperMorphs.js';
 import {mobileSkillSlotStyle,MOBILE_ATTACK_ICON} from './mobileHudLayout.js';
 import {getAbilityMorphOptions} from './abilityMorphSystem.js';
-import {getLevelingSkills} from './classData.js';
+import {getLevelingSkills,getPrincessLevelingSlot,isPrincess} from './classData.js';
 import {getHiredAdventurer} from './livingAdventurers.js';
 import {TRAINING_PRIORITIES, trainingPriority} from './trainingProfiles.js';
 import {tankTauntProfile} from './tankTaunt.js';
@@ -25,7 +25,7 @@ import {defensiveProtection,calculateBubbleWardDuration,calculateBubbleWardFlatA
 import {applyMythicalAbilityModifiers} from './mythicalEquipmentSystem.js';
 import {renderSubclassTreeChoice,bindSubclassTreeControls,handleSubclassTreeControls,renderAbilityMorphChoices,bindAbilityMorphControls} from './abilityMorphUi.js';
 import {getPlayerExpertise,getAbilityEffectiveness,expertiseEffectText} from './skillExpertiseSystem.js';
-import {resolveSubclassAbility} from './subclassVariants.js';
+import {resolveAbilityMorph,resolveSubclassAbility} from './subclassVariants.js';
 import {activeFaeWings} from './faeTuning.js';
 import {WILDSHAPE} from './thornbinderFormProfiles.js';
 import {getLastRiteSpiritCost} from './abilityCombatProfiles.js';
@@ -1537,7 +1537,7 @@ function syncSkillTreeControllerState(game) {
   const trees = getSkillTreeControllerTrees(game.player);
   const selectedTree = resolveSelectedSkillTree(game.player, game);
   const treeIndex = Math.max(0, trees.indexOf(selectedTree));
-  const nodes = getSkillTreeLayout(selectedTree).nodes;
+  const nodes = getSkillTreeLayout(selectedTree,game.player).nodes;
   const selectedNode = resolveSelectedSkillTreeNode(game.player, game, selectedTree);
   const nodeIndex = Math.max(0, nodes.findIndex(node => node.id === selectedNode?.id));
 
@@ -1589,7 +1589,7 @@ function moveSkillTreeControllerDirection(game, direction) {
   if (state.column === 'path') {
     if (direction === 'down') {
       const tree = resolveSelectedSkillTree(game.player, game);
-      const nodes = getSkillTreeLayout(tree).nodes;
+      const nodes = getSkillTreeLayout(tree,game.player).nodes;
       const selected = resolveSelectedSkillTreeNode(game.player, game, tree);
       state.column = 'node';
       state.nodeIndex = Math.max(0, nodes.findIndex(node => node.id === selected?.id));
@@ -1609,13 +1609,13 @@ function moveSkillTreeControllerDirection(game, direction) {
     state.treeIndex = (state.treeIndex + step + trees.length) % trees.length;
     selectSkillTreeForUi(game.player, game, trees[state.treeIndex]);
     state.selectedTreeId = game.uiState.selectedSkillTreeId;
-    const nextNodes = getSkillTreeLayout(state.selectedTreeId).nodes;
+    const nextNodes = getSkillTreeLayout(state.selectedTreeId,game.player).nodes;
     state.nodeIndex = Math.max(0, nextNodes.findIndex(node => node.id === game.uiState.selectedSkillTreeNodeId));
     return;
   }
 
   const tree = resolveSelectedSkillTree(game.player, game);
-  const nodes = getSkillTreeLayout(tree).nodes;
+  const nodes = getSkillTreeLayout(tree,game.player).nodes;
   if (!nodes.length) return;
 
   const current = nodes[state.nodeIndex] || resolveSelectedSkillTreeNode(game.player, game, tree);
@@ -1682,7 +1682,7 @@ function findDirectionalSkillTreeNode(nodes, current, direction) {
 function activateSkillTreeControllerSelection(game) {
   const state = game.uiSkillTreeControllerState || syncSkillTreeControllerState(game);
   const tree = resolveSelectedSkillTree(game.player, game);
-  const nodes = getSkillTreeLayout(tree).nodes;
+  const nodes = getSkillTreeLayout(tree,game.player).nodes;
   const selectedNode = nodes[state.nodeIndex] || resolveSelectedSkillTreeNode(game.player, game, tree);
 
   if (state.column === 'path') {
@@ -2676,7 +2676,7 @@ function playerUnitFrame(player,notice) {
           ${progression.weaponSkill === 'warding' ? '' : `<b>${escapeHtml(progression.weaponSkillName || 'Weapon')} Lv ${progression.weaponSkillLevel || 1}</b>`}
         </div>
 
-        ${notice?.learned.length ? `<div class="skill-points-ready">Learned ${notice.learned.map(id => escapeHtml(getAbilityById(id).name)).join(', ')}</div>` : ''}
+        ${notice?.learned.length ? `<div class="skill-points-ready">Learned ${notice.learned.map(id => escapeHtml(resolveSubclassAbility(player,id).name)).join(', ')}</div>` : ''}
         ${bloodline ? `<div class="unit-bloodline-row">${escapeHtml(bloodline.title)}: ${escapeHtml(bloodline.name)}</div>` : ''}
 
         ${unitBar('HP', player.hp, player.maxHp, 'hp')}
@@ -2829,13 +2829,17 @@ function renderCombatHud(player,notice) {
 
   const weapon = player.equipment?.weapon ? ITEMS[player.equipment.weapon] : null;
   const progression = getProgressionSummary(player);
-  const kit = getLevelingSkills(player.classId);
+  const kit = getLevelingSkills(player);
+  const princess = isPrincess(player);
   const upcoming = kit.filter((id,index) => index + 2 > progression.combatLevel && !player.knownAbilities.includes(id));
   let emptyIndex = 0;
   const equippedHudAbilities = player.loadout.abilitySlots.map((id, slot) => {
-    const next = !id && upcoming[emptyIndex++];
+    const next = !id && (princess
+      ? upcoming.find(abilityId=>getPrincessLevelingSlot(kit.indexOf(abilityId))===slot)
+      : upcoming[emptyIndex++]);
     const level = next && kit.indexOf(next) + 2;
-    const hint = next ? `${getAbilityById(next).name} at level ${level}` : 'Assign a learned technique';
+    const hintAbility = next && (princess ? resolveAbilityMorph(player,next,'fae') : getAbilityById(next));
+    const hint = hintAbility ? `${hintAbility.name} at level ${level}` : 'Assign a learned technique';
     return hudAbilitySlot(player, getAbilityById(id), getAbilityBindingLabel(player,slot), now, hint);
   });
 
@@ -2919,7 +2923,7 @@ function renderTrackedQuestHud(player,game) {
   }
 
   if (opening) {
-    const signature = getLevelingSkills(player.classId)[0];
+    const signature = getLevelingSkills(player)[0];
     const slot = signature ? player.loadout.abilitySlots.indexOf(signature) : -1;
     const mobile = document.body.classList.contains('mobile-input') && !game.primaryControllerActive;
     let title = 'Defend the caravan';
@@ -2928,7 +2932,9 @@ function renderTrackedQuestHud(player,game) {
       title = slot >= 0 ? 'Signature · ' + getAbilityById(signature).name : 'Protect the survivors';
       const keys = slot >= 0 ? getAbilityBindingLabel(player,slot).split(' / ') : [];
       const binding = mobile ? 'Tap skill ' + (slot + 1) : 'Press ' + keys[game.primaryControllerActive ? 1 : 0];
-      hint = slot >= 0 ? `${binding}. ${caravanSignatureHints[signature]}` : 'Defeat the torchbearer beside the wagon.';
+      hint = slot >= 0 ? (isPrincess(player)
+        ? `${binding.replace(/^(Tap|Press)/,'Hold')} to channel butterflies toward the torchbearer.`
+        : `${binding}. ${caravanSignatureHints[signature]}`) : 'Defeat the torchbearer beside the wagon.';
     } else if (caravanRallies[opening.stage]) {
       const rally = caravanRallies[opening.stage];
       const angle = Math.atan2(rally.y-player.y,rally.x-player.x);
@@ -3028,7 +3034,7 @@ function renderTrackedQuestHud(player,game) {
 }
 
 function hudAbilitySlot(player, ability, key, now, lockedReason) {
-  if (ability?.classId === 'oathkeeper') ability = resolveSubclassAbility(player, ability);
+  if (ability?.classId === 'oathkeeper' || isPrincess(player)) ability = resolveSubclassAbility(player, ability);
   ability=applyMythicalAbilityModifiers(player,applyAbilityMastery(player,ability));
   if (!ability) {
     return hudSlot({
@@ -3546,7 +3552,7 @@ function skillTreeSheet(player, game) {
   const available = getAvailableSkillTreePoints(player);
   const bloodline = getPlayerBloodline(player);
   const selectedTree = resolveSelectedSkillTree(player, game);
-  const treeLayout = getSkillTreeLayout(selectedTree);
+  const treeLayout = getSkillTreeLayout(selectedTree,player);
   const selectedNode = resolveSelectedSkillTreeNode(player, game, selectedTree);
   const selectedTreeInfo = getSkillTreeInfo(player, selectedTree);
 
@@ -3711,7 +3717,7 @@ function getVisibleSkillTreeOrder(player) {
 }
 
 function resolveSelectedSkillTreeNode(player, game, tree) {
-  const nodes = getSkillTreeLayout(tree).nodes;
+  const nodes = getSkillTreeLayout(tree,player).nodes;
   const remembered = game?.uiState?.selectedSkillTreeNodeByTree?.[tree];
   const preferred = game?.uiState?.selectedSkillTreeNodeId || remembered;
   const found = preferred ? nodes.find(node => node.id === preferred) : null;

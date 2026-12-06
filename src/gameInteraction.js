@@ -21,7 +21,7 @@ import {handleCampaignInteraction} from './act1CampaignRuntime.js';
 import {CAMPFIRE_RECIPES} from './workshopAccess.js';
 import {prepareDiscoveryClaim,rememberDiscoveryClaim,announceLootDiscovery} from './gameplayDiscoveries.js';
 import {filterChestEquipment,rollRegionalMythical} from './regionalLootSystem.js';
-import {isClassAvailable} from './classData.js';
+import {isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
 import { openMarketShop } from './shopSystem.js';
 import {discoverStone,investigateSecret,regionalHarvest,rememberHarvest,localizeHarvestBonuses,soundWorldRelic} from './worldExploration.js';
 import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
@@ -1031,6 +1031,9 @@ export function chooseClass(game, classId) {
 
   migratePlayer(player);
   classId = normalizeClassId(classId);
+  const princess = classId === PRINCESS_CLASS_ID;
+  if (princess && !player.hiddenClassUnlocks?.[PRINCESS_CLASS_ID]) return false;
+  if (princess) classId = 'thornbinder';
 
   if(!isClassAvailable(classId)){game.log('That class is currently unavailable.');return false;}
 
@@ -1061,7 +1064,7 @@ export function chooseClass(game, classId) {
     eldritch: 'spirit'
   };
 
-  const chosenName = classNames[classId];
+  const chosenName = princess ? 'Princess' : classNames[classId];
   const chosenSkill = classSkills[classId];
 
   if (!chosenName || (!chosenSkill && classId !== 'classless')) {
@@ -1070,6 +1073,7 @@ export function chooseClass(game, classId) {
   }
 
   player.classId = classId;
+  if (princess) player.classVariant = PRINCESS_CLASS_ID;
   player.className = chosenName;
   player.classSkill = chosenSkill;
   player.classXpMultiplier = classId === 'classless' ? 1 : 1.5;
@@ -1101,7 +1105,7 @@ export function chooseClass(game, classId) {
     player.spiritAwakened = true;
   }
 
-  const qAbility = !player.caravanTraining && CLASS_Q_ABILITIES[classId];
+  const qAbility = !player.caravanTraining && !princess && CLASS_Q_ABILITIES[classId];
 
   if (qAbility) {
     player.loadout.abilitySlots = [null, null, null, null];
@@ -1189,7 +1193,7 @@ export function refreshClassAbilityUnlocks(game) {
 
   migratePlayer(player);
 
-  if (player.caravanTraining || !player.classId || !player.classSkill) {
+  if (player.caravanTraining || isPrincess(player) || !player.classId || !player.classSkill) {
     return;
   }
 

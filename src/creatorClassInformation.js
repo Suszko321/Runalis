@@ -21,6 +21,7 @@ const STYLE={
   classless:'A weapon-focused challenge start. Learn scrolls and ordinary disciplines, without a class tree or passive.',
   gravecaller:'Command skeletons and learn a separate lich summon while attacking with necrotic magic.',
   thornbinder:'Slow enemies with vines and plant summons. Outlast them with healing growth.',
+  princess:'Channel butterfly barrages, travel with three Fae spirits, and heal allies in a moving Thornstorm.',
   waverider:'Soak enemies for stronger water attacks. Fight with torrents, mobility and wards.',
   lightbringer:'Aim radiant beams through groups; build Lumens for stronger blasts and shields.',
   oathkeeper:'Hold the front line with shields, holy melee attacks and protective magic.',
@@ -40,6 +41,7 @@ const PLAYSTYLE={
   classless:['Flexible weapons','No class tree or passive'],
   gravecaller:['Undead allies / Spirit scaling','Setup / summon positioning'],
   thornbinder:['Control / sustained damage','Low burst / area placement'],
+  princess:['Ranged damage / mobility / summon support','Relies on spacing and Spirit'],
   waverider:['Mobility / sustain','Attack rhythm / Spirit costs'],
   lightbringer:['Beams / shields','Aim / exposed while channeling'],
   oathkeeper:['Durability / close combat','Slower pace / short reach'],
@@ -67,17 +69,18 @@ export function creatorClassEmblem(id){
 }
 export function creatorClassInformationHtml(option,gear={}){
   if(!option)return '';
-  const definition=getClassDefinition(option.id);
+  const baseClassId=option.baseClassId||option.id;
+  const definition=getClassDefinition(baseClassId);
   const kit=Object.values(gear).map(id=>ITEMS[id]?.name||id).join(' / ');
   const signature=getAbilityById(getLevelingSkills(option.id)[0]);
-  const affinities=getClassAffinities({classId:option.id}).map(informationLabel).join(' / ');
-  const morphs=CLASS_SUBCLASSES[option.id]||[];
+  const affinities=getClassAffinities({classId:baseClassId}).map(informationLabel).join(' / ');
+  const morphs=CLASS_SUBCLASSES[baseClassId]||[];
   const health=option.id==='gravecaller'?'Health -12% vs base':option.id==='oathkeeper'?'Health +16% vs base':null;
   const passive=definition?.passive;
   const [strength,tradeoff]=PLAYSTYLE[option.id];
   return `
     <header class="creator-insight-dossier-header" style="--class-color:${html(option.color)}">
-      <div class="creator-insight-class-seal">${creatorClassEmblem(option.id)}</div>
+      <div class="creator-insight-class-seal">${creatorClassEmblem(baseClassId)}</div>
       <div><h2>${html(option.name)}</h2><p>${html(option.role)}</p></div>
     </header>
     <div class="creator-insight-dossier" aria-label="Class details" style="--class-color:${html(option.color)}">
@@ -85,19 +88,19 @@ export function creatorClassInformationHtml(option,gear={}){
         <p class="creator-insight-class-identity">${html(STYLE[option.id])}</p>
         <div class="creator-insight-facts-grid">
           <section class="creator-insight-fact creator-insight-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p>${signature ? `<p>First level-up · ${html(signature.name)}</p>` : ''}</section>
-          <section class="creator-insight-fact creator-insight-passive-card"><h3>${passive?html(passive.name):'Classless'}</h3><p>${html(PASSIVES[option.id]||'No class passive. Train ordinary disciplines and learn scroll skills freely.')}</p></section>
+          <section class="creator-insight-fact creator-insight-passive-card"><h3>${passive?html(passive.name):'Classless'}</h3><p>${html(PASSIVES[baseClassId]||'No class passive. Train ordinary disciplines and learn scroll skills freely.')}</p></section>
           <section class="creator-insight-fact creator-insight-training"><h3>+25% XP</h3><p>${html(affinities)}</p><small>Training bonus only.</small>${health?`<p class="creator-insight-health-note">${html(health)}</p>`:''}</section>
         </div>
         <div class="creator-insight-playstyle-row"><p><b>Strengths</b> ${html(strength)}</p><p><b>Tradeoffs</b> ${html(tradeoff)}</p></div>
       </section>
       <section class="creator-insight-morph-overview" aria-label="Subclass themes and skill morphs">
-        <div class="creator-insight-morph-heading"><h3>Subclass morphs</h3><p class="creator-insight-morph-explainer">${morphs.length?"Each skill's mastery unlocks forms in Abilities. Specialize at the tree's end.":'Original skills'}</p></div>
+        <div class="creator-insight-morph-heading"><h3>Subclass morphs</h3><p class="creator-insight-morph-explainer">${option.baseClassId?'Skills with a Fae form default to it when learned.':morphs.length?"Each skill's mastery unlocks forms in Abilities. Specialize at the tree's end.":'Original skills'}</p></div>
         ${morphs.length?`
         <div class="creator-insight-morph-cards">${morphs.map((id,index)=>{
           const family=SUBCLASSES[id];
           return `<article class="creator-insight-morph-card" data-creator-morph-theme="${html(id)}" style="--morph-color:${family.colors[0]}">
             <div class="creator-insight-morph-emblem">${subclassIconMarkup(id)}</div>
-            <div class="creator-insight-morph-title"><h4>${html(family.name)}</h4><span class="creator-insight-mastery-badge">Mastery ${MORPH_MASTERY_LEVELS[index]}</span></div>
+            <div class="creator-insight-morph-title"><h4>${html(family.name)}</h4><span class="creator-insight-mastery-badge">${option.baseClassId&&id==='fae'?'Ready when learned':`Mastery ${MORPH_MASTERY_LEVELS[index]}`}</span></div>
             <p class="creator-insight-morph-description">${html(MORPH_COPY[id])}</p>
           </article>`;
         }).join('')}</div>`:`<p class="creator-insight-morph-explainer">${option.id==='classless'?'No subclass morphs. Build your playstyle with weapons, gear and learned scrolls.':'No subclass morphs. Eldritch uses its original lightning, void and horror skills.'}</p>`}

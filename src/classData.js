@@ -37,8 +37,25 @@ const levelingSkills = {
   eldritch: ['voidstepBurst', 'eldritchCrimsonConduit', 'wayfarerAid', 'summonEldritchHorror']
 };
 
+export const PRINCESS_CLASS_ID = 'princess';
+const princessLevelingSkills = Object.freeze([
+  'thornbinderThornLash', 'thornbinderSummonThornlings', 'thornbinderBriarstride',
+  'thornbinderRosebiteBurst', 'thornbinderThornstorm'
+]);
+const princessLevelingSlots = [0, 1, 3, 4, 2]; // RT, Y, LB, LT, X
+
+export function isPrincess(player) {
+  return player?.classId === 'thornbinder' && player.classVariant === PRINCESS_CLASS_ID;
+}
+
 export function getLevelingSkills(classId) {
+  if (classId === PRINCESS_CLASS_ID || isPrincess(classId)) return princessLevelingSkills;
+  if (typeof classId === 'object') classId = classId?.classId;
   return levelingSkills[normalizeClassId(classId)] || [];
+}
+
+export function getPrincessLevelingSlot(index) {
+  return princessLevelingSlots[index];
 }
 
 export const RUNALIS_CLASSES = {

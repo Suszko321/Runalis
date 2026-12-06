@@ -1,5 +1,5 @@
 import {creatorClassInformationHtml} from './creatorClassInformation.js';
-import {isClassAvailable} from './classData.js';
+import {isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
 import {directionalMenuItem} from './menuNavigation.js';
 import {APPEARANCE_SHADES} from './appearancePalette.js';
 // characterCreator.js
@@ -19,6 +19,7 @@ import {
 import {CLASS_PREVIEW_DEMOS,createClassPreviewDemo,drawClassPreviewDemo} from './classPreviewAnimation.js';
 
 const CREATOR_SECRET_CODE = 'Sylvester11062';
+const PRINCESS_UNLOCK_KEY = 'runalis:creator:princess-unlocked';
 const DEFAULT_CLASS_ID = 'gravecaller';
 const LEGACY_RED_EYES = {id:'red',name:'Legacy eye colour',value:'#e34b56'};
 const CREATOR_HOLD_SECONDS = 0.85;
@@ -71,6 +72,14 @@ const CREATOR_CLASS_DEFINITIONS = [
       tradeoffs: ['Less burst damage', 'Rewards careful placement', 'Effects are strongest when enemies stay in the kill zone'],
       startingGear: 'Root Staff',
       startingAbility: 'Thorn Lash'
+    },
+    {
+      id: PRINCESS_CLASS_ID,
+      baseClassId: 'thornbinder',
+      name: 'Princess',
+      role: 'Fae Thornbinder / Ranged Summoner',
+      color: '#dda6f1',
+      hidden: true
     },
     {
       id: 'waverider',
@@ -151,7 +160,7 @@ const CREATOR_CLASS_DEFINITIONS = [
 ];
 
 export const CHARACTER_CREATOR_OPTIONS = {
-  classes: CREATOR_CLASS_DEFINITIONS.filter(option=>isClassAvailable(option.id)),
+  classes: CREATOR_CLASS_DEFINITIONS.filter(option=>isClassAvailable(option.baseClassId || option.id)),
   bodyTypes: [
     { id: 'male', name: 'Male' },
     { id: 'female', name: 'Female' }
@@ -438,9 +447,10 @@ export function openCharacterCreator(game) {
 
   const classLocked = !!game.player.classId;
   const state = {
-    classId: normalizeCreatorClassId(game.player.classId) || DEFAULT_CLASS_ID,
+    classId: isPrincess(game.player) ? PRINCESS_CLASS_ID : normalizeCreatorClassId(game.player.classId) || DEFAULT_CLASS_ID,
     classLocked,
     eldritchUnlocked: isEldritchClassUnlocked(game.player),
+    princessUnlocked: isPrincessUnlocked(game.player),
     focusedId: classLocked ? 'appearance-name' : 'appearance-class',
     holdYProgress: 0
   };
@@ -590,7 +600,7 @@ function creatorHtml(state, appearance, selectedClass) {
       <header class="creator-heading"><h1 id="creatorTitle">Character Creator</h1></header>
       <div class="creator-columns">
         <section class="creator-details" aria-label="Class details" data-creator-class-detail>
-          ${creatorClassInformationHtml(selectedClass, CLASS_STARTER_GEAR[state.classId] || {})}
+          ${creatorClassInformationHtml(selectedClass, CLASS_STARTER_GEAR[selectedClass.baseClassId || state.classId] || {})}
         </section>
         <figure class="creator-stage" style="--class-color:${escapeHtml(selectedClass.color)}">
           <div class="creator-stage-frame">
@@ -621,7 +631,7 @@ function creatorHtml(state, appearance, selectedClass) {
 }
 
 function classUnlockHtml(state) {
-  if (state.eldritchUnlocked) return '';
+  if (state.eldritchUnlocked && state.princessUnlocked) return '';
   return `
     <div class="creator-unlock">
       <input type="password" aria-label="Class unlock code" placeholder="Unlock code" autocomplete="off"
@@ -655,14 +665,21 @@ function bindCharacterCreatorEvents(overlay) {
   const codeInput=overlay.querySelector('[data-creator-code-input]');
   const codeStatus=overlay.querySelector('[data-creator-code-status]');
   const submitCode=()=>{
-    if (String(codeInput?.value || '').trim() !== CREATOR_SECRET_CODE) {
+    const code = String(codeInput?.value || '').trim();
+    if (code.toLowerCase() === PRINCESS_CLASS_ID) {
+      unlockHiddenClass(game.player, PRINCESS_CLASS_ID);
+      try { globalThis.localStorage?.setItem(PRINCESS_UNLOCK_KEY, '1'); } catch { /* Profile unlock still works. */ }
+      state.princessUnlocked = true;
+      game.log?.('A hidden path opened: Princess.');
+      selectCreatorClass(overlay, PRINCESS_CLASS_ID);
+    } else if (code === CREATOR_SECRET_CODE) {
+      unlockHiddenClass(game.player, 'eldritch');
+      state.eldritchUnlocked = true;
+      game.log?.('A hidden path opened: Eldritch.');
+      selectCreatorClass(overlay, 'eldritch');
+    } else {
       if (codeStatus) codeStatus.textContent='The code does not answer.';
-      return;
     }
-    unlockEldritchClass(game.player);
-    state.eldritchUnlocked=true;
-    game.log?.('A hidden path opened: Eldritch.');
-    selectCreatorClass(overlay,'eldritch');
   };
 
   nameInput.oninput=()=>{overlay.__creatorWorkingAppearance.name=nameInput.value;};
@@ -740,7 +757,8 @@ function finishCharacterCreation(overlay) {
   }
 
   if (!game.player.classId) {
-    chooseGameClass(game, state.classId || DEFAULT_CLASS_ID);
+    if (state.classId === PRINCESS_CLASS_ID && state.princessUnlocked) unlockHiddenClass(game.player, PRINCESS_CLASS_ID);
+    if (chooseGameClass(game, state.classId || DEFAULT_CLASS_ID) === false) return;
     game.startCaravanCinematic?.();
   }
 
@@ -938,7 +956,9 @@ function drawCreatorModelPreview(overlay) {
   const width = canvas.width;
   const height = canvas.height;
   const classColor = selectedClass?.color || '#cdb9ff';
-  const weapon = CLASS_STARTER_GEAR[state.classId]?.weapon || null;
+  const baseClassId = selectedClass.baseClassId || state.classId;
+  const startingGear = CLASS_STARTER_GEAR[baseClassId];
+  const weapon = startingGear?.weapon || null;
   const time = getNow() / 1000;
 
   ctx.clearRect(0, 0, width, height);
@@ -954,12 +974,12 @@ function drawCreatorModelPreview(overlay) {
     ctx.drawImage(creatorShrine,0,(height-scaledHeight)/2,width,scaledHeight);
   }
 
-  drawPreviewBackdrop(ctx, width, height, classColor, state.classId, time);
+  drawPreviewBackdrop(ctx, width, height, classColor, baseClassId, time);
 
   const actor = {
     dirX: 0,
     dirY: 1,
-    classId: state.classId,
+    classId: baseClassId,
     bodyType: appearance.bodyType,
     hairStyle: appearance.hairStyle,
     skin: colors.skin,
@@ -968,7 +988,7 @@ function drawCreatorModelPreview(overlay) {
     pants: colors.pants,
     boots: colors.boots,
     appearance,
-    equipment: { weapon, helm: null, chest: null, legs: null, trinket: CLASS_STARTER_GEAR[state.classId]?.trinket || null },
+    equipment: { weapon, helm: null, chest: null, legs: null, trinket: startingGear?.trinket || null },
     hp: 100,
     maxHp: 100,
     actionState: {},
@@ -976,7 +996,7 @@ function drawCreatorModelPreview(overlay) {
   };
 
   const appearanceOptions = {
-    classId: state.classId, isPlayer: true, bodyType: appearance.bodyType,
+    classId: baseClassId, isPlayer: true, bodyType: appearance.bodyType,
     hairStyle: appearance.hairStyle, skin: colors.skin, hair: colors.hair,
     shirt: colors.shirt, pants: colors.pants, boots: colors.boots
   };
@@ -1023,6 +1043,7 @@ function getCreatorState(overlay) {
     classId: DEFAULT_CLASS_ID,
     classLocked: false,
     eldritchUnlocked: false,
+    princessUnlocked: false,
     focusedId: 'appearance-class',
     holdYProgress: 0
   };
@@ -1040,7 +1061,8 @@ function firstCreatorFocusId(overlay) {
 
 function getAvailableClassOptions(state) {
   return CHARACTER_CREATOR_OPTIONS.classes.filter(option => {
-    return !option.hidden || state.eldritchUnlocked || state.classId === option.id;
+    const unlocked = option.id === PRINCESS_CLASS_ID ? state.princessUnlocked : state.eldritchUnlocked;
+    return !option.hidden || unlocked || state.classId === option.id;
   });
 }
 
@@ -1112,14 +1134,19 @@ function isEldritchClassUnlocked(player) {
   );
 }
 
-function unlockEldritchClass(player) {
+function isPrincessUnlocked(player) {
+  if (isPrincess(player) || player?.hiddenClassUnlocks?.[PRINCESS_CLASS_ID]) return true;
+  try { return globalThis.localStorage?.getItem(PRINCESS_UNLOCK_KEY) === '1'; } catch { return false; }
+}
+
+function unlockHiddenClass(player, classId) {
   if (!player) return;
 
   player.hiddenClassUnlocks = player.hiddenClassUnlocks && typeof player.hiddenClassUnlocks === 'object'
     ? player.hiddenClassUnlocks
     : {};
 
-  player.hiddenClassUnlocks.eldritch = true;
+  player.hiddenClassUnlocks[classId] = true;
 }
 
 function getNow() {

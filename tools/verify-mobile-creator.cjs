@@ -68,7 +68,7 @@ async function verifyGallery(browser,settings,errors,mobile){
   await next(page,'class',mobile);
  }
  assert.equal(new Set(classes).size,6);
- assert(!classes.includes('Eldritch')&&!classes.includes('Classless'));
+ assert(!classes.includes('Princess')&&!classes.includes('Eldritch')&&!classes.includes('Classless'));
  assert.equal(await value(page,'class'),classes[0]);
  assert.equal(await value(page,'hairStyle'),'Short');
  await next(page,'hairStyle',mobile);
@@ -117,13 +117,19 @@ async function verifyGallery(browser,settings,errors,mobile){
  assert(await page.evaluate(()=>document.querySelector('#characterCreatorOverlay').__runalisGame.player.hiddenClassUnlocks.eldritch));
  await next(page,'class',mobile);
  assert.notEqual(await value(page,'class'),'Eldritch');
+ await page.locator('[data-creator-code-input]').fill('Princess');
+ const unlock=page.getByRole('button',{name:'Unlock',exact:true});
+ await (mobile ? unlock.tap() : unlock.click());
+ assert.equal(await value(page,'class'),'Princess');
+ assert.match(await page.locator('[data-creator-class-detail]').innerText(),/Ready when learned/);
+ assert.equal(await page.locator('#characterCreatorOverlay').evaluate(node=>node.__creatorDemo.classId),'princess');
  await page.getByRole('button',{name:'Back',exact:true}).click();
  assert.equal(await page.locator('#characterCreatorOverlay.active').count(),0);
  await page.close();
 }
 
-async function verifyNewGame(browser,errors){
- const page=await pageFor(browser,{viewport:{width:1280,height:720}},errors);
+async function verifyNewGame(browser,errors,princess=false,settings={viewport:{width:1280,height:720}}){
+ const page=await pageFor(browser,settings,errors);
  await page.goto(origin+'/');
  await page.locator('#createProfileBtn').click();
  await page.locator('#characterCreatorOverlay.active').waitFor();
@@ -131,7 +137,18 @@ async function verifyNewGame(browser,errors){
  await page.locator('#createProfileBtn').waitFor();
  await page.locator('#createProfileBtn').click();
  await page.locator('#characterCreatorOverlay.active').waitFor();
+ if(princess){
+  await page.locator('[data-creator-code-input]').fill('Princess');
+  await page.getByRole('button',{name:'Unlock',exact:true}).click();
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await page.reload();
+  await page.locator('#createProfileBtn').click();
+ }
  await next(page,'class');
+ if(princess){
+  await next(page,'class');
+  assert.equal(await value(page,'class'),'Princess');
+ }
  await page.locator('[data-creator-name]').fill('Unified Hero');
  await next(page,'bodyType');
  await page.locator('#characterCreatorOverlay').evaluate(overlay=>{window.creatorTestGame=overlay.__runalisGame;});
@@ -141,15 +158,16 @@ async function verifyNewGame(browser,errors){
   const g=window.creatorTestGame;
   const {readProfiles}=await import('/src/gameSave.js');
   const p=readProfiles()[g.profileId]?.state?.player;
-  return {classId:g.player.classId,name:g.player.name,hair:g.player.hairStyle,stored:p?.name,storedClass:p?.classId,
+  return {classId:g.player.classId,className:g.player.className,variant:p?.classVariant||null,name:g.player.name,hair:g.player.hairStyle,stored:p?.name,storedClass:p?.classId,
    face:g.player.appearance.faceStyle,facialHair:g.player.appearance.facialHair,accent:g.player.appearance.accentColor};
  });
- assert.deepEqual(saved,{classId:'thornbinder',name:'Unified Hero',hair:'tied',stored:'Unified Hero',storedClass:'thornbinder',face:'balanced',facialHair:'none',accent:'brass'});
+ assert.deepEqual(saved,{classId:'thornbinder',className:princess?'Princess':'Thornbinder',variant:princess?'princess':null,name:'Unified Hero',hair:'tied',stored:'Unified Hero',storedClass:'thornbinder',face:'balanced',facialHair:'none',accent:'brass'});
  await page.evaluate(async()=>{
   const {openCharacterCreator}=await import('/src/characterCreator.js');
   openCharacterCreator(window.creatorTestGame);
  });
  assert(await row(page,'class').getByRole('button',{name:'Next Class'}).isDisabled());
+ assert.equal(await value(page,'class'),princess?'Princess':'Thornbinder');
  assert(await page.getByRole('button',{name:'Save Appearance'}).isVisible());
  await page.close();
 }
@@ -160,9 +178,13 @@ async function verifyNewGame(browser,errors){
  try{
   await verifyGallery(edge,{viewport:{width:1280,height:590}},errors,false);
   await verifyNewGame(edge,errors);
+  await verifyNewGame(edge,errors,true);
  }finally{await edge.close();}
  const mobile=await webkit.launch({headless:true});
  try{
+  await verifyNewGame(mobile,errors,true,{...devices['iPhone 13'],viewport:{width:844,height:390}});
+  assert.deepEqual(errors,[]);
+  console.log('PASS Princess unlock, class cycling, persistence, caravan creation and locked appearance editing in Edge and mobile WebKit.');
   for(const [width,height] of [[844,390],[640,360],[390,844]])await verifyGallery(mobile,{...devices['iPhone 13'],viewport:{width,height}},errors,true);
  }finally{await mobile.close();}
  assert.deepEqual(errors,[]);

@@ -3230,7 +3230,7 @@ class RunalisGame {
     const combatLevel = Number(this.player.combatLevel || 1);
 
     if (combatLevel > previous.combatLevel) {
-      const learned = getLevelingSkills(this.player.classId).filter(id =>
+      const learned = getLevelingSkills(this.player).filter(id =>
         this.player.knownAbilities.includes(id) && !previous.learned?.includes(id));
       this.levelNotice = { learned, until: performance.now() + 6500 };
       this.shake(8, 0.18);

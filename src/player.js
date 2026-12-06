@@ -7,7 +7,8 @@ import {normalizeEquipmentProgression,createGearEntry,isTieredEquipment,getEquip
 import {synchronizeEquipmentBoundSkills} from './equipmentBoundSkills.js';
 import {migrateLichSummons} from './lichSummonSystem.js';
 import {normalizeSubclassState} from './subclassSystem.js';
-import {getLevelingSkills,isClassAvailable} from './classData.js';
+import {getLevelingSkills,getPrincessLevelingSlot,isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
+import {resolveSubclassAbility} from './subclassVariants.js';
 import { migrateLegendarySummonAccess } from './skillScrollSystem.js';
 import { affinityMultiplier, getClassAffinities, weaponProficiency } from './progressionProfiles.js';
 import { safeXP, levelStat, levelPower } from './progressionMath.js';
@@ -568,6 +569,7 @@ export function migratePlayer(player) {
   player.className = player.className ?? null;
   player.classId = player.classId ?? getClassIdFromName(player.className);
   player.classId = normalizeClassId(player.classId);
+  if (!isPrincess(player)) delete player.classVariant;
   normalizeSubclassState(player);
   if (String(player.className || '').trim().toLowerCase() === 'necromancer') {
     player.className = 'Gravecaller';
@@ -614,7 +616,7 @@ export function migratePlayer(player) {
   if (player.classId && getClassDefinition(player.classId)) {
     const classData = getClassDefinition(player.classId);
 
-    player.className = classData.name;
+    player.className = isPrincess(player) ? 'Princess' : classData.name;
     player.classId = classData.id;
     player.classSkill = classData.skill;
     player.classXpMultiplier = classData.xpMultiplier || 1.25;
@@ -1002,6 +1004,9 @@ function getGearUpgradeStatBonus(player, slot) {
 export function chooseClass(player, classId, log) {
   migratePlayer(player);
   classId = normalizeClassId(classId);
+  const princess = classId === PRINCESS_CLASS_ID;
+  if (princess && !player.hiddenClassUnlocks?.[PRINCESS_CLASS_ID]) return false;
+  if (princess) classId = 'thornbinder';
 
   if (player.className) {
     log?.(`You have already chosen the path of the ${player.className}.`);
@@ -1018,7 +1023,8 @@ export function chooseClass(player, classId, log) {
   if(!isClassAvailable(classId)){log?.('That class is currently unavailable.');return false;}
 
   player.classId = classData.id;
-  player.className = classData.name;
+  if (princess) player.classVariant = PRINCESS_CLASS_ID;
+  player.className = princess ? 'Princess' : classData.name;
   player.classSkill = classData.skill || null;
   player.classXpMultiplier = classData.xpMultiplier || 1.25;
 
@@ -1029,7 +1035,7 @@ export function chooseClass(player, classId, log) {
 
   // Spirit-based class should awaken spirit resource before starter assignment
   // so the availability gate accepts the starter ability.
-  if (isGravecallerClassId(classData.id) || classData.id === 'oathkeeper' || classData.id === 'waverider' || classData.id === 'lightbringer' || classData.id === 'eldritch') {
+  if (princess || isGravecallerClassId(classData.id) || classData.id === 'oathkeeper' || classData.id === 'waverider' || classData.id === 'lightbringer' || classData.id === 'eldritch') {
     player.spiritAwakened = true;
   }
 
@@ -1045,7 +1051,7 @@ export function chooseClass(player, classId, log) {
 
   // Gravecallers begin with their basic spell and one bound skeleton. Other
   // classes retain their existing single starter ability.
-  const starterAbilities = player.caravanTraining ? [] : getStarterClassAbilityIds(classData);
+  const starterAbilities = player.caravanTraining || princess ? [] : getStarterClassAbilityIds(classData);
   for (let index = 0; index < starterAbilities.length; index++) {
     const abilityId = starterAbilities[index];
     unlockActiveAbility(player, abilityId, { autoAssignEmpty: false });
@@ -1059,7 +1065,7 @@ export function chooseClass(player, classId, log) {
   if (classData.id === 'classless') {
     log?.('You remain Classless. Blades and Stamina earn 25% extra XP; ordinary disciplines and learned scrolls remain open to you.');
   } else {
-    log?.(`You chose the path of the ${classData.name}. ${getClassAffinities(player).map(skillName).join(' and ')} earn 25% extra XP.`);
+    log?.(`You chose the path of the ${player.className}. ${getClassAffinities(player).map(skillName).join(' and ')} earn 25% extra XP.`);
   }
 
   return true;
@@ -1087,7 +1093,8 @@ export function refreshClassUnlocks(player, log) {
 
   if (!classData) return false;
 
-  const starterAbilities = player.caravanTraining ? [] : getStarterClassAbilityIds(classData);
+  const princess = isPrincess(player);
+  const starterAbilities = player.caravanTraining || princess ? [] : getStarterClassAbilityIds(classData);
   let changed = false;
 
   for (let index = 0; index < starterAbilities.length; index++) {
@@ -1109,15 +1116,22 @@ export function refreshClassUnlocks(player, log) {
   const level = getCombatLevel(player.skillState);
   const opening = player.story?.flags?.opening;
   const clearedFirstRaider = opening?.caravanStage && opening.caravanStage !== 'weapon' && opening.caravanFellAt !== 'weapon';
-  for (const [index, id] of getLevelingSkills(player.classId).entries()) {
+  for (const [index, id] of getLevelingSkills(player).entries()) {
     // The shared rescue also teaches the host when a co-op partner lands the killing blow.
     const learnedAtCaravan = index === 0 && player.caravanTraining && clearedFirstRaider;
     if (level < index + 2 && !learnedAtCaravan) break;
     if (player.independentAbilityUnlocks?.includes(id)) continue;
     player.independentAbilityUnlocks = [...(player.independentAbilityUnlocks || []), id];
-    if (unlockActiveAbility(player, id)) {
+    if (unlockActiveAbility(player, id, {autoAssignEmpty: !princess})) {
+      if (princess) {
+        const slots = player.loadout.abilitySlots;
+        const preferred = getPrincessLevelingSlot(index);
+        const slot = !slots[preferred] || (preferred === 4 && slots[preferred] === 'block')
+          ? preferred : slots.findIndex(value => !value);
+        if (slot >= 0) assignAbilityToSlot(player, slot, id);
+      }
       changed = true;
-      log?.(`${getAbilityById(id).name} learned.`);
+      log?.(`${resolveSubclassAbility(player,id)?.name || getAbilityById(id).name} learned.`);
     }
   }
   return changed;

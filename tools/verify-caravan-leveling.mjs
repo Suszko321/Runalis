@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import {getSelectableClassDefinitions,getLevelingSkills} from '../src/classData.js';
+import {getSelectedAbilityMorph,getMorphMasteryLevel,selectAbilityMorph} from '../src/abilityMorphSystem.js';
+import {resolveSubclassAbility} from '../src/subclassVariants.js';
+import {ABILITY_GAMEPAD_LABELS} from '../src/abilityBindings.js';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
 import {getAbilityById} from '../src/data.js';
 import {grantSharedCombatKillXp,recordEnemyCombatContribution} from '../src/combatProgression.js';
@@ -8,7 +11,7 @@ import {clearAbilitySlot,assignAbilityToSlot,unlockActiveAbility} from '../src/a
 import {canUseAbility,useAbility,updateEnemies} from '../src/combat.js';
 import {applyEnemyHealthDamage} from '../src/combatPower.js';
 import {subscribeAbilityAudio} from '../src/abilityAudio.js';
-import {SKILL_TREE_NODES,getAvailableSkillTreePoints,getSpentSkillTreePoints,respecSkillTree,spendSkillTreeNode} from '../src/skillTreeSystem.js';
+import {SKILL_TREE_NODES,getAvailableSkillTreePoints,getSkillTreeLayout,getSpentSkillTreePoints,respecSkillTree,spendSkillTreeNode} from '../src/skillTreeSystem.js';
 import {advanceCaravanCinematic,beginCaravanCinematic,caravanCinematicScene,createCaravanOpeningWorld,updateAct1Opening} from '../src/act1OpeningSystem.js';
 import {caravanRallies,fallAtCaravan} from '../src/caravanAssault.js';
 import {createSaveState,migrateSaveState} from '../src/gameSave.js';
@@ -79,6 +82,66 @@ for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
   }
   console.log('PASS',cls.name,kit.map(id=>getAbilityById(id).name).join(' / '));
 }
+
+const princess=createPlayer('Fae recruit');
+princess.caravanTraining=true;
+assert.equal(chooseClass(princess,'princess'),false);
+princess.hiddenClassUnlocks.princess=true;
+assert(chooseClass(princess,'princess'));
+assert.equal(princess.classId,'thornbinder');
+assert.equal(princess.className,'Princess');
+assert.deepEqual(princess.loadout.abilitySlots,[null,null,null,null,'block']);
+const princessWorld=createCaravanOpeningWorld(princess);
+Object.assign(princess,princessWorld.spawn,{dirX:1,dirY:0});
+const princessKit=getLevelingSkills(princess);
+const princessSlots=[0,1,3,4,2];
+assert.deepEqual(princessSlots.map(slot=>ABILITY_GAMEPAD_LABELS[slot]),['RT','Y','LB','LT','X']);
+princess.skillTree.bloodlineBonusPoints=30;
+const princessTree=getSkillTreeLayout('warding',princess).nodes;
+assert(!princessTree.some(node=>princessKit.includes(node.unlocksAbility)));
+assert.equal(princessTree.find(node=>node.id==='warding_wild_bloom').unlocksAbility,'thornbinderLivingBriar');
+assert(spendSkillTreeNode(princess,'warding_root').ok);
+assert(spendSkillTreeNode(princess,'warding_block').ok);
+assert.equal(getSelectedAbilityMorph(princess,'thornbinderBriarHook'),'fae');
+assert(spendSkillTreeNode(princess,'warding_wild_bloom').ok);
+assert.equal(getSelectedAbilityMorph(princess,'thornbinderLivingBriar'),'fae');
+assert(spendSkillTreeNode(princess,'warding_thorns').ok);
+assert(spendSkillTreeNode(princess,'warding_thornling_grove').ok);
+assert(!spendSkillTreeNode(princess,'technique_thornbinderThornstorm').ok);
+assert(!princessKit.some(id=>princess.knownAbilities.includes(id)));
+for (let level=2;level<=7;level++) {
+  const reward=getCombatLevelProgress(princess.skillState).next;
+  victory(princess,{...princessWorld.enemies[0],id:'princess-fixture'+level,baseCombatXp:reward},reward);
+  assert.equal(princess.combatLevel,level);
+  assert.deepEqual(princess.knownAbilities.filter(id=>princessKit.includes(id)),princessKit.slice(0,level-1));
+  const id=princessKit[level-2];
+  if (!id) continue;
+  assert.equal(princess.loadout.abilitySlots[princessSlots[level-2]],id);
+  assert.equal(getSelectedAbilityMorph(princess,id),'fae');
+  assert.equal(getMorphMasteryLevel(princess,id),1);
+  if(level===2){
+    princessWorld.opening.stage='signature';
+    assert(useAbility(0,princess,princessWorld,console.error,30,{combatAimX:1,combatAimY:0,hasAim:true,ability0Held:true}));
+    assert.equal(princess.activeChannel?.subclassId??princess.activeChannel?.ability?.subclassId,'fae');
+    princess.activeChannel=null;
+  } else if(level===3){
+    princess.spirit=princess.maxSpirit;
+    assert(useAbility(1,princess,princessWorld,()=>{},40,{combatAimX:1,combatAimY:0,hasAim:true}));
+    assert.deepEqual(princess.summons.map(summon=>summon.faeSpiritRole).sort(),['fairy','golem','hunter']);
+  }
+}
+assert.equal(resolveSubclassAbility(princess,princessKit[1]).name,'Summon Fae Spirits');
+assert(princess.knownAbilities.includes('block'));
+assert(selectAbilityMorph(princess,princessKit[2],'base').ok);
+assert(clearAbilitySlot(princess,0));
+const savedPrincess=migrateSaveState(createSaveState({player:princess,world:princessWorld})).player;
+assert.equal(savedPrincess.className,'Princess');
+assert.equal(savedPrincess.classVariant,'princess');
+assert.equal(savedPrincess.loadout.abilitySlots[0],null);
+assert.equal(getSelectedAbilityMorph(savedPrincess,princessKit[2]),null);
+assert.equal(getSelectedAbilityMorph(savedPrincess,princessKit[1]),'fae');
+assert.deepEqual(savedPrincess.loadout.abilitySlots,princess.loadout.abilitySlots);
+console.log('PASS Princess code gate, Fae progression, hotbar, tree and save round trip');
 
 const fresh=createPlayer('Fresh Oathkeeper');
 fresh.caravanTraining=true;

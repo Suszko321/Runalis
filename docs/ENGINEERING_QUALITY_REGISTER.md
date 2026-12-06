@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Princess creator option and Fae level grants
+
+- The Princess code unlocks a creator option on the current browser. Princess profiles store a variant on the existing Thornbinder class, sharing its equipment, passive, tree, and combat skills. Eligible learned skills select Fae at Mastery 1. Explicit morph choices persist without awarding Mastery XP.
+- Combat levels 2–6 grant Thorn Lash, Summon Fae Spirits, Briarstride, Wildshape, and Thornstorm on RT, Y, LB, LT, and X respectively. The default Wildshape assignment displaces Block from LT and leaves it learned. A grant respects custom occupied slots and uses an empty slot when possible. The Warding tree keeps the Princess summon bonuses, makes Living Briar purchasable, and leaves Thornstorm to progression.
+- Passing checks covered unlock and creation in Edge and emulated landscape WebKit, save round trips, combat-level grants and controller slot mapping, a low-level Fae Thorn Lash channel, the three-spirit summon cast, and the existing Fae combat suites. Controller mapping was verified in software.
+- Baseline reproductions: the general skill-tree suite stops at the vampire passive-count assertion, and the standalone creator gallery overflows its bottom actions in the 844 × 390 WebKit layout. Both reproduced on the starting revision.
+
 ## Fae Thornbinder combat and presentation
 
 - Fae Wildshape now casts Wings Unbound as a self-buff for 17 seconds, with +20% movement speed and +25% personal direct damage. Ordinary weapon attacks work from the first input and the former volley heal and Spirit refund are removed. The seven-second cooldown starts at expiry or earlier interruption, and save/load uses the normal cooldown rebasing. The icon and timer describe the self-buff. Living Briar and Fairy support still use the healing-flight path.

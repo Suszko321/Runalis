@@ -3,7 +3,7 @@ import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {endVampireForm} from './vampireSystem.js';
 import { COMBAT_EXPANSION_ABILITIES } from './combatExpansionData.js';
 import {getSubclassPassiveBonuses} from './subclassSystem.js';
-import {getClassDefinition,getLevelingSkills,isGravecallerClassId,RUNALIS_CLASSES} from './classData.js';
+import {getClassDefinition,getLevelingSkills,isGravecallerClassId,isPrincess,RUNALIS_CLASSES} from './classData.js';
 import {createExpertiseNodes,normalizeExpertisePurchases} from './skillExpertiseSystem.js';
 import {SUBCLASS_CLASS_TREES} from './subclassData.js';
 // skillTreeSystem.js
@@ -1314,6 +1314,19 @@ for (const node of Object.values(SKILL_TREE_NODES)) {
 
 Object.assign(SKILL_TREE_NODES, createExpertiseNodes(SKILL_TREE_NODES));
 
+const princessThornstormNode = 'technique_thornbinderThornstorm';
+function getPlayerTreeNode(player, node) {
+  if (!node || !isPrincess(player) || node.tree !== 'warding') return node;
+  if (node.id === princessThornstormNode) return null;
+  if (node.id === 'warding_thornling_grove') return {...node, name:'Fae Spirit Grove', unlocksAbility:undefined,
+    desc:'Strengthens summons and support healing. Summon Fae Spirits is learned at combat level 3.'};
+  if (node.id === 'warding_wild_bloom') return {...node, unlocksAbility:'thornbinderLivingBriar',
+    desc:'Unlocks Living Briar, strengthens Briar Bloom and increases support healing.'};
+  if (node.requires?.includes(princessThornstormNode)) return {...node,
+    requires:[...new Set(node.requires.flatMap(id=>id===princessThornstormNode?SKILL_TREE_NODES[id].requires:[id]))]};
+  return node;
+}
+
 // Preserve the first-match behavior of the legacy migration without scanning
 // every tree node for every known ability on every UI/progression query.
 const abilityUnlockNodes = new Map();
@@ -1469,7 +1482,7 @@ export function normalizeSkillTreeState(player) {
   migrateKnownAbilityUnlockNodes(player, state);
 
   for (const nodeId of Object.keys(state.spent)) {
-    applyNodeUnlock(player, SKILL_TREE_NODES[nodeId]);
+    applyNodeUnlock(player, getPlayerTreeNode(player, SKILL_TREE_NODES[nodeId]));
   }
 
   return state;
@@ -1608,7 +1621,8 @@ export function isSkillTreeNodeUnlocked(player, nodeId) {
 }
 
 export function canSpendSkillTreeNode(player, nodeId) {
-  const node = SKILL_TREE_NODES[nodeId];
+  const node = getPlayerTreeNode(player, SKILL_TREE_NODES[nodeId]);
+  if (isPrincess(player) && nodeId === princessThornstormNode) return {ok:false,reason:'Thornstorm is learned at combat level 6.'};
   if (!node) return { ok: false, reason: 'Unknown node.' };
   if (node.choiceGroup==='hydromancy_summon_pact' && normalizeClassId(player?.classId)!=='waverider') {
     return {ok:false,reason:'Requires the Waverider class.'};
@@ -1675,12 +1689,13 @@ export function spendSkillTreeNode(player, nodeId) {
   const state = normalizeSkillTreeState(player);
   state.spent[nodeId] = 1;
 
-  applyNodeUnlock(player, SKILL_TREE_NODES[nodeId]);
+  const node = getPlayerTreeNode(player, SKILL_TREE_NODES[nodeId]);
+  applyNodeUnlock(player, node);
 
   return {
     ok: true,
     reason: 'Learned',
-    node: SKILL_TREE_NODES[nodeId]
+    node
   };
 }
 
@@ -1691,7 +1706,7 @@ export function respecSkillTree(player) {
   if(!(player.hp>0)||player.activeChannel||player.abilityCharge?.active)return {ok:false,reason:'Finish your current action before resetting skills.'};
   const classDef=getClassDefinition(player.classId),starters=new Set([classDef?.qAbility,...(isGravecallerClassId(player.classId)?[classDef?.rAbility]:[])]);
   const independent=new Set(player.independentAbilityUnlocks||[]);
-  const revoked=new Set(Object.keys(state.spent).map(id=>SKILL_TREE_NODES[id]?.unlocksAbility).filter(id=>id&&!starters.has(id)&&!independent.has(id)).map(normalizeAbilityId));
+  const revoked=new Set(Object.keys(state.spent).map(id=>getPlayerTreeNode(player,SKILL_TREE_NODES[id])?.unlocksAbility).filter(id=>id&&!starters.has(id)&&!independent.has(id)).map(normalizeAbilityId));
   player.knownAbilities=(player.knownAbilities||[]).filter(id=>!revoked.has(id));
   player.unlockedAbilities=[...player.knownAbilities];
   player.unlockedPassives=(player.unlockedPassives||[]).filter(id=>!SKILL_TREE_NODES[id]);
@@ -1713,9 +1728,10 @@ export function getSkillTreeNodesByTree(tree) {
   return Object.values(SKILL_TREE_NODES).filter(node => node.tree === tree);
 }
 
-export function getSkillTreeLayout(tree) {
-  const nodes = getSkillTreeNodesByTree(tree);
+export function getSkillTreeLayout(tree, player) {
+  const nodes = getSkillTreeNodesByTree(tree).map(node=>getPlayerTreeNode(player,node)).filter(Boolean);
   const nodeIds = new Set(nodes.map(node => node.id));
+  const nodesById = new Map(nodes.map(node => [node.id,node]));
   const depths = new Map();
   const visiting = new Set();
 
@@ -1733,7 +1749,7 @@ export function getSkillTreeLayout(tree) {
     visiting.add(node.id);
     const requirements = (node.requires || [])
       .filter(id => nodeIds.has(id))
-      .map(id => SKILL_TREE_NODES[id])
+      .map(id => nodesById.get(id))
       .filter(Boolean);
     const depth = requirements.length ? 1 + Math.max(...requirements.map(getDepth)) : 0;
     visiting.delete(node.id);

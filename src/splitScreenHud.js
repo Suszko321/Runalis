@@ -5,6 +5,7 @@ import { getAbilityAvailability } from './abilityLoadoutSystem.js';
 import { getMasteryProgress,applyAbilityMastery } from './abilityMasterySystem.js';
 import { drawTechniqueIcon } from './combatTechniqueIcons.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
+import {isPrincess} from './classData.js';
 import {getLastRiteSpiritCost} from './abilityCombatProfiles.js';
 import {getSkillTreeBonuses} from './skillTreeSystem.js';
 import { drawLexiconFrame } from './lexiconPresentation.js';
@@ -374,7 +375,7 @@ function getAbilitySlotState(player, index, now) {
   const id = player.loadout?.abilitySlots?.[index] || null;
   const baseAbility = id ? getAbilityById(id) : null;
   const iconAbility = baseAbility && resolveSubclassAbility(player,baseAbility);
-  const ability = applyAbilityMastery(player,baseAbility?.classId === 'oathkeeper' ? iconAbility : baseAbility);
+  const ability = applyAbilityMastery(player,baseAbility?.classId === 'oathkeeper' || isPrincess(player) ? iconAbility : baseAbility);
 
   if (!ability) {
     return {

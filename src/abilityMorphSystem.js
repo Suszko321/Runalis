@@ -3,10 +3,12 @@ import {getAbilityById,normalizeAbilityId} from './data.js';
 import {SUBCLASSES,CLASS_SUBCLASSES,normalizeSubclassClassId} from './subclassData.js';
 import {SUBCLASS_SKILL_PLANS,resolveAbilityMorph} from './subclassVariants.js';
 import {getPlayerExpertise} from './skillExpertiseSystem.js';
+import {isPrincess} from './classData.js';
 
 // Morphs belong to individual canonical skill IDs. The base form is always free.
 export const MORPH_MASTERY_LEVELS=Object.freeze([5,10]);
-const unlocked=(p,id,family,index)=>getMorphMasteryLevel(p,id)>=MORPH_MASTERY_LEVELS[index];
+const requiredMastery=(p,family,index)=>isPrincess(p)&&family==='fae'?1:MORPH_MASTERY_LEVELS[index];
+const unlocked=(p,id,family,index)=>getMorphMasteryLevel(p,id)>=requiredMastery(p,family,index);
 export function getMorphMasteryLevel(player,id){
   const map=player?.abilityMastery||{};
   const entry=map[id]||Object.entries(map).find(([key])=>normalizeAbilityId(key)===id)?.[1];
@@ -18,7 +20,8 @@ function families(player,id){
   return a&&SUBCLASS_SKILL_PLANS[id]&&normalizeSubclassClassId(a.classId)===classId?CLASS_SUBCLASSES[classId]||[]:[];
 }
 export function getSelectedAbilityMorph(player,abilityId){
-  const id=normalizeAbilityId(abilityId),choice=player?.abilityMorphs?.[id],index=families(player,id).indexOf(choice);
+  const id=normalizeAbilityId(abilityId),options=families(player,id);
+  const choice=player?.abilityMorphs?.[id]??(isPrincess(player)&&options.includes('fae')?'fae':null),index=options.indexOf(choice);
   const learned=[...(player?.knownAbilities||[]),...(player?.unlockedAbilities||[])].some(key=>normalizeAbilityId(key)===id);
   return learned&&index>=0&&unlocked(player,id,choice,index)?choice:null;
 }
@@ -33,8 +36,8 @@ export function normalizeAbilityMorphs(player){
   delete player.abilityMorphUnlocks;
   const choices={};
   for(const [key,value] of Object.entries(player.abilityMorphs&&typeof player.abilityMorphs==='object'&&!Array.isArray(player.abilityMorphs)?player.abilityMorphs:{})){
-    const id=normalizeAbilityId(key),index=families(player,id).indexOf(value);
-    if(index>=0&&unlocked(player,id,value,index))choices[id]=value;
+    const id=normalizeAbilityId(key),options=families(player,id),index=options.indexOf(value);
+    if((index>=0&&unlocked(player,id,value,index))||(value==='base'&&isPrincess(player)&&options.includes('fae')))choices[id]=value;
   }
   const invalid=new Set(Object.keys(player.abilityMorphs||{}).filter(id=>!choices[normalizeAbilityId(id)]).map(normalizeAbilityId));
   const obsolete=effect=>effect?.subclassId&&!SUBCLASSES[effect.subclassId]||effect?.ability?.subclassId&&!SUBCLASSES[effect.ability.subclassId];
@@ -55,7 +58,7 @@ export function getAbilityMorphOptions(player,abilityId){
   if(!a)return [];
   const selected=getSelectedAbilityMorph(player,id);
   return [{id:'base',name:'Original',requiredMastery:1,unlocked:true,selected:!selected,ability:a},
-    ...families(player,id).map((family,index)=>({id:family,name:VAMPIRE_MORPH_NAMES[family]||SUBCLASSES[family]?.name,requiredMastery:MORPH_MASTERY_LEVELS[index],
+    ...families(player,id).map((family,index)=>({id:family,name:VAMPIRE_MORPH_NAMES[family]||SUBCLASSES[family]?.name,requiredMastery:requiredMastery(player,family,index),
       unlocked:unlocked(player,id,family,index),selected:selected===family,ability:resolveAbilityMorph(player,a,family)}))];
 }
 export function selectAbilityMorph(player,abilityId,morphId='base',now=performance.now()/1000){
@@ -74,7 +77,7 @@ export function selectAbilityMorph(player,abilityId,morphId='base',now=performan
   const recovering=(player.abilityUseCharges?.[id]?.rechargeQueue||[]).some(t=>t>now);
   if((Number.isFinite(last)&&now-last<Math.max(current.cd||0,a.cd||0))||recovering)return {ok:false,reason:'Wait for this skill to finish recovering before changing its morph.'};
   player.abilityMorphs=player.abilityMorphs||{};
-  if(option.id==='base')delete player.abilityMorphs[id];else player.abilityMorphs[id]=option.id;
+  if(option.id==='base'&&!(isPrincess(player)&&families(player,id).includes('fae')))delete player.abilityMorphs[id];else player.abilityMorphs[id]=option.id;
   player.abilityMorphVersion=3;
   if(option.ability.costType==='spirit'&&!(player.maxSpirit>0)){player.spiritAwakened=true;player.maxSpirit=35;player.spirit=Math.max(player.spirit||0,24);}
   return {ok:true,changed:true,reason:`${a.name} now uses ${option.name}.`};

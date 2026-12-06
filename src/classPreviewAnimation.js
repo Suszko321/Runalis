@@ -5,6 +5,8 @@ import {drawSkillReleaseArt} from './combatArt.js';
 import {drawSummonArt} from './summonArt.js';
 import {drawWaveriderSummon} from './waveriderSummonArt.js';
 import {getSignatureAbilityProfile} from './animationProfiles.js';
+import {drawFaeSpirit} from './faeSpiritArt.js';
+import {drawFaeButterfly} from './subclassArt.js';
 
 // A miniature, cosmetic stage. Never cast real abilities or use the game player.
 // Timelines use the same signature poses, effects and summon art as combat.
@@ -12,6 +14,7 @@ export const CLASS_PREVIEW_DEMOS = Object.freeze({
   classless: {caption:'Practice a three-strike sword combo.', color:'#e2d6b9', actions:['sword','sword','sword']},
   gravecaller: {caption:'Raise the Bound Dead / Necrotic Bolt', color:'#b4a0ed', actions:['summonLich','graveSpark'], summon:'skeletonServant', kind:'skeleton'},
   thornbinder: {caption:'Summon Thornlings / Thorn Lash', color:'#88c984', actions:['thornbinderSummonThornlings','thornbinderThornLash'], summon:'thornling', kind:'thornbeast'},
+  princess: {caption:'Summon Fae Spirits / Thorn Lash', color:'#dda6f1', actions:['thornbinderSummonThornlings','thornbinderThornLash'], summon:'forestFairy', kind:'forestFairy'},
   waverider: {caption:'Water Torrent / Bubble Ward / Reef Golem', color:'#83e6f5', actions:['hydromancerWaterTorrent','hydromancerBubbleWard'], summon:'reefGolem', kind:'reefGolem'},
   lightbringer: {caption:'Gleam Bolt / Dawncarver', color:'#ffe6a4', actions:['lightbringerGleamBolt','lightbringerDawncarver']},
   oathkeeper: {caption:'Oath Strike / Shield guard', color:'#ffe6a4', actions:['oathkeeperOathStrike','guard']},
@@ -68,6 +71,10 @@ export function drawClassPreviewDemo(ctx, actor, demo, now, appearanceOptions) {
     ctx.save();ctx.beginPath();ctx.rect(170,180,157,218);ctx.clip();
     ctx.globalAlpha=emerge*fade;ctx.translate(Math.round(x),Math.round(y+(1-emerge)*30));
     if(profile.kind==='reefGolem')drawWaveriderSummon(ctx,summon,{tier:0},0,0);
+    else if(profile.kind==='forestFairy'){
+      summon.faeSpiritRole='fairy';summon.reviewAnimation='attack';summon.reviewAnimationTime=time%0.5;
+      drawFaeSpirit(ctx,summon,{tier:0,scale:1.25},0,0);
+    }
     else {ctx.scale(1.7,1.7);drawSummonArt(ctx,summon,profile.summon,0,0);}
     ctx.restore();
   }
@@ -108,9 +115,14 @@ function drawSceneEffects(ctx,id,profile,time,actor){
     });
   }else if(profile.summon&&id!=='waverider'){
     presentation(ctx,profile.actions[0],240,350,time-.55,1,38);
-    release(ctx,id==='gravecaller'?'bone':id==='thornbinder'?'root':'void',240,293,time-.75,.8,48);
+    release(ctx,id==='gravecaller'?'bone':id==='thornbinder'||id==='princess'?'root':'void',240,293,time-.75,.8,48);
     if(id==='gravecaller'){
       projectile(ctx,time,2,profile.color);release(ctx,'necro',310,244,time-2.65,.8,34);
+    }else if(id==='princess'){
+      for(let index=0;index<3;index++){
+        const flight=(cast-index*.08)/.65;
+        if(flight>=0&&flight<=1)drawFaeButterfly(ctx,146+flight*166,260+Math.sin(flight*Math.PI)*(index-1)*20,{x:1,y:0},cast+index*.09,[profile.color,'#f7d5ff'],2);
+      }
     }else if(id==='thornbinder'){
       presentation(ctx,'thornbinderThornLash',178,260,cast,1,55);
       release(ctx,'thorn',292,265,time-2.35,.8,44);
