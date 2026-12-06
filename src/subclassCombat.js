@@ -6,8 +6,8 @@ import {mythicalChannelGeometry} from './mythicalEquipmentSystem.js';
 import {attackProjectileSpeed} from './combatTempo.js';
 import {getSubclassPassiveBonuses} from './subclassSystem.js';
 import {SUBCLASSES,SUBCLASS_CLASS_TREES} from './subclassData.js';
-import {getAbilityEffectiveness,getPlayerExpertise} from './skillExpertiseSystem.js';
-import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
+import {getAbilityEffectiveness} from './skillExpertiseSystem.js';
+import {getSelectedAbilityMorph,hasSinfulLoadout} from './abilityMorphSystem.js';
 import {startAbilityChannel,stopAbilityChannel,updateAbilityChannel} from './abilityChannelSystem.js';
 import {hasLineOfSight,isPassable,moveActorWithCollision} from './world.js';
 import {presentClassMobility} from './classMovement.js';
@@ -39,14 +39,13 @@ const FAE_LASH_SHOT_GAP=.055;
 const FAE_LASH_STRAIGHT_DISTANCE=12;
 const FAE_LASH_SIDE_LEAD=40;
 const activeFamilies=p=>new Set((p.loadout?.abilitySlots||[]).map(id=>getSelectedAbilityMorph(p,id)).filter(Boolean));
-const usesSin=(p,families)=>['oathkeeper','templar'].includes(p.classId)&&((families??activeFamilies(p)).has('sinner')||getPlayerExpertise(p)?.family==='sinner');
 export function getSinMeter(p){
   if(p.networkPresentation)return p.networkPresentation.sin??null;
-  return usesSin(p)?states.get(p)?.sin||0:null;
+  return hasSinfulLoadout(p)?states.get(p)?.sin||0:null;
 }
 export function spendActiveSin(p){
   const s=states.get(p);
-  if(!s?.sin||!usesSin(p))return 0;
+  if(!s?.sin||!hasSinfulLoadout(p))return 0;
   const spent=s.sin;s.sin=0;return spent;
 }
 const morphBonuses=(p,a,h)=>getSubclassPassiveBonuses(p,{tree:SUBCLASS_CLASS_TREES[a.classId],bonuses:h.bonuses?.()||{}},a.subclassId);
@@ -172,7 +171,7 @@ function guideButterfly(shot,w,dt){
   const turn=shot.a.projectileTurnRate*dt,next=angle+Math.max(-turn,Math.min(turn,delta));
   shot.aim={x:Math.cos(next),y:Math.sin(next)};
 }
-function emit(h,p,a,geometry,extra={}){h.effect({kind:'subclassAbility',abilityId:a.id,subclassId:a.subclassId,geometry,
+function emit(h,p,a,geometry,extra={}){return h.effect({kind:'subclassAbility',abilityId:a.id,subclassId:a.subclassId,geometry,
   x:p.x,y:p.y-5,dirX:h.aim?.x??p.dirX??1,dirY:h.aim?.y??p.dirY??0,
   radius:a.subclassRadius,colors:a.colors,hunterAilment:a.hunterAilment,ttl:.35,layer:geometry==='field'?'behind':'front',...extra});}
 function heal(p,w,a,amount,x,y,r,h,healingBonusMultiplier=1){
@@ -901,7 +900,7 @@ function updateSpectralUrns(p,w,s,dt,now,h){
 }
 export function onSubclassKill(p,e,w,now){
   if(!w||!e)return;const families=activeFamilies(p);
-  const sinful=usesSin(p,families);
+  const sinful=hasSinfulLoadout(p,families);
   if(!states.has(p)&&!families.has('acolyte')&&!sinful)return;
   const s=state(p,w);if(s.killRewards.has(e))return;s.killRewards.add(e);
   if(sinful&&s.sin<MAX_SIN&&e.hp<=0&&!e.friendly&&!e.trainingDummy&&!e.rewardSuppressed&&!e.summonedBy&&!e.summonedByBoss){

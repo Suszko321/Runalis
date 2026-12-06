@@ -28,6 +28,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
         const {onSubclassKill}=await import('/src/subclassCombat.js');
         const {drawOathkeeperEffect}=await import('/src/oathkeeperArt.js');
         const {resolveSubclassAbility}=await import('/src/subclassVariants.js');
+        const {drawActionStateVisuals}=await import('/src/combatVisualsRenderer.js');
         const g=sinfulGame(),p=g.player;
         for(let i=0;i<5;i++)onSubclassKill(p,{kind:'roadlessBandit',hp:0},g.world,performance.now()/1000);
         const canvas=document.createElement('canvas');canvas.width=640;canvas.height=370;
@@ -45,14 +46,20 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
           }
           return {crimson,neutral};
         });
-        return {name:resolveSubclassAbility(p,'oathkeeperDivineLeap').subclassName,effects};
+        ctx.clearRect(0,0,640,370);
+        p.abilityCharge={active:true,abilityId:'oathkeeperOathStrike',subclassId:'sinner',blastRadius:100,level:2,progress:1};
+        drawActionStateVisuals(ctx,p,{x:p.x-320,y:p.y-185});
+        p.abilityCharge=null;
+        const ring=[[473,185],[167,185],[320,338],[320,32]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);
+        return {name:resolveSubclassAbility(p,'oathkeeperDivineLeap').subclassName,effects,ring};
       });
       await page.waitForFunction(()=>document.querySelector('#unitFramesHud .unit-bar.sin + b')?.textContent==='5/10');
       assert.equal(await meter.locator('.unit-bar.sin > div').evaluate(node=>node.style.width),'50%');
       assert.match(await meter.locator('.unit-bar.sin > div').evaluate(node=>getComputedStyle(node).backgroundImage),/225, 70, 80/);
       assert.equal(review.name,'Sinful');assert(review.effects.every(fx=>fx.crimson>50&&fx.neutral>50));
+      assert(review.ring.every(alpha=>alpha>70),'The charge preview shows the same radius in every direction');
       assert.deepEqual(errors,[]);await page.close();
-      console.log(`PASS ${mobile?'landscape touch':'desktop'} Sin HUD, morph name and crimson Wraithstep effects`);
+      console.log(`PASS ${mobile?'landscape touch':'desktop'} Sin HUD, crimson Wraithstep effects and radial charge preview`);
     }
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -23,7 +23,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
       const options = [
         ['oathkeeper','oathkeeperOathStrike','base',68],
         ['oathkeeper','oathkeeperOathStrike','holyknight',96],
-        ['oathkeeper','oathkeeperOathStrike','sinner',110],
+        ['oathkeeper','oathkeeperOathStrike','sinner',110,true],
         ['oathkeeper','oathkeeperBastionBash','base',78],
         ['oathkeeper','oathkeeperBastionBash','holyknight',106],
         ['oathkeeper','oathkeeperJudgmentSmite','holyknight',110],

@@ -2,6 +2,7 @@ import {VAMPIRE_MORPHS,VAMPIRE_MORPH_NAMES} from './vampireData.js';
 import {getAbilityById,normalizeAbilityId} from './data.js';
 import {SUBCLASSES,CLASS_SUBCLASSES,normalizeSubclassClassId} from './subclassData.js';
 import {SUBCLASS_SKILL_PLANS,resolveAbilityMorph} from './subclassVariants.js';
+import {getPlayerExpertise} from './skillExpertiseSystem.js';
 
 // Morphs belong to individual canonical skill IDs. The base form is always free.
 export const MORPH_MASTERY_LEVELS=Object.freeze([5,10]);
@@ -20,6 +21,10 @@ export function getSelectedAbilityMorph(player,abilityId){
   const id=normalizeAbilityId(abilityId),choice=player?.abilityMorphs?.[id],index=families(player,id).indexOf(choice);
   const learned=[...(player?.knownAbilities||[]),...(player?.unlockedAbilities||[])].some(key=>normalizeAbilityId(key)===id);
   return learned&&index>=0&&unlocked(player,id,choice,index)?choice:null;
+}
+export function hasSinfulLoadout(player,families){
+  return normalizeSubclassClassId(player?.classId)==='oathkeeper' && (getPlayerExpertise(player)?.family==='sinner' ||
+    (families ? families.has('sinner') : (player.loadout?.abilitySlots||[]).some(id=>getSelectedAbilityMorph(player,id)==='sinner')));
 }
 export function normalizeAbilityMorphs(player){
   if(!player)return {};

@@ -5,7 +5,7 @@ import {getAbilityById} from './data.js';
 import {LICH_FORMS,LICH_ABILITY_ID,BOUND_DEAD_FORMS,BOUND_DEAD_ABILITY_ID} from './lichSummonSystem.js';
 import {getBalancedAbility} from './abilityCombatProfiles.js';
 import {SUBCLASSES,CLASS_SUBCLASSES,normalizeSubclassClassId} from './subclassData.js';
-import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
+import {getSelectedAbilityMorph,hasSinfulLoadout} from './abilityMorphSystem.js';
 import {gravecallerSkillLifesteal} from './gravecallerSustain.js';
 import {applyCryomancerTuning} from './cryomancerSkills.js';
 import {applySunkenTuning} from './sunkenSkills.js';
@@ -13,7 +13,7 @@ import {applyGardenGraveTuning,GARDEN_GRAVE_MORPHS} from './gardenGraveMorphs.js
 import {applyHellstalkerTuning,HELLSTALKER_SKILLS} from './hellstalkerSkills.js';
 import {applyFellhunterTuning,FELLHUNTER_MORPHS} from './fellhunterSkills.js';
 import {tuneOathBlades,OATH_BLADE_ID} from './oathbladeProfiles.js';
-import {applyOathkeeperTuning,OATHKEEPER_MORPHS} from './oathkeeperMorphs.js';
+import {applyOathkeeperTuning,OATHKEEPER_MORPHS,SINFUL_BLAST_CHARGE,SINFUL_HEAVENBREAKER_COST} from './oathkeeperMorphs.js';
 import {isThornbinderForm,resolveThornbinderForm} from './thornbinderFormProfiles.js';
 import {FAE_THORN_LASH_COST,tuneFaeSkill} from './faeTuning.js';
 import {PETAL_STORM} from './petalStormSustain.js';
@@ -127,7 +127,11 @@ const support=new Set(['ward','heal','ritual','retaliation','empower']);
 const cache=new Map();
 export function resolveSubclassAbility(player,abilityOrId){
   const id=typeof abilityOrId==='string'?abilityOrId:abilityOrId?.id;
-  return resolveAbilityMorph(player,abilityOrId,getSelectedAbilityMorph(player,id));
+  const ability=resolveAbilityMorph(player,abilityOrId,getSelectedAbilityMorph(player,id));
+  if(id==='oathkeeperHeavenbreakerJudgment'&&!ability?.subclassId&&!ability?.centeredSinBlast&&hasSinfulLoadout(player)){
+    return {...ability,...SINFUL_BLAST_CHARGE,cost:SINFUL_HEAVENBREAKER_COST};
+  }
+  return ability;
 }
 export function resolveAbilityMorph(player,abilityOrId,morphId){
   const original=typeof abilityOrId==='string'?getAbilityById(abilityOrId):abilityOrId;

@@ -7,7 +7,9 @@ import {normalizeProfileSave} from '../src/saveProfiles.js';
 import {sanitizeForSave} from '../src/gameSave.js';
 import {resolveSubclassAbility} from '../src/subclassVariants.js';
 import {selectAbilityMorph} from '../src/abilityMorphSystem.js';
-import {updateCombat} from '../src/combat.js';
+import {updateAbilityInput,updateCombat} from '../src/combat.js';
+import {applyAbilityCharge,getAbilityChargeTime} from '../src/chargeSystem.js';
+import {applyAbilityMastery} from '../src/abilityMasterySystem.js';
 import {abilityScaling} from '../src/uiInformation.js';
 
 const strike='oathkeeperOathStrike',leap='oathkeeperDivineLeap',swords='oathkeeperHallowedBlades',heavenbreaker='oathkeeperHeavenbreakerJudgment';
@@ -80,6 +82,54 @@ test('Gravecleaver, Heavenbreaker and Requiem spend every stack once for damage'
  fill(holy);assert(holy.cast());assert.equal(getSinMeter(holy.p),10,'Heavenfall keeps its Resolve rules');
  const lethal=fixture([strike],'sinner');fill(lethal);lethal.w.enemies[0].hp=1;
  assert(lethal.cast());assert.equal(getSinMeter(lethal.p),1,'A kill can refill Sin after the spend');
+});
+
+test('All three Sin spenders charge through the hotbar and blast in every direction',()=>{
+ for(const [id,original,tapCost] of [[strike,false,16],[heavenbreaker,true,32],[heavenbreaker,false,32]]){
+  const charge=full=>{
+   const c=fixture(original?[id,strike]:[id],'sinner',5);
+   if(original)assert(selectAbilityMorph(c.p,id,'base',c.now()).ok);
+   const a=resolveSubclassAbility(c.p,id);
+   assert.equal(a.cost,tapCost);
+   const chargeTime=getAbilityChargeTime(c.p,a);
+   const tap=applyAbilityMastery(c.p,a),effective=applyAbilityMastery(c.p,applyAbilityCharge(a,{level:full?2:0}));
+   const [north,south,edge,behindWall,outside]=c.w.enemies;
+   Object.assign(north,{x:400,y:355});Object.assign(south,{x:400,y:450});
+   Object.assign(edge,{x:400+tap.range*1.18,y:400,radius:0});
+   Object.assign(behindWall,{x:330,y:400});Object.assign(outside,{x:400,y:680});
+   c.w.encounterBarriers=[{x:366,y:375,w:14,h:50}];
+   const input={...c.input,ability0Pressed:true,ability0Held:true};
+   // Three stacks are below the returning-sword threshold.
+   fill(c,3);
+   Object.assign(c.p,{spirit:tap.cost});
+   assert(updateAbilityInput(c.p,c.w,input,0,c.now(),()=>{}));
+   assert(c.p.abilityCharge?.blastRadius>0);assert.equal(getSinMeter(c.p),3);
+   const release={...c.input,ability0Held:false,ability0Released:true};
+   if(full){
+    assert(!updateAbilityInput(c.p,c.w,release,chargeTime,c.now()+1,()=>{}),'Tap Spirit cannot pay for full charge');
+    assert.equal(c.p.spirit,tap.cost);assert.equal(getSinMeter(c.p),3);assert.equal(c.damage(),0);
+    assert(updateAbilityInput(c.p,c.w,input,0,c.now(),()=>{}));
+   }
+   c.p.spirit=c.p.maxSpirit;
+   assert(updateAbilityInput(c.p,c.w,release,full?chargeTime:0,c.now(),()=>{}));
+   assert.equal(c.p.maxSpirit-c.p.spirit,effective.cost);assert.equal(getSinMeter(c.p),0);
+   if(id===heavenbreaker&&!original){
+    assert.equal(c.damage(),0);c.p.y+=18;c.tick();
+    assert.equal(c.w.effects.find(fx=>fx.geometry==='oathWarning')?.y,c.p.y,'The warning follows the caster');
+    run(c,.65);
+   }
+   const reach=c.w.effects.find(fx=>fx.kind==='classMeleeReach');
+   assert.deepEqual([reach?.x,reach?.y],[c.p.x,c.p.y]);assert.equal(reach.halfAngle,0);
+   assert(north.hp<north.maxHp&&south.hp<south.maxHp,'The blast hits both sides of the caster');
+   assert.equal(edge.hp<edge.maxHp,full,'Only a full charge reaches the edge target');
+   assert.equal(behindWall.hp,behindWall.maxHp);assert.equal(outside.hp,outside.maxHp);
+   return {radius:reach.radius,damage:north.maxHp-north.hp,cost:effective.cost};
+  };
+  const tap=charge(false),full=charge(true);
+  assert(Math.abs(full.radius/tap.radius-1.3)<.001);
+  assert(Math.abs(full.damage/tap.damage-1.5)<.06);
+  assert(full.cost>tap.cost*1.4);
+ }
 });
 
 test('Wraithstep detonates at the launch and the collision-checked landing',()=>{

@@ -58,7 +58,7 @@ export const ABILITY_SUMMARIES = Object.freeze({
  oathkeeperConsecratedGround:'Create a holy ground effect that damages enemies over time and protects you while you stand inside it.',
  oathkeeperBulwarkOfLight:'Raise a temporary holy defense that reduces damage and makes blocking more efficient.',
  oathkeeperLastRite:'Spend Spirit to heal yourself and gain a brief defense. It heals more when you have missing health or stored Conviction.',
- oathkeeperHeavenbreakerJudgment:`Release a large holy shockwave around you and briefly strengthen your defenses. While Sinful is active, casting spends all Sin for +${SIN_SPEND_DAMAGE_PCT}% damage per stack spent.`,
+ oathkeeperHeavenbreakerJudgment:`Release a holy shockwave centered on you and briefly strengthen your defenses. While Sinful is active, casting spends all Sin for +${SIN_SPEND_DAMAGE_PCT}% damage per stack spent. Hold to enlarge and strengthen the blast at a higher Spirit cost.`,
  fellhunterPracticalStrike:'Make a quick close-range weapon strike. Useful when enemies get past your traps or ranged attacks.',
  fellhunterThrowingDaggers:'Throw daggers along your aim. Exposed enemies take stronger hits.',
  fellhunterBearTrap:'Place a trap ahead of you. It catches the first enemy, slows or roots it, and makes it Exposed to stronger follow-up hits.',

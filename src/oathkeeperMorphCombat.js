@@ -29,6 +29,7 @@ function echoes(p,w,a,h,api,primary,power,excluded){
  for(const e of foes){api.hit(p,w,a,e,power*.5,h,{proc:true});visual(api,h,p,a,'graveSword',{x:e.x,y:e.y-6,radius:28,ttl:.4});}
 }
 function impact(p,w,a,s,h,api,pos,power,empowered=false,reach=null){
+ if(a.centeredSinBlast)reach=classMeleeReach(pos,a.subclassRadius,a.colors[0]);
  const targets=reach?classMeleeTargets(w,reach,a.maxHits).map(info=>info.enemy):
   api.nearby(w,pos.x,pos.y,a.subclassRadius,a.maxHits).filter(e=>api.sight(w,p.x,p.y,e));
  if(reach)h.effect(reach);
@@ -47,7 +48,7 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
  if(sinful){
   // Snapshot the meter so kills from a cast strengthen the next cast.
   const reach=sinReachMultiplier(sin);
-  a={...a,range:a.range*reach,subclassRadius:a.subclassRadius*reach,sinReach:reach};
+  a={...a,range:a.range*reach,subclassRadius:(a.centeredSinBlast?a.range:a.subclassRadius)*reach,sinReach:reach};
   h={...h,power:h.power*(c.spendSin?sinSpendDamageMultiplier(sin):sinDamageMultiplier(sin))};
  }
  const o=owned(s),aim=h.aim,mode=c.mode,duration=a.duration*(1+Math.min(50,s.bonuses?.subclassDurationPct||0)/100);
@@ -118,14 +119,14 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
   o.mark={a,target,power:h.power,until:h.now+6,hits:0};
   visual(api,h,p,a,a.subclassId==='sinner'?'graveMark':'mark',{x:target.x,y:target.y-32,radius:25,ttl:.5});
  }else if(mode==='burst'){
-  const pos=a.range?aimedGround(p,w,a,h,api):{x:p.x,y:p.y};
+  const pos=a.range&&!a.centeredSinBlast?aimedGround(p,w,a,h,api):{x:p.x,y:p.y};
   const empowered=c.sinEcho?sin>=5:c.finisher&&o.resolve>=3;
   if(empowered&&c.finisher)o.resolve-=3;
   if(c.ward)guard(p,w,a,h,api,c.ward,c.wardDuration);
   if(c.delay){
    if(o.pending.length>=8)o.pending.shift();
-   o.pending.push({a,...pos,power:h.power,at:h.now+c.delay,empowered});
-   visual(api,h,p,a,'oathWarning',{...pos,radius:a.subclassRadius,ttl:c.delay,layer:'behind'});
+   const warning=visual(api,h,p,a,'oathWarning',{...pos,radius:a.subclassRadius,ttl:c.delay,layer:'behind'});
+   o.pending.push({a,...pos,power:h.power,at:h.now+c.delay,empowered,warning:a.centeredSinBlast?warning:null});
   }else impact(p,w,a,s,h,api,pos,h.power,empowered);
  }
  h.pay(a);h.cooldown(a);
@@ -175,7 +176,13 @@ export function updateOathkeeperMorphs(p,w,s,h,api){
   if(p.buffs?.defense?.sourceAbilityId===a.id)delete p.buffs.defense;
  }
  if(s.lastHit&&h.now-s.lastHit>8)o.resolve=0;
- for(const pending of o.pending)if(pending.at<=h.now){impact(p,w,pending.a,s,h,api,pending,pending.power,pending.empowered);pending.done=true;}
+ for(const pending of o.pending){
+  if(pending.a.centeredSinBlast){
+   pending.x=p.x;pending.y=p.y;
+   if(pending.warning){pending.warning.x=p.x;pending.warning.y=p.y;}
+  }
+  if(pending.at<=h.now){impact(p,w,pending.a,s,h,api,pending,pending.power,pending.empowered);pending.done=true;}
+ }
  o.pending=o.pending.filter(f=>!f.done);
  for(const f of o.fields){
   if(f.until<=h.now)continue;

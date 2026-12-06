@@ -9,6 +9,8 @@ import {IRONROOT_SLAM} from './thornbinderFormProfiles.js';
 import {drawIronrootCharge,drawThornbinderFormEffect,drawThornShield} from './thornbinderFormArt.js';
 import {drawFellhunterEffect,drawFellhunterProjectile} from './fellhunterArt.js';
 import {drawOathkeeperEffect,drawBluntContact,drawBluntWeaponTrail,drawBluntGroundImpact,drawOathGuard} from './oathkeeperArt.js';
+import {SINFUL_BLAST_CHARGE,sinReachMultiplier} from './oathkeeperMorphs.js';
+import {getSinMeter} from './subclassCombat.js';
 import {enemyTelegraphGeometry,drawAttackGeometry} from './enemyTelegraphGeometry.js';
 import {drawSubclassEffect,drawSubclassEntities} from './subclassArt.js';
 import {drawLichSummonEffect} from './lichSummonArt.js';
@@ -1048,7 +1050,7 @@ function drawAbilityChargeVisual(ctx, player, x, y) {
 
   const progress = Math.max(0, Math.min(1, Number(charge.progress || 0)));
   const level = Math.max(0, Number(charge.level || 0));
-  const color = SUBCLASSES[charge.subclassId]?.colors[1] || getChargeColor(player.classId);
+  const color = charge.blastRadius ? SUBCLASSES.sinner.colors[0] : SUBCLASSES[charge.subclassId]?.colors[1] || getChargeColor(player.classId);
   const radius = 24 + level * 3;
   const aim = getChargeAim(player);
   if(charge.abilityId===IRONROOT_SLAM){
@@ -1058,7 +1060,7 @@ function drawAbilityChargeVisual(ctx, player, x, y) {
   if(['thornbinderThornLash','thornbinderLivingBriar'].includes(charge.abilityId)&&charge.subclassId==='petalknight'){
     drawRoseCharge(ctx,charge,x,y,aim);return;
   }
-  const originY = y + 17;
+  const originY = charge.blastRadius ? y : y + 17;
   const arrowLength = 42 + progress * 34 + level * 9;
   const arrowX = x + aim.x * arrowLength;
   const arrowY = originY + aim.y * arrowLength;
@@ -1088,6 +1090,14 @@ function drawAbilityChargeVisual(ctx, player, x, y) {
     if (!threshold) continue;
     const angle = -Math.PI / 2 + Math.PI * 2 * threshold;
     circle(ctx, x + Math.cos(angle) * radius, originY + Math.sin(angle) * radius, 2.4);
+  }
+
+  if(charge.blastRadius){
+    const chargeReach=SINFUL_BLAST_CHARGE.radiusMultiplierByCharge[level]||1;
+    ctx.globalAlpha=.36+.12*level;
+    ctx.lineWidth=level>=2?3:2;
+    ctx.beginPath();ctx.arc(x,y,charge.blastRadius*chargeReach*sinReachMultiplier(getSinMeter(player)),0,Math.PI*2);ctx.stroke();
+    ctx.restore();return;
   }
 
   ctx.globalAlpha = 0.26;

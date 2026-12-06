@@ -59,7 +59,7 @@ import { getBalancedAbility, getLastRiteSpiritCost } from './abilityCombatProfil
 import {applyCombatTempo,directHitMultiplier,attackRecoveryMultiplier,attackProjectileSpeed} from './combatTempo.js';
 import {resolveSubclassAbility,resolveAbilityMorph} from './subclassVariants.js';
 import {executeSubclassAbility,updateSubclassCombat,clearSubclassCombatState,mitigateSubclassDamage,getSubclassMovementMultiplier,onSubclassKill,applyFaeSummonHit,applyGardenCompanionHit,getFaeFocus,applyFaeSpellFocus,getSinMeter,spendActiveSin} from './subclassCombat.js';
-import {sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
+import {sinReachMultiplier,sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
 import {configureGardenSummon} from './gardenRecovery.js';
 import {isSunkenDamage,sunkenDirectMultiplier,applySunkenPressure,updateSunkenPressure,clearSunkenPressure} from './sunkenPressureSystem.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
@@ -1047,6 +1047,7 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
       const began = beginAbilityCharge(player, slot, ability, now);
       if (began) {
         if(ability.id===IRONROOT_SLAM)player.abilityCharge.range=effectiveCombatAbility(player,ability).range;
+        if(ability.centeredSinBlast)player.abilityCharge.blastRadius=readyAbility.range*(ability.subclassId?1:1+Math.max(0,getSkillTreeBonuses(player).judgmentSmiteRadiusPct||0)/160);
         updateActiveChargeAim(player, input, now);
         if(ability.id===IRONROOT_SLAM && ability.subclassId==='petalknight')openThornGuardWindow(player,world,now);
         playAbilityAudioEvent('chargeStart',ability);
@@ -1242,7 +1243,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
   // Block is a held stamina action, not a timed ward or paid spell.
   if(ability.heldBlock){recordAbilitySuccessfulUse(player,ability.id);return true;}
   let aimIntent;
-  if (!charge && usesAbilityAimAssist(ability)) {
+  if (!charge && !ability.centeredSinBlast && usesAbilityAimAssist(ability)) {
     aimIntent = getSafeAimDirection(player,input);
     input = {...input, [assistedAbilityAim]:assistAbilityAim(player,world,aimIntent,ability.range)};
   }
@@ -1336,7 +1337,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
     startVisualAbilityAction(player, world, ability, visualKind, now, input?.[assistedAbilityAim]);
     if(!ability.vampire&&!ability.subclassId&&!isThornbinderForm(ability.id))applyChargedClassPayoff(player, ability, now);
     if (ability._charge?.level > 0) {
-      if(ability.id!==IRONROOT_SLAM)spawnWorldEffect(world, {
+      if(ability.id!==IRONROOT_SLAM&&!ability.centeredSinBlast)spawnWorldEffect(world, {
         kind: 'chargedRelease',
         layer: 'front',
         x: player.x + (player.dirX || 0) * 10,
@@ -2347,9 +2348,11 @@ function useOathkeeperHeavenbreakerJudgment(player, world, ability, log, now, in
   const spentSin = spendActiveSin(player);
   const bonuses = getSkillTreeBonuses(player);
   const radius = (ability.range || 132) *
-    Number(ability._charge?.radiusMultiplier || 1) *
+    (ability.centeredSinBlast?sinReachMultiplier(spentSin):Number(ability._charge?.radiusMultiplier || 1)) *
     (1 + Math.max(0, bonuses.judgmentSmiteRadiusPct || 0) / 160);
-  const targets = findEnemiesInRadius(world, player.x, player.y, radius, 14);
+  const reach=ability.centeredSinBlast?classMeleeReach(player,radius,'#e14650'):null;
+  const targets = reach?classMeleeTargets(world,reach,14):findEnemiesInRadius(world, player.x, player.y, radius, 14);
+  if(reach)spawnWorldEffect(world,reach);
   const convictionScalar = consumeOathkeeperConviction(player, now, {
     label: 'Heavenbreaker Conviction',
     scalar: 1.24 + Math.max(0, bonuses.convictionPowerPct || 0) / 160
@@ -2361,6 +2364,7 @@ function useOathkeeperHeavenbreakerJudgment(player, world, ability, log, now, in
 
   spawnWorldEffect(world, {
     kind: 'oathkeeperHeavenbreaker',
+    subclassId:reach?'sinner':undefined,
     layer: 'front',
     x: player.x,
     y: player.y,
@@ -7260,14 +7264,13 @@ function spawnWorldEffect(world, effect) {
 
   world.effects = world.effects || [];
 
-  world.effects.push({
-    age: 0,
-    ...effect
-  });
+  const fx={age:0,...effect};
+  world.effects.push(fx);
 
   if (world.effects.length > 180) {
     world.effects.splice(0, world.effects.length - 180);
   }
+  return fx;
 }
 
 // -----------------------------------------------------------------------------
@@ -7465,7 +7468,7 @@ function combatTechniqueHooks(player,world,log,now,input=null,ability=null) {
     payResource:(type,amount)=>{if((player[type]||0)<amount)return false;player[type]-=amount;return true;},
     effect:fx=>{
       if(ability?.sunkenBase||fx.abilityId&&getSelectedAbilityMorph(player,fx.abilityId)==='sunken')fx={...fx,kind:'sunkenSkill',subclassId:'sunken'};
-      spawnWorldEffect(world,fx);
+      return spawnWorldEffect(world,fx);
     },audio:(event,a)=>playAbilityAudioEvent(event,a),
     vampireSummon:(a,now)=>{
       const summon=createSummon(player,'vampireBat',{maxCount:1,path:'vampire',stage:'batBeast'},0);
