@@ -63,7 +63,18 @@ export function assignCompanionFormation(player,now){
 export function companionFollowPoint(s,p){
  const count=Math.max(1,s.companionCount||1),index=s.companionIndex||0,facing=Math.atan2(p.dirY??1,p.dirX||0);
  const slot=spiritSlots[s.faeSpiritRole];
- if(slot){const heading=faeFormations.get(p)?.facing??facing,dx=Math.cos(heading),dy=Math.sin(heading);return {x:p.x+slot[0]*dx-slot[1]*dy,y:p.y+slot[0]*dy+slot[1]*dx};}
+ if(slot){
+  const formation=faeFormations.get(p),heading=formation?.facing??facing;
+  const dx=Math.cos(heading),dy=Math.sin(heading);
+  let offsetX=slot[0]*dx-slot[1]*dy;
+  if(s.faeSpiritRole==='golem'&&formation?.travelling){
+   // Shallow southbound diagonals bring the Golem's tall sprite in front of
+   // the owner. Ease the walking slot outward as the formation turns south.
+   const clearanceWeight=Math.max(0,Math.min(1,(Math.abs(dx)-.5)/.28,dy*8));
+   offsetX+=Math.sign(dx)*Math.max(0,96-Math.abs(offsetX))*clearanceWeight;
+  }
+  return {x:p.x+offsetX,y:p.y+slot[0]*dy+slot[1]*dx};
+ }
  const angle=count===1?facing+Math.PI:facing+Math.PI/2+index*Math.PI*2/count;
  const radius=count===1?48:Math.max(60,40+count*9);
  const point={x:p.x+Math.cos(angle)*radius,y:p.y+Math.sin(angle)*radius*.8};

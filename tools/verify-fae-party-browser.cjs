@@ -32,6 +32,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
         await page.waitForFunction(()=>faeStageAtlases.every(atlas=>atlas?.ready));
         const visuals=await page.evaluate(async()=>{
           const {drawSummonAsset}=await import('/src/codeAssets.js');
+          const {drawHumanActor}=await import('/src/humanRenderer.js');
           const {synchronizeSummonEvolution}=await import('/src/summonEvolution.js');
           const {hudPortraitUrl}=await import('/src/hudPortrait.js');
           const canvas=document.createElement('canvas');canvas.width=200;canvas.height=166;
@@ -69,10 +70,32 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
           [1,5,10,20,50].forEach((level,i)=>preview.fillText(`Mastery ${level}`,200+i*117,24));
           const portraits=['golem','fairy','hunter'].map(faeSpiritRole=>hudPortraitUrl({kind:'thornbeast',summonMorph:'fae',
             evolutionStage:'thornling',faeSpiritRole,summonVisualMastery:20},{}));
-          return {results,portraitCount:new Set(portraits).size,sheet:sheet.toDataURL('image/png')};
+          // Render at the walking regression's minimum lateral clearance and
+          // check the owner's central silhouette against every contact pose.
+          const summonId='thornbinderSummonThornlings';
+          const owner={x:100,y:110,dirY:.3,isMoving:true,classId:'thornbinder',abilityMastery:{[summonId]:{level:50}}};
+          const golem={kind:'thornbeast',summonMorph:'fae',evolutionStage:'thornling',sourceAbilityId:summonId,faeSpiritRole:'golem'};
+          synchronizeSummonEvolution(golem,owner);
+          let bodyPixelsCovered=0;
+          for(const side of [-1,1]){
+            owner.dirX=side;
+            ctx.clearRect(0,0,200,166);
+            drawHumanActor(ctx,owner,{x:0,y:0},{animationTime:.2});
+            const body=ctx.getImageData(92,65,16,40).data;
+            if(!body.some((value,i)=>i%4===3&&value))throw Error('Expected a visible owner silhouette');
+            for(const dy of [2,25,50])for(let frame=0;frame<4;frame++){
+              golem.faeSpiritPose={frame,facing:side};
+              ctx.clearRect(0,0,200,166);
+              drawSummonAsset(ctx,golem,owner,100+side*70,110+dy);
+              const overlap=ctx.getImageData(92,65,16,40).data;
+              for(let i=3;i<body.length;i+=4)if(body[i]&&overlap[i])bodyPixelsCovered++;
+            }
+          }
+          return {results,bodyPixelsCovered,portraitCount:new Set(portraits).size,sheet:sheet.toDataURL('image/png')};
         });
         assert.deepEqual(visuals.results,Array.from({length:4},()=>({distinctTiers:5,animated:true})));
         assert.equal(visuals.portraitCount,3,'Each spirit gets a separate HUD portrait');
+        assert.equal(visuals.bodyPixelsCovered,0,'The foreground Golem leaves the walking owner’s central silhouette visible');
         if(process.env.RUNALIS_FAE_PREVIEW){
           fs.mkdirSync(process.env.RUNALIS_FAE_PREVIEW,{recursive:true});
           fs.writeFileSync(path.join(process.env.RUNALIS_FAE_PREVIEW,'fae-spirit-evolutions.png'),Buffer.from(visuals.sheet.split(',')[1],'base64'));

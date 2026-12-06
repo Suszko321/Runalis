@@ -229,6 +229,29 @@ test('Fae spirits match an owner’s steady pace without alternating between run
  }
 });
 
+test('The walking Golem clears its owner on shallow southeast and southwest routes, then returns to the idle slot',()=>{
+ const clearance=[];
+ for(const side of [-1,1])for(const slope of [.15,.3,.5])for(const speed of [45,130,205]){
+  const p=actor(ids[0]),w=world(),length=Math.hypot(1,slope),dx=side/length,dy=slope/length;
+  getAbilityMastery(p,ids[0],true).level=50;
+  Object.assign(p,{x:512,y:320,dirX:dx,dirY:dy});
+  assert(useAbility(0,p,w,()=>{},now(),{hasAim:true,combatAimX:dx,combatAimY:dy}));
+  const [golem]=p.summons;tick(p,w,1.5);
+  const idle={x:62*dx-20*dy,y:62*dy+20*dx};
+  let closest=Infinity,frontFrames=0;
+  for(let frame=0;frame<120;frame++){
+   p.x+=dx*speed/60;p.y+=dy*speed/60;p.isMoving=true;tick(p,w,1/60);
+   if(frame>=50&&golem.y-p.y>=2){closest=Math.min(closest,Math.abs(golem.x-p.x));frontFrames++;}
+  }
+  if(frontFrames)clearance.push({side,slope,speed,closest:+closest.toFixed(1),frontFrames});
+  assert((golem.x-p.x)*dx+(golem.y-p.y)*dy>0,'Walking Golem remains in front of the travelling party');
+  p.isMoving=false;tick(p,w,1.5);
+  assert(Math.hypot(golem.x-p.x-idle.x,golem.y-p.y-idle.y)<5,`Stopping restores the same idle placement for ${side}/${slope}/${speed}`);
+ }
+ assert([-1,1].every(side=>clearance.some(sample=>sample.side===side)),'The fixture must cover foreground Golem frames on both walks');
+ assert(clearance.every(sample=>sample.closest>=70),JSON.stringify(clearance));
+});
+
 test('all five mastery thresholds increase role strength and survive the host snapshot codec',()=>{
  let earlierWard=0,earlierDamage=0;
  for(const level of [1,5,10,20,50]){
