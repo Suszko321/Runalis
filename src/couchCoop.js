@@ -1831,6 +1831,7 @@ function buildAllyInput(game, ally, controllerInput, keyboardInput) {
 
   if (useController) {
     const aim = resolveActorCombatAim(ally, controllerInput);
+    if(ally.networkRemote)input.directionalAimActive=controllerInput.directionalAimActive;
     if(ally.networkRemote&&controllerInput.pointerAimActive){
       aim.source=controllerInput.pointerAimSource;aim.rightStickActive=false;
       aim.targetX=ally.x+aim.x*controllerInput.aimDistance;aim.targetY=ally.y+aim.y*controllerInput.aimDistance;

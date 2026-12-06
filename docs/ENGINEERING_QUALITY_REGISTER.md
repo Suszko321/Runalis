@@ -130,6 +130,11 @@
 - Passing: `verify-boss-pressure.mjs` covers 17 controller/type cases, pursuit under attempted control, delayed real damage, stationary windups, dodging behind the cone, cancellation, terrain/cover, pause, a secondary player and real bash/heavy hits without displacement. `verify-boss-pressure-browser.cjs` verifies Alder in his authored arena in Edge and mobile WebKit: walking, visible warning, dodge, repeat-view invariance and serial signature windup. Enemy combat 16/16, pursuit, boss summons, Malakar climax, Veyreign feral, Orchard, Grove, Act II campaign, 152 morphs/456 casts, engineering 13/13 and build passed. Physical handheld and live online play were not tested.
 - Iron Mire's first seven combat/quest checks pass, but its line-88 Ash Coin inventory-count assertion fails (0 versus 80). The identical failure was reproduced in an isolated archive of starting commit `7f5bb58`; it is not counted as passing coverage or attributed to this boss change.
 
+## Cryomancer Frost Beam
+
+- The Cryomancer form of Water Torrent is a six-second hold channel. It costs 4 Spirit to start and 7 Spirit per second before modifiers. It holds the nearest visible enemy it acquires, switches on defeat, range loss, or line-of-sight loss, and returns to automatic targeting after steering ceases. Directions from keyboard, sticks, drag, or a moving mouse override the lock. The existing Cryomancer effects apply paced Chill and resistance-aware control.
+- Passing checks cover nearest-target selection, both line-of-sight and range loss, immediate steering, neutral co-op input, precise wall clipping, uptake and depletion, release, and boss freeze resistance. The Edge combat lab verified the rendered beam, mouse steering, automatic reacquisition, and release. Sunken, live aim, icon, online protocol, and full morph suites also passed. The legacy Cryomancer suite still stops at its existing morph-selection fixture. Live network play and physical touch controls were not tested.
+
 ## Waverider Maelstrom balance
 
 - Maelstrom and Abyssal Maelstrom use a 175-unit base radius (previously 205), a base activation cost of 7 Spirit (previously 6), and 27 Spirit per second before modifiers (previously 21). The existing Flow bonuses and shared damage and visual boundary still apply. The original form retains its existing Waverider cast refund.

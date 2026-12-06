@@ -26,7 +26,7 @@ test('Sunken is Mastery 5 and Cryomancer 10 without swapping their skill behavio
  const c=setup();assert.deepEqual(CLASS_SUBCLASSES.waverider,['sunken','cryomancer']);
  getAbilityMastery(c.p,c.p.loadout.abilitySlots[0]).level=5;
  const options=getAbilityMorphOptions(c.p,c.p.loadout.abilitySlots[0]);assert.deepEqual(options.map(o=>o.id),['base','sunken','cryomancer']);assert.deepEqual(options.map(o=>o.unlocked),[true,true,false]);
- assert.equal(resolveAbilityMorph(c.p,'hydromancerWaterTorrent','cryomancer').subclassMode,'bolt');
+ assert.equal(resolveAbilityMorph(c.p,'hydromancerWaterTorrent','cryomancer').subclassMode,'beam');
 });
 test('Cryomancer at mastery 10 survives migration, save and repeated normalization',()=>{
  const c=setup('hydromancerWaterTorrent','cryomancer');getAbilityMastery(c.p,'hydromancerWaterTorrent').level=10;c.p.abilityMorphVersion=2;normalizeAbilityMorphs(c.p);assert.equal(getSelectedAbilityMorph(c.p,'hydromancerWaterTorrent'),'cryomancer');

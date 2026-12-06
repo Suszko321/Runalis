@@ -30,7 +30,7 @@ export function stopAbilityChannel(player, reason = 'cancelled', onEnd = null) {
   onEnd?.(channel,reason);
   return true;
 }
-export function updateAbilityChannel(player,input,dt,now,{onTick,onEnd,payResource,world} = {}) {
+export function updateAbilityChannel(player,input,dt,now,{onTick,onEnd,payResource,world,resolveAim} = {}) {
   const c = player?.activeChannel;
   if (!c) return false;
   const invalid = player.hp <= 0 || (player.lifeState && player.lifeState !== 'alive') || input?.controlLocked ||
@@ -60,9 +60,10 @@ export function updateAbilityChannel(player,input,dt,now,{onTick,onEnd,payResour
     else if (explicit.active && input?.aimSource !== 'last') c.aimIntent = explicit;
     aim = assistAbilityAim(player,world,c.aimIntent,c.range);
   }
+  if(resolveAim)aim=resolveAim(c,aim);
   const angle = Math.atan2(c.dirY,c.dirX), desired = Math.atan2(aim.y,aim.x);
   const delta = Math.atan2(Math.sin(desired-angle),Math.cos(desired-angle));
-  const turn = Math.max(0,dt) * c.turnRate;
+  const turn = aim.snap ? Math.PI : Math.max(0,dt) * c.turnRate;
   const next = angle + Math.max(-turn,Math.min(turn,delta));
   c.dirX = Math.cos(next); c.dirY = Math.sin(next);
   player.dirX=c.dirX; player.dirY=c.dirY;

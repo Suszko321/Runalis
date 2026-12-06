@@ -53,6 +53,7 @@ export function sanitizeOnlineInput(raw={}) {
   input.confirmHeld ||= !!raw.interactHeld;
   input.pointerAimActive=raw.pointerAimActive===true;
   input.pointerAimSource=raw.pointerAimSource==='touch'?'touch':'mouse';
+  if(typeof raw.directionalAimActive==='boolean')input.directionalAimActive=raw.directionalAimActive;
   input.aimDistance=Math.max(0,Math.min(2048,Number.isFinite(raw.aimDistance)?raw.aimDistance:160));
   return input;
 }

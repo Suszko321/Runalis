@@ -8,6 +8,7 @@ import {drawRoseCharge} from './roseEruptionArt.js';
 import {IRONROOT_SLAM} from './thornbinderFormProfiles.js';
 import {drawIronrootCharge,drawThornbinderFormEffect,drawThornShield} from './thornbinderFormArt.js';
 import {drawFellhunterEffect,drawFellhunterProjectile} from './fellhunterArt.js';
+import {drawCryoBeam} from './cryomancerArt.js';
 import {drawOathkeeperEffect,drawBluntContact,drawBluntWeaponTrail,drawBluntGroundImpact} from './oathkeeperArt.js';
 import {SINFUL_BLAST_CHARGE,sinReachMultiplier} from './oathkeeperMorphs.js';
 import {getSinMeter} from './subclassCombat.js';
@@ -319,6 +320,7 @@ export function drawActionStateVisuals(ctx, player, camera) {
   drawTechniqueChannelPose(ctx,player,camera);
 
   const p = screen(player, camera);
+  if(player.activeChannel?.ability?.frostBeam)drawCryoBeam(ctx,player.activeChannel,p.x,p.y);
   drawFaeSpiritWard(ctx,player,p.x,p.y);
   const state = player.actionState || {};
 

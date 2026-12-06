@@ -429,7 +429,8 @@ class OnlineSession {
   if(!this.ready)return;
   const g=this.game,now=Date.now(),busy=this.isMenuBusy();
   g.updateInputMovement();const controller=g.getPrimaryControllerInput();
-  const input=sanitizeOnlineInput({...g.input,...(controller.connected?pick(controller,Object.keys(sanitizeOnlineInput(controller))):{}),combatAimX:g.input.combatAimX,combatAimY:g.input.combatAimY,interactPressed:!!g.onlineInteractionRequested||!!controller.interactPressed,confirmHeld:!!controller.confirmHeld||g.keys.has('e'),pointerAimActive:!!g.input.mouseAimActive,pointerAimSource:g.input.aimSource,aimDistance:Math.hypot(g.input.mouseWorldX-g.player.x,g.input.mouseWorldY-g.player.y)});
+  const directionalAimActive=['rightStick','touch'].includes(g.input.aimSource)||Math.hypot(g.input.moveX,g.input.moveY)>.25||g.input.pointerSteering===true;
+  const input=sanitizeOnlineInput({...g.input,...(controller.connected?pick(controller,Object.keys(sanitizeOnlineInput(controller))):{}),combatAimX:g.input.combatAimX,combatAimY:g.input.combatAimY,interactPressed:!!g.onlineInteractionRequested||!!controller.interactPressed,confirmHeld:!!controller.confirmHeld||g.keys.has('e'),pointerAimActive:!!g.input.mouseAimActive,pointerAimSource:g.input.aimSource,directionalAimActive,aimDistance:Math.hypot(g.input.mouseWorldX-g.player.x,g.input.mouseWorldY-g.player.y)});
   g.onlineInteractionRequested=false;
   if(this.wasMenuBusy&&!busy)this.commitCharacter();
   if(busy&&!this.wasMenuBusy)this.wire.send({type:'input',seq:++this.sequence,busy:true,input:sanitizeOnlineInput()});

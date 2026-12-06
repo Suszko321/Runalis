@@ -4274,8 +4274,9 @@ function renderAbilityFacts(player,ability) {
   if(channel&&ability.vampire)rows.push(['While active','1% maximum HP / second before Chalice']);
   else if(channel)rows.push(['While active',`${informationNumber(channel.costPerSecond)} ${informationLabelForResource(ability.costType)}/s${channel.healthPerSecond?` + ${informationNumber(channel.healthPerSecond)} Health/s`:''}`]);
   if(channel?.mode==='hold')rows.push(['Movement',channel.movementMode==='locked'?'Stationary':channel.movementMode==='free'?'Normal speed':`${Math.round((channel.movementMultiplier||0)*100)}% speed`]);
+  if(ability.frostBeam)rows.push(['Duration',`Up to ${informationNumber(channel.duration)}s`]);
   if(profile.maxCharges>1)rows.push(['Recovery',`${profile.maxCharges} uses · ${informationNumber(profile.rechargeTime)}s per use`]);
-  else rows.push(['Recovery',ability.channelEndCooldown?`${ability.cd}s after channel ends`:channel?'No cooldown':`${informationNumber(profile.rechargeTime)}s${ability.summonType?' after group ends':''}`]);
+  else rows.push(['Recovery',ability.channelEndCooldown?`${ability.cd}s after channel ends`:channel&&!ability.frostBeam?'No cooldown':`${informationNumber(profile.rechargeTime)}s${ability.summonType?' after group ends':''}`]);
   if(ability.range>0&&!ability.summonType)rows.push(['Reach',`${informationNumber(ability.range/32)} tiles${ability.canCharge?' before charge':''}`]);
   if(ability.faeFlowerField){
     rows[rows.findIndex(([label])=>label==='Reach')]=['Area',`${informationNumber(ability.subclassRadius/32)}-tile radius around you, follows your movement`];

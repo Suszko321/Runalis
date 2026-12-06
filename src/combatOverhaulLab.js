@@ -23,7 +23,7 @@ const q=s=>document.querySelector(s),canvas=q('#arena'),ctx=canvas.getContext('2
 installSubclassStyles();
 const game={player:null,world:null,canvas,camera:{x:0,y:0},input:{mouseAimActive:true,mouseWorldX:470,mouseWorldY:320},paused:true};
 const lines=[];game.log=message=>{lines.unshift(message);lines.length=Math.min(lines.length,15);q('#log').textContent=lines.slice(0,5).join('\n');};
-const controller=createControllerManager(),keys=new Set();let last=performance.now(),hudAt=0;
+const controller=createControllerManager(),keys=new Set();let last=performance.now(),hudAt=0,lastPointerSteeringAt=-Infinity;
 for(const c of getSelectableClassDefinitions({includeHidden:true}))q('#class').add(new Option(c.name+(c.hidden?' (hidden path)':''),c.id));
 const weaponSelect=document.createElement('select');weaponSelect.id='weapon';weaponSelect.setAttribute('aria-label','Practice weapon');q('#class').after(weaponSelect);
 weaponSelect.add(new Option('Unarmed',''));
@@ -50,7 +50,7 @@ q('#refill').onclick=()=>{game.dev.refill();game.dev.clearCooldowns();};q('#mast
 q('#wolf').onclick=()=>{const result=purchaseSkillScroll(game.player,'summonWolfScroll');if(!result.ok){game.log(result.reason);return;}game.log(readSkillScroll(game.player,game.player.inventory.findIndex(i=>i.id==='summonWolfScroll')).reason);equipReviewSkill('summonWolf',Number(q('#slot').value));};
 q('#demon').onclick=()=>{addItem(game.player,'demonseedScythe');const result=readSkillScroll(game.player,game.player.inventory.findIndex(i=>i.id==='summonDemonScroll'));game.log(result.reason);equipReviewSkill('summonDemon',Number(q('#slot').value));};
 q('#level').onchange=()=>{const level=Math.max(1,Math.floor(Number(q('#level').value)||1));game.player.skillState.combat.level=level;game.player.skillState.combat.xp=0;migratePlayer(game.player);game.dev.refill();renderHud();};
-canvas.onpointermove=e=>{const rect=canvas.getBoundingClientRect();game.input.mouseWorldX=(e.clientX-rect.left)/rect.width*canvas.width;game.input.mouseWorldY=(e.clientY-rect.top)/rect.height*canvas.height;};
+canvas.onpointermove=e=>{const rect=canvas.getBoundingClientRect();game.input.mouseWorldX=(e.clientX-rect.left)/rect.width*canvas.width;game.input.mouseWorldY=(e.clientY-rect.top)/rect.height*canvas.height;lastPointerSteeringAt=performance.now();};
 window.addEventListener('keydown',e=>{if(['SELECT','INPUT'].includes(e.target.tagName))return;const key=e.key.toLowerCase(),slot=getKeyboardAbilitySlot(key,game.player);keys.add(key);if(slot>=0){e.preventDefault();if(!game.input[`ability${slot}Held`])game.input[`ability${slot}Pressed`]=true;game.input[`ability${slot}Held`]=true;}if(key===' '){e.preventDefault();game.input.attackPressed=!game.input.attackHeld;game.input.attackHeld=true;}if(key==='shift')game.input.dashPressed=true;});
 window.addEventListener('keyup',e=>{const key=e.key.toLowerCase(),slot=getKeyboardAbilitySlot(key,game.player);keys.delete(key);if(slot>=0){game.input[`ability${slot}Held`]=false;game.input[`ability${slot}Released`]=true;}if(key===' '){game.input.attackHeld=false;game.input.attackReleased=true;}});
 window.addEventListener('blur',()=>{keys.clear();game.input={mouseAimActive:true};stopAbilityChannel(game.player);});
@@ -79,6 +79,7 @@ function frame(ms) {
  const dt=Math.min(.05,(ms-last)/1000),now=ms/1000;last=ms;
  if(!game.paused&&game.player.hp>0){
   updateControllerManager(controller);const pad=getControllerInput(controller);const input=pad.connected?{...pad,combatAimX:pad.aimX,combatAimY:pad.aimY}:game.input;
+  if(!pad.connected)input.pointerSteering=ms-lastPointerSteeringAt<300;
   input.moveX=pad.connected?pad.moveX:Number(keys.has('d'))-Number(keys.has('a'));input.moveY=pad.connected?pad.moveY:Number(keys.has('s'))-Number(keys.has('w'));input.blockHeld=false;
   updateAbilityInput(game.player,game.world,input,dt,now,game.log);updateCombat(game.player,game.world,input,dt,now,game.log);updateEnemies(dt,game.player,game.world,game.log,now);updateSummons(dt,game.player,game.world,game.log,now);
   const speed=205*getPlayerMovementMultiplier(game.player);moveActorWithCollision(game.player,game.world,input.moveX*speed*dt,input.moveY*speed*dt);

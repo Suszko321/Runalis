@@ -12,7 +12,7 @@ export function applyMythicalAbilityModifiers(player,ability) {
  if(!ability)return ability;
  const counts=getMythicalSetCounts(player),a={...ability};
  const water=a.id==='hydromancerWaterTorrent'||a.id==='waveriderMaelstrom'||a.element==='water';
- const beam=a.effectProfile==='conduit'||a.subclassMode==='beam';
+ const beam=!a.frostBeam&&(a.effectProfile==='conduit'||a.subclassMode==='beam');
  let cost=1;
  if(water && counts.drownedConvergence){cost*=.95;if(counts.drownedConvergence>=2){a.range*=1.1;a._mythWidth=1.25;}
   if(counts.drownedConvergence>=3){

@@ -1016,7 +1016,10 @@ class RunalisGame {
 
     this.input.mouseWorldX = this.input.mouseX / (this.coopCameraZoom||1) + this.renderCamera.x;
     this.input.mouseWorldY = this.input.mouseY / (this.coopCameraZoom||1) + this.renderCamera.y;
-    if (!this.mobileControls) this.mouseAimPosition = {x:event.clientX,y:event.clientY};
+    if (!this.mobileControls) {
+      if(event.clientX!==this.mouseAimPosition?.x||event.clientY!==this.mouseAimPosition?.y)this.lastPointerSteeringAt=performance.now();
+      this.mouseAimPosition = {x:event.clientX,y:event.clientY};
+    }
   }
 
   updateControllerInputs() {
@@ -2519,6 +2522,7 @@ class RunalisGame {
 
     this.input.moveX = dx;
     this.input.moveY = dy;
+    this.input.pointerSteering=!!this.mouseAimPosition&&performance.now()-(this.lastPointerSteeringAt??-Infinity)<300;
   }
 
   updateRespawns(dt) {

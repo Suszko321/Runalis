@@ -21,6 +21,28 @@ export function drawCryoProjectile(c,shot,camera){
  c.globalAlpha=1;const quarter=((Math.round(Math.atan2(dy,dx)/(Math.PI/2))+1)%4+4)%4;
  crystal(c,x,y,shot.a.subclassMode==='pierce'?2:1,quarter);c.restore();
 }
+export function drawCryoBeam(c,channel,x,y){
+ const length=channel.frostBeamLength;
+ if(!(length>2))return;
+ const dx=channel.dirX,dy=channel.dirY,phase=channel.elapsed*20;
+ const start={x:x+dx*7,y:y-13+dy*7},end={x:x+dx*length,y:y-13+dy*length};
+ c.save();c.imageSmoothingEnabled=false;
+ c.globalAlpha=.6;line(c,{x:start.x-3,y:start.y-3},{x:end.x-3,y:end.y-3},ICE[0],8);
+ c.globalAlpha=.9;line(c,{x:start.x-2,y:start.y-2},{x:end.x-2,y:end.y-2},ICE[1],6);
+ line(c,start,end,ICE[3],2);
+ for(let i=0;i<Math.min(20,Math.ceil(length/18));i++){
+  const d=(i*19+phase*4)%length,offset=(i%2?1:-1)*(3+i%3);
+  pixel(c,x+dx*d-dy*offset,y-13+dy*d+dx*offset,i%3?ICE[2]:ICE[3],i%3?2:3);
+ }
+ if(channel.frostBeamContact){
+  c.globalAlpha=.72;
+  for(let i=0;i<6;i++){
+   const angle=i*TAU/6,dist=4+(phase+i*3)%11;
+   pixel(c,end.x+Math.cos(angle)*dist,end.y+Math.sin(angle)*dist,ICE[3],i%2?2:3);
+  }
+ }
+ c.restore();
+}
 export function drawCryomancerEffect(c,fx,camera){
  const x=Math.round(fx.x-camera.x),y=Math.round(fx.y-camera.y),r=Math.min(320,fx.radius||32),g=fx.geometry,id=fx.abilityId;
  if(x+r< -80||x-r>c.canvas.width+80||y+r< -120||y-r>c.canvas.height+120)return;

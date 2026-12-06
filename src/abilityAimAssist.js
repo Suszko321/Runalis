@@ -16,7 +16,7 @@ const legacyRanged = new Set([
 
 export function usesAbilityAimAssist(ability) {
   if (!ability || ability._charge || canChargeAbility(ability) || !(ability.range > 0) || ability.summonType) return false;
-  if (ability.faeFlowerField || ability.petalStorm || ability.soulSiphonField) return false;
+  if (ability.faeFlowerField || ability.petalStorm || ability.soulSiphonField || ability.frostBeam) return false;
   if (ability.spectralUrn) return true;
   if (ability.subclassMode && ability.subclassMode !== 'original') return directionalMorphs.has(ability.subclassMode);
   if (ability.channelProfile) return !['litany','maelstrom'].includes(ability.effectProfile);

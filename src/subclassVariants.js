@@ -80,7 +80,7 @@ export const SUBCLASS_SKILL_PLANS=Object.freeze({
   thornbinderRootPrison:["mark:misdirect","burst:root"],
   thornbinderSummonThornlings:["summon:misdirect","summon"],
   thornbinderSummonElderThornbeast:["summon:misdirect","summon"],
-  hydromancerWaterTorrent:["original:depth","bolt"],
+  hydromancerWaterTorrent:["original:depth","beam"],
   hydromancerBubbleWard:["original:ward","ward:chill"],
   hydromancerMendingCurrent:["original:heal","heal:chill"],
   hydromancerTidalCut:["original:depth","pierce"],

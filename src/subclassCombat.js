@@ -28,6 +28,7 @@ import {applyBloodhoundAilments,updateBloodhoundAilments,removeBloodhoundSource}
 import {PETAL_STORM,beginPetalStorm,endPetalStorm,getPetalStorm,petalStormReduction} from './petalStormSustain.js';
 import {executeOathkeeperMorph,onOathkeeperMorphHit,onOathkeeperGuardContact,onOathkeeperWeaponContact,buildOathkeeperBlock,updateOathkeeperMorphs,updateOathkeeperChannel,clearOathkeeperMorph} from './oathkeeperMorphCombat.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
+import {normalizeAimVector,LEFT_STICK_AIM_FALLBACK_THRESHOLD} from './combatAim.js';
 import {MAX_SIN} from './oathkeeperMorphs.js';
 import {getEnemyVisualProfile} from './enemyVisualProfiles.js';
 
@@ -110,6 +111,55 @@ function lineDistance(e,x,y,aim,range,width){
 function line(w,x,y,aim,range,width,max=8){return (w.enemies||[]).filter(e=>{
   return alive(e)&&lineDistance(e,x,y,aim,range,width)<Infinity&&sight(w,x,y,e);
 }).sort((a,b)=>((a.x-x)*aim.x+(a.y-y)*aim.y)-((b.x-x)*aim.x+(b.y-y)*aim.y)).slice(0,max);}
+const frostBeamTarget=e=>alive(e)&&!e.arenaDormant&&!e.invulnerable&&e.veyreignTransform==null;
+const frostBeamSight=(w,p,x,y)=>!w.tiles?.length||hasLineOfSight(w,p.x,p.y,x,y,{startSkip:0,endSkip:0});
+function frostBeamPathLength(p,w,aim,range){
+  if(frostBeamSight(w,p,p.x+aim.x*range,p.y+aim.y*range))return range;
+  let low=0,high=range;
+  for(let i=0;i<8;i++){
+    const middle=(low+high)/2;
+    if(frostBeamSight(w,p,p.x+aim.x*middle,p.y+aim.y*middle))low=middle;
+    else high=middle;
+  }
+  return low;
+}
+function aimFrostBeam(p,w,s,c,input,aim,now){
+  const movement=normalizeAimVector(input.moveX,input.moveY,LEFT_STICK_AIM_FALLBACK_THRESHOLD);
+  const manual=input.directionalAimActive===false?null:
+    ['rightStick','touch'].includes(aim.source)?aim:movement.active?movement:
+    aim.source==='mouse'&&(input.pointerSteering||input.directionalAimActive)?aim:null;
+  const foes=w.enemies||[];
+  const previous=s.frostBeamTarget;
+  const manualReach=manual?frostBeamPathLength(p,w,manual,c.range):0;
+  let target=null,direction=manual||{x:c.dirX,y:c.dirY};
+  if(manual)c.nextAcquireAt=0;
+  if(manual||previous&&!foes.includes(previous))s.frostBeamTarget=null;
+  if(!manual&&frostBeamTarget(s.frostBeamTarget)&&Math.hypot(previous.x-p.x,previous.y-p.y)<=c.range&&frostBeamSight(w,p,previous.x,previous.y))target=previous;
+  if(!target&&(manual||previous||now>=(c.nextAcquireAt||0))){
+    let best=Infinity;
+    for(const enemy of foes){
+      if(!frostBeamTarget(enemy))continue;
+      const distance=Math.hypot(enemy.x-p.x,enemy.y-p.y);
+      if(distance>c.range)continue;
+      const score=manual?lineDistance(enemy,p.x,p.y,manual,manualReach,10):distance;
+      if(score<0||score>=best||!frostBeamSight(w,p,enemy.x,enemy.y))continue;
+      best=score;target=enemy;
+    }
+    if(!manual)c.nextAcquireAt=now+.10;
+  }
+  s.frostBeamTarget=manual?null:target;
+  s.frostBeamContact=target;
+  if(target){
+    if(!manual){
+      const facing=normalizeAimVector(target.x-p.x,target.y-p.y);
+      if(facing.active)direction=facing;
+    }
+    const length=manual?Math.max(0,(target.x-p.x)*manual.x+(target.y-p.y)*manual.y):Math.hypot(target.x-p.x,target.y-p.y);
+    c.frostBeamLength=length;
+  }else c.frostBeamLength=manual?manualReach:frostBeamPathLength(p,w,direction,c.range);
+  c.frostBeamContact=!!target;
+  return {...direction,snap:true};
+}
 function butterflyContact(w,x,y,aim,range,target){
   if(alive(target))return lineDistance(target,x,y,aim,range,14)<Infinity&&sight(w,x,y,target)?target:null;
   let closest=null,distance=Infinity;
@@ -439,10 +489,10 @@ function hit(p,w,a,e,power,h,extra={},barrageContacts){
   if(!a.gardenGraveMorph&&!a.hellSkill&&a.subclassSecondary==='detonate'&&entry.dot&&entry.stacks>=2){
     entry.stacks=0;entry.dot=false;h.damage(e,power*.5,a.skill,{sourceAbilityId:a.id,sourceName:a.baseName,element:a.element,magic:true,quiet:true,subclassApplied:true,proc:true});
   }
-  if(!extra.faeQuiet&&(!a.spectralHost||extra.hostImpact)&&(!a.petalStorm||extra.stormImpact))emit(h,p,a,a.spectralUrn?'urnSpiritHit':a.soulSiphonField?'soulBurnImpact':a.spectralHost?'spectralHostImpact':extra.flowerField?'faerieFire':'impact',{x:e.x,y:e.y-7,radius:extra.flowerField?8:20,ttl:.22});
+  if(!a.frostBeam&&!extra.faeQuiet&&(!a.spectralHost||extra.hostImpact)&&(!a.petalStorm||extra.stormImpact))emit(h,p,a,a.spectralUrn?'urnSpiritHit':a.soulSiphonField?'soulBurnImpact':a.spectralHost?'spectralHostImpact':extra.flowerField?'faerieFire':'impact',{x:e.x,y:e.y-7,radius:extra.flowerField?8:20,ttl:.22});
   if(!a.oathMorph&&!a.spectralUrn&&!a.cryoSkill&&!a.gardenGraveMorph&&!a.hellSkill&&!a.hunterMorph&&!extra.dot&&!extra.channelTick)h.audio?.('impact',a);
   if(a.spectralUrn&&now>=(s.nextUrnImpact||0)){s.nextUrnImpact=now+.16;h.audio?.('impact',a);}
-  if(a.cryoSkill&&now>=(s.nextCryoImpact||0)){s.nextCryoImpact=now+.18;h.audio?.('impact',a);}
+  if(a.cryoSkill&&!a.frostBeam&&now>=(s.nextCryoImpact||0)){s.nextCryoImpact=now+.18;h.audio?.('impact',a);}
   if(a.gardenGraveMorph&&now>=(s.nextGardenImpact||0)){s.nextGardenImpact=now+.18;h.audio?.('impact',a);}
   if(a.hellSkill&&now>=(s.nextHellImpact||0)){s.nextHellImpact=now+.18;h.audio?.('impact',a);}
   if(a.hunterMorph&&now>=(s.nextHunterImpact||0)){s.nextHunterImpact=now+.18;h.audio?.('impact',a);}
@@ -536,13 +586,14 @@ export function executeSubclassAbility(p,w,a,slot,h){
     if(a.id==='fellhunterGrapplingHook')a.mobilityProfile={...a.mobilityProfile,distance:a.mobilityProfile.distance*(1+Math.min(40,rangePct)/100)};
     if(a.id==='fellhunterFlamingArrowVolley')a.maxHits+=Math.max(0,Math.floor(raw.volleyExtraHits||0));
   }
-  const target=line(w,p.x,p.y,aim,a.range,a.faeMark?32:24,1)[0];
+  const target=a.frostBeam?null:line(w,p.x,p.y,aim,a.range,a.faeMark?32:24,1)[0];
   if(mode==='mark'&&!target){h.log?.('Aim at a living enemy.');return false;}
   if(a.channelProfile){
     const c=startAbilityChannel(p,a,slot,h.now,aim,{subclassId:a.subclassId,subclassMode:mode,ability:a,damage:h.power,range:a.range,profile:'subclass',mythicalMode:a._mythChannel});
     if(!c)return false;
     if(a.spectralHost)refreshHostWard(p,a,s,h);
-    if(mode==='projectileChannel'||a.spectralHost)h.audio?.('channelStart',a);
+    if(a.frostBeam){s.frostBeamTarget=null;s.frostBeamContact=null;}
+    if(mode==='projectileChannel'||a.spectralHost||a.frostBeam)h.audio?.('channelStart',a);
   }else if(mode==='dash'||mode==='retreat'){
     const before={x:p.x,y:p.y},sign=mode==='retreat'?-1:1;
     const travel=a.hunterPursuit&&target?Math.min(a.mobilityProfile.distance,Math.max(0,Math.hypot(target.x-p.x,target.y-p.y)-40)):a.mobilityProfile.distance;
@@ -698,7 +749,14 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
   }
   if(s.lastHit&&now-s.lastHit>4){s.heat=0;s.combo=0;}
   if(p.activeChannel?.subclassId){
-    updateAbilityChannel(p,input,dt,now,{world:w,payResource:h.payResource,onTick:c=>{
+    const frostBeam=p.activeChannel.ability.frostBeam;
+    updateAbilityChannel(p,input,dt,now,{world:w,payResource:h.payResource,
+      resolveAim:frostBeam?(c,aim)=>aimFrostBeam(p,w,s,c,input,aim,now):undefined,onTick:c=>{
+      if(frostBeam){
+        if(alive(s.frostBeamContact))hit(p,w,c.ability,s.frostBeamContact,c.damage,h,{channelTick:true,quiet:true});
+        if(now>=(c.nextAudioAt||0)){c.nextAudioAt=now+.8;h.audio?.('channelLoop',c.ability);}
+        return;
+      }
       const a=c.ability,shape=mythicalChannelGeometry(p,c),aim={x:shape.dirX,y:shape.dirY};
       if(a.oathMorph){updateOathkeeperChannel(p,w,a,s,h,oathAPI,c.damage*shape.damageMultiplier);return;}
       if(c.subclassMode==='projectileChannel'){
@@ -740,7 +798,7 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       if(a.subclassSecondary==='haste')for(const ally of validParty(p))if(Math.hypot(ally.x-p.x,ally.y-p.y)<=a.subclassRadius){ally.subclassHasteUntil=now+.8;ally.subclassHasteEffectiveness=getAbilityEffectiveness(p,a);}
       if(a.subclassHealthCost&&p.hp>1)p.hp=Math.max(1,p.hp-1);
     },onEnd:c=>h.audio?.('channelEnd',c.ability)});
-    if(p.activeChannel&&now>=s.nextVisual){s.nextVisual=now+.12;const c=p.activeChannel;
+    if(p.activeChannel&&!frostBeam&&now>=s.nextVisual){s.nextVisual=now+.12;const c=p.activeChannel;
       const shape=mythicalChannelGeometry(p,c);
       if(c.subclassMode==='projectileChannel')emit(h,p,c.ability,'faeBloom',{radius:12,dirX:c.dirX,dirY:c.dirY,ttl:.2});
       else if(c.ability.spectralHost){
@@ -750,6 +808,7 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       else if(shape.mode==='torrentSweep')h.effect({kind:'combatTechnique',profile:'mythicTorrent',colors:c.ability.colors,x:p.x,y:p.y,dirX:shape.dirX,dirY:shape.dirY,width:shape.width,range:c.range,ttl:.18,layer:'front'});
       else if(!c.ability.oathMorph)emit(h,p,c.ability,c.subclassMode==='beam'?'beam':'aura',{dirX:c.dirX,dirY:c.dirY,range:c.range,ttl:.18});}
   }
+  if(!p.activeChannel?.ability?.frostBeam&&s.frostBeamContact){s.frostBeamTarget=null;s.frostBeamContact=null;}
   for(const f of s.fields){
     if(f.a.petalStorm){if(!getPetalStorm(p,now)){cancelField(f);f.until=now;continue;}f.x=p.x;f.y=p.y;f.stormVisual.elapsed=now-f.startedAt;}
     if(f.until<=now)continue;

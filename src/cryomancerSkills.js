@@ -1,7 +1,8 @@
 // Author each original skill's frost form; retain canonical IDs and mastery.
 export const CRYO_SKILLS=Object.freeze({
- hydromancerWaterTorrent:{mode:'bolt',cost:8,cd:1.35,range:360,ratio:.82,maxHits:1,
-  desc:'Launch a fast ice shard at one enemy. Hits build Chill; three spaced hits make the target Brittle and briefly freeze weaker foes.'},
+ hydromancerWaterTorrent:{mode:'beam',cost:4,cd:1.35,range:360,ratio:.16,maxHits:1,
+  channel:{mode:'hold',duration:6,tickInterval:.25,movementMode:'slowed',movementMultiplier:.65,costPerSecond:7},
+  desc:'Hold to channel a frost beam that slows enemies and builds Chill. It locks onto the nearest visible enemy and switches targets if it loses that lock. Steer it with directional input, or let go of the direction to resume auto-aim.'},
  hydromancerBubbleWard:{mode:'ward',cost:16,cd:8,range:125,radius:125,ratio:0,maxHits:0,ward:.24,wardDuration:4,
   desc:'Wrap yourself, nearby allied players and their summons in crystal armor for four seconds, reducing incoming damage by 24% before bonuses. This protects allies without freezing nearby enemies for free.'},
  hydromancerMendingCurrent:{mode:'heal',cost:17,cd:7,range:145,radius:145,ratio:0,maxHits:0,heal:10,ward:.12,wardDuration:2,cleanse:true,
@@ -26,7 +27,7 @@ export const CRYO_SKILLS=Object.freeze({
   desc:'Raise a four-second frost mirror that reduces damage by 22% before bonuses. Attackers receive a bounded ice reply that builds Chill. Retaliation has a shared cooldown.'}
 });
 export const CRYO_BALANCE=Object.freeze({chillCadence:.45,chillExpiry:4,freeze:1.1,eliteFreeze:.6,recovery:4,brittleDuration:4,shatter:1.5,brittleDamage:1.1,shardBurst:.24});
-const names={hydromancerWaterTorrent:'Frost Shard',hydromancerBubbleWard:'Crystal Aegis',hydromancerMendingCurrent:'Restorative Rime',hydromancerTidalCut:'Shattering Blade',hydromancerRiptideStep:'Glacial Glide',hydromancerDrowningPressure:'Icebound Spires',hydromancerWellspring:'Glacial Sanctuary',hydromancerDelugeCrown:'Crown of Winter',waveriderMaelstrom:'Whiteout',waveriderUndertow:'Permafrost',waveriderPressureSpear:'Glacial Lance',waveriderTideMirror:'Frost Mirror'};
+const names={hydromancerWaterTorrent:'Frost Beam',hydromancerBubbleWard:'Crystal Aegis',hydromancerMendingCurrent:'Restorative Rime',hydromancerTidalCut:'Shattering Blade',hydromancerRiptideStep:'Glacial Glide',hydromancerDrowningPressure:'Icebound Spires',hydromancerWellspring:'Glacial Sanctuary',hydromancerDelugeCrown:'Crown of Winter',waveriderMaelstrom:'Whiteout',waveriderUndertow:'Permafrost',waveriderPressureSpear:'Glacial Lance',waveriderTideMirror:'Frost Mirror'};
 export function applyCryomancerTuning(a,base){
  const spec=CRYO_SKILLS[a.id];if(!spec)return;
  Object.assign(a,{cryoSkill:true,name:names[a.id],desc:spec.desc,subclassMode:spec.mode,subclassSecondary:spec.secondary||'chill',
@@ -36,9 +37,9 @@ export function applyCryomancerTuning(a,base){
   damage:spec.damage??base.damage,damageMultiplier:(base.damageMultiplier||.7)*spec.ratio,
   maxHits:spec.maxHits??10,duration:spec.duration||4,cryoFieldInterval:spec.interval||.8,
   cryoWard:spec.ward,cryoWardDuration:spec.wardDuration,cryoHeal:spec.heal,cryoFieldHeal:spec.fieldHeal,cryoCleanse:!!spec.cleanse,cryoFieldCleanse:!!spec.fieldCleanse,
-  channelProfile:undefined,effectProfile:undefined,noUseCharges:false,noChargeUpgrade:base.noChargeUpgrade===true,isChargeUpgradeEligible:base.isChargeUpgradeEligible!==false,
+  frostBeam:spec.channel?true:undefined,channelProfile:spec.channel,effectProfile:undefined,noUseCharges:!!spec.channel,noChargeUpgrade:!!spec.channel||base.noChargeUpgrade===true,isChargeUpgradeEligible:!spec.channel&&base.isChargeUpgradeEligible!==false,
   maxCharges:1,maxChargeCap:base.maxChargeCap||3,projectileSpeed:spec.mode==='pierce'?850:640,
-  animationFamily:spec.mode==='dash'?'mobility':['ward','retaliation'].includes(spec.mode)?'guard':spec.mode==='heal'?'ritual':'cast',
+  animationFamily:spec.channel?'channel':spec.mode==='dash'?'mobility':['ward','retaliation'].includes(spec.mode)?'guard':spec.mode==='heal'?'ritual':'cast',
   mobilityProfile:spec.mode==='dash'?{distance:spec.range}:undefined,
   canCharge:['bolt','pierce','burst'].includes(spec.mode),maxChargeTime:['bolt','pierce','burst'].includes(spec.mode)?1.0:0});
 }
