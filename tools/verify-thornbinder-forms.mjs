@@ -10,6 +10,7 @@ import {applyDefensiveDamage} from '../src/combatActions.js';
 import {onPlayerTookDamage} from '../src/classPassives.js';
 import {attack,useAbility,updateAbilityInput,updateCombat} from '../src/combat.js';
 import {IRONROOT_SLAM,WILDSHAPE} from '../src/thornbinderFormProfiles.js';
+import {activeFaeWings} from '../src/faeTuning.js';
 import {createSaveState,migrateSaveState} from '../src/gameSave.js';
 import {moveActorWithCollision} from '../src/world.js';
 
@@ -113,16 +114,25 @@ for(const family of forms)for(const [weapon,id] of weapons){
   const hp=[close.hp,far.hp];
   assert(useAbility(1,wild.p,wild.w,log,now,aim));
   assert.equal(close.hp,hp[0]);
+  if(family==='fae'){
+    assert(activeFaeWings(wild.p,now));
+    assert(!wild.p.thornbinderFormVisual);
+    advance(wild,.025,{attackPressed:true,attackHeld:true});
+    advance(wild,.025,{attackReleased:true});
+    assert.equal(wild.p.combatState.attackMove.weaponType,weapon,`Fae should fire or swing its equipped ${weapon}`);
+    assert.equal(JSON.stringify([wild.p.equipment,wild.p.equippedGear,wild.p.inventory]),loadout);
+    continue;
+  }
   for(const step of [1,2,3]){
     basic(wild);
     assert.equal(wild.p.combatState.attacking,false);
     assert.equal(wild.p.combatState.heavyChargeActive,false);
     assert.equal((wild.p.combatState.projectiles||[]).length,0);
-    assert.equal(wild.w.effects.filter(f=>f.kind==='thornbinderForm'&&f.step===step&&['swing','volley'].includes(f.phase)).length,family==='fae'?3:1);
+    assert.equal(wild.w.effects.filter(f=>f.kind==='thornbinderForm'&&f.step===step&&f.phase==='swing').length,1);
     assert(moveActorWithCollision(wild.p,wild.w,2,0));
   }
   assert(close.hp<hp[0]);
-  assert.equal(far.hp<hp[1],family==='fae');
+  assert.equal(far.hp,hp[1]);
   assert.equal(wild.p.thornbinderFormVisual,null);
   assert.equal(JSON.stringify([wild.p.equipment,wild.p.equippedGear,wild.p.inventory]),loadout);
   assert(attack(wild.p,wild.w,log,now,aim),'Normal attacks resume immediately');
@@ -185,23 +195,6 @@ assert(useAbility(0,late.p,late.w,log,now,aim));
 assert(!late.w.effects.find(f=>f.phase==='slam').empowered);
 console.log('PASS Petalknight shieldless guard, timed slam empowerment, and capped guard-only reflection');
 
-for(const solo of [true,false]){
-  const c=fixture('fae');
-  c.p.hp=Math.floor(c.p.maxHp*.46);
-  const ally=createPlayer('Wounded ally');
-  Object.assign(ally,{x:350,y:370,hp:25,active:true,maxHp:100,lifeState:'alive'});
-  if(!solo)c.p.coop={players:[ally]};
-  const ownerHp=c.p.hp,allyHp=ally.hp;
-  foe(c,70,0);foe(c,115,14);foe(c,170,-17);
-  assert(useAbility(1,c.p,c.w,log,now,aim));
-  basic(c);basic(c);
-  assert(!c.w.effects.some(f=>f.phase==='mend'));
-  basic(c);
-  advance(c,.65);
-  assert.equal(c.w.effects.filter(f=>f.phase==='mend').length,1);
-  assert.equal(c.p.hp>ownerHp,solo);
-  assert.equal(ally.hp>allyHp,!solo);
-}
 const swapped=fixture('base');
 assert(useAbility(1,swapped.p,swapped.w,log,now,aim));
 basic(swapped);
@@ -213,7 +206,7 @@ assert(useAbility(1,expired.p,expired.w,log,now,aim));
 advance(expired,7.1);
 assert(!expired.p.thornbinderFormVisual);
 assert(attack(expired.p,expired.w,log,now,aim));
-console.log('PASS one healing flight to a wounded ally or solo caster, weapon changes and timeout');
+console.log('PASS base Wildshape weapon changes and timeout');
 
 const saved=fixture('fae');
 assert(useAbility(1,saved.p,saved.w,log,now,aim));

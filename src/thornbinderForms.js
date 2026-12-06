@@ -2,8 +2,8 @@ import {hasLineOfSight} from './world.js';
 import {getLivingPartyMembers,getLivingPartySupportTargets} from './partySupport.js';
 import {isBossEnemy} from './enemyControl.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
-import {IRONROOT_SLAM, WILDSHAPE, IRONROOT_GUARD_WINDOW, WILDSHAPE_BUTTERFLY_SPEED, WILDSHAPE_SWINGS, ironrootShape} from './thornbinderFormProfiles.js';
-import {FAE_VOLLEY,activeFaeWings,faeWingsEndStamp} from './faeTuning.js';
+import {IRONROOT_SLAM, WILDSHAPE, IRONROOT_GUARD_WINDOW, WILDSHAPE_SWINGS, ironrootShape} from './thornbinderFormProfiles.js';
+import {activeFaeWings,faeWingsEndStamp} from './faeTuning.js';
 
 const forms = new WeakMap();
 const REFLECT_LIMIT = 30;
@@ -104,12 +104,16 @@ export function castThornbinderForm(player, world, ability, hooks) {
   const family = ability.subclassId || 'base';
   if (ability.id === WILDSHAPE) {
     if (activeWildshape(state, hooks.now) || activeFaeWings(player,hooks.now) || player.combatState?.attacking || !hooks.pay(ability)) return false;
-    if(family!=='fae')hooks.cooldown(ability);
-    state.wildshape = {ability, family, power:hooks.power, step:0, until:hooks.now+ability.duration,
-      nextAt:hooks.now, reflectRemaining:REFLECT_LIMIT, healed:false,
-      reach:1+Math.max(0,hooks.bonuses().rosebiteRadiusPct||0)/100};
-    player.thornbinderFormVisual = {family,remaining:3,until:state.wildshape.until};
-    if(family==='fae')(player.buffs ||= {}).faeWings={startedAt:hooks.now,until:state.wildshape.until};
+    const until=hooks.now+ability.duration;
+    if(family==='fae'){
+      (player.buffs ||= {}).faeWings={startedAt:hooks.now,until};
+    }else{
+      hooks.cooldown(ability);
+      state.wildshape = {ability, family, power:hooks.power, step:0, until,
+        nextAt:hooks.now, reflectRemaining:REFLECT_LIMIT,
+        reach:1+Math.max(0,hooks.bonuses().rosebiteRadiusPct||0)/100};
+      player.thornbinderFormVisual = {family,remaining:3,until};
+    }
     hooks.effect({kind:'thornbinderForm',phase:'grow',family,x:player.x,y:player.y,dirX:hooks.aim.x,dirY:hooks.aim.y,ttl:.42});
     return true;
   }
@@ -122,7 +126,7 @@ export function castThornbinderForm(player, world, ability, hooks) {
   const shape = ironrootShape(family, ability.range, level, empowered);
   const hit = {ability, family, power:hooks.power*(empowered ? 1.32 : 1), level, empowered};
   if (family === 'fae') {
-    launchLane(state, player, aim, shape, hit, new Set(), hooks, 'spear');
+    launchIronrootSpear(state, player, aim, shape, hit, hooks);
   } else {
     const origin = {x:player.x,y:player.y};
     hooks.effect({kind:'thornbinderForm',phase:'slam',family,...origin,...shape,dirX:aim.x,dirY:aim.y,
@@ -191,23 +195,13 @@ function endWildshape(player,state) {
 
 function releaseWildshape(player, state, form, {swing,step,aim}, hooks) {
   const family = form.family;
-  const ratio=family==='fae'&&step===3?FAE_VOLLEY.finalRatio:swing.ratio;
-  const hit = {ability:form.ability, family, power:form.power*ratio, step, form, level:0};
-  if (family === 'fae') {
-    const seen = new Set();
-    const theta = Math.atan2(aim.y,aim.x);
-    for (const offset of [-.17,0,.17]) {
-      const direction = {x:Math.cos(theta+offset),y:Math.sin(theta+offset)};
-      launchLane(state, player, direction, {range:form.ability.range*form.reach,width:step===3?19:15}, hit, seen, hooks, 'volley');
-    }
-  } else {
-    const shape = {range:form.ability.range*form.reach*swing.reachScale,angle:swing.angle};
-    const origin = {x:player.x,y:player.y};
-    hooks.effect({kind:'thornbinderForm',phase:'swing',family,step,...origin,...shape,
-      edgeRanges:visibleArc(state.world,origin,aim,shape),
-      dirX:aim.x,dirY:aim.y,layer:'behind',ttl:.34});
-    hitArea(state, origin, aim, shape, hit, hooks);
-  }
+  const hit = {ability:form.ability, family, power:form.power*swing.ratio, step, level:0};
+  const shape = {range:form.ability.range*form.reach*swing.reachScale,angle:swing.angle};
+  const origin = {x:player.x,y:player.y};
+  hooks.effect({kind:'thornbinderForm',phase:'swing',family,step,...origin,...shape,
+    edgeRanges:visibleArc(state.world,origin,aim,shape),
+    dirX:aim.x,dirY:aim.y,layer:'behind',ttl:.34});
+  hitArea(state, origin, aim, shape, hit, hooks);
   hooks.audio?.('cast',form.ability);
 }
 
@@ -252,22 +246,16 @@ function hitArea(state, origin, aim, shape, hit, hooks) {
   }
 }
 
-function launchLane(state, player, aim, shape, hit, seen, hooks, phase) {
+function launchIronrootSpear(state, player, aim, shape, hit, hooks) {
   const origin = {x:player.x,y:player.y};
   const range=visibleReach(state.world,origin,aim,shape.range);
-  const speed = phase==='spear' ? 1050 : WILDSHAPE_BUTTERFLY_SPEED;
+  const speed = 1050;
   const travel = Math.max(.03,range/speed);
-  const windup=phase==='spear'?.13:0;
-  const visual={kind:'thornbinderForm',phase,family:'fae',...origin,range,width:shape.width,
-    dirX:aim.x,dirY:aim.y,level:hit.level,step:hit.step,travel,ttl:travel+.14,layer:'behind'};
-  state.flights.push({owner:player,origin,aim,range,width:shape.width,hit,seen,start:hooks.now+windup,tip:0,speed,
-    visual:windup?visual:null});
-  if(windup){
-    hooks.effect({...visual,phase:'laneTell',ttl:windup});
-    return;
-  }
-  hooks.effect({kind:'thornbinderForm',phase,family:'fae',...origin,range,width:shape.width,
-    dirX:aim.x,dirY:aim.y,level:hit.level,step:hit.step,travel,ttl:travel+.14,layer:'behind'});
+  const windup=.13;
+  const visual={kind:'thornbinderForm',phase:'spear',family:'fae',...origin,range,width:shape.width,
+    dirX:aim.x,dirY:aim.y,level:hit.level,travel,ttl:travel+.14,layer:'behind'};
+  state.flights.push({owner:player,origin,aim,range,width:shape.width,hit,seen:new Set(),start:hooks.now+windup,tip:0,speed,visual});
+  hooks.effect({...visual,phase:'laneTell',ttl:windup});
 }
 
 function updateLane(state, lane, hooks) {
@@ -283,14 +271,9 @@ function updateLane(state, lane, hooks) {
     if (forward<lane.tip || forward>tip || Math.abs(dx*aim.y-dy*aim.x)>width || !visible(state.world,origin,enemy)) continue;
     seen.add(targetKey);
     if (!strike(state,enemy,aim,hit,hooks)) continue;
-    if(hit.ability.id===IRONROOT_SLAM&&!hit.refunded){
+    if(!hit.refunded){
       hit.refunded=true;
       owner.spirit=Math.min(owner.maxSpirit,owner.spirit+3);
-    }
-    if (hit.step===3 && !hit.form.healed) {
-      hit.form.healed=true;
-      owner.spirit=Math.min(owner.maxSpirit,owner.spirit+FAE_VOLLEY.spiritReturn);
-      sendFaeHealingButterfly(owner,state.world,enemy,hit.ability,hooks,FAE_VOLLEY);
     }
   }
   lane.tip=tip;
@@ -327,7 +310,7 @@ export function findFaeHealTarget(owner,world,center,range,minimumWound=0){
 }
 
 export function sendFaeHealingButterfly(owner, world, origin, ability, hooks, healing) {
-  const target=healing.target||findFaeHealTarget(owner,world,healing.center||owner,healing.range||FAE_VOLLEY.healRange);
+  const target=healing.target||findFaeHealTarget(owner,world,healing.center||owner,healing.range);
   if(!target)return false;
   const travel=Math.max(.43,Math.min(.83,Math.hypot(origin.x-target.x,origin.y-target.y)/420));
   const effect={kind:'thornbinderForm',phase:'mend',family:'fae',x:origin.x,y:origin.y-9,

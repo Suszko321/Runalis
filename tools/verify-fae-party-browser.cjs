@@ -102,7 +102,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
         };
         const host=create('Acolyte','gravecaller','acolyte',['summonLich','gravecallerSummonLich'],'playerSmoke');
         const fae=create('Fae partner','thornbinder','fae',['thornbinderSummonThornlings','thornbinderRosebiteBurst',
-          'thornbinderBriarHook'],'faePartner');
+          'thornbinderBriarHook','thornbinderLivingBriar'],'faePartner');
         g.applySave(createSaveState({...g,player:host}));
         writeProfiles({...readProfiles(),faePartner:{id:'faePartner',name:fae.name,updated:Date.now(),state:createSaveState({...g,player:fae})}});
         pad(0);pad(1,9);
@@ -135,16 +135,17 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
           radius:11,attackCooldown:90,combatTargetKind:'player',combatTargetId:p.id};
         w.enemies.push(e);
         const before=a.hp;
+        if(!useAbility(3,p,w,log,now,aim))throw Error('Fae Living Briar failed');
         let heal;
         for(let i=0;i<156;i++){
           const t=now+i/60;
-          if(i===0||i===28||i===56){
-            if(!attack(p,w,log,t,aim))throw Error('Wildshape volley failed');
+          if(i===0){
+            if(!attack(p,w,log,t,aim)||!p.combatState.attackMove||p.thornbinderFormVisual)throw Error('Wildshape did not preserve the normal weapon attack');
           }
           updateCombat(p,w,aim,1/60,t,log);
           updateSummons(1/60,p,w,log,t);
           updateSummons(1/60,a,w,log,t);
-          heal ||= w.effects.find(effect=>effect.phase==='mend'&&Math.abs(effect.endX-a.x)<5);
+          heal ||= w.effects.find(effect=>effect.phase==='mend'&&!effect.spiritMend&&Math.abs(effect.endX-a.x)<5);
           for(const effect of w.effects)effect.age=(effect.age||0)+1/60;
           w.effects=w.effects.filter(effect=>effect.age<effect.ttl);
         }
@@ -156,7 +157,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       });
       assert(combat.allyHealing>0&&combat.army>=2&&combat.injuredTarget&&combat.pursuit,JSON.stringify(combat));
       assert.deepEqual(combat.fae,['golem','fairy','hunter']);
-      assert.match(combat.label,/^Wings Unbound 15s$/,'The wings are still active after all three volleys');
+      assert.match(combat.label,/^Wings Unbound 15s$/,'The wings are still active during ordinary combat');
       if(process.env.RUNALIS_FAE_PREVIEW){
         const out=process.env.RUNALIS_FAE_PREVIEW;
         fs.mkdirSync(out,{recursive:true});

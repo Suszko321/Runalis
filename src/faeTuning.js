@@ -1,4 +1,5 @@
 export const FAE_WINGS = Object.freeze({duration:17, cooldown:7, movement:1.2, damage:1.25});
+export const FAE_THORN_LASH_COST = Object.freeze({start:2, perSecond:11});
 
 export function activeFaeWings(actor, now=performance.now()/1000) {
   const wings=actor?.buffs?.faeWings;
@@ -9,8 +10,6 @@ export function faeWingsEndStamp(actor,now){
   const until=actor?.buffs?.faeWings?.until;
   return Number.isFinite(until)?Math.min(until,now):null;
 }
-
-export const FAE_VOLLEY = Object.freeze({healRange:300, healFraction:.12, healCap:.17, spiritReturn:4, finalRatio:2.08});
 
 // Progression adds pursuit, attack cadence, healing reach and an elder cleave,
 // while each summon retains its original slot and source ability.

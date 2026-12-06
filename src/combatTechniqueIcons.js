@@ -128,7 +128,7 @@ export function getAbilityIconRole(ability) {
   const form = ability.subclassId && !ability.sunkenBase;
   if (ability.mobilityProfile || ability.role==='mobility' || (form && ['dash','retreat'].includes(ability.subclassMode))) return 'movement';
   if (form) {
-    if (ability.id==='thornbinderRosebiteBurst') return 'damage';
+    if (ability.id==='thornbinderRosebiteBurst') return ability.subclassId==='fae' ? 'support' : 'damage';
     if (ability.id==='thornbinderBriarHook') return 'damage';
     if (supportProgression(ability)==='healing') return 'healing';
     if (ability.id==='oathkeeperLitanyOfIron') return ability.subclassId==='holyknight' ? 'defense' : 'damage';

@@ -58,7 +58,7 @@ export function clearSubclassCombatState(p,reason='cancelled'){
   states.delete(p);
 }
 export function clearAbilityMorphCombatState(p,id){
-  if(id===WILDSHAPE&&(p.buffs?.faeWings||p.thornbinderFormVisual?.family==='fae'))clearThornbinderForms(p);
+  if(id===WILDSHAPE&&p.buffs?.faeWings)clearThornbinderForms(p);
   clearSunkenPressureSource(p,id);
   endPetalStorm(p,id);
   endRoseMantle(p,id);
@@ -977,9 +977,8 @@ export function getSubclassMovementMultiplier(p,now=performance.now()/1000){
   return (p?.subclassHasteUntil>now?1+.1*(p.subclassHasteEffectiveness||1):1)*(activeFaeWings(p,now)?FAE_WINGS.movement:1);
 }
 export function getFaeCombatLabel(p,now=performance.now()/1000){
-  const wings=activeFaeWings(p,now),form=p?.thornbinderFormVisual;
-  return [wings?`Wings Unbound ${Math.ceil(wings.until-now)}s`:'',
-    form?.family==='fae'&&form.until>now?`Volleys ${form.remaining}/3`:''].filter(Boolean).join(' · ');
+  const wings=activeFaeWings(p,now);
+  return wings?`Wings Unbound ${Math.ceil(wings.until-now)}s`:'';
 }
 export function getSubclassResourceLabel(p){const s=states.get(p);if(!s)return '';const f=activeFamilies(p),quarry=f.has('bloodhound')&&s.prey?s.afflictions.get(s.prey)?.effects.get('bloodhound'):null;return [f.has('acolyte')?`Soul Fragments ${s.souls}/5`:'',f.has('sunscorched')?`Heat ${s.heat}/5`:'',f.has('holyknight')?`Resolve ${s.oath?.resolve||0}/3`:'',f.has('sinner')?`Penance ${Math.floor(s.penance)}/6`:'',quarry?`Quarry: Bleed ${quarry.bleeds?.length||0}/8 · Poison ${quarry.venoms?.length||0}/6`:'',s.roseGuard?.until>performance.now()/1000?`Roseguard ${s.roseGuard.stacks}/3`:'',s.hellExposureUntil>performance.now()/1000?'Cinder Exposure +10% damage taken':''].filter(Boolean).join(' · ');}
 

@@ -29,12 +29,14 @@ const foe=(x=420,y=320)=>({id:'target',kind:'rat',name:'Target',x,y,hp:100000,ma
 function tick(f,elapsed,input=aim,dt=.05){updateCombat(f.p,f.w,input,dt,f.now+elapsed,()=>{});}
 const f=fixture(),resolved=resolveSubclassAbility(f.p,id),host=getAbilityById(hostId);
 assert(resolved.channelProfile);assert.equal(resolved.canCharge,false);assert.equal(resolved.noUseCharges,true);
-assert.equal(resolved.channelProfile.costPerSecond,12.5);
+assert.equal(resolved.channelProfile.costPerSecond,11);
 assert.equal(resolved.channelProfile.movementMode,'free');
-assert.equal(resolved.cost,3);
+assert.equal(resolved.cost,2);
 assert.equal(resolved.projectileSpeed,570);
-assert.match(abilitySummary(resolved),/three violet butterflies per pulse.*curve.*12.5 Spirit/);
+assert.match(abilitySummary(resolved),/three violet butterflies per pulse.*curve.*2 Spirit to start, then 11 Spirit/);
+const spiritBefore=f.p.spirit;
 assert(useAbility(0,f.p,f.w,()=>{},f.now,aim));
+assert.equal(spiritBefore-f.p.spirit,2);
 tick(f,.05);
 const firstBarrage=getSubclassCombatState(f.p).shots;
 assert.equal(firstBarrage.length,3,'A pulse schedules exactly three butterflies without needing a target');
@@ -50,6 +52,7 @@ assert(first.x>second.x&&second.x>third.x,'All three are traveling with a short 
 assert(second.y<first.y&&third.y>first.y,'The followers open left and right of the lead butterfly');
 const emitted=new Set(firstBarrage);
 for(let t=.2;t<=.5;t+=.05){tick(f,t);for(const shot of getSubclassCombatState(f.p).shots)emitted.add(shot);}
+assert(Math.abs(spiritBefore-f.p.spirit-2-f.p.activeChannel.costPerSecond*.5)<1e-8,'Held Lash spends its mastery-adjusted upkeep');
 assert(emitted.size>=6,'Held channel emits another full barrage');
 const existing=getSubclassCombatState(f.p).shots.map(shot=>({shot,aim:{...shot.aim}}));
 tick(f,.55,{...aim,combatAimX:0,combatAimY:1});

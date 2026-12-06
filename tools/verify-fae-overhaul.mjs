@@ -62,7 +62,7 @@ function step(f,seconds,input=aim){
   }
 }
 
-for(const gear of ['rootStaff','hunterBow','oldKnife',null]){
+for(const gear of ['rootStaff','hunterBow','dullUtilityDagger',null]){
   for(const id of ids){
     const f=setup([id],gear), e=enemy(f.w);
     const item=f.p.equipment.weapon;
@@ -100,15 +100,11 @@ const minion=minionDamage(false);
 assert(minion>0);
 assert.equal(minionDamage(true),minion,'Wings cannot buff companions');
 const weaponDamage=wings=>{
-  const f=setup([wildshape],'oldKnife');
-  assert(cast(f,0));
-  if(!wings)delete f.p.buffs.faeWings;
-  for(let i=0;i<3;i++){
-    assert(attack(f.p,f.w,log,now,aim));
-    step(f,.45);
-  }
+  const f=setup([wildshape],'dullUtilityDagger');
+  if(wings)assert(cast(f,0));
   const e=enemy(f.w,f.p.x+22,f.p.y);
   assert(attack(f.p,f.w,log,now,aim));
+  assert.equal(f.p.combatState.attackMove.weaponType,'dagger');
   step(f,.6);
   return e.maxHp-e.hp;
 };
@@ -123,7 +119,8 @@ assert.equal(wingedBasic,Math.ceil(basic*1.25));
   const prior=getPlayerMovementMultiplier(f.p);
   assert(cast(f,0));
   assert.equal(getPlayerMovementMultiplier(f.p),prior*1.2);
-  assert.match(getFaeCombatLabel(f.p,now),/Wings Unbound 17s.*Volleys 3\/3/);
+  assert.equal(getFaeCombatLabel(f.p,now),'Wings Unbound 17s');
+  assert(!f.p.thornbinderFormVisual);
   assert.equal(activeFaeWings(f.p,now).until,now+FAE_WINGS.duration);
   assert.equal(f.p.cooldowns[wildshape],undefined);
   const attacker=makeEnemy('hollowling','threat','Threat',f.p.x/32+.6,f.p.y/32,{hp:900,damage:38});
@@ -168,7 +165,7 @@ console.log('PASS Wings movement, direct damage, 17-second duration, 7-second po
 }
 
 {
-  const f=setup([wildshape,ironroot]), p=f.p;
+  const f=setup([wildshape,ironroot,'thornbinderLivingBriar'],'dullUtilityDagger'), p=f.p;
   const ally=createPlayer('Acolyte');
   chooseClass(ally,'gravecaller');Object.assign(ally,{x:352,y:335,hp:35,maxHp:100});
   p.coop={players:[ally]};p.hp=p.maxHp*.3;
@@ -178,21 +175,23 @@ console.log('PASS Wings movement, direct damage, 17-second duration, 7-second po
   step(f,.10);assert.equal(onLane.hp,onLane.maxHp);
   step(f,.65);assert(onLane.hp<onLane.maxHp);assert.equal(offLane.hp,offLane.maxHp);
   assert(cast(f,0));
-  const hits=[];
+  const distantHp=onLane.hp;
   for(let i=0;i<3;i++){
-    const before=onLane.hp;
     assert(attack(p,f.w,log,now,aim));p.y+=1;
-    assert.equal(p.thornbinderFormVisual.remaining,2-i);
-    step(f,.63);hits.push(before-onLane.hp);
+    assert.equal(p.combatState.attackMove.weaponType,'dagger');
+    step(f,.63);
   }
-  assert(hits[2]>hits[1]*1.6,hits);
-  assert(!p.thornbinderFormVisual&&activeFaeWings(p,now),'Spending the three volleys leaves the full Wings window active');
+  assert.equal(onLane.hp,distantHp);
+  assert.equal(ally.hp,35);
+  assert(!f.w.effects.some(e=>e.phase==='mend'||e.phase==='volley'));
+  assert(!p.thornbinderFormVisual&&activeFaeWings(p,now),'Normal attacks leave the Wings window active');
   assert.equal(p.cooldowns[wildshape],undefined);assert(!cast(f,0));
+  assert(cast(f,2));
   assert(f.w.effects.some(e=>e.phase==='mend'&&e.endX===ally.x));
   step(f,.9);
   assert(ally.hp>35&&ally.floatingTexts.some(e=>String(e.text).includes('Fae Mend')));
 }
-console.log('PASS aimed piercing lane, larger final volley, visible remaining count and one ally-directed heal');
+console.log('PASS aimed piercing lane, ordinary attacks during Wings, and Living Briar ally-directed healing');
 
 {
   const f=setup([summon,ironroot]),p=f.p,w=f.w;

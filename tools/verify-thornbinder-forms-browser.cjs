@@ -113,9 +113,22 @@ async function desktop(browser){
       await page.waitForTimeout(55);
       await page.keyboard.up('2');
     }
-    await page.waitForFunction(()=>!!combatReview.game.player.thornbinderFormVisual,null,{timeout:3500}).catch(async error=>{
+    await page.waitForFunction(family=>{
+      const p=combatReview.game.player;
+      return family==='fae'?!!p.buffs.faeWings:!!p.thornbinderFormVisual;
+    },family,{timeout:3500}).catch(async error=>{
       throw Error(family+' Wildshape: '+await page.locator('#log').innerText(),{cause:error});
     });
+    if(family==='fae'){
+      await page.keyboard.press('Space');
+      await page.waitForFunction(()=>combatReview.game.player.combatState.attackMove?.weaponType==='bow');
+      assert(await page.evaluate(()=>{
+        const {player,world}=combatReview.game;
+        return player.buffs.faeWings&&!player.thornbinderFormVisual&&!world.effects.some(e=>e.phase==='volley');
+      }));
+      await screenshot(page,'fae-wings-bow-attack','#arena');
+      continue;
+    }
     if(controller){
       await page.waitForFunction(()=>!combatReview.game.world.effects.some(e=>e.phase==='slam'));
       await padButton(3,true);
@@ -146,13 +159,8 @@ async function desktop(browser){
         await page.keyboard.up('s');
         await page.keyboard.press('Space');
       }
-      await page.waitForFunction(step=>combatReview.game.world.effects.some(e=>e.step===step&&['swing','volley'].includes(e.phase)),step);
+      await page.waitForFunction(step=>combatReview.game.world.effects.some(e=>e.step===step&&e.phase==='swing'),step);
       await screenshot(page,family+'-wildshape-'+step,'#arena');
-      if(family==='fae'&&step===3){
-        await page.waitForFunction(()=>combatReview.game.world.effects.some(e=>e.phase==='mend'));
-        await page.waitForTimeout(130);
-        await screenshot(page,'fae-healing-flight','#arena');
-      }
       await page.waitForFunction(hp=>combatReview.game.world.enemies.reduce((sum,e)=>sum+e.hp,0)<hp,hp);
       await page.waitForTimeout(205);
     }

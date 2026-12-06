@@ -160,7 +160,8 @@ export function abilityRequirements(ability) {
 }
 export function abilityScaling(ability) {
  if(ability.faeSummon)return 'Summoning, mastery and Warding (companion) · Healing proficiency and support perks (mend)';
- if(ability.faeMending||ability.faeFlowerField||ability.id==='thornbinderRosebiteBurst'&&ability.subclassId==='fae')
+ if(ability.id==='thornbinderRosebiteBurst'&&ability.subclassId==='fae')return 'Fixed bonuses to your movement speed and personal direct damage';
+ if(ability.faeMending||ability.faeFlowerField)
   return 'Warding and mastery (damage) · Healing proficiency and support perks (mend)';
  if(ability.roseMantle)return 'Each recipient’s maximum Health · Healing · mastery · support perks (healing); charge · ward perks · class Expertise (protection). Healing and protection are capped.';
  if(supportProgression(ability)==='healing')return 'Healing proficiency · Healing tree perks · skill mastery · class support bonuses';
