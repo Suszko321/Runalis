@@ -22,24 +22,73 @@ export function drawCryoProjectile(c,shot,camera){
  crystal(c,x,y,shot.a.subclassMode==='pierce'?2:1,quarter);c.restore();
 }
 export function drawCryoBeam(c,channel,x,y){
- const length=channel.frostBeamLength;
- if(!(length>2))return;
- const dx=channel.dirX,dy=channel.dirY,phase=channel.elapsed*20;
- const start={x:x+dx*7,y:y-13+dy*7},end={x:x+dx*length,y:y-13+dy*length};
+ const length=channel.frostBeamLength,aimLength=Math.hypot(channel.dirX,channel.dirY);
+ if(!Number.isFinite(length)||!(length>2)||!Number.isFinite(aimLength)||aimLength<.001)return;
+ // Channel time is shared by every camera. Rendering never emits particles or
+ // advances their phase; pauses, split views and guest snapshots stay coherent.
+ const dx=channel.dirX/aimLength,dy=channel.dirY/aimLength;
+ const time=Math.floor(Math.max(0,channel.elapsed||0)*24)/24;
+ const build=Math.min(1,.35+time*5),start=Math.min(7,length*.25),span=length-start;
+ const point=(d,off=0)=>({x:Math.round(x+dx*d-dy*off),y:Math.round(y-13+dy*d+dx*off)});
+ const stroke=(a,b,off,color,size)=>{
+  const steps=Math.max(1,Math.ceil((b-a)/Math.max(1,size*.75)));
+  for(let i=0;i<=steps;i++){const p=point(a+(b-a)*i/steps,off);pixel(c,p.x-size/2,p.y-size/2,color,size);}
+ };
+ const facet=(d,off,along,across,color)=>{
+  const points=[point(Math.max(start,d-along),off),point(d,off-across),
+   point(Math.min(length,d+along),off),point(d,off+across)];
+  c.fillStyle=color;c.beginPath();points.forEach((p,i)=>c[i?'lineTo':'moveTo'](p.x,p.y));c.closePath();c.fill();
+ };
  c.save();c.imageSmoothingEnabled=false;
- c.globalAlpha=.6;line(c,{x:start.x-3,y:start.y-3},{x:end.x-3,y:end.y-3},ICE[0],8);
- c.globalAlpha=.9;line(c,{x:start.x-2,y:start.y-2},{x:end.x-2,y:end.y-2},ICE[1],6);
- line(c,start,end,ICE[3],2);
- for(let i=0;i<Math.min(20,Math.ceil(length/18));i++){
-  const d=(i*19+phase*4)%length,offset=(i%2?1:-1)*(3+i%3);
-  pixel(c,x+dx*d-dy*offset,y-13+dy*d+dx*offset,i%3?ICE[2]:ICE[3],i%3?2:3);
- }
- if(channel.frostBeamContact){
-  c.globalAlpha=.72;
-  for(let i=0;i<6;i++){
-   const angle=i*TAU/6,dist=4+(phase+i*3)%11;
-   pixel(c,end.x+Math.cos(angle)*dist,end.y+Math.sin(angle)*dist,ICE[3],i%2?2:3);
+ const alpha=c.globalAlpha;
+ // A dark ice edge, cyan body and steady white centre make a frozen jet,
+ // rather than a featureless laser. All detail follows the beam's own axes.
+ c.globalAlpha=alpha*.34;
+ stroke(start,length,0,ICE[0],10);
+ c.globalAlpha=alpha*.58;
+ stroke(start,length,0,'#276d98',7);
+ c.globalAlpha=alpha*.85;
+ stroke(start,length,0,'#74d7ee',4);
+ c.globalAlpha=alpha*.95;
+ stroke(start,length,0,ICE[3],2);
+ const segments=Math.min(64,Math.ceil(span/9));
+ for(let i=0;i<segments;i++){
+  const d=start+span*(i+.5)/segments;
+  const envelope=build*Math.sin((d-start)/span*Math.PI)*.8+1.8;
+  for(const side of [-1,1]){
+   const off=side*(2.5+envelope+Math.sin(d*.13-time*9+side)*1.5);
+   c.globalAlpha=alpha*(i%3===0?.68:.4);
+   facet(d,off,Math.min(6,span/12),1.5,i%3===0?ICE[2]:'#438bb1');
   }
+ }
+ // Travelling slivers carry motion towards the contact; their count is bounded
+ // and drops with a short, wall-clipped beam instead of bunching at its end.
+ const slivers=Math.min(28,Math.ceil(span/13));
+ for(let i=0;i<slivers;i++){
+  const phase=(time*1.7+i*.61803398875)%1,d=start+phase*span;
+  const off=Math.sin(i*2.4+time*7)*(3+build*3);
+  c.globalAlpha=alpha*(.35+.5*Math.sin(phase*Math.PI));
+  facet(d,off,Math.min(4+i%3,span/10),i%3===0?2:1,i%3===0?ICE[3]:'#b4eeff');
+ }
+ // Small faceted muzzle bloom stays close to the casting hand.
+ c.globalAlpha=alpha*.75;
+ facet(start+Math.min(4,span*.15),0,Math.min(8,span*.2),3+build*2,ICE[2]);
+ c.globalAlpha=alpha;
+ stroke(start,Math.min(length,start+12),0,ICE[3],2);
+ if(channel.frostBeamContact){
+  // Contact is supplied by targeting, never inferred by the effect. A compact
+  // shatter bloom leaves the enemy readable and does not imply a larger hitbox.
+  for(let i=0;i<9;i++){
+   const age=(time*2+i/9)%1,side=i%2?1:-1;
+   const d=length-Math.min(span*.45,2+age*15);
+   const off=side*(3+age*(7+i%3*3));
+   c.globalAlpha=alpha*(1-age)*.8;
+   facet(d,off,2+age*3,1+i%2,i%3===0?ICE[3]:ICE[2]);
+  }
+  c.globalAlpha=alpha*.8;
+  facet(length-Math.min(3,span*.1),0,Math.min(7,span*.2),5+Math.sin(time*10),ICE[3]);
+  const end=point(length);
+  c.globalAlpha=alpha*.6;snowflake(c,end.x,end.y,6,Math.floor(time*3)*TAU/12);
  }
  c.restore();
 }

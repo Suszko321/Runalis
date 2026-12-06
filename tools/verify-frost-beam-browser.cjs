@@ -25,6 +25,10 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
       const [r,g,b]=ctx.getImageData(360,307,1,1).data;
       return b>180&&g>170&&r>140;
     }),'The pale frost core reaches the nearer target in Canvas');
+    if(process.env.RUNALIS_FROST_PREVIEW){
+      require('node:fs').mkdirSync(process.env.RUNALIS_FROST_PREVIEW,{recursive:true});
+      await page.locator('#arena').screenshot({path:require('node:path').join(process.env.RUNALIS_FROST_PREVIEW,'held-frost-beam.png')});
+    }
     const canvas=await page.locator('#arena').boundingBox();
     await page.mouse.move(canvas.x+canvas.width*.4,canvas.y+canvas.height*.24);
     await page.waitForFunction(()=>combatReview.game.player.activeChannel?.dirY<-.95);
