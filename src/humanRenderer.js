@@ -145,7 +145,6 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   ctx.scale(scale, scale);
 
   drawActorShadow(ctx, 0, 18, 16, 5);
-  drawFaeWings(ctx,actor,options.animationTime??performance.now()/1000);
 
   ctx.translate(animationPose.rootOffsetX || 0, animationPose.rootOffsetY || 0);
   if (animationPose.rootRotation) ctx.rotate(animationPose.rootRotation);
@@ -166,6 +165,8 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
     animationPose.sideLocomotionArms = !!asset('melee-arm-parts')?.ready;
     applyHumanTorsoMotion(ctx, animationPose, bob);
   }
+  const motionTime=Number(options.animationTime ?? performance.now()/1000);
+  if(facing!=='up')drawFaeWings(ctx,actor,{facing,bob,now:motionTime});
   const articulatedArms=useSprite&&meleeArmReady(animationPose);
   const armoredArms=useSprite&&armorReplacement(actor,'chest')&&!!asset('melee-arm-parts')?.ready;
   animationPose.fittedTorso = !!armoredArms;
@@ -177,7 +178,6 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   const rearWeapon=weaponBehindBody(facing);
   const hipFocus=focusAtHip(animationPose);
   const rearEquipment=hipFocus?focusHipBehindBody(facing):rearWeapon;
-  const motionTime=Number(options.animationTime ?? performance.now()/1000);
   const action=actor.visualAction;
   const activeThornPose=action?.thornForm && !actor.combatState?.attacking && motionTime<=action.startedAt+action.duration;
   const thornFamily=actor.thornbinderFormVisual?.family||(activeThornPose&&action.thornFamily);
@@ -374,6 +374,8 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   const cloakParts={bodyType,equipment:actor.equipment,facing,bob,animationPose,shirt,appearanceCosmetics,visualProfile};
   drawAppearanceBackFacingCloak(ctx,cloakParts);
   drawFactionCloak(ctx,actor,facing,bob,animationPose,true);
+  // Facing north presents the back, so the wings sit over the cloak.
+  if(facing==='up')drawFaeWings(ctx,actor,{facing,bob,now:motionTime});
   drawAppearanceCloakCollar(ctx,cloakParts);
   drawCodeGear(ctx,actor,camera,{local:true,facing,bob,step,armSwing,scale,classId,layer:'headgear',animationPose,isPlayer:!!options.isPlayer});
 

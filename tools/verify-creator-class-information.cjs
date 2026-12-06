@@ -16,6 +16,42 @@ const out='docs/creator-class-information';fs.mkdirSync(out,{recursive:true});
  });
  await page.waitForFunction(()=>[...document.styleSheets].some(s=>s.href?.includes('creator-class-information.css')));
  await page.waitForTimeout(150);
+ const palette=await page.evaluate(async()=>{
+  const {creator,game}=creatorInfoReview;
+  const {APPEARANCE_SHADES}=await import('/src/appearancePalette.js');
+  const {normalizeProfileSave}=await import('/src/saveProfiles.js');
+  const overlay=document.querySelector('#characterCreatorOverlay');
+  const fields={skinColor:'skinColors',hairColor:'hairColors',eyeColor:'eyeColors',shirtColor:'shirtColors',pantsColor:'pantsColors',bootColor:'bootColors'};
+  for(const [field,group] of Object.entries(fields)){
+   const options=creator.CHARACTER_CREATOR_OPTIONS[group],seen=new Map();
+   for(let i=0;i<options.length;i++){
+    const row=overlay.querySelector(`[data-creator-field="${field}"]`),draft=overlay.__creatorWorkingAppearance;
+    seen.set(draft[field],row.querySelector('strong i').style.getPropertyValue('--swatch'));
+    row.querySelector('[data-creator-next]').click();
+   }
+   if(seen.size!==options.length||APPEARANCE_SHADES.some(shade=>seen.get(shade.id)!==shade.value))throw Error('Invalid colour cycle for '+field);
+   if(field==='eyeColor'&&seen.has('red'))throw Error('Red remains selectable');
+  }
+  const appearance={...game.player.appearance,eyeColor:'mulberryPink',skinColor:'petalPink',hairColor:'heatherPurple',
+    shirtColor:'paleAquamarine',pantsColor:'amethystPurple',bootColor:'deepAquamarine'};
+  const copy=structuredClone(game.player);
+  creator.applyAppearanceToPlayer(copy,appearance);
+  const saved=normalizeProfileSave(JSON.parse(JSON.stringify(copy)));
+  creator.applyAppearanceToPlayer(saved,creator.ensurePlayerAppearance(saved));
+  if(JSON.stringify(creator.getAppearanceColors(saved.appearance))!==JSON.stringify(creator.getAppearanceColors(appearance)))throw Error('New shades did not survive reload');
+  const legacy=structuredClone(copy);legacy.classId='gravecaller';legacy.appearance.eyeColor='red';
+  creator.applyAppearanceToPlayer(legacy,creator.ensurePlayerAppearance(legacy));
+  if(legacy.eyeColor!=='#e34b56')throw Error('Existing red eyes changed on load');
+  creator.closeCharacterCreator();creator.openCharacterCreator({...game,player:legacy});
+  const eyes=()=>overlay.querySelector('[data-creator-field="eyeColor"]');
+  if(!eyes().getAttribute('aria-label').includes('Legacy eye colour'))throw Error('Legacy red eye draft changed unprompted');
+  eyes().querySelector('[data-creator-prev]').click();
+  if(overlay.__creatorWorkingAppearance.eyeColor!=='paleAquamarine')throw Error('Legacy eyes cannot cycle into the current palette');
+  creator.closeCharacterCreator();creator.openCharacterCreator(game);
+  return {fields:Object.keys(fields).length,shades:APPEARANCE_SHADES.length};
+ });
+ assert.deepEqual(palette,{fields:6,shades:6});
+ console.log('PASS six new shades in every existing colour selector, appearance save round trip, and legacy red eye rendering with the option removed');
  const classes=await listCreatorClasses(page);
  for(const id of classes){
   await chooseCreatorClass(page,id);

@@ -3,9 +3,13 @@ import {DYE_SLOTS,gearDye,validDyeColour} from './gearDye.js';
 import {drawHumanActor} from './humanRenderer.js';
 import {objectInInteractionRange} from './interactionRange.js';
 import {hasLineOfSight} from './world.js';
+import {APPEARANCE_SHADES} from './appearancePalette.js';
 
 const OVERLAY = 'tailorOverlay';
-const SWATCHES = ['#ad5949','#c78949','#b8a363','#667d52','#467b7b','#526b9a','#826296','#827364','#454650','#bcb9ae'];
+const SWATCHES = [
+  ...['#ad5949','#c78949','#b8a363','#667d52','#467b7b','#526b9a','#826296','#827364','#454650','#bcb9ae'].map(value=>({name:value,value})),
+  ...APPEARANCE_SHADES
+];
 const itemFor = (actor,slot) => {
   const ref = actor.equipment?.[slot];
   const item = ITEMS[typeof ref === 'object' ? ref?.id : ref];
@@ -45,7 +49,7 @@ export function openTailor(view,npc) {
       <canvas width="152" height="184" aria-label="Outfit preview"></canvas>
       <div class="tailor-options">
         <div class="tailor-controls" role="group" aria-label="Worn armour" data-tailor-pieces></div>
-        <div class="tailor-controls" role="group" aria-label="Dye colours">${SWATCHES.map(colour=>`<button type="button" data-dye="${colour}" aria-label="Dye ${colour}" style="--swatch:${colour}"></button>`).join('')}</div>
+        <div class="tailor-controls" role="group" aria-label="Dye colours">${SWATCHES.map(({name,value})=>`<button type="button" data-dye="${value}" aria-label="Dye ${name}" title="${name}" style="--swatch:${value}"></button>`).join('')}</div>
         <div class="tailor-controls">
           <label>Custom dye <input type="color" aria-label="Custom dye colour"></label>
           <button type="button" data-reset>Original colour</button>

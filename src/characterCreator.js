@@ -1,6 +1,7 @@
 import {creatorClassInformationHtml} from './creatorClassInformation.js';
 import {isClassAvailable} from './classData.js';
 import {directionalMenuItem} from './menuNavigation.js';
+import {APPEARANCE_SHADES} from './appearancePalette.js';
 // characterCreator.js
 // Runalis character creation flow.
 //
@@ -19,6 +20,7 @@ import {CLASS_PREVIEW_DEMOS,createClassPreviewDemo,drawClassPreviewDemo} from '.
 
 const CREATOR_SECRET_CODE = 'Sylvester11062';
 const DEFAULT_CLASS_ID = 'gravecaller';
+const LEGACY_RED_EYES = {id:'red',name:'Legacy eye colour',value:'#e34b56'};
 const CREATOR_HOLD_SECONDS = 0.85;
 const CREATOR_HOLD_RESET_MS = 260;
 const creatorShrineUrl=new URL('../assets/ui/creator-shrine.webp',import.meta.url).href;
@@ -175,7 +177,8 @@ export const CHARACTER_CREATOR_OPTIONS = {
     { id: 'deep', name: 'Deep', value: '#3f261d' },
     { id: 'ebony', name: 'Ebony', value: '#21140f' },
     { id: 'ashen', name: 'Ashen', value: '#b8b0a8' },
-    { id: 'paleAsh', name: 'Pale Ash', value: '#d0c9c0' }
+    { id: 'paleAsh', name: 'Pale Ash', value: '#d0c9c0' },
+    ...APPEARANCE_SHADES
   ],
 
   hairColors: [
@@ -194,7 +197,8 @@ export const CHARACTER_CREATOR_OPTIONS = {
     { id: 'violet', name: 'Occult Violet', value: '#482f55' },
     { id: 'midnightBlue', name: 'Midnight Blue', value: '#1d2e5f' },
     { id: 'mossGreen', name: 'Moss Green', value: '#314c35' },
-    { id: 'rose', name: 'Rose', value: '#b85b7a' }
+    { id: 'rose', name: 'Rose', value: '#b85b7a' },
+    ...APPEARANCE_SHADES
   ],
 
   eyeColors: [
@@ -211,7 +215,7 @@ export const CHARACTER_CREATOR_OPTIONS = {
     { id: 'silver', name: 'Silver', value: '#d6dce5' },
     { id: 'gold', name: 'Gold', value: '#ffd86b' },
     { id: 'violet', name: 'Violet', value: '#b58cff' },
-    { id: 'red', name: 'Red', value: '#e34b56' }
+    ...APPEARANCE_SHADES
   ],
 
   faceStyles: [
@@ -245,7 +249,8 @@ export const CHARACTER_CREATOR_OPTIONS = {
     { id: 'charcoal', name: 'Charcoal', value: '#2b2f38' },
     { id: 'black', name: 'Black', value: '#101116' },
     { id: 'ashGray', name: 'Ash Gray', value: '#666d78' },
-    { id: 'necroticPurple', name: 'Necrotic Purple', value: '#482f55' }
+    { id: 'necroticPurple', name: 'Necrotic Purple', value: '#482f55' },
+    ...APPEARANCE_SHADES
   ],
 
   pantsColors: [
@@ -261,7 +266,8 @@ export const CHARACTER_CREATOR_OPTIONS = {
     { id: 'burgundy', name: 'Burgundy', value: '#4d1f2a' },
     { id: 'purple', name: 'Purple', value: '#3b2b55' },
     { id: 'bone', name: 'Bone', value: '#b7aa8a' },
-    { id: 'gray', name: 'Gray', value: '#464b55' }
+    { id: 'gray', name: 'Gray', value: '#464b55' },
+    ...APPEARANCE_SHADES
   ],
 
   bootColors: [
@@ -273,7 +279,8 @@ export const CHARACTER_CREATOR_OPTIONS = {
     { id: 'grayWraps', name: 'Gray Wraps', value: '#4b4f58' },
     { id: 'whiteWraps', name: 'White Wraps', value: '#d8d3c7' },
     { id: 'oliveWraps', name: 'Olive Wraps', value: '#4f5b3b' },
-    { id: 'burgundyLeather', name: 'Burgundy Leather', value: '#4a1d28' }
+    { id: 'burgundyLeather', name: 'Burgundy Leather', value: '#4a1d28' },
+    ...APPEARANCE_SHADES
   ],
 
   accessories: [
@@ -451,6 +458,7 @@ export function openCharacterCreator(game) {
   };
   if (!classLocked) {
     for (const field of HIDDEN_APPEARANCE_FIELDS) draft[field] = DEFAULT_APPEARANCE[field];
+    if(draft.eyeColor===LEGACY_RED_EYES.id)draft.eyeColor=DEFAULT_APPEARANCE.eyeColor;
   }
   overlay.__creatorWorkingAppearance = ensureCreatorHair(normalizeAppearance(draft));
 
@@ -755,7 +763,8 @@ function changeAppearanceField(overlay, fieldId, direction=1) {
   const appearance=getCreatorAppearance(overlay);
   const options=fieldId==='hairStyle'?hairStylesFor(appearance.bodyType):CHARACTER_CREATOR_OPTIONS[field.groupId];
   const index=options.findIndex(option=>option.id===appearance[fieldId]);
-  appearance[fieldId]=options[(index+direction+options.length)%options.length].id;
+  const nextIndex=index<0?(direction<0?options.length-1:0):(index+direction+options.length)%options.length;
+  appearance[fieldId]=options[nextIndex].id;
   if(fieldId==='bodyType')ensureCreatorHair(appearance);
   state.focusedId=`appearance-${fieldId}`;
   state.holdYProgress=0;
@@ -1071,12 +1080,17 @@ function normalizeAppearance(appearance = {}) {
 }
 
 function validOptionId(groupId, id, fallback) {
-  const group = CHARACTER_CREATOR_OPTIONS[groupId] || [];
-  return group.some(option => option.id === id) ? id : fallback;
+  return findAppearanceOption(groupId,id) ? id : fallback;
+}
+
+function findAppearanceOption(groupId, optionId) {
+  // Keep saved red eyes renderable without returning them in the selector or Random Look.
+  if(groupId==='eyeColors'&&optionId===LEGACY_RED_EYES.id)return LEGACY_RED_EYES;
+  return CHARACTER_CREATOR_OPTIONS[groupId]?.find(entry=>entry.id===optionId);
 }
 
 function getOption(groupId, optionId) {
-  return (CHARACTER_CREATOR_OPTIONS[groupId] || []).find(entry => entry.id === optionId)
+  return findAppearanceOption(groupId,optionId)
     || (CHARACTER_CREATOR_OPTIONS[groupId] || [])[0]
     || null;
 }

@@ -46,6 +46,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES+'/playwright');
       const {fittedWearable}=await import('/src/playerWearableArt.js');
       const {isActorPositionPassable}=await import('/src/world.js');
       const {gearDye}=await import('/src/gearDye.js');
+      const {APPEARANCE_SHADES}=await import('/src/appearancePalette.js');
       const check = (pass,message) => {if(!pass) throw Error(message);};
       const player=createPlayer('Tailor test');
       const world=createCapitalHubWorld();
@@ -80,9 +81,19 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES+'/playwright');
       dialog.querySelector('[data-reset]').click();
       dialog.querySelector('[data-apply]').click();
       check(!gearDye(player,'helm'),'Restored original');
+      for(const shade of APPEARANCE_SHADES){
+        const swatch=dialog.querySelector(`[data-dye="${shade.value}"]`);
+        check(swatch?.getAttribute('aria-label')===`Dye ${shade.name}`,'Missing dye '+shade.name);
+        swatch.click();
+        check(swatch.getAttribute('aria-pressed')==='true'&&!gearDye(player,'helm'),'Dye preview is isolated');
+        dialog.querySelector('[data-apply]').click();
+        check(gearDye(normalizeProfileSave(JSON.parse(JSON.stringify(player))),'helm')===shade.value,'New dye survives reload');
+        dialog.querySelector('[data-reset]').click();
+        dialog.querySelector('[data-apply]').click();
+      }
       dialog.querySelector('[data-close]').click();
       await new Promise(requestAnimationFrame);
-      if(layoutOnly)return {desktopViewports:3,mobileLandscape:true,reachable:true,saveRoundTrip:true};
+      if(layoutOnly)return {desktopViewports:3,mobileLandscape:true,reachable:true,saveRoundTrip:true,newDyes:APPEARANCE_SHADES.length};
 
       const garments=Object.values(ITEMS).filter(i=>i.type==='armour');
       for(const item of garments)asset(fittedWearable(item.id).sheet);
