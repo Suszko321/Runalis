@@ -1222,6 +1222,8 @@ memory, security or gameplay readiness claim follows solely from a green build.
 
 ### Sinful Oathkeeper overhaul — December 6, 2026
 
+- Removed the floating direction glyph drawn for Oathkeeper defense buffs and Litany. The class still uses the shared ground-level combat cursor and its existing cast and ward effects. A Canvas regression reproduced the extra ward marker before the fix and checks both Oathkeeper paths separately from the shared cursor.
+
 - Gravecleaver, Sinful Heavenbreaker, and Requiem now use round, caster-centered, terrain-checked blasts and the shared hold-to-charge input. Requiem's warning and blast follow the caster through its existing delay. Base Spirit costs are 16/20/24 for Gravecleaver and 32/40/48 for the two capstone forms. Full charge adds 50% damage and 30% radius in addition to Sin scaling. Model checks cover charge settlement, insufficient Spirit, both sides of the caster, walls, and the moving warning. Browser checks cover the directional symmetry of the charge preview and actual melee reach.
 
 - Follow-up: Gravecleaver and Requiem spend all Sin on an accepted cast for 12% bonus damage per stack in place of the ordinary 5% per stack. Their reach still uses the pre-spend stacks. Original Heavenbreaker Judgment can spend Sin while Sinful is active, and Holyknight Heavenfall still uses Resolve. Requiem locks in its damage and five-stack echo threshold before the delayed impact. The regression covers zero, partial, and full meters, rejected casts, fresh Sin gained before impact, and kills that refill the meter after spending.

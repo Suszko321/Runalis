@@ -8,7 +8,7 @@ import {drawRoseCharge} from './roseEruptionArt.js';
 import {IRONROOT_SLAM} from './thornbinderFormProfiles.js';
 import {drawIronrootCharge,drawThornbinderFormEffect,drawThornShield} from './thornbinderFormArt.js';
 import {drawFellhunterEffect,drawFellhunterProjectile} from './fellhunterArt.js';
-import {drawOathkeeperEffect,drawBluntContact,drawBluntWeaponTrail,drawBluntGroundImpact,drawOathGuard} from './oathkeeperArt.js';
+import {drawOathkeeperEffect,drawBluntContact,drawBluntWeaponTrail,drawBluntGroundImpact} from './oathkeeperArt.js';
 import {SINFUL_BLAST_CHARGE,sinReachMultiplier} from './oathkeeperMorphs.js';
 import {getSinMeter} from './subclassCombat.js';
 import {enemyTelegraphGeometry,drawAttackGeometry} from './enemyTelegraphGeometry.js';
@@ -16,7 +16,6 @@ import {drawSubclassEffect,drawSubclassEntities} from './subclassArt.js';
 import {drawLichSummonEffect} from './lichSummonArt.js';
 import {drawSunkenSkill,drawSunkenWard,drawMaelstromPixels} from './sunkenArt.js';
 import {SUBCLASSES} from './subclassData.js';
-import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {getPlayerSubclass} from './subclassSystem.js';
 import { getCombatTechniqueState } from './combatExpansion.js';
 import { CLASS_COMBAT_PALETTES } from './combatExpansionData.js';
@@ -128,16 +127,12 @@ function drawSpiritFace(ctx,x,y,r,color,alpha) {
   ctx.fillStyle='#202034';ctx.fillRect(x-r*.55,y-r*.5,r*.32,r*.4);ctx.fillRect(x+r*.23,y-r*.5,r*.32,r*.4);ctx.fillRect(x-r*.15,y+r*.1,r*.3,r*.5);ctx.restore();
 }
 function drawTechniqueChannelPose(ctx,p,camera) {
-  const c=p.activeChannel;if(!c||c.subclassId||c.abilityId==='lightbringerDawncarver')return;
-  if(String(c.abilityId).startsWith('oathkeeper')){drawOathGuard(ctx,p,camera,'base',c);return;}
+  const c=p.activeChannel;
+  if(!c||c.subclassId||c.abilityId==='lightbringerDawncarver'||c.profile==='litany'||String(c.abilityId).startsWith('oathkeeper'))return;
   const x=p.x-camera.x,y=p.y-camera.y+5,colors=c.ability?.colors||CLASS_COMBAT_PALETTES[p.classId]||CLASS_COMBAT_PALETTES.eldritch;
   ctx.save();ctx.globalAlpha=.6;ctx.strokeStyle=colors[0];ctx.lineWidth=2;
   const pulse=.5+Math.sin(c.elapsed*7)*.15;
-  if(c.profile==='litany'){
-    const px=x+c.dirX*16,py=y+c.dirY*9-20;
-    ctx.beginPath();ctx.moveTo(px-9,py-13);ctx.lineTo(px+9,py-13);ctx.lineTo(px+7,py+1);ctx.lineTo(px,py+8);ctx.lineTo(px-7,py+1);ctx.closePath();ctx.stroke();
-    if(c.retaliationUntil>performance.now()/1000){ctx.strokeStyle=colors[1];for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(px+i*7,py);ctx.lineTo(px+i*11,py-18);ctx.stroke();}}
-  }else if(c.profile==='thornstorm'){
+  if(c.profile==='thornstorm'){
     for(let i=0;i<4;i++){const px=x+(i-1.5)*12,py=y+(i%2)*3;ctx.beginPath();ctx.moveTo(px,py);ctx.quadraticCurveTo(px-5,py-7,px+2,py-14);ctx.lineTo(px+5,py-4);ctx.stroke();}
   }else if(c.profile==='host'){
     for(let i=0;i<4;i++){const a=i*Math.PI/2,px=x+Math.cos(a)*22,py=y+Math.sin(a)*8;ctx.beginPath();ctx.moveTo(px-3,py+2);ctx.lineTo(px-3,py-6);ctx.lineTo(px+3,py-6);ctx.lineTo(px+3,py+2);ctx.stroke();}
@@ -320,9 +315,8 @@ export function drawAttackVisual(ctx, player, camera) {
 }
 
 export function drawActionStateVisuals(ctx, player, camera) {
-  drawTechniqueChannelPose(ctx,player,camera);
-  drawOathGuard(ctx,player,camera,getSelectedAbilityMorph(player,player.buffs?.defense?.sourceAbilityId)||'base');
   if (!ctx || !player || !camera) return;
+  drawTechniqueChannelPose(ctx,player,camera);
 
   const p = screen(player, camera);
   drawFaeSpiritWard(ctx,player,p.x,p.y);

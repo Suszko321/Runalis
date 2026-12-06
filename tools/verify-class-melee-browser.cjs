@@ -16,9 +16,25 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
       const {selectAbilityMorph} = await import('/src/abilityMorphSystem.js');
       const {cycleHydromancerFlow} = await import('/src/classPassives.js');
       const {useAbility} = await import('/src/combat.js');
-      const {drawWorldEffects} = await import('/src/combatVisualsRenderer.js');
+      const {drawActionStateVisuals,drawWorldEffects} = await import('/src/combatVisualsRenderer.js');
+      const {drawPlayerGroundIndicator} = await import('/src/playerGroundIndicator.js');
       const ctx = document.querySelector('canvas').getContext('2d',{willReadFrequently:true});
       const check = (condition,message) => { if(!condition) throw Error(message); };
+      const oathkeeper={x:180,y:180,hp:100,dirX:1,dirY:0,classId:'oathkeeper',
+        buffs:{defense:{sourceAbilityId:'oathkeeperBulwarkOfLight',timer:2,reduction:.3}}};
+      const camera={x:0,y:0};
+      const hasPixels=()=>ctx.getImageData(0,0,360,360).data.some((value,i)=>i%4===3&&value>0);
+      drawActionStateVisuals(ctx,oathkeeper,camera);
+      check(!hasPixels(),'An Oathkeeper ward must not draw a floating directional marker');
+      delete oathkeeper.buffs.defense;
+      oathkeeper.activeChannel={abilityId:'oathkeeperLitanyOfIron',profile:'litany',dirX:-1,dirY:0,elapsed:.5};
+      drawActionStateVisuals(ctx,oathkeeper,camera);
+      check(!hasPixels(),'Litany must not draw a floating directional marker either');
+      drawPlayerGroundIndicator(ctx,oathkeeper,camera,1,false);
+      check(!hasPixels(),'The shared ground cursor stays hidden outside combat');
+      drawPlayerGroundIndicator(ctx,oathkeeper,camera,1,true);
+      check(hasPixels(),'The shared ground cursor still shows in combat');
+      ctx.clearRect(0,0,360,360);
       const tiles = Array.from({length:48},() => Array.from({length:48},() => ({passable:true,biome:'grass'})));
       const options = [
         ['oathkeeper','oathkeeperOathStrike','base',68],
@@ -125,7 +141,7 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
       return options.length;
     });
     assert.equal(result,16);
-    console.log(`PASS ${result} melee skill forms, actual hit/miss boundaries, enemy-radius overlap, barrier occlusion and fading Canvas reach`);
+    console.log(`PASS ${result} melee skill forms, hit/miss boundaries, barrier occlusion, fading reach and the shared combat cursor`);
   } finally {
     await browser.close();
   }

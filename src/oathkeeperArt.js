@@ -248,11 +248,3 @@ export function drawOathProjectile(c,shot,camera){
  else glyph(c,shot.a.subclassId==='sinner'?'fracture':'seal',x,y,p,1);
  c.restore();return true;
 }
-export function drawOathGuard(c,p,camera,family='base',channel=null){
- const buff=p.buffs?.defense;
- if(!(p.hp>0)||!channel&&(!(buff?.timer>0)||!String(buff.sourceAbilityId||'').startsWith('oathkeeper')))return;
- const colors=OATH_PALETTES[family]||OATH_PALETTES.base,x=Math.round(p.x-camera.x),y=Math.round(p.y-camera.y-18);
- c.save();c.globalAlpha=channel?.75:.5;
- glyph(c,family==='sinner'?'fracture':'shield',x+(channel?.dirX??p.dirX??1)*18,y+(channel?.dirY??p.dirY??0)*10,colors,1);
- c.restore();
-}
