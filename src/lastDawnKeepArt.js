@@ -1,19 +1,26 @@
 import {TILE} from './data.js';
 import {asset,terrainPattern} from './spriteArt.js';
-import {drawOrrakaiWallArt,drawOrrakaiWallCap} from './orrakaiRenderer.js';
+import {drawOrrakaiWallArt,drawOrrakaiWallCap,orrakaiArchitectureReady} from './orrakaiRenderer.js';
 import {LAST_DAWN_KEEP,KEEP_COURT_BANDS,KEEP_CURTAIN,KEEP_HALL_AREAS,KEEP_HALL_WALLS,KEEP_BUTTRESSES,KEEP_PIERS,KEEP_RELIQUARIES,KEEP_DESCENT,keepRect,insideKeepHall} from './lastDawnKeepLayout.js';
 
 const {hall,court}=LAST_DAWN_KEEP;
 const origin=keepRect({x:0,y:0,w:0,h:0});
 const views=new WeakMap();
-let floorArt=null,roofArt=null;
+let floorArt=null;
 const darkStone='brightness(.66) saturate(.63)';
 
-function originOnScreen(c,world,camera){
+function originOnScreen(c,world,camera,viewport){
   if(!world.echorynRevision||world.mode!=='overworld')return null;
   const x=origin.x*TILE-Math.round(camera.x),y=origin.y*TILE-Math.round(camera.y);
-  if(x<-520||y<-700||x>c.canvas.width+520||y>c.canvas.height+180)return null;
-  return {x,y};
+  const width=viewport?.width??c.canvas.width,height=viewport?.height??c.canvas.height;
+  const view={x,y,width,height};
+  // Include the towers that project beyond the courtyard footprint.
+  return visible(view,(court.x-2)*TILE,-7*TILE,(court.w+4)*TILE,(court.h+9)*TILE)?view:null;
+}
+
+function visible(view,x,y,width,height){
+  const left=view.x+x,top=view.y+y;
+  return left<view.width&&left+width>0&&top<view.height&&top+height>0;
 }
 
 function surface(w,h){
@@ -121,8 +128,9 @@ function paintFloor(){
   return canvas;
 }
 
-export function drawLastDawnKeepGround(c,world,camera){
-  const p=originOnScreen(c,world,camera);if(!p)return;
+export function drawLastDawnKeepGround(c,world,camera,viewport){
+  const p=originOnScreen(c,world,camera,viewport);
+  if(!p||!visible(p,court.x*TILE,court.y*TILE,court.w*TILE,court.h*TILE+24))return;
   const ready=!!asset('terrain-core')?.ready;
   if(floorArt?.ready!==ready)floorArt={canvas:paintFloor(),ready};
   c.drawImage(floorArt.canvas,p.x+court.x*TILE,p.y+court.y*TILE);
@@ -282,61 +290,103 @@ function updateCutaway(world,player){
   return inside;
 }
 
-export function queueLastDawnKeepLayers(c,world,player,camera,layers){
-  const p=originOnScreen(c,world,camera);if(!p)return;
-  const inside=updateCutaway(world,player);
-  const wallCamera={x:Math.round(camera.x),y:Math.round(camera.y)};
-  const push=(y,drawActor)=>layers.push({sortY:y+wallCamera.y,drawActor});
+function artKey(){
+  return Number(orrakaiArchitectureReady())+2*Number(!!asset('terrain-core')?.ready);
+}
+
+// Bake individual depth layers so actors can still cross them. Paint using the
+// bitmap's world origin to keep the masonry and repeating textures registered.
+function staticArt(left,top,right,bottom,paint){
+  const x=Math.floor(left),y=Math.floor(top),width=Math.ceil(right)-x,height=Math.ceil(bottom)-y;
+  let canvas,key;
+  return {x,y,width,height,draw(c,p,version){
+    if(key!==version){
+      const target=surface(width,height);
+      paint(target.ctx,-x,-y,{x:origin.x*TILE+x,y:origin.y*TILE+y});
+      canvas=target.canvas;key=version;
+    }
+    c.drawImage(canvas,p.x+x,p.y+y);
+  }};
+}
+
+function buildLayers(){
+  const layers=[];
+  const add=(foot,...args)=>layers.push({foot,art:staticArt(...args)});
   for(const [tx,ty,w,h] of KEEP_CURTAIN){
-    const x=p.x+tx*TILE,y=p.y+ty*TILE;
+    const x=tx*TILE,y=ty*TILE,width=w*TILE;
     if(h>w){
       for(let row=0;row<h;row+=2){
-        const span=Math.min(2,h-row),foot=y+(row+span)*TILE;
-        push(foot,()=>straightCurtain(c,x,foot-span*TILE,w*TILE,span*TILE,wallCamera));
+        const top=y+row*TILE,height=Math.min(2,h-row)*TILE,foot=top+height;
+        add(foot,x,top,x+width,foot,(c,dx,dy,camera)=>straightCurtain(c,x+dx,top+dy,width,height,camera));
       }
     }else{
       const foot=y+h*TILE;
-      push(foot,()=>{c.save();c.filter=darkStone;drawOrrakaiWallArt(c,x,foot-82,w*TILE,82,false,wallCamera);c.restore();crenels(c,x,foot-86,w*TILE);});
+      add(foot,x,foot-87,x+width+2,foot+1,(c,dx,dy,camera)=>{
+        c.save();c.filter=darkStone;drawOrrakaiWallArt(c,x+dx,foot+dy-82,width,82,false,camera);c.restore();
+        crenels(c,x+dx,foot+dy-86,width);
+      });
     }
   }
-  const gateFoot=p.y+2*TILE,center=p.x+TILE/2;
-  push(gateFoot,()=>{
-    arch(c,center,gateFoot,5*TILE-10,135,wallCamera);
-    crownTower(c,center-123,gateFoot,84,132,52,wallCamera);
-    crownTower(c,center+123,gateFoot,84,116,0,wallCamera);
+  const gateFoot=2*TILE,center=TILE/2;
+  add(gateFoot,center-180,gateFoot-202,center+180,gateFoot+4,(c,dx,dy,camera)=>{
+    arch(c,center+dx,gateFoot+dy,5*TILE-10,135,camera);
+    crownTower(c,center+dx-123,gateFoot+dy,84,132,52,camera);
+    crownTower(c,center+dx+123,gateFoot+dy,84,116,0,camera);
   });
   for(const [tx,ty,w,shaft,spire] of [[-8.3,1.95,71,96,0],[10.3,5.05,72,127,47],[-13.25,5,68,106,0],
     [15.17,11,68,118,27],[-13.3,15.06,72,109,0],[10,20.85,73,117,31],[-8.35,20.84,72,101,0]]){
-    const foot=p.y+ty*TILE;
-    push(foot,()=>crownTower(c,p.x+tx*TILE,foot,w,shaft,spire,wallCamera));
+    const x=tx*TILE,foot=ty*TILE;
+    add(foot,x-w/2-6,foot-shaft-spire-11,x+w/2+6,foot+3,(c,dx,dy,camera)=>crownTower(c,x+dx,foot+dy,w,shaft,spire,camera));
   }
   for(const [tx,ty] of KEEP_RELIQUARIES){
-    const foot=p.y+(ty+.75)*TILE;
-    push(foot,()=>reliquary(c,p.x+(tx+.5)*TILE,foot));
+    const x=(tx+.5)*TILE,foot=(ty+.75)*TILE;
+    add(foot,x-38,foot-91,x+40,foot+17,(c,dx,dy)=>reliquary(c,x+dx,foot+dy));
   }
 
   for(const [tx,ty,w,h] of KEEP_HALL_WALLS){
-    const x=p.x+tx*TILE,foot=p.y+(ty+h)*TILE;
+    const x=tx*TILE,width=w*TILE,foot=(ty+h)*TILE;
     if(h>w){
-      push(foot,()=>{c.save();c.filter=darkStone;drawOrrakaiWallCap(c,x,foot-h*TILE-4,w*TILE,h*TILE+4,wallCamera);c.restore();});
+      const height=h*TILE+4;
+      add(foot,x,foot-height,x+width+2,foot+1,(c,dx,dy,camera)=>{
+        c.filter=darkStone;drawOrrakaiWallCap(c,x+dx,foot+dy-height,width,height,camera);
+      });
     }else{
-      const height=inside?21:64;
-      push(foot,()=>{c.save();c.filter=darkStone;drawOrrakaiWallArt(c,x,foot-height,w*TILE,height,false,wallCamera);c.restore();});
+      const wall=height=>staticArt(x,foot-height,x+width+2,foot+1,(c,dx,dy,camera)=>{
+        c.filter=darkStone;drawOrrakaiWallArt(c,x+dx,foot+dy-height,width,height,false,camera);
+      });
+      layers.push({foot,art:wall(64),cutaway:wall(21)});
     }
   }
   for(const [tx,ty,w,h] of KEEP_BUTTRESSES){
-    const foot=p.y+(ty+h)*TILE;
-    push(foot,()=>tower(c,p.x+tx*TILE,foot,w*TILE,19,wallCamera,true));
+    const x=tx*TILE,width=w*TILE,foot=(ty+h)*TILE;
+    add(foot,x,foot-19,x+width+2,foot+1,(c,dx,dy,camera)=>tower(c,x+dx,foot+dy,width,19,camera,true));
   }
   for(const [tx,ty] of KEEP_PIERS){
-    const foot=p.y+(ty+.76)*TILE,x=p.x+(tx+.5)*TILE;
-    push(foot,()=>{c.save();c.filter=darkStone;drawOrrakaiWallArt(c,x-14,foot-47,28,47,false,wallCamera);c.restore();
-      c.fillStyle='#e09452';c.fillRect(x-3,foot-23,6,9);c.fillStyle='#f9cb82';c.fillRect(x-1,foot-21,2,5);});
+    const foot=(ty+.76)*TILE,x=(tx+.5)*TILE;
+    add(foot,x-14,foot-48,x+16,foot+2,(c,dx,dy,camera)=>{
+      c.save();c.filter=darkStone;drawOrrakaiWallArt(c,x+dx-14,foot+dy-47,28,47,false,camera);c.restore();
+      c.fillStyle='#e09452';c.fillRect(x+dx-3,foot+dy-23,6,9);c.fillStyle='#f9cb82';c.fillRect(x+dx-1,foot+dy-21,2,5);
+    });
   }
-  if(inside){
-    const stairY=p.y+(KEEP_DESCENT[1]+.5)*TILE;
-    push(stairY+39,()=>{c.save();c.font='bold 14px Georgia';c.textAlign='center';c.strokeStyle='#1c1519';c.lineWidth=4;
-      c.strokeText('Last Dawn Descent',center,stairY+54);c.fillStyle='#d5b98f';c.fillText('Last Dawn Descent',center,stairY+54);c.restore();});
+  const stairY=(KEEP_DESCENT[1]+.5)*TILE;
+  const label=staticArt(center-90,stairY+35,center+90,stairY+62,(c,dx,dy)=>{
+    c.font='bold 14px Georgia';c.textAlign='center';c.strokeStyle='#1c1519';c.lineWidth=4;
+    c.strokeText('Last Dawn Descent',center+dx,stairY+dy+54);c.fillStyle='#d5b98f';c.fillText('Last Dawn Descent',center+dx,stairY+dy+54);
+  });
+  layers.push({foot:stairY+39,cutaway:label});
+  return layers;
+}
+
+const depthLayers=buildLayers();
+
+export function queueLastDawnKeepLayers(c,world,player,camera,layers,viewport){
+  const p=originOnScreen(c,world,camera,viewport);if(!p)return;
+  const inside=updateCutaway(world,player),key=artKey();
+  for(const layer of depthLayers){
+    const stamp=inside&&layer.cutaway?layer.cutaway:layer.art;
+    if(stamp&&visible(p,stamp.x,stamp.y,stamp.width,stamp.height)){
+      layers.push({sortY:origin.y*TILE+layer.foot,drawActor:()=>stamp.draw(c,p,key)});
+    }
   }
 }
 
@@ -372,18 +422,11 @@ function paintRoof(){
   return canvas;
 }
 
-export function drawLastDawnKeepRoof(c,world,player,camera){
-  const p=originOnScreen(c,world,camera);if(!p)return;
-  const alpha=views.get(world)?.get(player)?.alpha??1;
-  if(alpha<=.012)return;
-  const ready=!!asset('terrain-core')?.ready;
-  if(roofArt?.ready!==ready)roofArt={canvas:paintRoof(),ready};
-  const x=p.x+hall.x*TILE,y=p.y+hall.y*TILE;
-  const ridge=x+hall.w*TILE/2;
-  c.save();c.globalAlpha*=alpha;
-  c.save();c.beginPath();c.rect(x,y-50,roofArt.canvas.width,roofArt.canvas.height);
+const roof=staticArt((hall.x-1)*TILE,hall.y*TILE-112,(hall.x+hall.w+1)*TILE,(hall.y+hall.h)*TILE+8,(c,dx,dy,camera)=>{
+  const base=paintRoof(),x=dx+hall.x*TILE,y=dy+hall.y*TILE,ridge=x+hall.w*TILE/2;
+  c.save();c.beginPath();c.rect(x,y-50,base.width,base.height);
   c.rect(ridge-44,y-50,88,82);c.clip('evenodd');
-  c.drawImage(roofArt.canvas,x,y-50);c.restore();
+  c.drawImage(base,x,y-50);c.restore();
   const shade=c.createLinearGradient(0,y-31,0,y+39);
   shade.addColorStop(0,'#211a22');shade.addColorStop(.72,'#20191f');shade.addColorStop(1,'rgba(35,24,30,.61)');
   c.fillStyle=shade;c.fillRect(ridge-44,y-50,88,82);
@@ -391,7 +434,16 @@ export function drawLastDawnKeepRoof(c,world,player,camera){
   // These towers rise through the roof. Lower foundations remain after cutaway.
   for(const [tx,ty,w,shaft,spire] of [[-7.15,12.05,86,111,0],[7.63,12.08,81,145,68],
     [-3.72,16.82,72,138,40],[2.67,16.85,105,169,92]]){
-    crownTower(c,p.x+tx*TILE,p.y+ty*TILE,w,shaft,spire,camera);
+    crownTower(c,dx+tx*TILE,dy+ty*TILE,w,shaft,spire,camera);
   }
+});
+
+export function drawLastDawnKeepRoof(c,world,player,camera,viewport){
+  const p=originOnScreen(c,world,camera,viewport);
+  if(!p||!visible(p,roof.x,roof.y,roof.width,roof.height))return;
+  const alpha=views.get(world)?.get(player)?.alpha??1;
+  if(alpha<=.012)return;
+  c.save();c.globalAlpha*=alpha;
+  roof.draw(c,p,artKey());
   c.restore();
 }

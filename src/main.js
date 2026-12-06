@@ -2078,6 +2078,7 @@ class RunalisGame {
 
       draw(this.ctx, this.world, this.player, camera, {
         viewport,
+        viewActor:member,
         hideHud: true,
         interactionActors: [member]
       });

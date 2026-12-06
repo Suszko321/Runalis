@@ -98,6 +98,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   if (!ctx || !world || !player || !camera) return;
 
   const viewport = options.viewport || null;
+  const viewActor = options.viewActor || player;
 
   ctx.save();
 
@@ -117,7 +118,7 @@ export function draw(ctx, world, player, camera, options = {}) {
 
   if(!drawUpstairsInterior(ctx,world,camera))drawTiles(ctx, world, camera, bounds);
   drawAuthoredGround(ctx, world, camera);
-  drawLastDawnKeepGround(ctx,world,camera);
+  drawLastDawnKeepGround(ctx,world,camera,viewport);
   drawVeyreignSurfaceGround(ctx,world,camera);
   drawMalakarGround(ctx,world,camera);
   drawGroveGround(ctx,world,camera);
@@ -134,7 +135,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   const actorLayers = [];
   queueOrrakaiPerimeterLayers(ctx, world, camera, actorLayers);
   queueEastwatchLayers(ctx,world,camera,actorLayers);
-  queueLastDawnKeepLayers(ctx,world,player,camera,actorLayers);
+  queueLastDawnKeepLayers(ctx,world,viewActor,camera,actorLayers,viewport);
   queueVeyreignSurfaceLayers(ctx,world,player,camera,actorLayers);
   drawEchorynForest(ctx, world, camera, player, actorLayers, depthActors);
 
@@ -166,7 +167,7 @@ export function draw(ctx, world, player, camera, options = {}) {
 
   drawObjectDepthOverlays(ctx, world, camera, depthActors);
   drawOrrakaiOverhead(ctx, world, player, camera, depthActors);
-  drawLastDawnKeepRoof(ctx,world,player,camera);
+  drawLastDawnKeepRoof(ctx,world,viewActor,camera,viewport);
 
   drawWorldEffects(ctx, world, camera, 'front');
   drawMalakarTelegraphs(ctx,world,camera);
