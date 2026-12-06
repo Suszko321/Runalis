@@ -1,4 +1,6 @@
 import {caravanRallies} from './caravanAssault.js';
+import {getSinMeter} from './subclassCombat.js';
+import {MAX_SIN} from './oathkeeperMorphs.js';
 import {mobileSkillSlotStyle,MOBILE_ATTACK_ICON} from './mobileHudLayout.js';
 import {getAbilityMorphOptions} from './abilityMorphSystem.js';
 import {getLevelingSkills} from './classData.js';
@@ -2655,6 +2657,7 @@ function playerUnitFrame(player,notice) {
   const bloodline = getPlayerBloodline(player);
   const progression = getProgressionSummary(player);
   const combatLevel = progression.combatLevel || player.combatLevel || 1;
+  const sin = getSinMeter(player);
 
   return `
     <div class="unit-frame player-unit-frame ${notice ? 'level-glow' : ''}">
@@ -2679,6 +2682,7 @@ function playerUnitFrame(player,notice) {
         ${unitBar('HP', player.hp, player.maxHp, 'hp')}
         ${unitBar('STA', player.stamina, player.maxStamina, 'stamina')}
         ${unitBar('SPI', player.spirit, player.maxSpirit, 'spirit')}
+        ${sin===null?'':unitBar('Sin',sin,MAX_SIN,'sin')}
         ${player.classId === 'lightbringer' ? lightbringerLumenRow(player) : ''}
         ${player.classId === 'waverider' ? sunkenDepthRow(player) : ''}
       </div>

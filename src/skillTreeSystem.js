@@ -127,7 +127,7 @@ export const SKILL_TREE_NODES = {
   },
   blade_last_rite: {
     id: 'blade_last_rite',tree: 'blade',role: 'Recovery',name: 'Last Rite',
-    desc: 'Unlocks Last Rite, Holyknight Second Wind and Sinner Reclaim the Forsaken. Recovery is available from either doctrine; morphs unlock at skill mastery 5 and 10.',
+    desc: 'Unlocks Last Rite, Holyknight Second Wind and Sinful Reclaim the Forsaken. Recovery is available from either doctrine; morphs unlock at skill mastery 5 and 10.',
     cost: 2,requires: ['blade_root'],bonuses: {},unlocksAbility: 'oathkeeperLastRite'
   },
   blade_vow_of_protection: {

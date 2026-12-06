@@ -51,7 +51,7 @@ const MORPH_COPY={
   cryomancer:'Slow and freeze foes, then Shatter prepared targets. Heal, ward and clear slows or frost from allies. Bosses resist freezing.',
   sunken:'Midnight-blue water builds shared Depth over 20 seconds. Carry rising damage between foes; five seconds without a hit resets it.',
   holyknight:'A close-range bruiser. Melee hits and clean blocks build Resolve for heavy finishers or Second Wind.',
-  sinner:'A durable melee-and-magic hybrid. Build Penance in the brawl, then reclaim life or conjure unholy swords through a pack.',
+  sinner:'A necrotic deathblade. Defeat non-undead foes to build Sin and expand the reach and damage of your attacks.',
   acolyte:'Nearby deaths yield Soul Fragments; ancestral rites spend them to heal allies.',
   deathknight:'Necrotic melee drains life and weakens foes. Death rites retaliate.',
   fae:'Fae butterflies and summons weaken foes; companions and gardens heal.',

@@ -1,6 +1,9 @@
 // Authored jobs for the two Oathkeeper morph families. Canonical skill IDs
 // remain the save, mastery, cooldown and contribution keys.
 const skill=(name,mode,ratio,cost,cd,range,radius,desc,extra={})=>({name,mode,ratio,cost,cd,range,radius,desc,...extra});
+export const MAX_SIN=10;
+export const sinDamageMultiplier=sin=>1+.05*(sin||0);
+export const sinReachMultiplier=sin=>1+.035*(sin||0);
 export const OATHKEEPER_MORPHS=Object.freeze({
  holyknight:{
   oathkeeperOathStrike:skill("Vanguard's Blow",'melee',1.22,7,1.45,82,76,'Sweep your mace through up to three foes. Close hits and clean blocks build Resolve, at most once every 0.75 seconds. At three Resolve, Hammer of Conviction and Heavenfall spend it for stronger finishers.',{maxHits:3,builder:true}),
@@ -17,18 +20,18 @@ export const OATHKEEPER_MORPHS=Object.freeze({
   oathkeeperMandate:skill("Duelist's Edict",'mark',.6,9,9,240,65,'Challenge one visible foe for six seconds. Your third melee weapon contact delivers a holy judgment, briefly staggers lesser foes and restores 6% maximum health. One challenge at a time.',{maxHits:1,root:.6})
  },
  sinner:{
-  oathkeeperOathStrike:skill('Gravecleaver','melee',.68,6,1.6,96,80,'Cleave up to four foes with a conjured grave-sword. Close direct hits build Penance and steal 12% of damage actually dealt, shared with other melee morphs and capped at 3% maximum health per second. Weaker focused damage than the Holyknight.',{maxHits:4,builder:true,drain:true}),
-  oathkeeperBastionBash:skill('Graveward Reprisal','burst',.68,13,7,0,95,'Erupt three grave-swords around you, briefly binding lesser foes. Gain 20% damage reduction for three seconds. A close direct hit builds Penance and steals life.',{builder:true,drain:true,root:.5,ward:.2,wardDuration:3}),
-  oathkeeperDivineLeap:skill('Wraithstep','dash',.65,14,9,180,85,'Rush along passable ground behind a spectral sword. Slash the landing area, briefly bind lesser foes and gain 15% damage reduction for two seconds.',{builder:true,drain:true,root:.4,ward:.15,wardDuration:2}),
-  oathkeeperJudgmentSmite:skill('Impaling Sentence','burst',.78,17,9,210,100,'Sacrifice 2% current health to impale an aimed area after a short warning. Bind lesser foes. Spend three Penance, if available, to strike two additional foes with returning swords; echoes never hit the primary victim.',{healthCost:.02,delay:.35,spender:true,root:.65}),
-  oathkeeperConsecratedGround:skill('Grave of Blades','field',.15,22,14,210,125,'Plant a six-second grave of rising swords. Enemies take necrotic pulses. While standing inside, gain 18% damage reduction; damaging pulses restore 0.8% maximum health, at most once per pulse.',{duration:6,tick:.8,ward:.18}),
-  oathkeeperBulwarkOfLight:skill('Sepulchral Guard','ward',.45,18,14,0,240,'Conjure a tomb of swords for four seconds, reducing incoming damage by 30%. Taking a hit or cleanly blocking launches a retaliatory sword at the attacker. One reply per second, capped at five.',{duration:4,ward:.3}),
-  oathkeeperLastRite:skill('Reclaim the Forsaken','heal',0,28,24,0,0,'Reclaim 14% maximum health. If you have at least three Penance, spend three to recover another 10%. This healing rite has no health sacrifice.',{damage:0}),
-  oathkeeperHeavenbreakerJudgment:skill('Requiem of the Unburied','burst',1.22,30,28,240,145,'Sacrifice 2% current health and raise a ring of unholy swords after a 0.65-second warning. Spend three Penance for returning sword strikes against two additional foes. Wide area control, rather than execution damage.',{healthCost:.02,delay:.65,spender:true,root:.7,maxHits:12}),
-  oathkeeperVowchain:skill('Funeral Lance','pierce',.58,11,7,310,40,'Send a long grave-sword through up to four aligned foes, slowing them briefly. A ranged tool for approaching or controlling a pack; no health cost.',{maxHits:4,slow:1.2}),
-  oathkeeperLitanyOfIron:skill('Procession of Blades','auraChannel',.13,3,0,125,125,'Hold a moving ring of spectral swords. Cut nearby enemies every half-second and gain 15% damage reduction while held. Costs 9 Spirit per second; it does not build Penance or steal life. Release or dodge to stop.',{duration:8,tick:.5,ward:.15,upkeep:9}),
-  oathkeeperDebtOfBlood:skill('Borrowed Blades','empower',.4,16,12,0,100,'Sacrifice 2% current health to borrow three sword echoes for six seconds and gain two Penance. Each of your next three melee weapon contacts cleaves up to three other nearby foes. Echoes cannot hit the struck target.',{healthCost:.02,duration:6}),
-  oathkeeperMandate:skill('Mortal Covenant','mark',.55,10,10,240,85,'Bind one visible foe for six seconds. Your third melee weapon contact calls a death-sword, splashes nearby enemies and restores 6% maximum health. One covenant at a time.',{maxHits:1})
+  oathkeeperOathStrike:skill('Gravecleaver','melee',1.02,6,1.6,102,88,'Carve a wide arc through up to four foes with a black greatsword. Close hits steal 12% of damage dealt, sharing a cap of 3% maximum health per second with other rites.',{maxHits:4,drain:true}),
+  oathkeeperBastionBash:skill('Graveward Reprisal','burst',1.06,13,7,0,105,'Rip grave-swords through the ground around you, binding lesser foes and stealing life from close hits. Gain 20% damage reduction for three seconds.',{drain:true,root:.5,ward:.2,wardDuration:3}),
+  oathkeeperDivineLeap:skill('Wraithstep','dash',1.34,14,9,180,102,'Detonate a crimson blast where you stand, then rush along passable ground and erupt in a stronger blast where you land. A foe caught in both takes the stronger hit. Briefly bind lesser foes and gain 15% damage reduction for two seconds.',{drain:true,root:.4,ward:.15,wardDuration:2}),
+  oathkeeperJudgmentSmite:skill('Impaling Sentence','burst',1.25,17,9,220,104,'Sacrifice 2% current health to impale an aimed area after a short warning and bind lesser foes. At five Sin or more, returning swords strike up to two other enemies without spending Sin.',{healthCost:.02,delay:.35,sinEcho:true,root:.65}),
+  oathkeeperConsecratedGround:skill('Grave of Blades','field',.23,22,14,220,130,'Plant a six-second grave of rising swords. Enemies take necrotic pulses. While inside, gain 18% damage reduction and recover 0.8% maximum health per damaging pulse.',{duration:6,tick:.8,ward:.18}),
+  oathkeeperBulwarkOfLight:skill('Sepulchral Guard','ward',.7,18,14,0,240,'Conjure a tomb of swords for four seconds, reducing incoming damage by 30%. Taking a hit or cleanly blocking sends a retaliatory sword to the attacker. One reply per second, capped at five.',{duration:4,ward:.3}),
+  oathkeeperLastRite:skill('Reclaim the Forsaken','heal',0,28,24,0,0,'Reclaim 18% maximum health, plus 1% per Sin without spending it.',{damage:0}),
+  oathkeeperHeavenbreakerJudgment:skill('Requiem of the Unburied','burst',1.86,30,28,240,155,'Sacrifice 2% current health. After a 0.65-second warning, erupt a ring of greatswords and bind lesser foes. At five Sin or more, returning swords strike up to two other enemies without spending Sin.',{healthCost:.02,delay:.65,sinEcho:true,root:.7,maxHits:12}),
+  oathkeeperVowchain:skill('Funeral Lance','pierce',.94,11,7,330,20,'Drive a jagged grave-sword through up to four aligned foes, slowing them briefly.',{maxHits:4,slow:1.2}),
+  oathkeeperLitanyOfIron:skill('Procession of Blades','auraChannel',.21,3,0,125,125,'Hold a moving ring of spectral swords. Cut nearby enemies every half-second and gain 15% damage reduction while held. Costs 9 Spirit per second. Release or dodge to stop.',{duration:8,tick:.5,ward:.15,upkeep:9}),
+  oathkeeperDebtOfBlood:skill('Borrowed Blades','empower',.65,16,12,0,112,'Sacrifice 2% current health to borrow three sword echoes for six seconds. Each of your next three melee weapon hits cleaves up to three nearby enemies other than the struck target.',{healthCost:.02,duration:6}),
+  oathkeeperMandate:skill('Mortal Covenant','mark',.89,10,10,240,105,'Bind one visible foe for six seconds. Your third melee weapon hit summons a death-sword, splashes nearby enemies and restores 6% maximum health. One covenant at a time.',{maxHits:1})
  }
 });
 export function applyOathkeeperTuning(a){

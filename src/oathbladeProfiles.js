@@ -12,8 +12,8 @@ export const OATH_BLADE_PROFILES=Object.freeze({
   desc:'Conjure three floating oath-swords for eight seconds. They wind up, strike nearby visible enemies one at a time, then return. Walls block their attacks; casting again replaces the formation.'},
  holyknight:{name:'Swords of the Radiant Host',count:4,duration:8,cost:27,cd:19,range:225,ratio:.5,interval:.8,speed:600,element:'holy',splash:.2,splashRadius:44,weaken:true,
   desc:'Conjure four radiant broadswords for eight seconds. Each committed strike weakens its victim and releases a small holy shockwave that can catch two nearby foes. Walls block attacks; the formation cannot stack.'},
- sinner:{name:'Swords of the Forsaken Vow',count:3,duration:8,cost:25,cd:18,range:220,ratio:.34,interval:.8,speed:680,element:'necrotic',healthCost:.02,splash:.6,splashRadius:70,
-  desc:'Sacrifice 2% of current health, leaving at least one, to conjure three black grave-swords for eight seconds. Each strike sends necrotic splinters into up to two nearby foes. Lower focused damage, greater pack pressure. Walls block attacks; the formation cannot stack.'}
+ sinner:{name:'Swords of the Forsaken Vow',count:4,duration:20,cost:25,cd:24,range:245,ratio:.4,interval:.48,speed:790,windup:.13,returnSpeed:660,rearm:.16,element:'necrotic',healthCost:.02,splash:.58,splashRadius:76,
+  desc:'Sacrifice 2% of current health to conjure four black grave-swords that rotate overhead for 20 seconds. They strike in quick succession and scatter crimson splinters into up to two nearby foes. Walls block sword strikes. Only one formation can be active.'}
 });
 export function tuneOathBlades(ability,family='base'){
  const c=OATH_BLADE_PROFILES[family];if(!c)return ability;

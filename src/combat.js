@@ -58,7 +58,7 @@ import { playAbilityAudioEvent } from './abilityAudio.js';
 import { getBalancedAbility, getLastRiteSpiritCost } from './abilityCombatProfiles.js';
 import {applyCombatTempo,directHitMultiplier,attackRecoveryMultiplier,attackProjectileSpeed} from './combatTempo.js';
 import {resolveSubclassAbility,resolveAbilityMorph} from './subclassVariants.js';
-import {executeSubclassAbility,updateSubclassCombat,clearSubclassCombatState,mitigateSubclassDamage,getSubclassMovementMultiplier,onSubclassKill,applyFaeSummonHit,applyGardenCompanionHit,getFaeFocus,applyFaeSpellFocus} from './subclassCombat.js';
+import {executeSubclassAbility,updateSubclassCombat,clearSubclassCombatState,mitigateSubclassDamage,getSubclassMovementMultiplier,onSubclassKill,applyFaeSummonHit,applyGardenCompanionHit,getFaeFocus,applyFaeSpellFocus,getSinMeter} from './subclassCombat.js';
 import {configureGardenSummon} from './gardenRecovery.js';
 import {isSunkenDamage,sunkenDirectMultiplier,applySunkenPressure,updateSunkenPressure,clearSunkenPressure} from './sunkenPressureSystem.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
@@ -7446,6 +7446,7 @@ function thornbinderFormHooks(player,world,log,now,input=null,ability=null) {
 
 function combatTechniqueHooks(player,world,log,now,input=null,ability=null) {
   return {now,log,aim:getSafeAimDirection(player,input),power:ability?calculateAbilityDamage(player,ability):0,
+    sin:ability?.oathBladeFamily==='sinner'?getSinMeter(player):0,
     aid:a=>{
       const recipients = getLivingPartyMembers(player).filter(member =>
         member.hp < member.maxHp && Math.hypot(member.x-player.x,member.y-player.y) <= a.range);

@@ -6,7 +6,7 @@ import {mythicalChannelGeometry} from './mythicalEquipmentSystem.js';
 import {attackProjectileSpeed} from './combatTempo.js';
 import {getSubclassPassiveBonuses} from './subclassSystem.js';
 import {SUBCLASSES,SUBCLASS_CLASS_TREES} from './subclassData.js';
-import {getAbilityEffectiveness} from './skillExpertiseSystem.js';
+import {getAbilityEffectiveness,getPlayerExpertise} from './skillExpertiseSystem.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {startAbilityChannel,stopAbilityChannel,updateAbilityChannel} from './abilityChannelSystem.js';
 import {hasLineOfSight,isPassable,moveActorWithCollision} from './world.js';
@@ -28,6 +28,8 @@ import {applyBloodhoundAilments,updateBloodhoundAilments,removeBloodhoundSource}
 import {PETAL_STORM,beginPetalStorm,endPetalStorm,getPetalStorm,petalStormReduction} from './petalStormSustain.js';
 import {executeOathkeeperMorph,onOathkeeperMorphHit,onOathkeeperGuardContact,onOathkeeperWeaponContact,buildOathkeeperBlock,updateOathkeeperMorphs,updateOathkeeperChannel,clearOathkeeperMorph} from './oathkeeperMorphCombat.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
+import {MAX_SIN} from './oathkeeperMorphs.js';
+import {getEnemyVisualProfile} from './enemyVisualProfiles.js';
 
 // Encounter state is bounded, owner-specific and never serialized into profiles.
 const states=new WeakMap();
@@ -37,6 +39,11 @@ const FAE_LASH_SHOT_GAP=.055;
 const FAE_LASH_STRAIGHT_DISTANCE=12;
 const FAE_LASH_SIDE_LEAD=40;
 const activeFamilies=p=>new Set((p.loadout?.abilitySlots||[]).map(id=>getSelectedAbilityMorph(p,id)).filter(Boolean));
+const usesSin=(p,families)=>['oathkeeper','templar'].includes(p.classId)&&((families??activeFamilies(p)).has('sinner')||getPlayerExpertise(p)?.family==='sinner');
+export function getSinMeter(p){
+  if(p.networkPresentation)return p.networkPresentation.sin??null;
+  return usesSin(p)?states.get(p)?.sin||0:null;
+}
 const morphBonuses=(p,a,h)=>getSubclassPassiveBonuses(p,{tree:SUBCLASS_CLASS_TREES[a.classId],bonuses:h.bonuses?.()||{}},a.subclassId);
 const alive=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly;
 const boss=e=>isBossEnemy(e)||!!e.massive;
@@ -83,7 +90,11 @@ export function clearAbilityMorphCombatState(p,id){
 }
 function state(p,w){
   let s=states.get(p);
-  if(!s||s.world!==w){clearSubclassCombatState(p,'worldChanged');s={world:w,owner:p,fields:[],shots:[],spirits:[],urns:[],afflictions:new Map(),replies:[],killRewards:new WeakSet(),heat:0,souls:0,penance:0,combo:0,prey:null,lastHit:0,nextVisual:0,nextRetaliation:0};states.set(p,s);}
+  if(!s||s.world!==w){
+    const sin=s?.sin||0;
+    clearSubclassCombatState(p,'worldChanged');
+    s={world:w,owner:p,fields:[],shots:[],spirits:[],urns:[],afflictions:new Map(),replies:[],killRewards:new WeakSet(),heat:0,souls:0,sin,combo:0,prey:null,lastHit:0,nextVisual:0,nextRetaliation:0};states.set(p,s);
+  }
   return s;
 }
 function sight(w,x,y,e){return !w.tiles?.length||hasLineOfSight(w,x,y,e.x,e.y,{startSkip:1,endSkip:1});}
@@ -648,7 +659,7 @@ export function executeSubclassAbility(p,w,a,slot,h){
   if(!a.faeFlowerField&&['bolt','pierce','chain','beam','auraChannel','field','trap'].includes(mode))supportCast(p,w,a,s,h,!['field','trap'].includes(mode));
   h.pay(a);h.cooldown(a);
   if(a.hellSkill)s.hellExposureUntil=h.now+HELL_BALANCE.exposureDuration;
-  if(a.subclassHealthCost){const spent=Math.max(0,Math.min(p.hp-1,Math.max(1,Math.floor(p.hp*a.subclassHealthCost))));p.hp-=spent;s.penance=Math.min(6,s.penance+1);}
+  if(a.subclassHealthCost){const spent=Math.max(0,Math.min(p.hp-1,Math.max(1,Math.floor(p.hp*a.subclassHealthCost))));p.hp-=spent;}
   if(!a.soulSiphonField&&!a.spectralUrn)emit(h,p,a,'cast',{radius:24});
   return true;
 }
@@ -681,7 +692,7 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
     s.roseMantle=updateRoseMantle(p,w,now);
     if(s.roseMantle)for(const layer of ['behind','front'])if(!w.effects?.some(fx=>fx.mantleVisual===s.roseMantle&&fx.layer===layer))emit(h,p,s.roseMantle.a,'roseMantle',{ttl:s.roseMantle.until-now,mantleVisual:s.roseMantle,layer});
   }
-  if(s.lastHit&&now-s.lastHit>4){s.heat=0;s.combo=0;s.penance=Math.max(0,s.penance-dt*.5);}
+  if(s.lastHit&&now-s.lastHit>4){s.heat=0;s.combo=0;}
   if(p.activeChannel?.subclassId){
     updateAbilityChannel(p,input,dt,now,{world:w,payResource:h.payResource,onTick:c=>{
       const a=c.ability,shape=mythicalChannelGeometry(p,c),aim={x:shape.dirX,y:shape.dirY};
@@ -723,7 +734,7 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       if(['ward','retaliation'].includes(a.subclassSecondary))ward(p,w,a,h,.22,.6);
       if(a.subclassSecondary==='retaliation')s.retaliation={a,until:now+.7,power:c.damage,stored:0};
       if(a.subclassSecondary==='haste')for(const ally of validParty(p))if(Math.hypot(ally.x-p.x,ally.y-p.y)<=a.subclassRadius){ally.subclassHasteUntil=now+.8;ally.subclassHasteEffectiveness=getAbilityEffectiveness(p,a);}
-      if(a.subclassHealthCost&&p.hp>1){p.hp=Math.max(1,p.hp-1);s.penance=Math.min(6,s.penance+.25);}
+      if(a.subclassHealthCost&&p.hp>1)p.hp=Math.max(1,p.hp-1);
     },onEnd:c=>h.audio?.('channelEnd',c.ability)});
     if(p.activeChannel&&now>=s.nextVisual){s.nextVisual=now+.12;const c=p.activeChannel;
       const shape=mythicalChannelGeometry(p,c);
@@ -781,12 +792,12 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       const end=point(start,w,shot.aim,distance);shot.x=end.x;shot.y=end.y;
       // Point samples can step over a thin temporary wall. Check the swept
       // segment before allowing a hunter or frost projectile past it.
-      if((shot.a.hellSkill||shot.a.hunterMorph||shot.a.cryoSkill)&&w.tiles?.length&&!hasLineOfSight(w,start.x,start.y,end.x,end.y)){shot.until=now;break;}
+      if((shot.a.hellSkill||shot.a.hunterMorph||shot.a.cryoSkill||shot.a.oathMorph)&&w.tiles?.length&&!hasLineOfSight(w,start.x,start.y,end.x,end.y)){shot.until=now;break;}
       const travelled=Math.hypot(end.x-start.x,end.y-start.y);shot.travelled+=travelled;
       if(shot.channelTick&&shot.travelled>=shot.nextTrailAt){shot.nextTrailAt=shot.travelled+12;shot.trail.push({x:shot.x,y:shot.y});if(shot.trail.length>8)shot.trail.shift();}
       // A locked butterfly can slip past a different foe to reach its own target.
       const contact=shot.channelTick?butterflyContact(w,start.x,start.y,shot.aim,travelled+5,shot.target):null;
-      const targets=shot.channelTick?(contact?[contact]:[]):line(w,start.x,start.y,shot.aim,travelled+5,10,shot.a.maxHits);
+      const targets=shot.channelTick?(contact?[contact]:[]):line(w,start.x,start.y,shot.aim,travelled+5,shot.a.oathMorph?shot.a.subclassRadius:10,shot.a.maxHits);
       const contacts=shot.barrage?.contacts;
       for(const e of targets)if(!shot.hit.has(e)){
         const alreadyHit=contacts?.has(e);
@@ -885,8 +896,14 @@ function updateSpectralUrns(p,w,s,dt,now,h){
 }
 export function onSubclassKill(p,e,w,now){
   if(!w||!e)return;const families=activeFamilies(p);
-  if(!states.has(p)&&!families.has('acolyte'))return;
+  const sinful=usesSin(p,families);
+  if(!states.has(p)&&!families.has('acolyte')&&!sinful)return;
   const s=state(p,w);if(s.killRewards.has(e))return;s.killRewards.add(e);
+  if(sinful&&s.sin<MAX_SIN&&e.hp<=0&&!e.friendly&&!e.trainingDummy&&!e.rewardSuppressed&&!e.summonedBy&&!e.summonedByBoss){
+    const {family,id}=getEnemyVisualProfile(e);
+    const undead=e.undead||e.vampire||e.veyreignLord||e.species==='undead'||['skeleton','spectral','blighted'].includes(family)||id==='veyrWarden';
+    if(!undead)s.sin++;
+  }
   const mark=s.afflictions.get(e)?.effects.get('fae')?.mark;
   if(mark?.a.faeMark==='corpse'&&mark.until>now&&(!s.faeBlooms||s.faeBlooms.length<8)){
     (s.faeBlooms ||= []).push({x:e.x,y:e.y,a:mark.a,power:mark.power});
@@ -900,9 +917,8 @@ function queueMantleThorns(p,amount,attacker,w,now,s){
   s.nextRetaliation=now+.75;if(s.replies.length<24)s.replies.push({enemy,a:reply.a,damage:reply.damage,roseReflection:true,mantleReflection:true});return true;
 }
 export function onSubclassDamaged(p,amount,enemy,w,now){
-  if(!w||amount<=0)return;const families=activeFamilies(p);
-  if(!states.has(p)&&!families.has('sinner'))return;
-  const s=state(p,w);if(families.has('sinner')){s.penance=Math.min(6,s.penance+Math.min(1,amount/10));s.lastHit=now;}
+  if(!w||amount<=0||!states.has(p))return;
+  const s=state(p,w);
   onOathkeeperGuardContact(p,s,enemy,amount,now,false);
   if(!(s.roseGuard?.until>now)&&queueMantleThorns(p,amount,enemy,w,now,s))return;
   if(s.roseGuard?.until>now&&amount>0&&alive(enemy)&&now>=s.nextRetaliation&&Math.hypot(enemy.x-p.x,enemy.y-p.y)<=200&&sight(w,p.x,p.y,enemy)){
@@ -980,7 +996,7 @@ export function getFaeCombatLabel(p,now=performance.now()/1000){
   const wings=activeFaeWings(p,now);
   return wings?`Wings Unbound ${Math.ceil(wings.until-now)}s`:'';
 }
-export function getSubclassResourceLabel(p){const s=states.get(p);if(!s)return '';const f=activeFamilies(p),quarry=f.has('bloodhound')&&s.prey?s.afflictions.get(s.prey)?.effects.get('bloodhound'):null;return [f.has('acolyte')?`Soul Fragments ${s.souls}/5`:'',f.has('sunscorched')?`Heat ${s.heat}/5`:'',f.has('holyknight')?`Resolve ${s.oath?.resolve||0}/3`:'',f.has('sinner')?`Penance ${Math.floor(s.penance)}/6`:'',quarry?`Quarry: Bleed ${quarry.bleeds?.length||0}/8 · Poison ${quarry.venoms?.length||0}/6`:'',s.roseGuard?.until>performance.now()/1000?`Roseguard ${s.roseGuard.stacks}/3`:'',s.hellExposureUntil>performance.now()/1000?'Cinder Exposure +10% damage taken':''].filter(Boolean).join(' · ');}
+export function getSubclassResourceLabel(p){const s=states.get(p);if(!s)return '';const f=activeFamilies(p),quarry=f.has('bloodhound')&&s.prey?s.afflictions.get(s.prey)?.effects.get('bloodhound'):null;return [f.has('acolyte')?`Soul Fragments ${s.souls}/5`:'',f.has('sunscorched')?`Heat ${s.heat}/5`:'',f.has('holyknight')?`Resolve ${s.oath?.resolve||0}/3`:'',quarry?`Quarry: Bleed ${quarry.bleeds?.length||0}/8 · Poison ${quarry.venoms?.length||0}/6`:'',s.roseGuard?.until>performance.now()/1000?`Roseguard ${s.roseGuard.stacks}/3`:'',s.hellExposureUntil>performance.now()/1000?'Cinder Exposure +10% damage taken':''].filter(Boolean).join(' · ');}
 
 const oathAPI={hit,heal,ward,emit,line,nearby,point,control,sight};
 

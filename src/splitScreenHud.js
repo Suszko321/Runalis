@@ -30,12 +30,15 @@ import {PARTY_COLORS as SLOT_COLORS} from './partyIdentity.js';
 import {getCombatLevelProgress} from './skills.js';
 import {getActivePassiveLabels} from './classPassives.js';
 import {drawHudPortrait} from './hudPortrait.js';
+import {getSinMeter} from './subclassCombat.js';
+import {MAX_SIN} from './oathkeeperMorphs.js';
 
 const RESOURCE_COLORS = {
   hp: '#bd6267',
   stamina: '#91ad7e',
   spirit: '#b68cff',
-  lumen: '#ffe58a'
+  lumen: '#ffe58a',
+  sin: '#e14650'
 };
 
 export function drawSplitScreenHud(ctx, player, viewport, options = {}) {
@@ -51,7 +54,8 @@ export function drawSplitScreenHud(ctx, player, viewport, options = {}) {
   const panelWidth = Math.min(viewport.width - pad * 2, dense ? 174 : options.shared ? 318 : compact ? 238 : 318);
   const panelX = viewport.x + pad;
   const panelY = viewport.y + pad;
-  const panelHeight = (dense ? 62 : compact ? 88 : 118) + 14;
+  const sin = getSinMeter(player);
+  const panelHeight = (dense ? 62 : compact ? 88 : 118) + 14 + (sin===null?0:dense?8:14);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -64,7 +68,7 @@ export function drawSplitScreenHud(ctx, player, viewport, options = {}) {
   }
   const bodyX=panelX+8+(portraitWidth?portraitWidth+8:0),bodyWidth=panelWidth-16-(portraitWidth?portraitWidth+8:0);
   drawPlayerHeader(ctx, player, slot, bodyX, panelY + (dense ? 6 : 8), bodyWidth, compact, color, dense);
-  drawResourceBars(ctx, player, bodyX, panelY + (dense ? 24 : compact ? 31 : 39), bodyWidth, compact, dense);
+  drawResourceBars(ctx, player, bodyX, panelY + (dense ? 24 : compact ? 31 : 39), bodyWidth, compact, dense, sin);
 
   if (player.classId === 'lightbringer') {
     drawLumenPips(ctx, player, panelX + 8, panelY + panelHeight - (dense ? 27 : 32), panelWidth - 16, compact, dense);
@@ -139,12 +143,13 @@ function drawPlayerHeader(ctx, player, slot, x, y, width, compact, color, dense 
   ctx.fillText(className, x + width, y + (dense ? 1 : compact ? 1 : 2));
 }
 
-function drawResourceBars(ctx, player, x, y, width, compact, dense = false) {
+function drawResourceBars(ctx, player, x, y, width, compact, dense, sin) {
   const barHeight = dense ? 5 : compact ? 9 : 10;
   const gap = dense ? 3 : compact ? 5 : 7;
   drawResourceBar(ctx, 'HP', player.hp, player.maxHp, x, y, width, barHeight, RESOURCE_COLORS.hp, dense);
   drawResourceBar(ctx, 'STA', player.stamina, player.maxStamina, x, y + barHeight + gap, width, barHeight, RESOURCE_COLORS.stamina, dense);
   drawResourceBar(ctx, 'SPI', player.spirit, player.maxSpirit || 1, x, y + (barHeight + gap) * 2, width, barHeight, RESOURCE_COLORS.spirit, dense);
+  if(sin!==null)drawResourceBar(ctx,'Sin',sin,MAX_SIN,x,y+(barHeight+gap)*3,width,barHeight,RESOURCE_COLORS.sin,dense);
 }
 
 function drawResourceBar(ctx, label, value, max, x, y, width, height, color, dense = false) {
@@ -154,7 +159,7 @@ function drawResourceBar(ctx, label, value, max, x, y, width, height, color, den
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
   ctx.fillRect(x, y, width, height);
-  const fill=ctx.createLinearGradient(x,y,x,y+height);fill.addColorStop(0,color);fill.addColorStop(1,color===RESOURCE_COLORS.hp?'#aa303d':color===RESOURCE_COLORS.stamina?'#438c73':'#7752b4');
+  const fill=ctx.createLinearGradient(x,y,x,y+height);fill.addColorStop(0,color);fill.addColorStop(1,color===RESOURCE_COLORS.sin?'#741923':color===RESOURCE_COLORS.hp?'#aa303d':color===RESOURCE_COLORS.stamina?'#438c73':'#7752b4');
   ctx.fillStyle = fill;
   ctx.fillRect(x, y, fillWidth, height);
   ctx.strokeStyle = '#8a805f';

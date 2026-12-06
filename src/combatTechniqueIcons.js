@@ -53,7 +53,7 @@ const accents = {
   oathkeeper:'#ffd681',fellhunter:'#eda471',gravecaller:'#a8a9ff',thornbinder:'#e9b472',
   waverider:'#71eed6',lightbringer:'#f8bd7b',eldritch:'#f6a1bf',vampire:'#ff8295',
   cambion:'#ffbb75',nephilim:'#bde6f0',healing:'#ff9789',taunting:'#f7bf79',grimoire:'#c9b1ef',
-  cryomancer:'#77e7ff',sunken:'#58dddf',holyknight:'#f5bd72',sinner:'#bd9fee',
+  cryomancer:'#77e7ff',sunken:'#58dddf',holyknight:'#f5bd72',sinner:'#f08481',
   acolyte:'#a6e3d5',deathknight:'#bfadf7',fae:'#e8a9fa',petalknight:'#ff9e78',
   sunscorched:'#ffc477',dawnblade:'#acdcf7',bloodhound:'#e6bb6f',hellstalker:'#ffad83',
   shared:'#e8c887'
@@ -83,6 +83,8 @@ const formMarks={
 const morphSubjects={
   'oathkeeperOathStrike:holyknight':'M19 6H35L39 15L34 22H27L17 40L11 37L21 20H16L12 14ZM19 11H32M22 16H34M14 30L19 33',
   'oathkeeperOathStrike:sinner':'M8 36L22 24Q34 12 43 7Q42 24 29 31L16 39L12 43ZM13 31L20 39M30 19L35 15M22 26L25 30L21 34',
+  'oathkeeperDivineLeap:sinner':'M13 29Q23 10 38 14M33 9L39 14L33 19M5 36L10 34L12 28L15 34L20 37L14 38L11 42L10 38ZM28 24L33 21L35 15L38 21L44 24L38 26L35 30L33 26Z',
+  'oathkeeperHallowedBlades:sinner':'M5 19L10 10L13 19L11 28M15 16L20 5L23 16L21 24M25 16L29 5L33 16L30 27M35 20L39 12L43 21L40 30M6 23L14 25M16 20L24 22M25 22L34 24M35 25L44 28M8 34Q22 43 39 33',
   'thornbinderBriarHook:fae':'M5 31L41 9L36 18L41 9L30 9M6 40L27 27L23 34M9 20L22 11L19 17',
   'thornbinderBriarHook:petalknight':'M10 12L27 7L40 14L34 32L24 39L12 30ZM24 14L30 17L29 23L24 27L18 23V17ZM6 26H12M33 33L42 37',
   'thornbinderRosebiteBurst:fae':'M25 19Q12 1 8 13L15 25L9 34Q18 37 25 25Q32 37 41 34L35 25L42 13Q38 1 25 19ZM25 15V31M4 15L7 16M38 38L43 42',

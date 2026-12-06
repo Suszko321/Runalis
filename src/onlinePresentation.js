@@ -1,4 +1,4 @@
-import {getSubclassCombatState,getSubclassResourceLabel} from './subclassCombat.js';
+import {getSubclassCombatState,getSubclassResourceLabel,getSinMeter} from './subclassCombat.js';
 import {getSunkenPressureState} from './sunkenPressureSystem.js';
 import {getCombatTechniqueState} from './combatExpansion.js';
 import {wireClone} from './onlineProtocol.js';
@@ -20,7 +20,7 @@ export function hostPresentationRefs(game){
 }
 export function actorPresentation(actor,refs){
  const state=getSubclassCombatState(actor),depth=getSunkenPressureState(actor),technique=getCombatTechniqueState(actor);
- return {subclassState:state?wireClone(state,refs):null,techniqueState:technique?wireClone(technique,refs):null,resourceLabel:getSubclassResourceLabel(actor),sunkenDepth:depth?{startedAt:depth.startedAt,lastHit:depth.lastHit,depth:depth.depth}:null};
+ return {subclassState:state?wireClone(state,refs):null,techniqueState:technique?wireClone(technique,refs):null,resourceLabel:getSubclassResourceLabel(actor),sin:getSinMeter(actor),sunkenDepth:depth?{startedAt:depth.startedAt,lastHit:depth.lastHit,depth:depth.depth}:null};
 }
 export function hydratePresentation(game,selfId,partyActors){
  const refs=new Map(),actors=[[selfId,game.player],...partyActors],known=new Set();

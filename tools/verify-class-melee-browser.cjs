@@ -57,7 +57,12 @@ const {chromium} = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
         const messages=[];
         check(useAbility(0,player,world,message=>messages.push(message),now,aim,charge),`${id}/${morph} failed to cast: ${messages.join(', ')}`);
         const effects=world.effects.filter(fx=>fx.kind==='classMeleeReach');
-        check(effects.length===1,`${id}/${morph} must show the damage area even when it misses`);
+        const dualBlast=id==='oathkeeperDivineLeap'&&morph==='sinner';
+        check(effects.length===(dualBlast?2:1),`${id}/${morph} must show every damage area even when it misses`);
+        if(dualBlast){
+          check(effects[1].x===400&&effects[1].y===400&&effects[1].radius<effects[0].radius,'Wraithstep departure blast stays at the launch point');
+          checkRendered(effects[1],'Wraithstep departure');
+        }
         return effects;
       }
       function enemy(reach,distance,offset=0,radius=0) {

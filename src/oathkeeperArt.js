@@ -6,7 +6,7 @@ const groundSeals=new Map();
 export const OATH_PALETTES=Object.freeze({
   base:['#d8ad59','#fff1c6','#685647','#201e22'],
   holyknight:['#dfb854','#fff3ce','#817b64','#211e25'],
-  sinner:['#9275ba','#d7eee5','#393548','#100f19']
+  sinner:['#e14650','#d2ccca','#525055','#0e0d11']
 });
 const motifs={
   mace:['0001111000','0012332100','0123443210','0123443210','0012332100','0001221000','0001221000','0001221000','0001221000','0001111000'],
@@ -75,7 +75,7 @@ function column(c,x,y,r,p,t){
  glyph(c,'mace',x,y-height+8,p,3);
 }
 // Integer-pixel silhouettes keep death swords readable against both terrain
-// and crowds. Their ivory edges and split black blades differ from holy maces.
+// and crowds. Their steel edges and crimson fissures differ from holy maces.
 const graveSwordRows=['0001000','0014100','0134310','0131310','0134310','1131311','0134310','0131310','0134310','0131310','0113110','1133311','0113110','0013100','0013100','0011100'];
 function graveSword(c,x,y,p,angle=0,scale=2){
  const cos=Math.cos(angle),sin=Math.sin(angle),colors=['',p[3],p[2],p[0],p[1]];
@@ -106,6 +106,14 @@ export function drawOathkeeperEffect(c,fx,camera){
   c.globalAlpha=.5+t*.35;ring(c,x,y,r,p,t,fx.subclassId==='sinner');
   if(fx.subclassId==='sinner')for(let i=0;i<6;i++){const a=i*TAU/6;graveSword(c,x+Math.cos(a)*r*.75,y+Math.sin(a)*r*.75,p,Math.PI,1);}
   else glyph(c,'mace',x,y-20,p,2);
+ }else if(g==='wraithDeparture'||g==='wraithArrival'){
+  const arrival=g==='wraithArrival',expansion=Math.min(1,.24+t*4.2);
+  c.globalAlpha=.78*(1-t);ring(c,x,y,r,p,t,true);
+  ring(c,x,y,r*expansion,p,t);ring(c,x,y,r*expansion*.68,p,t,true);
+  fracture(c,x,y,r*.9,p,t,arrival?9:6);
+  impactStar(c,x,y,(arrival?35:24)*(1+t),p,t);
+  sparks(c,x,y,r,p,t,arrival?22:15);
+  if(arrival&&t<.45)for(let i=-1;i<=1;i++)graveSword(c,x+i*19,y-32-t*34,p,i*.42,3);
  }else if(g==='oathDebt'){
   ring(c,x,y,38,p,t,true);glyph(c,'mace',x,y-32,p,2);
   for(let i=0;i<4;i++)pixel(c,x-13+i*8,y+12,5,3,i<Math.ceil((fx.chargeProgress||0)*4)?p[1]:p[2]);
@@ -118,13 +126,21 @@ export function drawOathkeeperEffect(c,fx,camera){
   if(guard)ring(c,x,y,42,p,t,true);
   const count=g==='graveSword'||g==='graveMark'?1:guard?Math.min(3,Math.max(1,fx.swordCount??3)):cleave||g==='graveReclaim'?3:6;
   const direction=Math.atan2(fx.dirY||0,fx.dirX??1);
+  if(cleave){
+   const edge=Math.min(1,t*4),trail=[];
+   for(let i=0;i<=12*edge;i++){const angle=direction-1.24+i*2.48/12;trail.push([x+Math.cos(angle)*r,y+Math.sin(angle)*r]);}
+   path(c,trail,p[3],8);path(c,trail,p[0],4);if(t<.5)path(c,trail,p[1],2);
+  }
   for(let i=0;i<count;i++){
    const a=cleave?direction-.55+i*.55:i/count*TAU+(procession?((fx.phaseTime||0)+(fx.age||0))*2:0);
    const dist=count===1&&!guard?0:guard?Math.min(50,r*.7):g==='graveReclaim'?26:cleave?r*.7:r*.65;
    const rise=field?Math.sin(Math.PI*t)*9:g==='graveReclaim'?t*55:g==='graveBlades'?(1-Math.min(1,t*3))*50:0;
-   graveSword(c,x+Math.cos(a)*dist,y+Math.sin(a)*dist-rise,p,cleave?a+Math.PI/2:procession?a:Math.PI,guard?2:2);
+   graveSword(c,x+Math.cos(a)*dist,y+Math.sin(a)*dist-rise,p,cleave?a+Math.PI/2:procession?a:Math.PI,g==='graveBlades'||cleave?3:2);
   }
-  if(g==='graveBlades'||g==='graveSword'){fracture(c,x,y,r*.65,p,t,5);sparks(c,x,y,r,p,t,9);}
+  if(g==='graveBlades'||g==='graveSword'){
+   if(g==='graveBlades')ring(c,x,y,r,p,t,true);
+   fracture(c,x,y,r*.83,p,t,7);impactStar(c,x,y,g==='graveBlades'?32:20,p,t);sparks(c,x,y,r,p,t,14);
+  }
   if(g==='graveReclaim')sparks(c,x,y,38,p,t,12);
  }else if(g==='holySlam'){
   column(c,x,y,r,p,t);ring(c,x,y,r*Math.min(1,.4+t*2),p,t);fracture(c,x,y,r*.75,p,t,7);sparks(c,x,y,r,p,t,12);
@@ -160,7 +176,9 @@ export function drawOathkeeperEffect(c,fx,camera){
    else if(g!=='beam'&&g!=='pierce'){pixel(c,px-3,py-3,6,6,p[3]);pixel(c,px-1,py-1,3,3,i%3?p[0]:p[1]);}
    else if(i%4===0){pixel(c,px-dy/d*7,py+dx/d*7,2,4,p[0]);pixel(c,px+dy/d*7,py-dx/d*7,2,4,p[1]);}
   }
-  if(g==='leap'||g==='dash'){ring(c,ex,ey,Math.min(r,58)*(.7+.3*t),p,t);fracture(c,ex,ey,35,p,t);}
+  if(g==='leap'||g==='dash'){
+   if(fx.subclassId!=='sinner'){ring(c,ex,ey,Math.min(r,58)*(.7+.3*t),p,t);fracture(c,ex,ey,35,p,t);}
+  }
   else glyph(c,emblem,ex,ey,p,2);
  }else if(['field','aura','retaliation','burst','smite','judgment'].includes(g)){
   const field=['field','aura'].includes(g);
@@ -226,7 +244,7 @@ export function drawOathProjectile(c,shot,camera){
  const p=OATH_PALETTES[shot.a.subclassId]||OATH_PALETTES.base,x=shot.x-camera.x,y=shot.y-camera.y;
  c.save();for(let i=1;i<=6;i++){c.globalAlpha=.65-i*.08;pixel(c,x-shot.aim.x*i*5,y-shot.aim.y*i*5,3,3,p[i%2?0:1]);}
  c.globalAlpha=1;
- if(shot.a.oathMorph&&shot.a.subclassId==='sinner')graveSword(c,x,y,p,Math.atan2(shot.aim.y,shot.aim.x)+Math.PI/2,2);
+ if(shot.a.oathMorph&&shot.a.subclassId==='sinner')graveSword(c,x,y,p,Math.atan2(shot.aim.y,shot.aim.x)+Math.PI/2,(shot.a.sinReach||1)*3);
  else glyph(c,shot.a.subclassId==='sinner'?'fracture':'seal',x,y,p,1);
  c.restore();return true;
 }

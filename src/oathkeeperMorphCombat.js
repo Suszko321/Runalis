@@ -1,4 +1,4 @@
-import {OATHKEEPER_MORPHS} from './oathkeeperMorphs.js';
+import {OATHKEEPER_MORPHS,sinDamageMultiplier,sinReachMultiplier} from './oathkeeperMorphs.js';
 import {startAbilityChannel} from './abilityChannelSystem.js';
 import {moveActorWithCollision} from './world.js';
 import {isBossEnemy} from './enemyControl.js';
@@ -10,12 +10,11 @@ import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 // references, permanent stat packages or independent simulation loops.
 const live=e=>e&&e.hp>0&&!e.dead&&!e.remove&&!e.friendly;
 const cfg=a=>OATHKEEPER_MORPHS[a.subclassId]?.[a.id];
-const owned=s=>s.oath||(s.oath={resolve:0,nextResolve:0,nextPenance:0,fields:[],pending:[],contacts:[],healAt:0,healed:0});
+const owned=s=>s.oath||(s.oath={resolve:0,nextResolve:0,fields:[],pending:[],contacts:[],healAt:0,healed:0});
 const close=(p,e)=>Math.hypot(e.x-p.x,e.y-p.y)<=125;
-function build(s,family,now){
+function buildResolve(s,now){
  const o=owned(s);s.lastHit=now;
- if(family==='holyknight'&&now>=o.nextResolve){o.resolve=Math.min(3,o.resolve+1);o.nextResolve=now+.75;}
- if(family==='sinner'&&now>=o.nextPenance){s.penance=Math.min(6,s.penance+1);o.nextPenance=now+.8;}
+ if(now>=o.nextResolve){o.resolve=Math.min(3,o.resolve+1);o.nextResolve=now+.75;}
 }
 const visual=(api,h,p,a,g,extra={})=>api.emit(h,p,a,g,{oathMorph:true,...extra});
 function selfHeal(p,w,a,h,api,fraction){return api.heal(p,w,a,p.maxHp*fraction,p.x,p.y,0,h);}
@@ -24,9 +23,9 @@ function aimedGround(p,w,a,h,api){
  const target=api.line(w,p.x,p.y,h.aim,a.range,24,1)[0];
  return api.point(p,w,h.aim,target?Math.min(a.range,Math.hypot(target.x-p.x,target.y-p.y)):a.range);
 }
-function echoes(p,w,a,s,h,api,primary,power,excluded=primary){
- // Penance rewards a pack encounter; no repeated hit on the primary target.
- const foes=api.nearby(w,primary.x,primary.y,105,12).filter(e=>e!==excluded&&api.sight(w,p.x,p.y,e)).slice(0,2);
+function echoes(p,w,a,h,api,primary,power,excluded){
+ const radius=a.id==='oathkeeperMandate'?a.subclassRadius:105*a.sinReach;
+ const foes=api.nearby(w,primary.x,primary.y,radius,16).filter(e=>!excluded.includes(e)&&api.sight(w,p.x,p.y,e)).slice(0,2);
  for(const e of foes){api.hit(p,w,a,e,power*.5,h,{proc:true});visual(api,h,p,a,'graveSword',{x:e.x,y:e.y-6,radius:28,ttl:.4});}
 }
 function impact(p,w,a,s,h,api,pos,power,empowered=false,reach=null){
@@ -35,7 +34,7 @@ function impact(p,w,a,s,h,api,pos,power,empowered=false,reach=null){
  if(reach)h.effect(reach);
  for(const e of targets)api.hit(p,w,a,e,power,h);
  if(empowered&&targets[0]){
-  if(a.subclassId==='sinner')echoes(p,w,a,s,h,api,targets[0],power);
+  if(a.subclassId==='sinner')echoes(p,w,a,h,api,targets[0],power,targets);
   else for(const e of targets)api.hit(p,w,a,e,power*.35,h,{proc:true});
  }
  visual(api,h,p,a,a.subclassId==='sinner'?'graveBlades':'holySlam',{...pos,radius:reach?.radius??a.subclassRadius,ttl:.6});
@@ -44,6 +43,13 @@ function impact(p,w,a,s,h,api,pos,power,empowered=false,reach=null){
 }
 export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
  const c=cfg(a);if(!c)return false;
+ const sinful=a.subclassId==='sinner',sin=s.sin||0;
+ if(sinful){
+  // Snapshot the meter so kills from a cast strengthen the next cast.
+  const reach=sinReachMultiplier(sin);
+  a={...a,range:a.range*reach,subclassRadius:a.subclassRadius*reach,sinReach:reach};
+  h={...h,power:h.power*sinDamageMultiplier(sin)};
+ }
  const o=owned(s),aim=h.aim,mode=c.mode,duration=a.duration*(1+Math.min(50,s.bonuses?.subclassDurationPct||0)/100);
  const target=['mark','chain'].includes(mode)?api.line(w,p.x,p.y,aim,a.range,24,1)[0]:null;
  if(['mark','chain'].includes(mode)&&!target){h.log?.('Aim at a living enemy.');return false;}
@@ -55,7 +61,17 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
   const before={x:p.x,y:p.y};moveActorWithCollision(p,w,aim.x*a.mobilityProfile.distance,aim.y*a.mobilityProfile.distance);
   const distance=Math.hypot(p.x-before.x,p.y-before.y);if(distance<8)return false;
   const reach=classMeleeReach(p,a.subclassRadius+10,a.colors?.[0]||'#ffcc66');
-  impact(p,w,a,s,h,api,p,h.power,false,reach);guard(p,w,a,h,api,c.ward,c.wardDuration);
+  if(sinful){
+   const origin=classMeleeReach(before,a.subclassRadius*.85,a.colors[0]);
+   const landing=classMeleeTargets(w,reach,a.maxHits),landingHits=new Set(landing.map(hit=>hit.enemy));
+   h.effect(reach);h.effect(origin);
+   for(const {enemy} of classMeleeTargets(w,origin,a.maxHits))if(!landingHits.has(enemy))api.hit(p,w,a,enemy,h.power*.62,h);
+   for(const {enemy} of landing)api.hit(p,w,a,enemy,h.power,h);
+   visual(api,h,p,a,'wraithDeparture',{...before,radius:origin.radius,ttl:.48,layer:'behind'});
+   visual(api,h,p,a,'wraithArrival',{x:p.x,y:p.y,radius:reach.radius,ttl:.62});
+   h.audio?.('impact',a);
+  }else impact(p,w,a,s,h,api,p,h.power,false,reach);
+  guard(p,w,a,h,api,c.ward,c.wardDuration);
   presentClassMobility(p,w,before,a,h.now);rewardMobilityMastery(p,w,a.id,distance,h.now,h.log);
   visual(api,h,p,a,'dash',{x:before.x,y:before.y-5,endX:p.x,endY:p.y-5,ttl:.45});
  }else if(mode==='chain'){
@@ -74,7 +90,7 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
   }
   if(a.subclassId==='holyknight'&&c.finisher){
    const pos=targets[0]?.enemy||api.point(p,w,aim,a.range*.7);visual(api,h,p,a,'holySlam',{x:pos.x,y:pos.y-5,radius:38,ttl:.4});
-  }else visual(api,h,p,a,a.subclassId==='sinner'?'graveCleave':a.id==='oathkeeperBastionBash'?'bash':'arc',{range:a.range,radius:a.range,ttl:.4});
+  }else visual(api,h,p,a,sinful?'graveCleave':a.id==='oathkeeperBastionBash'?'bash':'arc',{range:a.range,radius:sinful?reach.radius:a.range,ttl:.4});
  }else if(mode==='pierce'){
   // Uses the existing swept projectile/collision path; no through-wall ray hit.
   if(s.shots.length>=32)s.shots.shift();
@@ -87,14 +103,13 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
  }else if(mode==='heal'){
   let fraction;
   if(a.subclassId==='holyknight'){fraction=.12+o.resolve*.04;o.resolve=0;}
-  else {const spent=s.penance>=3?3:0;s.penance-=spent;fraction=.14+(spent ? .1 : 0);}
+  else fraction=.18+sin*.01;
   selfHeal(p,w,a,h,api,fraction);visual(api,h,p,a,a.subclassId==='sinner'?'graveReclaim':'ritual',{radius:55,ttl:.7});
  }else if(mode==='ward'||mode==='retaliation'){
   guard(p,w,a,h,api,c.ward,a.duration);
   o.guard={a,power:h.power,until:h.now+duration,nextReply:0,replies:0,stored:0,debt:mode==='retaliation'};
   visual(api,h,p,a,a.subclassId==='sinner'?'swordGuard':mode==='retaliation'?'oathDebt':'ward',{radius:60,ttl:.6});
  }else if(mode==='empower'){
-  s.penance=Math.min(6,s.penance+2);s.lastHit=h.now;
   o.borrowed={a,power:h.power,until:h.now+duration,hits:3};
   visual(api,h,p,a,'swordGuard',{radius:65,ttl:.6});
  }else if(mode==='mark'){
@@ -102,8 +117,9 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
   visual(api,h,p,a,a.subclassId==='sinner'?'graveMark':'mark',{x:target.x,y:target.y-32,radius:25,ttl:.5});
  }else if(mode==='burst'){
   const pos=a.range?aimedGround(p,w,a,h,api):{x:p.x,y:p.y};
-  const empowered=c.spender?s.penance>=3:c.finisher&&o.resolve>=3;
-  if(empowered){if(c.spender)s.penance-=3;else o.resolve-=3;}
+  const empowered=c.sinEcho?sin>=5:c.finisher&&o.resolve>=3;
+  if(empowered&&c.finisher)o.resolve-=3;
+  if(c.ward)guard(p,w,a,h,api,c.ward,c.wardDuration);
   if(c.delay){
    if(o.pending.length>=8)o.pending.shift();
    o.pending.push({a,...pos,power:h.power,at:h.now+c.delay,empowered});
@@ -118,8 +134,8 @@ export function onOathkeeperMorphHit(p,w,a,e,dealt,s,h,api,extra){
  const c=cfg(a);if(!c||!dealt)return;
  if(c.root&&!extra.proc&&!extra.channelTick)api.control(p,e,h.now,'root',c.root,a);
  if(c.slow)api.control(p,e,h.now,'slow',c.slow,a);
- if(!extra.proc&&!extra.channelTick&&c.builder&&close(p,e)){
-  build(s,a.subclassId,h.now);
+ if(!extra.proc&&!extra.channelTick&&(c.builder||c.drain)&&close(p,e)){
+  if(c.builder)buildResolve(s,h.now);
   if(c.drain){
    const o=owned(s);if(h.now>=o.healAt){o.healAt=h.now+1;o.healed=0;}
    const budget=Math.max(0,p.maxHp*.03-o.healed),amount=Math.min(budget,dealt*.12);
@@ -133,14 +149,14 @@ export function onOathkeeperGuardContact(p,s,enemy,amount,now,blocked){
  const o=s.oath,g=o?.guard;if(!g||g.until<=now||!live(enemy)||!s.world?.enemies?.includes(enemy)||amount<=0)return;
  if(g.debt){if(!blocked)g.stored=Math.min(g.power*.75,g.stored+amount*.35);return;}
  if(g.nextReply>now||g.replies>=5)return;
- const range=g.a.subclassId==='holyknight'?110:240;
+ const range=g.a.subclassId==='holyknight'?110:g.a.subclassRadius;
  if(Math.hypot(enemy.x-p.x,enemy.y-p.y)>range)return;
  if(g.a.subclassId==='holyknight'&&!blocked)return;
  g.nextReply=now+1;g.replies++;if(o.contacts.length<16)o.contacts.push({a:g.a,target:enemy,power:g.power*.55,guard:true});
 }
 export function onOathkeeperWeaponContact(p,e,s,now,families){
  if(!e||!s.world?.enemies?.includes(e)||!close(p,e))return;
- for(const family of ['holyknight','sinner'])if(families.has(family))build(s,family,now);
+ if(families.has('holyknight'))buildResolve(s,now);
  const o=owned(s),mark=o.mark;
  if(mark&&mark.target===e&&mark.until>now&&++mark.hits>=3){
   if(o.contacts.length<16)o.contacts.push({...mark,x:e.x,y:e.y,heal:.06,judgment:true});o.mark=null;
@@ -148,7 +164,7 @@ export function onOathkeeperWeaponContact(p,e,s,now,families){
  const b=o.borrowed;
  if(b&&b.until>now&&b.hits>0){b.hits--;if(o.contacts.length<16)o.contacts.push({a:b.a,target:e,x:e.x,y:e.y,power:b.power,borrowed:true});if(!b.hits)o.borrowed=null;}
 }
-export function buildOathkeeperBlock(s,now){build(s,'holyknight',now);}
+export function buildOathkeeperBlock(s,now){buildResolve(s,now);}
 export function updateOathkeeperMorphs(p,w,s,h,api){
  const o=s.oath;if(!o)return;
  const sources=[...o.fields,...o.pending,...o.contacts,o.guard,o.mark,o.borrowed].filter(Boolean);
@@ -202,7 +218,7 @@ export function updateOathkeeperMorphs(p,w,s,h,api){
     api.hit(p,w,a,target,contact.power,h,{proc:true});
     if(contact.judgment&&cfg(a).root)api.control(p,target,h.now,'root',cfg(a).root,a);
    }
-   if(contact.judgment&&a.subclassId==='sinner')echoes(p,w,a,s,h,api,pos,contact.power,target);
+   if(contact.judgment&&a.subclassId==='sinner')echoes(p,w,a,h,api,pos,contact.power,[target]);
    visual(api,h,p,a,a.subclassId==='sinner'?'graveSword':'holySlam',{x:pos.x,y:pos.y-6,radius:45,ttl:.45});
   }
  }
