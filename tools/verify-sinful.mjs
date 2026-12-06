@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {fixture} from './benchmark-oathkeeper-identity.mjs';
-import {getSinMeter,getSubclassCombatState,onSubclassKill,onSubclassDamaged} from '../src/subclassCombat.js';
+import {getSinMeter,getSubclassCombatState,onSubclassKill,onSubclassDamaged,mitigateSubclassDamage} from '../src/subclassCombat.js';
 import {getCombatTechniqueState} from '../src/combatExpansion.js';
 import {actorPresentation} from '../src/onlinePresentation.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
@@ -10,7 +10,8 @@ import {selectAbilityMorph} from '../src/abilityMorphSystem.js';
 import {updateAbilityInput,updateCombat} from '../src/combat.js';
 import {applyAbilityCharge,getAbilityChargeTime} from '../src/chargeSystem.js';
 import {applyAbilityMastery} from '../src/abilityMasterySystem.js';
-import {abilityScaling} from '../src/uiInformation.js';
+import {abilityScaling,abilitySummary} from '../src/uiInformation.js';
+import {getTauntTarget} from '../src/tankTaunt.js';
 
 const strike='oathkeeperOathStrike',leap='oathkeeperDivineLeap',swords='oathkeeperHallowedBlades',heavenbreaker='oathkeeperHeavenbreakerJudgment';
 const run=(c,duration)=>{for(let t=0;t<duration;t+=.025)c.tick();};
@@ -169,7 +170,51 @@ test('Reclaim scales with Sin without consuming it, and delayed warning uses the
  const base=healed(0),{c,recovered}=healed(10);
  assert(Math.abs(recovered/base.recovered-.28/.18)<.04);assert.equal(getSinMeter(c.p),10);
  assert(c.cast(1));const pending=getSubclassCombatState(c.p).oath.pending[0];
- assert.equal(pending.a.subclassRadius,resolveSubclassAbility(c.p,'oathkeeperJudgmentSmite').subclassRadius*1.35);
+ assert.equal(pending.a.subclassRadius,applyAbilityMastery(c.p,resolveSubclassAbility(c.p,'oathkeeperJudgmentSmite')).range*1.35);
  assert.equal(c.w.effects.find(f=>f.geometry==='oathWarning').radius,pending.a.subclassRadius);
  assert.equal(c.damage(),0);run(c,.4);assert(c.damage()>0);assert.equal(getSinMeter(c.p),10);
+});
+
+test('Charged Impaling Sentence follows the caster and taunts eligible targets only on impact',()=>{
+ const id='oathkeeperJudgmentSmite',c=fixture([id],'sinner',5);fill(c,3);
+ const [north,south,boss,behindWall,outside]=c.w.enemies;
+ Object.assign(north,{x:400,y:410});Object.assign(south,{x:400,y:550});
+ Object.assign(boss,{x:435,y:460,isBoss:true});Object.assign(behindWall,{x:480,y:460});Object.assign(outside,{x:165,y:460});
+ c.w.encounterBarriers=[{x:455,y:435,w:5,h:60}];
+ const a=resolveSubclassAbility(c.p,id),chargeTime=getAbilityChargeTime(c.p,a);
+ assert(a.canCharge);assert(updateAbilityInput(c.p,c.w,{...c.input,ability0Pressed:true},0,c.now(),()=>{}));
+ assert(updateAbilityInput(c.p,c.w,{...c.input,ability0Held:false,ability0Released:true},chargeTime,c.now(),()=>{}));
+ assert.equal(getSinMeter(c.p),3);assert.equal(getTauntTarget(north,c.w,c.now()),null);
+ c.p.y=460;c.tick();
+ const warning=c.w.effects.find(f=>f.geometry==='oathWarning');
+ assert.deepEqual([warning.x,warning.y],[400,460]);
+ const base=applyAbilityMastery(c.p,a).range;
+ assert(Math.abs(warning.radius/base-1.3*1.105)<.001);
+ run(c,.4);
+ for(const enemy of [north,south]){
+  assert(enemy.hp<enemy.maxHp);assert.equal(getTauntTarget(enemy,c.w,c.now()),c.p);
+ }
+ assert(boss.hp<boss.maxHp);assert.equal(getTauntTarget(boss,c.w,c.now()),null);
+ for(const enemy of [behindWall,outside]){
+  assert.equal(enemy.hp,enemy.maxHp);assert.equal(getTauntTarget(enemy,c.w,c.now()),null);
+ }
+});
+
+test('Reclaim restores only the caster, pulses for six seconds, and reduces incoming damage',()=>{
+ const id='oathkeeperLastRite',c=fixture([id],'sinner');
+ const ally={x:c.p.x,y:c.p.y,hp:10,maxHp:100};c.p.coop={players:[ally]};
+ c.p.hp=Math.floor(c.p.maxHp*.2);
+ assert.match(abilitySummary(resolveSubclassAbility(c.p,id)),/crimson aura lasts 6 seconds/i);
+ const before=c.p.hp;assert(c.cast());const immediate=c.p.hp;
+ assert(immediate>before);assert.equal(ally.hp,10);
+ c.p.visualHitUntil=c.now()+10;
+ assert.equal(mitigateSubclassDamage(c.p,null,100,c.now()),90);
+ run(c,1.05);assert(c.p.hp>immediate);assert.equal(ally.hp,10);
+ const pulse=c.p.hp-immediate;
+ assert(actorPresentation(c.p,new Map([[c.p,'actor:host']])).subclassState.oath.reclaim.remaining>0);
+ assert(!getSubclassCombatState(normalizeProfileSave(sanitizeForSave(c.p))));
+ run(c,5);assert.equal(getSubclassCombatState(c.p)?.oath?.reclaim,null);
+ assert.equal(c.p.hp-immediate,pulse*6);
+ assert.equal(mitigateSubclassDamage(c.p,null,100,c.now()),100);
+ const expired=c.p.hp;run(c,1);assert.equal(c.p.hp,expired);
 });

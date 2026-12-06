@@ -6,10 +6,13 @@ import {isTauntAbility,tauntingProgression} from './supportProgression.js';
 // Encounter-only ownership: never serialized and never shared between worlds.
 const taunts=new WeakMap();
 export function tankTauntProfile(a,actor,bonuses) {
-  return isTauntAbility(a) ? tauntingProgression(actor,bonuses) : null;
+  if(!isTauntAbility(a))return null;
+  const profile=tauntingProgression(actor,bonuses);
+  if(a.tauntOnImpact)profile.radius=a.subclassRadius;
+  return profile;
 }
 export function describeTankTaunt(a) {
-  return tankTauntProfile(a)&&!a._tankTauntDescription&&!a.desc?.includes("Taunts visible")?{...a,_tankTauntDescription:true,desc:a.desc+' Taunts visible nearby non-boss enemies. Taunting progression increases reach and duration. Committed attacks still finish; leaving range or falling ends the challenge.'}:a;
+  return tankTauntProfile(a)&&!a._tankTauntDescription&&!a.desc?.includes("Taunts visible")?{...a,_tankTauntDescription:true,desc:a.desc+(a.tauntOnImpact?' Taunt affects visible non-boss enemies within the blast. Taunting progression increases its duration.':' Taunts visible nearby non-boss enemies. Taunting progression increases reach and duration.')+' Committed attacks still finish; leaving range or falling ends the challenge.'}:a;
 }
 const canChallenge=(actor,owner)=>getLivingPartyMembers(owner).includes(owner)&&(actor===owner||
   actor.alive!==false&&actor.hp>0&&owner.summons?.includes(actor));

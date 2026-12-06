@@ -9,9 +9,9 @@ import {IRONROOT_SLAM} from './thornbinderFormProfiles.js';
 import {drawIronrootCharge,drawThornbinderFormEffect,drawThornShield} from './thornbinderFormArt.js';
 import {drawFellhunterEffect,drawFellhunterProjectile} from './fellhunterArt.js';
 import {drawCryoBeam} from './cryomancerArt.js';
-import {drawOathkeeperEffect,drawBluntContact,drawBluntWeaponTrail,drawBluntGroundImpact} from './oathkeeperArt.js';
+import {drawOathkeeperEffect,drawBluntContact,drawBluntWeaponTrail,drawBluntGroundImpact,drawOathReclaimAura} from './oathkeeperArt.js';
 import {SINFUL_BLAST_CHARGE,sinReachMultiplier} from './oathkeeperMorphs.js';
-import {getSinMeter} from './subclassCombat.js';
+import {getSinMeter,getSubclassCombatState} from './subclassCombat.js';
 import {enemyTelegraphGeometry,drawAttackGeometry} from './enemyTelegraphGeometry.js';
 import {drawSubclassEffect,drawSubclassEntities} from './subclassArt.js';
 import {drawLichSummonEffect} from './lichSummonArt.js';
@@ -320,6 +320,8 @@ export function drawActionStateVisuals(ctx, player, camera) {
   drawTechniqueChannelPose(ctx,player,camera);
 
   const p = screen(player, camera);
+  const reclaim=getSubclassCombatState(player)?.oath?.reclaim;
+  if(reclaim?.remaining>0&&player.hp>0&&(!player.lifeState||player.lifeState==='alive'))drawOathReclaimAura(ctx,p.x,p.y,reclaim.remaining);
   if(player.activeChannel?.ability?.frostBeam)drawCryoBeam(ctx,player.activeChannel,p.x,p.y);
   drawFaeSpiritWard(ctx,player,p.x,p.y);
   const state = player.actionState || {};

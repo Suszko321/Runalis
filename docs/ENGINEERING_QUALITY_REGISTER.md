@@ -1227,6 +1227,9 @@ memory, security or gameplay readiness claim follows solely from a green build.
 
 ### Sinful Oathkeeper overhaul — December 6, 2026
 
+- Impaling Sentence now charges through the existing radial Sinful profile and moves its warning and blast with the caster. On impact it taunts visible non-boss survivors in the blast through the shared challenge and support-credit path. It retains its bind, health sacrifice, and Sin echo threshold. Reclaim retains its immediate Sin-scaled self-heal and adds six one-second healing pulses, 10% damage reduction, and a red aura for the buff's six seconds. The buff is encounter state and expires or clears with the existing subclass lifecycle.
+- Targeted simulations covered taunt timing, walls and bosses, six caster-only healing pulses, mitigation and expiry. The aura passed desktop and emulated mobile Canvas checks. The support-progression suite stops at its Warding reward assertion on both the patch and an archive of the starting revision.
+
 - Removed the floating direction glyph drawn for Oathkeeper defense buffs and Litany. The class still uses the shared ground-level combat cursor and its existing cast and ward effects. A Canvas regression reproduced the extra ward marker before the fix and checks both Oathkeeper paths separately from the shared cursor.
 
 - Gravecleaver, Sinful Heavenbreaker, and Requiem now use round, caster-centered, terrain-checked blasts and the shared hold-to-charge input. Requiem's warning and blast follow the caster through its existing delay. Base Spirit costs are 16/20/24 for Gravecleaver and 32/40/48 for the two capstone forms. Full charge adds 50% damage and 30% radius in addition to Sin scaling. Model checks cover charge settlement, insufficient Spirit, both sides of the caster, walls, and the moving warning. Browser checks cover the directional symmetry of the charge preview and actual melee reach.

@@ -115,6 +115,7 @@ export function abilitySummary(ability,player=null) {
  if(isThornbinderForm(ability.id))return ability.desc;
  if(ability.waveriderSummon)return ability.desc;
  if(ability.roseEruption)return ability.desc+' The impact pushes surviving enemies away; heavy enemies resist and bosses hold their ground.';
+ if(ability.oathMorph&&ability.subclassId==='sinner')return ability.desc;
  if(supportProgression(ability)==='healing')return ability.summonType
   ? 'Summoning and mastery (companion); Healing proficiency and Healing tree perks (recovery)'
   : 'Healing proficiency · Healing tree perks · skill mastery · class support bonuses';

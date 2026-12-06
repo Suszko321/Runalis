@@ -1,9 +1,9 @@
-import {OATHKEEPER_MORPHS,sinDamageMultiplier,sinReachMultiplier,sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
+import {OATHKEEPER_MORPHS,RECLAIM_FORSAKEN,sinDamageMultiplier,sinReachMultiplier,sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
 import {startAbilityChannel} from './abilityChannelSystem.js';
 import {moveActorWithCollision} from './world.js';
 import {isBossEnemy} from './enemyControl.js';
 import {presentClassMobility} from './classMovement.js';
-import {rewardMobilityMastery} from './abilityMasterySystem.js';
+import {registerAbilitySupport,rewardMobilityMastery} from './abilityMasterySystem.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 
 // Owned by subclassCombat's per-player/per-world state. No timers, saved enemy
@@ -38,7 +38,8 @@ function impact(p,w,a,s,h,api,pos,power,empowered=false,reach=null){
   if(a.subclassId==='sinner')echoes(p,w,a,h,api,targets[0],power,targets);
   else for(const e of targets)api.hit(p,w,a,e,power*.35,h,{proc:true});
  }
- visual(api,h,p,a,a.subclassId==='sinner'?'graveBlades':'holySlam',{...pos,radius:reach?.radius??a.subclassRadius,ttl:.6});
+ if(a.tauntOnImpact)h.taunt(a);
+ visual(api,h,p,a,a.subclassId==='sinner'?'graveBlades':'holySlam',{x:pos.x,y:pos.y,radius:reach?.radius??a.subclassRadius,ttl:.6});
  h.audio?.('impact',a);
  return targets.length;
 }
@@ -106,7 +107,11 @@ export function executeOathkeeperMorph(p,w,a,slot,s,h,api){
  }else if(mode==='heal'){
   let fraction;
   if(a.subclassId==='holyknight'){fraction=.12+o.resolve*.04;o.resolve=0;}
-  else fraction=.18+sin*.01;
+  else{
+   fraction=.18+sin*.01;
+   o.reclaim={a,until:h.now+RECLAIM_FORSAKEN.duration,nextTick:h.now+1,remaining:RECLAIM_FORSAKEN.duration};
+   registerAbilitySupport(o.reclaim,p,a.id);
+  }
   selfHeal(p,w,a,h,api,fraction);visual(api,h,p,a,a.subclassId==='sinner'?'graveReclaim':'ritual',{radius:55,ttl:.7});
  }else if(mode==='ward'||mode==='retaliation'){
   guard(p,w,a,h,api,c.ward,a.duration);
@@ -170,12 +175,21 @@ export function onOathkeeperWeaponContact(p,e,s,now,families){
 export function buildOathkeeperBlock(s,now){buildResolve(s,now);}
 export function updateOathkeeperMorphs(p,w,s,h,api){
  const o=s.oath;if(!o)return;
- const sources=[...o.fields,...o.pending,...o.contacts,o.guard,o.mark,o.borrowed].filter(Boolean);
+ const sources=[...o.fields,...o.pending,...o.contacts,o.guard,o.mark,o.borrowed,o.reclaim].filter(Boolean);
  for(const {a} of sources)if(p.active===false||!p.knownAbilities?.includes(a.id)||p.abilityMorphs?.[a.id]!==a.subclassId){
   clearOathkeeperMorph(s,a.id);
   if(p.buffs?.defense?.sourceAbilityId===a.id)delete p.buffs.defense;
  }
  if(s.lastHit&&h.now-s.lastHit>8)o.resolve=0;
+ const reclaim=o.reclaim;
+ if(reclaim){
+  while(reclaim.nextTick<=Math.min(h.now,reclaim.until)){
+   api.heal(p,w,reclaim.a,p.maxHp*RECLAIM_FORSAKEN.healingPerSecond,p.x,p.y,0,h,0);
+   reclaim.nextTick++;
+  }
+  reclaim.remaining=Math.max(0,reclaim.until-h.now);
+  if(!reclaim.remaining)o.reclaim=null;
+ }
  for(const pending of o.pending){
   if(pending.a.centeredSinBlast){
    pending.x=p.x;pending.y=p.y;
@@ -244,5 +258,5 @@ export function updateOathkeeperChannel(p,w,a,s,h,api,power){
 export function clearOathkeeperMorph(s,id){
  const o=s?.oath;if(!o)return;
  for(const key of ['fields','pending','contacts'])o[key]=o[key].filter(f=>f.a.id!==id);
- for(const key of ['guard','mark','borrowed'])if(o[key]?.a?.id===id)o[key]=null;
+ for(const key of ['guard','mark','borrowed','reclaim'])if(o[key]?.a?.id===id)o[key]=null;
 }

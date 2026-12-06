@@ -29,7 +29,7 @@ import {PETAL_STORM,beginPetalStorm,endPetalStorm,getPetalStorm,petalStormReduct
 import {executeOathkeeperMorph,onOathkeeperMorphHit,onOathkeeperGuardContact,onOathkeeperWeaponContact,buildOathkeeperBlock,updateOathkeeperMorphs,updateOathkeeperChannel,clearOathkeeperMorph} from './oathkeeperMorphCombat.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
 import {normalizeAimVector,LEFT_STICK_AIM_FALLBACK_THRESHOLD} from './combatAim.js';
-import {MAX_SIN} from './oathkeeperMorphs.js';
+import {MAX_SIN,RECLAIM_FORSAKEN} from './oathkeeperMorphs.js';
 import {getEnemyVisualProfile} from './enemyVisualProfiles.js';
 
 // Encounter state is bounded, owner-specific and never serialized into profiles.
@@ -1049,6 +1049,10 @@ export function mitigateSubclassDamage(p,enemy,damage,now){
   if(s?.hostWard?.until>now){
     const before=result;result=Math.ceil(result*(1-s.hostWard.reduction));
     rewardAbilitySupport(s.hostWard,s.world,before-result,now);
+  }
+  if(s?.oath?.reclaim?.until>now){
+    const before=result;result=Math.ceil(result*(1-RECLAIM_FORSAKEN.reduction));
+    rewardAbilitySupport(s.oath.reclaim,s.world,before-result,now);
   }
   return result;
 }

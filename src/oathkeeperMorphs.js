@@ -12,6 +12,7 @@ export const SINFUL_BLAST_CHARGE=Object.freeze({
  damageMultiplierByCharge:[1,1.22,1.5],radiusMultiplierByCharge:[1,1.14,1.3],centeredSinBlast:true
 });
 export const SINFUL_HEAVENBREAKER_COST=32;
+export const RECLAIM_FORSAKEN=Object.freeze({duration:6,healingPerSecond:.02,reduction:.10});
 export const OATHKEEPER_MORPHS=Object.freeze({
  holyknight:{
   oathkeeperOathStrike:skill("Vanguard's Blow",'melee',1.22,7,1.45,82,76,'Sweep your mace through up to three foes. Close hits and clean blocks build Resolve, at most once every 0.75 seconds. At three Resolve, Hammer of Conviction and Heavenfall spend it for stronger finishers.',{maxHits:3,builder:true}),
@@ -31,10 +32,10 @@ export const OATHKEEPER_MORPHS=Object.freeze({
   oathkeeperOathStrike:skill('Gravecleaver','burst',1.02,16,1.6,112,112,`Erupt in a blast of black blades centered on you. Close hits steal 12% of damage dealt, sharing a cap of 3% maximum health per second with other rites. Hold to increase damage, reach and Spirit cost. ${SIN_SPEND_TEXT}`,{maxHits:8,drain:true,spendSin:true}),
   oathkeeperBastionBash:skill('Graveward Reprisal','burst',1.06,13,7,0,105,'Rip grave-swords through the ground around you, binding lesser foes and stealing life from close hits. Gain 20% damage reduction for three seconds.',{drain:true,root:.5,ward:.2,wardDuration:3}),
   oathkeeperDivineLeap:skill('Wraithstep','dash',1.34,14,9,180,102,'Detonate a crimson blast where you stand, then rush along passable ground and erupt in a stronger blast where you land. A foe caught in both takes the stronger hit. Briefly bind lesser foes and gain 15% damage reduction for two seconds.',{drain:true,root:.4,ward:.15,wardDuration:2}),
-  oathkeeperJudgmentSmite:skill('Impaling Sentence','burst',1.25,17,9,220,104,'Sacrifice 2% current health to impale an aimed area after a short warning and bind lesser foes. At five Sin or more, returning swords strike up to two other enemies without spending Sin.',{healthCost:.02,delay:.35,sinEcho:true,root:.65}),
+  oathkeeperJudgmentSmite:skill('Impaling Sentence','burst',1.25,17,9,120,120,'Sacrifice 2% current health to impale the area around you after a short warning. The blast binds lesser foes and taunts eligible enemies it reaches. Hold to increase damage, radius and Spirit cost. At five Sin or more, returning swords strike up to two other foes without spending Sin.',{healthCost:.02,delay:.35,sinEcho:true,root:.65,tauntOnImpact:true}),
   oathkeeperConsecratedGround:skill('Grave of Blades','field',.23,22,14,220,130,'Plant a six-second grave of rising swords. Enemies take necrotic pulses. While inside, gain 18% damage reduction and recover 0.8% maximum health per damaging pulse.',{duration:6,tick:.8,ward:.18}),
   oathkeeperBulwarkOfLight:skill('Sepulchral Guard','ward',.7,18,14,0,240,'Conjure a tomb of swords for four seconds, reducing incoming damage by 30%. Taking a hit or cleanly blocking sends a retaliatory sword to the attacker. One reply per second, capped at five.',{duration:4,ward:.3}),
-  oathkeeperLastRite:skill('Reclaim the Forsaken','heal',0,28,24,0,0,'Reclaim 18% maximum health, plus 1% per Sin without spending it.',{damage:0}),
+  oathkeeperLastRite:skill('Reclaim the Forsaken','heal',0,28,24,0,0,`Recover 18% maximum health immediately, plus 1% per Sin without spending it. A crimson aura lasts ${RECLAIM_FORSAKEN.duration} seconds, restoring ${RECLAIM_FORSAKEN.healingPerSecond*100}% maximum health per second and reducing damage taken by ${RECLAIM_FORSAKEN.reduction*100}%.`,{damage:0,duration:RECLAIM_FORSAKEN.duration}),
   oathkeeperHeavenbreakerJudgment:skill('Requiem of the Unburied','burst',1.86,32,28,155,155,`Sacrifice 2% current health. After a 0.65-second warning, erupt in a ring of greatswords centered on you and bind lesser foes. Hold to increase damage, reach and Spirit cost. ${SIN_SPEND_TEXT} Spending at least five Sin also calls returning swords to strike up to two other enemies.`,{healthCost:.02,delay:.65,sinEcho:true,spendSin:true,root:.7,maxHits:12}),
   oathkeeperVowchain:skill('Funeral Lance','pierce',.94,11,7,330,20,'Drive a jagged grave-sword through up to four aligned foes, slowing them briefly.',{maxHits:4,slow:1.2}),
   oathkeeperLitanyOfIron:skill('Procession of Blades','auraChannel',.21,3,0,125,125,'Hold a moving ring of spectral swords. Cut nearby enemies every half-second and gain 15% damage reduction while held. Costs 9 Spirit per second. Release or dodge to stop.',{duration:8,tick:.5,ward:.15,upkeep:9}),
@@ -53,6 +54,7 @@ export function applyOathkeeperTuning(a){
   mobilityProfile:c.mode==='dash'?{distance:c.range}:undefined,canCharge:false,maxChargeTime:0,
   animationFamily:channel?'channel':c.mode==='dash'?'mobility':c.mode==='melee'?'melee':['ward','retaliation'].includes(c.mode)?'guard':c.mode==='heal'?'ritual':'cast',
   role:channel?'channel':c.mode==='dash'?'mobility':['ward','heal','empower','retaliation'].includes(c.mode)?'support':'damage',
-  noUseCharges:channel,noChargeUpgrade:channel,isChargeUpgradeEligible:!channel,maxCharges:1},c.spendSin?SINFUL_BLAST_CHARGE:null);
+  noUseCharges:channel,noChargeUpgrade:channel,isChargeUpgradeEligible:!channel,maxCharges:1},
+  c.spendSin||c.tauntOnImpact?SINFUL_BLAST_CHARGE:null,c.tauntOnImpact?{tauntOnImpact:true}:null);
  return a;
 }

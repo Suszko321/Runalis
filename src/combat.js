@@ -1288,8 +1288,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
 
   if (used) {
     if (aimIntent && player.activeChannel?.abilityId === ability.id) player.activeChannel.aimIntent = aimIntent;
-    const challenged = applyTankTaunt(player,world,ability,now,getSkillTreeBonuses(player));
-    if (challenged.length) recordSupportContribution(player,challenged,ability.id,4*challenged.length,'taunt');
+    if(!ability.tauntOnImpact)tauntWithAbility(player,world,ability,now);
     if(ability.sunkenBase)for(const fx of (world.effects||[]).slice(effectStart)){
       if(['waterTorrent','bubbleWard','mendingCurrent','tidalCut','riptideStep','drowningPressure','wellspring','delugeCrown','combatTechnique'].includes(fx.kind)){
         fx.profile=fx.profile||fx.kind;fx.kind='sunkenSkill';fx.subclassId='sunken';fx.abilityId=ability.id;fx.colors=ability.colors;
@@ -7449,6 +7448,11 @@ function thornbinderFormHooks(player,world,log,now,input=null,ability=null) {
   };
 }
 
+function tauntWithAbility(player,world,ability,now) {
+  const challenged=applyTankTaunt(player,world,ability,now,getSkillTreeBonuses(player));
+  if(challenged.length)recordSupportContribution(player,challenged,ability.id,4*challenged.length,'taunt');
+}
+
 function combatTechniqueHooks(player,world,log,now,input=null,ability=null) {
   return {now,log,aim:getSafeAimDirection(player,input),power:ability?calculateAbilityDamage(player,ability):0,
     sin:ability?.oathBladeFamily==='sinner'?getSinMeter(player):0,
@@ -7463,6 +7467,7 @@ function combatTechniqueHooks(player,world,log,now,input=null,ability=null) {
       return recipients.length > 0;
     },
     bonuses:()=>getSkillTreeBonuses(player),
+    taunt:a=>tauntWithAbility(player,world,a,now),
     flow:()=>cycleHydromancerFlow(player,now),
     pay:a=>payAbilityCost(player,a),cooldown:a=>startAbilityCooldown(player,a,now),
     payResource:(type,amount)=>{if((player[type]||0)<amount)return false;player[type]-=amount;return true;},

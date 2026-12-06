@@ -248,3 +248,14 @@ export function drawOathProjectile(c,shot,camera){
  else glyph(c,shot.a.subclassId==='sinner'?'fracture':'seal',x,y,p,1);
  c.restore();return true;
 }
+export function drawOathReclaimAura(c,x,y,remaining){
+ const phase=performance.now()/1000,fade=Math.min(1,remaining*3);
+ const glow=c.createRadialGradient(x,y-19,5,x,y-19,36);
+ glow.addColorStop(0,'rgba(230,45,53,.19)');glow.addColorStop(.58,'rgba(189,25,43,.23)');glow.addColorStop(1,'rgba(125,14,30,0)');
+ c.save();c.globalAlpha=fade*(.84+.16*Math.sin(phase*5));c.fillStyle=glow;c.fillRect(x-36,y-55,72,72);
+ for(let i=0;i<9;i++){
+  const a=i*2.4+phase*.7,r=14+i%3*5,drift=(phase*17+i*7)%38;
+  pixel(c,x+Math.cos(a)*r,y+5+Math.sin(a)*6-drift,2,i%3?2:4,i%3?'#d54250':'#f68a84');
+ }
+ c.restore();
+}

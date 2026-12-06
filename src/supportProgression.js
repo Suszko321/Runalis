@@ -12,7 +12,7 @@ const wardsAndBuffs = new Set([
 ]);
 
 export function isTauntAbility(ability) {
-  return ability?.id === 'oathkeeperBulwarkOfLight' ||
+  return ability?.tauntOnImpact === true || ability?.id === 'oathkeeperBulwarkOfLight' ||
     ability?.id === 'gravecallerFuneralUrn' && ability.subclassId === 'deathknight' ||
     ability?.id === 'thornbinderLivingBriar' && ability.subclassId === 'petalknight';
 }
