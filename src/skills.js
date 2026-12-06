@@ -31,7 +31,7 @@ export const RUNALIS_SKILLS = {
   areaControl: {id:'areaControl',name:'Area Control',shortName:'AOE',type:'combat',description:'Train through useful area abilities. Improves coverage.'},
   grimoire: {
     id:'grimoire',name:'Grimoires',shortName:'GRM',type:'combat',dormantName:'Untrained',
-    description:'Book-bound weapon mastery. Grimoire light and heavy attacks spend Mana (Spirit); successful enemy hits restore Mana like other weapons.',
+    description:'Book-bound weapon mastery. Grimoire attacks spend Mana (Spirit), and light shots also spend Stamina. Successful enemy hits restore Mana like other weapons.',
     primaryVerb:'Inscribe',combatWeight:1,classNote:'Any class can train Grimoires and unlock its independent weapon mastery tree.'
   },
   blunt: {

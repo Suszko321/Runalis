@@ -1016,6 +1016,8 @@ memory, security or gameplay readiness claim follows solely from a green build.
 
 - Reduced final Mana spend for every Grimoire move by 65%, with hundredth-point precision. Equipment inspection uses the same conversion for the first light shot.
 - Verified light and heavy costs across nine books and four owners, Grimoire and Focus perk isolation, misses, insufficient resources and percentage Spirit recovery. Damage tuning is deferred pending campaign balance evidence.
+- Grimoire light shots now also spend 3 Stamina when fired. The cast checks Mana before using the normal Stamina payment, so an unaffordable shot spends neither resource. Heavy shots retain their Mana cost. Inventory shows both light-shot costs.
+- The Grimoire, Spirit recovery and Legendary weapon suites passed, along with desktop/mobile Chromium and WebKit cost-label checks, engineering and the production build.
 
 ### E55 — Bounded ranged ability aim assist
 

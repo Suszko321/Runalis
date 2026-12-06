@@ -87,6 +87,7 @@ import {
 
 // Legacy export for external tools; combat and UI use weaponSpiritRecovery.js.
 export const PRIMARY_WEAPON_SPIRIT_ON_HIT = 6;
+export const GRIMOIRE_LIGHT_STAMINA_COST = 3;
 const DEFAULT_COMBAT_STATE = {
   attacking: false,
   attackId: 0,
@@ -771,8 +772,12 @@ function requestWeaponAttack(player, world, input, log, now, options = {}) {
   move={...move,weaponType};
 
   if(weaponType==='grimoire'){
-    move={...move,spiritCost:grimoireAttackManaCost(move.staminaCost),staminaCost:0};
+    move={...move,spiritCost:grimoireAttackManaCost(move.staminaCost),staminaCost:heavyRequested?0:GRIMOIRE_LIGHT_STAMINA_COST};
     if(Number(player.spirit||0)<move.spiritCost){log?.('Not enough Mana (Spirit) to cast from this grimoire.');return false;}
+    if(move.staminaCost && !spendStamina(player,move.staminaCost,0.5)){
+      log?.('Not enough stamina for a light grimoire shot.');
+      return false;
+    }
     player.spirit-=move.spiritCost;
   }else if (!spendStamina(player, move.staminaCost, 0.5)) {
     log?.(heavyRequested ? 'Not enough stamina for a heavy attack.' : 'Not enough stamina to attack.');
