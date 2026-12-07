@@ -1,4 +1,4 @@
-import {hasEquippedBlock,BLOCK_DEFENCE_XP_MULTIPLIER} from './hotbarConfig.js';
+import {knowsBlock,BLOCK_DEFENCE_XP_MULTIPLIER} from './hotbarConfig.js';
 import { normalizeClassId } from './classData.js';
 import {isTauntAbility,supportProgression} from './supportProgression.js';
 // Affinities change earning speed, never combat effectiveness.
@@ -12,7 +12,7 @@ export const SURVIVAL_ATTRIBUTES = ['hitpoints', 'stamina', 'defence', 'spirit']
 export const CORE_ATTRIBUTES = [...SURVIVAL_ATTRIBUTES, 'focus', 'dexterity'];
 export const COMBAT_PROFICIENCIES = ['blade', 'blunt', 'scythe', 'archery', 'warding', 'summoning','grimoire','lightArmour','mediumArmour','heavyArmour','channeling','closeCombat','areaControl','healing','taunting'];
 export const getClassAffinities = player => CLASS_XP_AFFINITIES[normalizeClassId(player?.classId) || 'classless'] || CLASS_XP_AFFINITIES.classless;
-export const affinityMultiplier = (player, id) => (getClassAffinities(player).includes(id) ? 1.25 : 1)*(id==='defence'&&hasEquippedBlock(player)?BLOCK_DEFENCE_XP_MULTIPLIER:1);
+export const affinityMultiplier = (player, id) => (getClassAffinities(player).includes(id) ? 1.25 : 1)*(id==='defence'&&knowsBlock(player)?BLOCK_DEFENCE_XP_MULTIPLIER:1);
 export function weaponProficiency(weapon, fallback = 'blade') {
   if(weapon?.weaponType==='grimoire')return 'grimoire';
   if (['mace','hammer','maul'].includes(weapon?.weaponType)) return 'blunt';

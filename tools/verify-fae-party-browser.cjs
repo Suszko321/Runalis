@@ -150,6 +150,35 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       await profile.waitFor();
       await page.evaluate(()=>pad(1));await profile.click();
       await page.waitForFunction(()=>faeGame().player.coop.players.length===1);
+      if(!mobile){
+        await page.evaluate(()=>{
+          faeGame().player.coop.players[0].inputBindings={guardButton:14};
+          pad(0,11);
+          pad(1);
+        });
+        await page.waitForFunction(()=>{
+          const p=faeGame().player;
+          return p.actionState?.blocking&&!p.coop.players[0].actionState?.blocking;
+        });
+        await page.evaluate(()=>{pad(0);pad(1,14);});
+        await page.waitForFunction(()=>{
+          const p=faeGame().player;
+          return !p.actionState?.blocking&&p.coop.players[0].actionState?.blocking;
+        });
+        await page.evaluate(()=>pad(1));
+        await page.waitForFunction(()=>!faeGame().player.coop.players[0].actionState?.blocking);
+        const isolated=await page.evaluate(async()=>{
+          const {prepareFellhunterTarget,consumeFellhunterPreparation}=await import('/src/fellhunterSetup.js');
+          const {player,world}=faeGame(),guest=player.coop.players[0],target={hp:200};
+          prepareFellhunterTarget(player,world,target,'base',10);
+          const guestTakesHostMark=consumeFellhunterPreparation(guest,world,target,'base',11);
+          prepareFellhunterTarget(guest,world,target,'base',10);
+          return [guestTakesHostMark,consumeFellhunterPreparation(player,world,target,'base',11),
+            consumeFellhunterPreparation(guest,world,target,'base',11)].map(Boolean);
+        });
+        assert.deepEqual(isolated,[false,true,true]);
+        console.log('PASS split-screen P1 default guard, P2 rebound guard and separate Fellhunter setup ownership');
+      }
       const ownership=await page.evaluate(async()=>{
         const {getSelectedAbilityMorph,selectAbilityMorph}=await import('/src/abilityMorphSystem.js');
         const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');

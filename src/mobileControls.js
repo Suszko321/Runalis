@@ -8,6 +8,7 @@ function controlIcon(name) {
   const paths = {
     sprint:'<circle cx="17" cy="4" r="2"/><path d="m10 9 4-2 4 5 4 1M14 7l-3 8 5 3-2 6M11 15l-5 6H2M3 9h5M1 13h5"/>',
     dash:'<path d="M3 17h17l-5-5M20 17l-5 5M5 14a8 8 0 0 1 13-9M3 4v6h6"/>',
+    block:'<path d="M13 2l9 4v6c0 5-4 8-9 11-5-3-9-6-9-11V6l9-4Zm0 5v11m-5-8h10"/>',
     interact:'<path d="M4 3h16a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-9l-6 4v-4H4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path d="M7 11h.1M12 11h.1M17 11h.1" stroke-width="3"/>',
   };
   return `<svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
@@ -54,6 +55,7 @@ export function createMobileControls(game, actions) {
     <div class="mobile-gameplay"><div id="mobileStick" role="group" aria-label="Movement thumbstick"><span></span></div>
     <div class="mobile-actions">${Array.from({length:HOTBAR_SLOT_COUNT}, (_, i) => `<button class="mobile-skill" data-hold="ability${i}" aria-label="Skill slot ${i+1}" hidden><span class="mobile-skill-name">Skill ${i+1}</span><span class="mobile-skill-icon" aria-hidden="true"></span><span class="mobile-skill-shade" aria-hidden="true"></span><small></small><span class="mobile-skill-charges" aria-hidden="true"></span><span class="mobile-skill-resource" aria-hidden="true">LOW</span><span class="mobile-skill-channel" aria-hidden="true">CAST</span><span class="mobile-skill-progress" aria-hidden="true"></span></button>`).join('')}
     <button data-hold="attack" class="mobile-attack" aria-label="Attack. Hold for heavy attack." title="Attack · Hold for heavy attack">${controlIcon('attack')}</button>
+    <button data-hold="block" class="mobile-utility mobile-guard" aria-label="Block. Hold to guard.">${controlIcon('block')}<small>Block</small></button>
     <button data-hold="sprint" class="mobile-utility" aria-label="Sprint">${controlIcon('sprint')}<small>Sprint</small></button><button data-hold="dash" class="mobile-utility" aria-label="Dodge">${controlIcon('dash')}<small>Dodge</small></button><button data-hold="interact" class="mobile-interact" aria-label="Interact">${controlIcon('interact')}<small>Interact</small></button></div></div>
     <div class="mobile-aim-reticle" hidden aria-hidden="true"></div>`;
   root.querySelectorAll('.mobile-skill').forEach((button,index)=>{button.style.cssText=mobileSkillSlotStyle(index);});

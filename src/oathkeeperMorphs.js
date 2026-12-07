@@ -15,7 +15,7 @@ export const SINFUL_HEAVENBREAKER_COST=32;
 export const RECLAIM_FORSAKEN=Object.freeze({duration:6,healingPerSecond:.02,reduction:.10});
 export const OATHKEEPER_MORPHS=Object.freeze({
  holyknight:{
-  oathkeeperOathStrike:skill("Vanguard's Blow",'melee',1.22,7,1.45,82,76,'Sweep your mace through up to three foes. Close hits and clean blocks build Resolve, at most once every 0.75 seconds. At three Resolve, Hammer of Conviction and Heavenfall spend it for stronger finishers.',{maxHits:3,builder:true}),
+  oathkeeperOathStrike:skill("Vanguard's Blow",'melee',1.04,6,1.45,84,76,'Sweep through up to three foes with a quick consecrated strike. Close hits and clean blocks build Resolve, at most once every 0.75 seconds. The sweep needs no Resolve.',{maxHits:3,builder:true}),
   oathkeeperBastionBash:skill('Shieldbreaker','melee',1.05,12,6.2,92,78,'Bash a broad line of foes, briefly staggering lesser enemies and weakening their outgoing damage. A close hit builds Resolve.',{builder:true,root:.45}),
   oathkeeperDivineLeap:skill("Crusader's Arrival",'dash',.8,15,9,180,90,'Leap along passable ground and slam the landing area. Gain 15% damage reduction for two seconds; landing among foes builds Resolve.',{builder:true,ward:.15,wardDuration:2}),
   oathkeeperJudgmentSmite:skill('Hammer of Conviction','melee',1.65,19,8,96,64,'Bring down a single heavy mace strike. Three Resolve are consumed for 25% more damage and a brief stagger. Your focused single-target finisher.',{maxHits:1,finisher:true}),
@@ -29,7 +29,7 @@ export const OATHKEEPER_MORPHS=Object.freeze({
   oathkeeperMandate:skill("Duelist's Edict",'mark',.6,9,9,240,65,'Challenge one visible foe for six seconds. Your third melee weapon contact delivers a holy judgment, briefly staggers lesser foes and restores 6% maximum health. One challenge at a time.',{maxHits:1,root:.6})
  },
  sinner:{
-  oathkeeperOathStrike:skill('Gravecleaver','burst',1.02,16,1.6,112,112,`Erupt in a blast of black blades centered on you. Close hits steal 12% of damage dealt, sharing a cap of 3% maximum health per second with other rites. Hold to increase damage, reach and Spirit cost. ${SIN_SPEND_TEXT}`,{maxHits:8,drain:true,spendSin:true}),
+  oathkeeperOathStrike:skill('Gravecleaver','melee',1.02,8,1.65,88,80,`Sweep a graveblade through up to four foes, even with no Sin. Close hits steal 12% of damage dealt within your shared healing cap. ${SIN_SPEND_TEXT}`,{maxHits:4,drain:true,spendSin:true}),
   oathkeeperBastionBash:skill('Graveward Reprisal','burst',1.06,13,7,0,105,'Rip grave-swords through the ground around you, binding lesser foes and stealing life from close hits. Gain 20% damage reduction for three seconds.',{drain:true,root:.5,ward:.2,wardDuration:3}),
   oathkeeperDivineLeap:skill('Wraithstep','dash',1.34,14,9,180,102,'Detonate a crimson blast where you stand, then rush along passable ground and erupt in a stronger blast where you land. A foe caught in both takes the stronger hit. Briefly bind lesser foes and gain 15% damage reduction for two seconds.',{drain:true,root:.4,ward:.15,wardDuration:2}),
   oathkeeperJudgmentSmite:skill('Impaling Sentence','burst',1.25,17,9,120,120,'Sacrifice 2% current health to impale the area around you after a short warning. The blast binds lesser foes and taunts eligible enemies it reaches. Hold to increase damage, radius and Spirit cost. At five Sin or more, returning swords strike up to two other foes without spending Sin.',{healthCost:.02,delay:.35,sinEcho:true,root:.65,tauntOnImpact:true}),
@@ -55,6 +55,6 @@ export function applyOathkeeperTuning(a){
   animationFamily:channel?'channel':c.mode==='dash'?'mobility':c.mode==='melee'?'melee':['ward','retaliation'].includes(c.mode)?'guard':c.mode==='heal'?'ritual':'cast',
   role:channel?'channel':c.mode==='dash'?'mobility':['ward','heal','empower','retaliation'].includes(c.mode)?'support':'damage',
   noUseCharges:channel,noChargeUpgrade:channel,isChargeUpgradeEligible:!channel,maxCharges:1},
-  c.spendSin||c.tauntOnImpact?SINFUL_BLAST_CHARGE:null,c.tauntOnImpact?{tauntOnImpact:true}:null);
+  c.spendSin&&c.mode==='burst'||c.tauntOnImpact?SINFUL_BLAST_CHARGE:null,c.tauntOnImpact?{tauntOnImpact:true}:null);
  return a;
 }

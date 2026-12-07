@@ -1,4 +1,5 @@
 import {decodeProfileCollection,encodeProfileCollection} from './profileStorage.js';
+import {getControllerGuardHeld} from './abilityBindings.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
 import {partyEntryPending} from './partyEntrySystem.js';
 import {moveActorWithCollision as moveWorldActor} from './world.js';
@@ -1802,7 +1803,7 @@ function buildAllyInput(game, ally, controllerInput, keyboardInput) {
     attackPressed: useController ? controllerInput.attackPressed : !!keyboard.attackPressed,
     attackReleased: useController ? controllerInput.attackReleased : !!keyboard.attackReleased,
     sprintHeld: useController ? controllerInput.sprintHeld : !!keyboard.sprintHeld,
-    blockHeld: useController ? controllerInput.blockHeld : !!keyboard.blockHeld,
+    blockHeld: useController ? getControllerGuardHeld(ally,controllerInput) : !!keyboard.blockHeld,
     dashPressed: useController ? controllerInput.dashPressed : !!keyboard.dashPressed,
     confirmPressed: useController ? controllerInput.confirmPressed : !!keyboard.interactPressed,
     confirmHeld: useController ? controllerInput.confirmHeld : !!keyboard.interactHeld,

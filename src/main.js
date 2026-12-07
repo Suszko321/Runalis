@@ -19,7 +19,7 @@ import {createTrading} from './tradeUi.js';
 import {createDeathScreen} from './deathScreen.js';
 import {installReleaseUpdates} from './releaseUpdates.js';
 import {bindFullscreenButtons} from './fullscreenMenu.js';
-import { getKeyboardAbilitySlot } from './abilityBindings.js';
+import { getKeyboardAbilitySlot,getGuardBinding,getControllerGuardHeld } from './abilityBindings.js';
 import {handleGuildContract,joinGuild} from './adventurersGuildContracts.js';
 import {openAdventurerChat} from './adventurerChatUi.js';
 import {openAdventurerInventory} from './adventurerGearUi.js';
@@ -900,7 +900,7 @@ class RunalisGame {
         this.input.attackHeld = true;
       }
 
-      if (event.button === 2) {
+      if (event.button === getGuardBinding(this.player,'guardMouse')[0]) {
         event.preventDefault();
         this.pointerBlockHeld = true;
         this.input.blockHeld = true;
@@ -916,7 +916,7 @@ class RunalisGame {
         this.input.attackReleased = true;
       }
 
-      if (event.button === 2) {
+      if (event.button === getGuardBinding(this.player,'guardMouse')[0]) {
         this.pointerBlockHeld = false;
         this.input.blockHeld = false;
       }
@@ -1060,7 +1060,12 @@ class RunalisGame {
       this.hostControllerSlotIndex
     );
 
-    return assignments.player1 || this.mobileControls?.input || { slotIndex: -1, connected: false };
+    const pad=assignments.player1;
+    if (pad) {
+      const blockHeld=getControllerGuardHeld(this.player,pad);
+      return blockHeld===pad.blockHeld ? pad : {...pad,blockHeld};
+    }
+    return this.mobileControls?.input || { slotIndex: -1, connected: false };
   }
 
   getHostControllerSlotIndex() {
@@ -2509,7 +2514,7 @@ class RunalisGame {
       writeCombatAimToInput(this.input, this.player, aim, 160);
       applyCombatAimFacing(this.player, aim, {onlyExplicitAim:true});
       this.input.sprintHeld = this.keys.has('shift');
-      this.input.blockHeld = !!this.pointerBlockHeld;
+      this.input.blockHeld = !!this.pointerBlockHeld || this.keys.has(getGuardBinding(this.player,'guardKey')[0]);
       this.input.attackHeld = this.keyboardAttackHeld || this.pointerAttackHeld;
       for (let slot = 0; slot < HOTBAR_SLOT_COUNT; slot++) {
         this.input[`ability${slot}Held`] = [...this.keys].some(key => getKeyboardAbilitySlot(key, this.player) === slot);

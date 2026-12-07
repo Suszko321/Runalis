@@ -40,6 +40,7 @@ body.mobile-input #mobileControls .mobile-skill-charges {position:absolute;right
 body.mobile-input #mobileControls :is(.mobile-utility,.mobile-interact) {left:auto;right:calc(var(--mobile-safe-right) + 2px);width:var(--mobile-utility-size)!important;height:var(--mobile-utility-size)!important}
 body.mobile-input #mobileControls [data-hold="dash"] {bottom:calc(var(--mobile-safe-bottom) + 46px)}
 body.mobile-input #mobileControls [data-hold="sprint"] {bottom:calc(var(--mobile-safe-bottom) + 90px)}
+body.mobile-input #mobileControls .mobile-actions .mobile-guard {right:calc(var(--mobile-safe-right) + var(--mobile-utility-size) + 8px);bottom:calc(var(--mobile-safe-bottom) + 2px);width:44px!important;height:44px!important}
 body.mobile-input #mobileControls :is(.mobile-utility,.mobile-interact) svg {position:absolute;left:25%;top:9%;width:50%;height:50%}
 body.mobile-input #mobileControls .mobile-interact {bottom:calc(var(--mobile-safe-bottom) + 2px)}
 

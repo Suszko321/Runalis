@@ -42,6 +42,7 @@ export function recordDefensiveTraining(enemy, actor, action, amount) {
   const previous = entry.actionTotals[action] || 0;
   const useful = Math.min(amount, Math.max(0, cap - previous));
   entry.actionTotals[action] = previous + useful;
+  if (action==='block' && useful>0) entry.support['block:guard']=entry.actionTotals.block;
   addTrainingEvidence(entry.actionTraining, profile, useful);
   addTrainingEvidence(entry.armourTraining, wornTraining(actor), useful);
   entry.playerParticipation = true;

@@ -17,7 +17,7 @@ import {useAbility,updateSummons} from '../src/combat.js';
 import {getCombatTechniqueState} from '../src/combatExpansion.js';
 
 const expected = {
-  oathkeeper:'LB Y X RT LT', fellhunter:'LT LB X RT', gravecaller:'Y LB RT LT X',
+  oathkeeper:'RT LB Y X LT', fellhunter:'RT LB Y X LT', gravecaller:'Y RT LB LT X',
   thornbinder:'RT LB Y LT X', waverider:'RT LB X LT Y', eldritch:'LB RT X Y', lightbringer:'RT LB X LT',
   princess:'RT Y LB LT X', classless:''
 };
@@ -54,8 +54,8 @@ for (const id of [...Object.values(RUNALIS_CLASSES).filter(cls=>!cls.aliasFor).m
   }
 }
 const screenshotKits = {
-  oathkeeper:['sinner',['Wraithstep','Swords of the Forsaken Vow','Reclaim the Forsaken','Impaling Sentence','Requiem of the Unburied']],
-  gravecaller:['acolyte',['Raise Specter','Ghostwalk','Murmuring Host','Funeral Urn','Summon Ghostly Specter']],
+  oathkeeper:['sinner',['Gravecleaver','Wraithstep','Swords of the Forsaken Vow','Reclaim the Forsaken','Requiem of the Unburied']],
+  gravecaller:['acolyte',['Raise Specter','Necrotic Bolt','Ghostwalk','Funeral Urn','Soul Siphon']],
   thornbinder:['fae',['Thorn Lash','Briarstride','Summon Fae Spirits','Wildshape','Thornstorm']],
   waverider:['sunken',['Abyssal Torrent','Undercurrent Slip','Stillwater Mend','Pressure Shell','Summon Sunken Reef Golem']]
 };
@@ -91,13 +91,16 @@ cast(sinful,arena(),'oathkeeperHallowedBlades');
 assert.equal(getCombatTechniqueState(sinful).statuses.oathBlades.blades.length,4);
 
 const acolyte=readyActor('gravecaller','acolyte'), graveArena=arena();
+assert(!acolyte.knownAbilities.includes('gravecallerSummonLich'));
+acolyte.skillTree.bloodlineBonusPoints=20;
+for(const id of ['spirit_root','spirit_harvest','spirit_minions','spirit_lich_ascension'])assert(spendSkillTreeNode(acolyte,id).ok);
 cast(acolyte,graveArena,'summonLich');
 cast(acolyte,graveArena,'gravecallerSummonLich');
 assert.deepEqual(acolyte.summons.map(summon=>summon.kind),['lich','greaterLich']);
 assert(upgradeAbilityRank(acolyte,'gravecallerSummonLich').ok);
 acolyte.gold=5;
 assert(respecSkillTree(acolyte).ok);
-assert.deepEqual(acolyte.summons.map(summon=>summon.kind),['lich','greaterLich']);
+assert.deepEqual(acolyte.summons.map(summon=>summon.kind),['lich']);
 
 const thorn=readyActor('thornbinder'), thornArena=arena();
 thorn.skillTree.bloodlineBonusPoints=15;

@@ -6,7 +6,6 @@ export function getBalancedAbility(ability) {
   if(ability.classId==='fellhunter'&&FELLHUNTER_BASE_INFO[ability.id]){
     const [animationFamily,desc]=FELLHUNTER_BASE_INFO[ability.id];return {...ability,fellToolkit:true,animationFamily,desc};
   }
-  if(ability.id==='graveSpark')return {...ability,cost:12,cd:.4,range:600};
   if(ability.id==='thornbinderThornLash')return {...ability,cost:7,cd:.55,range:250};
   return describeTankTaunt(ability);
 }

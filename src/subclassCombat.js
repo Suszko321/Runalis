@@ -24,6 +24,7 @@ import {CRYO_BALANCE} from './cryomancerSkills.js';
 import {clearSunkenPressure,clearSunkenPressureSource} from './sunkenPressureSystem.js';
 import {beginRoseMantle,endRoseMantle,updateRoseMantle,mitigateRoseMantle,roseMantleThorns} from './roseMantleSystem.js';
 import {HELL_BALANCE} from './hellstalkerSkills.js';
+import {FELLHUNTER_SETUP,FELLHUNTER_PAYOFF,consumeFellhunterPreparation,prepareFellhunterTarget} from './fellhunterSetup.js';
 import {applyBloodhoundAilments,updateBloodhoundAilments,removeBloodhoundSource} from './fellhunterAilments.js';
 import {PETAL_STORM,beginPetalStorm,endPetalStorm,getPetalStorm,petalStormReduction} from './petalStormSustain.js';
 import {executeOathkeeperMorph,onOathkeeperMorphHit,onOathkeeperGuardContact,onOathkeeperWeaponContact,buildOathkeeperBlock,updateOathkeeperMorphs,updateOathkeeperChannel,clearOathkeeperMorph} from './oathkeeperMorphCombat.js';
@@ -261,10 +262,11 @@ function affliction(s,e,now,a,key=a.subclassId){
   if(!entry){entry={stacks:0,until:now+5,nextTick:now+.8,damage:0,ability:a};bundle.effects.set(key,entry);}
   return entry;
 }
-function infernalBrand(p,w,a,e,power,entry,oldStacks,s,h){
- const now=h.now,prepared=oldStacks>=3,empowered=s.empower?.a?.subclassId==='hellstalker'&&s.empower.until>now;
+function infernalBrand(p,w,a,e,power,entry,oldStacks,s,h,reaction){
+ const now=h.now,prepared=oldStacks>=3||reaction?.prepared,empowered=s.empower?.a?.subclassId==='hellstalker'&&s.empower.until>now;
  if(!entry.hellBrand||entry.until<=now||oldStacks===0)entry.nextTick=now+HELL_BALANCE.tickInterval;
- if(prepared&&a.flashover&&now>=(entry.flashoverRecovery||0)){
+ if(prepared&&a.flashover&&!reaction?.cast?.flashover&&now>=(entry.flashoverRecovery||0)){
+  if(reaction?.cast)reaction.cast.flashover=true;
   entry.flashoverRecovery=now+1.2;
   const strength=Math.max(power,entry.hellPower||0);h.damage(e,strength*.55,a.skill,{sourceAbilityId:a.id,sourceMorph:'hellstalker',element:'fire',magic:true,quiet:true,subclassApplied:true,proc:true});
   for(const foe of nearby(w,e.x,e.y,65,5).filter(f=>f!==e).slice(0,4))h.damage(foe,strength*.18,a.skill,{sourceAbilityId:a.id,sourceMorph:'hellstalker',element:'fire',magic:true,quiet:true,aoe:true,subclassApplied:true,proc:true});
@@ -362,6 +364,9 @@ function hit(p,w,a,e,power,h,extra={},barrageContacts){
   if(a.hellSkill&&entry.until<=now){entry.stacks=0;entry.hellPower=0;entry.nextEmber=0;}
   s.bonuses=bonuses;
   let damage=power*focus;
+  const preparation=a.id===FELLHUNTER_PAYOFF&&!extra.dot&&!extra.proc
+    ? consumeFellhunterPreparation(p,w,e,a.subclassId,now) : 0;
+  damage*=1+preparation;
   // Hydromancy's existing water-damage investment also strengthens its cold
   // morphs. The cold damage path does not apply the original water bonus.
   if(a.cryoSkill)damage*=1+Math.max(0,h.bonuses?.()?.waterDamagePct||0)/100;
@@ -375,10 +380,14 @@ function hit(p,w,a,e,power,h,extra={},barrageContacts){
   if(e.subclassExposedUntil>now)damage*=1+(10+(bonuses.exposedDamagePct||0))/100;
   if(extra.dot)damage*=1+Math.min(40,bonuses.subclassDotPct||0)/100;
   const before=e.hp;
-  h.damage(e,Math.max(1,damage),a.skill,{sourceAbilityId:a.id,sourceName:a.baseName||a.name,element:a.element,
+  h.damage(e,Math.max(1,damage),a.skill,{sourceAbilityId:a.id,sourceName:a.name,element:a.element,
     color:a.colors[0],singleTarget:a.maxHits===1,aoe:a.maxHits>1,channelTick:extra.channelTick||extra.dot,quiet:!!extra.dot,subclassApplied:true,subclassId:a.subclassId,now,magic:!(a.hunterMorph&&sub.id==='bloodhound'),...extra});
   const dealt=Math.max(0,before-e.hp);
   if(!dealt)return false;
+  if ((a.hunterMorph||a.hellSkill) && (a.id===FELLHUNTER_SETUP||a.id==='fellhunterMarkedShot')) {
+    prepareFellhunterTarget(p,w,e,a.subclassId,now);
+  }
+  if (preparation) emit(h,p,a,'mark',{x:e.x,y:e.y-20,radius:24,ttl:.24});
   if(a.id==='fellhunterPracticalStrike'&&(a.hellSkill||a.hunterMorph)&&!extra.dot&&!extra.proc&&!extra.channelTick){
     const resource=a.costType,maximum=resource==='spirit'?p.maxSpirit:p.maxStamina;
     p[resource]=Math.min(maximum,p[resource]+6);
@@ -481,7 +490,7 @@ function hit(p,w,a,e,power,h,extra={},barrageContacts){
       }
       s.prey=e;s.preyAbilityId=a.id;s.preyUntil=now+5;entry.dot=true;entry.damage=power*.09;break;
     case 'hellstalker':
-      if(a.hellSkill){infernalBrand(p,w,a,e,power,entry,oldStacks,s,h);if(a.subclassSecondary==='slow')control(p,e,now,'slow',1,a);if(a.subclassSecondary==='pull'&&!extra.proc)moveFoe(w,e,p.x,p.y,elite(e)||e.heavy?12:35);break;}
+      if(a.hellSkill){infernalBrand(p,w,a,e,power,entry,oldStacks,s,h,{prepared:preparation>0,cast:extra.bombCast});if(a.subclassSecondary==='slow')control(p,e,now,'slow',1,a);if(a.subclassSecondary==='pull'&&!extra.proc)moveFoe(w,e,p.x,p.y,elite(e)||e.heavy?12:35);break;}
       entry.dot=true;entry.damage=power*.1;if(entry.stacks>=3){entry.stacks=0;
       for(const foe of nearby(w,e.x,e.y,75,5))h.damage(foe,power*.25,a.skill,{sourceAbilityId:a.id,sourceName:a.baseName,element:'fire',magic:true,quiet:true,subclassApplied:true});
       emit(h,p,a,'burst',{x:e.x,y:e.y,radius:45});}break;
@@ -494,8 +503,8 @@ function hit(p,w,a,e,power,h,extra={},barrageContacts){
   if(a.spectralUrn&&now>=(s.nextUrnImpact||0)){s.nextUrnImpact=now+.16;h.audio?.('impact',a);}
   if(a.cryoSkill&&!a.frostBeam&&now>=(s.nextCryoImpact||0)){s.nextCryoImpact=now+.18;h.audio?.('impact',a);}
   if(a.gardenGraveMorph&&now>=(s.nextGardenImpact||0)){s.nextGardenImpact=now+.18;h.audio?.('impact',a);}
-  if(a.hellSkill&&now>=(s.nextHellImpact||0)){s.nextHellImpact=now+.18;h.audio?.('impact',a);}
-  if(a.hunterMorph&&now>=(s.nextHunterImpact||0)){s.nextHunterImpact=now+.18;h.audio?.('impact',a);}
+  if(a.id!==FELLHUNTER_SETUP&&a.hellSkill&&now>=(s.nextHellImpact||0)){s.nextHellImpact=now+.18;h.audio?.('impact',a);}
+  if(a.id!==FELLHUNTER_SETUP&&a.hunterMorph&&now>=(s.nextHunterImpact||0)){s.nextHunterImpact=now+.18;h.audio?.('impact',a);}
   return true;
 }
 function cancelField(f){if(f.flowerVisual)f.flowerVisual.active=false;if(f.soulVisual)f.soulVisual.active=false;if(f.stormVisual)endPetalStorm(f.stormVisual.owner,f.stormVisual);}
@@ -738,7 +747,8 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
   if(s.hellImpacts){
     s.hellImpacts=s.hellImpacts.filter(f=>p.active!==false&&p.knownAbilities?.includes(f.a.id)&&getSelectedAbilityMorph(p,f.a.id)==='hellstalker');
     for(const f of s.hellImpacts)if(f.at<=now){
-      for(const e of nearby(w,f.x,f.y,f.a.subclassRadius,f.a.maxHits).filter(e=>sight(w,p.x,p.y,e)))hit(p,w,f.a,e,f.power,h);
+      const bombCast={flashover:false};
+      for(const e of nearby(w,f.x,f.y,f.a.subclassRadius,f.a.maxHits).filter(e=>sight(w,f.x,f.y,e)))hit(p,w,f.a,e,f.power,h,{bombCast});
       emit(h,p,f.a,'hellRupture',{x:f.x,y:f.y,radius:f.a.subclassRadius,ttl:.6});h.audio?.('impact',f.a);f.done=true;
     }
     s.hellImpacts=s.hellImpacts.filter(f=>!f.done);
@@ -813,14 +823,21 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
     if(f.a.petalStorm){if(!getPetalStorm(p,now)){cancelField(f);f.until=now;continue;}f.x=p.x;f.y=p.y;f.stormVisual.elapsed=now-f.startedAt;}
     if(f.until<=now)continue;
     if(f.a.faeFlowerField)updateFlowerField(f,p,w,now);
-    const scan=!f.a.faeFlowerField||now>=f.nextTick;
+    const scan=!(f.a.faeFlowerField||f.a.id===FELLHUNTER_SETUP)||now>=f.nextTick;
     const fullRadius=f.a.petalStorm||f.a.faeFlowerField||f.a.soulSiphonField||f.a.cryoSkill;
     const foes=scan?nearby(w,f.x,f.y,f.radius,fullRadius?Infinity:f.a.maxHits):[];
     const targets=fullRadius?foes.filter(e=>Math.hypot(e.x-f.x,e.y-f.y)<=f.radius):foes;
     const ready=!f.trap||now>=f.armAt&&targets.length>0;
     if(ready&&now>=f.nextTick){f.nextTick=now+(f.a.petalStorm?PETAL_STORM.interval:f.a.cryoFieldInterval||.8);
-      for(const [index,e] of targets.entries()){hit(p,w,f.a,e,f.power*(f.a.soulSiphonField ? .3 : 1),h,{proc:true,channelTick:!f.trap,stormImpact:!!f.a.petalStorm&&index<6,
-        ...(f.a.soulSiphonField?{soulBurnPower:f.power,quiet:true}:{}),...(f.a.faeFlowerField?{flowerField:true,quiet:true,faeQuiet:index>=6}:{})});if(f.a.subclassSecondary==='pull')moveFoe(w,e,f.x,f.y,14);}
+      for(const [index,e] of targets.entries()){
+        if(f.a.id===FELLHUNTER_SETUP&&!sight(w,f.x,f.y,e))continue;
+        const caught=hit(p,w,f.a,e,f.power*(f.a.soulSiphonField ? .3 : 1),h,{proc:true,channelTick:!f.trap,stormImpact:!!f.a.petalStorm&&index<6,
+          ...(f.a.soulSiphonField?{soulBurnPower:f.power,quiet:true}:{}),...(f.a.faeFlowerField?{flowerField:true,quiet:true,faeQuiet:index>=6}:{})});
+        if(caught&&f.a.id===FELLHUNTER_SETUP&&!f.firstCatch){
+          f.firstCatch=true;emit(h,p,f.a,'burst',{x:f.x,y:f.y,radius:f.radius,ttl:.32});h.audio?.('impact',f.a);
+        }
+        if(f.a.subclassSecondary==='pull')moveFoe(w,e,f.x,f.y,14);
+      }
       // Ground effects retain status application but use their own capped cadence.
       if(!f.trap)for(const e of targets){if(f.a.hellSkill||f.a.hunterMorph)continue;const sub=SUBCLASSES[f.a.subclassId];if(['sunken','petalknight'].includes(sub.id)&&!(f.a.gardenGraveMorph&&sub.id==='petalknight'))control(p,e,now,sub.id==='petalknight'?'root':'slow',.8,f.a);const entry=affliction(s,e,now,f.a);entry.ability=f.a;entry.until=now+(f.a.cryoSkill?5:2);}
       if(!f.a.soulSiphonField&&['heal','blessing'].includes(f.a.subclassSecondary)){

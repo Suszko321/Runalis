@@ -25,8 +25,8 @@ export function getAbilityRank(player, abilityOrId) {
   return clampRank(player?.skillTree?.abilityRanks?.[id]);
 }
 
-export function abilityRankBonus(player, abilityOrId) {
-  return (getAbilityRank(player, abilityOrId) - 1) * ABILITY_RANK_BONUS;
+export function abilityRankBonus(player, abilityOrId, rank = getAbilityRank(player, abilityOrId)) {
+  return (clampRank(rank) - 1) * ABILITY_RANK_BONUS;
 }
 
 export function applyAbilityRankRecovery(player, ability) {

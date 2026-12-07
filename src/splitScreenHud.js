@@ -400,7 +400,7 @@ function getAbilitySlotState(player, index, now) {
     cooldownPercent = ready ? 0 : Math.max(0, Math.min(100, (useChargeState.remaining / Math.max(0.1, useChargeState.rechargeTime)) * 100));
     cooldownText = cooldownPercent > 0 ? useChargeState.remaining.toFixed(1) : '';
   } else {
-    const cooldown = Math.max(0, Number(ability.cd || 0));
+    const cooldown = useChargeState.rechargeTime;
     const last = player.cooldowns[ability.id] ?? -Infinity;
     const remaining = Math.max(0, cooldown - (now - last));
     cooldownPercent = cooldown > 0 ? Math.max(0, Math.min(100, remaining / cooldown * 100)) : 0;

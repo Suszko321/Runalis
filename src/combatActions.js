@@ -1,6 +1,6 @@
 import {armourHandling} from './trainingProfiles.js';
 import {recordDefensiveTraining} from './encounterLedger.js';
-import {isBlockSkillHeld,hasEquippedBlock} from './hotbarConfig.js';
+import {isBlockSkillHeld} from './hotbarConfig.js';
 import {abilityRankBonus} from './abilityRanks.js';
 import {wantsConjuredThornGuard,onThornGuard,isPetalWildshapeActive} from './thornbinderForms.js';
 import { attributeHandling } from './combatPower.js';
@@ -183,7 +183,7 @@ export function getDashVelocity(player) {
 
 export function isBlocking(player) {
   const state = ensureActionState(player);
-  return (hasEquippedBlock(player) || state.conjuredThornGuard) && state.blocking && !state.guardBroken && player.stamina > 0;
+  return state.blocking && !state.guardBroken && player.stamina > 0;
 }
 
 export function isDashing(player) {

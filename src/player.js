@@ -1075,14 +1075,11 @@ export function canUnlockClassSecondAbility(player) {
 
 export function placeStarterBlockForCoreSkills(player) {
   const slots = player.loadout.abilitySlots;
-  const reserved = new Set(getCoreSkills(player).map(skill => skill.slot));
   const blockSlot = HOTBAR_SLOT_COUNT - 1;
   // Only during initial class choice, before any Core Skills are assigned.
-  if (player.skillGuide?.assigned || !reserved.has(blockSlot) || slots[blockSlot] !== 'block' ||
+  if (player.skillGuide?.assigned || slots[blockSlot] !== 'block' ||
       slots.slice(0, blockSlot).some(Boolean)) return;
-  const spare = slots.findIndex((id, slot) => !id && !reserved.has(slot));
   slots[blockSlot] = null;
-  if (spare >= 0) slots[spare] = 'block';
 }
 
 export function refreshClassUnlocks(player, log) {

@@ -2,7 +2,7 @@ import {levelRefinement} from './progressionMath.js';
 
 const directHeals = new Set([
   'wayfarerAid','oathkeeperLastRite','thornbinderLivingBriar','wildBloom',
-  'hydromancerMendingCurrent','hydromancerWellspring'
+  'hydromancerMendingCurrent','hydromancerWellspring','fellhunterFieldDressing'
 ]);
 const wardsAndBuffs = new Set([
   'guard','briarWard','ironOath','seraphicAegis','oathkeeperBulwarkOfLight',
@@ -36,6 +36,11 @@ export function supportProgression(ability) {
 export function healingProgressionMultiplier(actor, bonuses) {
   return 1 + .25 * levelRefinement(actor?.skillState?.skills?.healing?.level, 40) +
     (bonuses?.directHealingPct || 0) / 100;
+}
+
+export function fieldDressingFraction(actor, ability, bonuses, effectiveness) {
+  return Math.min(.55,(ability.healMissingFraction || .32) * (ability._mastery?.damage || 1) *
+    healingProgressionMultiplier(actor,bonuses) * effectiveness);
 }
 
 export function tauntingProgression(actor, bonuses) {

@@ -34,18 +34,19 @@ const core = (id, level, binding, role) => Object.freeze({
 });
 const coreSkills = {
   oathkeeper: [
-    core('oathkeeperDivineLeap',2,'LB','Mobility'), core('oathkeeperHallowedBlades',3,'Y','Persistent offense'),
-    core('oathkeeperLastRite',4,'X','Sustain'), core('oathkeeperJudgmentSmite',5,'RT','Main attack'),
+    core('oathkeeperOathStrike',2,'RT','Main attack'), core('oathkeeperDivineLeap',3,'LB','Mobility'),
+    core('oathkeeperHallowedBlades',4,'Y','Persistent offense'), core('oathkeeperLastRite',5,'X','Sustain'),
     core('oathkeeperHeavenbreakerJudgment',6,'LT','Finisher')
   ],
   fellhunter: [
-    core('fellhunterBombToss',2,'LT','Burst attack'), core('fellhunterGrapplingHook',3,'LB','Mobility'),
-    core('fellhunterFieldDressing',4,'X','Sustain'), core('fellhunterThrowingDaggers',5,'RT','Main attack')
+    core('fellhunterThrowingDaggers',2,'RT','Main attack'), core('fellhunterGrapplingHook',3,'LB','Mobility'),
+    core('fellhunterCaltrops',4,'Y','Setup'), core('fellhunterFieldDressing',5,'X','Sustain'),
+    core('fellhunterBombToss',6,'LT','Finisher')
   ],
   gravecaller: [
-    core('summonLich',2,'Y','Summon'), core('gravecallerGhostwalk',3,'LB','Mobility'),
-    core('gravecallerMurmuringHost',4,'RT','Main attack'), core('gravecallerFuneralUrn',5,'LT','Burst attack'),
-    core('gravecallerSummonLich',6,'X','Ranged summon and sustain')
+    core('summonLich',2,'Y','Summon'), core('graveSpark',3,'RT','Main attack'),
+    core('gravecallerGhostwalk',4,'LB','Mobility'), core('gravecallerFuneralUrn',5,'LT','Burst attack'),
+    core('soulSiphon',6,'X','Sustain')
   ],
   thornbinder: [
     core('thornbinderThornLash',2,'RT','Main attack'), core('thornbinderBriarstride',3,'LB','Mobility'),

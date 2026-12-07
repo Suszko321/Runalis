@@ -13,6 +13,7 @@ import { playAbilityAudioEvent } from './abilityAudio.js';
 import { getBalancedAbility } from './abilityCombatProfiles.js';
 import {abilityDisciplines, armourHandling} from './trainingProfiles.js';
 import {applyAbilityRankRecovery} from './abilityRanks.js';
+import {getSkillTreeBonuses} from './skillTreeSystem.js';
 
 export const MASTERY_MILESTONES = [5, 10, 20, 30, 50, 100, 250, 500];
 export const HOTBAR_MASTERY_XP_SHARE = .02;
@@ -73,6 +74,10 @@ export function applyAbilityMastery(player, ability, {previewForm=false} = {}) {
   const bonus = getMasteryBonuses(player, ability.id);
   const disciplines = abilityDisciplines(ability);
   const channel = !!ability.channelProfile;
+  const perks = ability.frostBeam || (channel && ability.id==='soulSiphon') ? getSkillTreeBonuses(player) : {};
+  const upkeepReduction = ability.frostBeam
+    ? (perks.abilityRechargePct_hydromancerWaterTorrent || 0) + 15 * (perks.abilityCharge_hydromancerWaterTorrent || 0)
+    : (perks.abilityRechargePct_soulSiphon || 0) + 15 * (perks.abilityCharge_soulSiphon || 0);
   const savings = channel
     ? 1 - bonus.channelEfficiency + .08 * attributeHandling(player,'focus') + .10 * attributeHandling(player,'channeling')
     : 1 - bonus.efficiency + (disciplines.includes('closeCombat') ? .10 * attributeHandling(player,'closeCombat') : 0);
@@ -83,7 +88,7 @@ export function applyAbilityMastery(player, ability, {previewForm=false} = {}) {
     range: Number(ability.range || 0) * (bonus.range + coverage),
     ...(ability.radius ? {radius:ability.radius * (1 + coverage)} : {}),
     cost:Math.ceil(Number(ability.cost || 0) * efficiency),
-    channelProfile:ability.channelProfile?{...ability.channelProfile,costPerSecond:ability.channelProfile.costPerSecond*efficiency}:undefined,
+    channelProfile:ability.channelProfile?{...ability.channelProfile,costPerSecond:ability.channelProfile.costPerSecond*efficiency*(1-Math.min(40,upkeepReduction)/100)}:undefined,
     _mastery:bonus,_expertise:getAbilityExpertise(player,ability)};
 }
 export function grantAbilityMasteryXp(player, abilityId, amount, now = performance.now()/1000, log = null, options = {}) {

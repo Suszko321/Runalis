@@ -49,8 +49,8 @@ export function getAbilityExpertise(player,abilityOrId) {
   const family=supplied.subclassId||(typeof abilityOrId==='string'?getSelectedAbilityMorph(player,canonical.id):null)||'base';
   return {choice,family,multiplier:choice.family==='base'?EXPERTISE_EFFECTS.base:choice.family===family?EXPERTISE_EFFECTS.aligned:EXPERTISE_EFFECTS.outside};
 }
-export function getAbilityEffectiveness(player,ability) {
-  return getAbilityExpertise(player,ability).multiplier * (1 + abilityRankBonus(player,ability));
+export function getAbilityEffectiveness(player,ability,rank) {
+  return getAbilityExpertise(player,ability).multiplier * (1 + abilityRankBonus(player,ability,rank));
 }
 export function expertiseEffectText(player,ability) {
   const effect=getAbilityExpertise(player,ability);

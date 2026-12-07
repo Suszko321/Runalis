@@ -31,7 +31,7 @@ for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
   assert(kit.length===4||kit.length===5);
   assert.equal(new Set(kit).size,kit.length);
   assert(!Object.values(SKILL_TREE_NODES).some(node=>kit.includes(node.unlocksAbility)),cls.id+' automatic skills must not be sold');
-  assert.deepEqual(player.loadout.abilitySlots.filter(Boolean),kit.length<5?['block']:[]);
+  assert.deepEqual(player.loadout.abilitySlots.filter(Boolean),[]);
   const expectedSlots=[...player.loadout.abilitySlots];
   for (let level=2;level<=kit.length+1;level++) {
     const reward=getCombatLevelProgress(player.skillState).next;
@@ -185,8 +185,8 @@ for (const [slot,id] of ['fellhunterThrowingDaggers','fellhunterSmokeBomb','fell
 }
 assert(assignAbilityToSlot(veteran,4,'block').ok);
 const existing=[...veteran.loadout.abilitySlots];
-victory(veteran,{id:'veteran-reward',x:veteran.x,y:veteran.y,hp:10,baseCombatXp:1800},1800);
-assert(veteran.combatLevel>=5);
+victory(veteran,{id:'veteran-reward',x:veteran.x,y:veteran.y,hp:10,baseCombatXp:3000},3000);
+assert(veteran.combatLevel>=6);
 assert.deepEqual(veteran.loadout.abilitySlots,existing);
 assert(getLevelingSkills('mercenary').every(id=>veteran.knownAbilities.includes(id)));
 console.log('PASS multi-level award with a full custom hotbar and a legacy class alias.');

@@ -198,11 +198,12 @@ export function getControllerInput(manager, slotIndex = 0) {
 
     sprintHeld: held(slot, BUTTON.LEFT_STICK),
 
-    blockHeld: false,
+    blockHeld: held(slot, 11),
+    guardButtons: [11,12,13,14,15].reduce((mask,button)=>held(slot,button)?mask | 1<<button:mask,0),
 
     dashPressed: cancelPressed,
 
-    // Five equippable abilities; Block is bound through the hotbar.
+    // Five equippable abilities plus a separate guard input.
     // RT is the swappable first hotbar ability.
     // Y is the second class ability.
     // X is the replaceable tree-earned / bloodline ability.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
-import {spendSkillTreeNode,canSpendSkillTreeNode,respecSkillTree} from '../src/skillTreeSystem.js';
+import {spendSkillTreeNode,canSpendSkillTreeNode,respecSkillTree,selectWaveriderCorePact} from '../src/skillTreeSystem.js';
 import {unlockActiveAbility,assignAbilityToSlot,normalizeAbilityManagementState} from '../src/abilityLoadoutSystem.js';
 import {getAbilityMorphOptions,selectAbilityMorph,getSelectedAbilityMorph} from '../src/abilityMorphSystem.js';
 import {getAbilityMastery} from '../src/abilityMasterySystem.js';
@@ -33,9 +33,11 @@ function actor(classId='waverider'){
   return p;
 }
 function learn(p,spec){
-  for(const node of ['hydromancy_root','hydromancy_torrent_initiate','hydromancy_flow_discipline',spec.node]){
+  for(const node of ['hydromancy_root','hydromancy_torrent_initiate','hydromancy_flow_discipline']){
+    if(p.skillTree.spent[node])continue;
     const result=spendSkillTreeNode(p,node);assert(result.ok,`${node}: ${result.reason}`);
   }
+  if(!p.knownAbilities.includes(spec.id))assert(selectWaveriderCorePact(p,spec.id,now).ok);
   assert(assignAbilityToSlot(p,0,spec.id).ok);
 }
 function cast(p,w){assert(useAbility(0,p,w,log,now,aim),logs.at(-1));}
@@ -48,7 +50,6 @@ function ready(p,w,spec,morph){
 
 for(const [spec,other] of [[reef,nymph],[nymph,reef]]){
   const p=actor();
-  assert(!unlockActiveAbility(p,spec.id));
   learn(p,spec);
   assert(!canSpendSkillTreeNode(p,other.node).ok);
   assert(!spendSkillTreeNode(p,other.node).ok);
@@ -62,18 +63,26 @@ for(const [spec,other] of [[reef,nymph],[nymph,reef]]){
   const w=world();cast(p,w);
   const saved=normalizeProfileSave(sanitizeForSave(p));
   assert(saved.knownAbilities.includes(spec.id));assert(!saved.knownAbilities.includes(other.id));assert.equal(saved.loadout.abilitySlots[0],spec.id);
-  assert(respecSkillTree(p).ok);assert(!p.summons.length);assert(!p.knownAbilities.includes(spec.id));
+  assert(!selectWaveriderCorePact(p,other.id,now).ok);
+  assert(respecSkillTree(p).ok);assert.equal(p.summons.length,1);assert(p.knownAbilities.includes(spec.id));
+  cast(p,w);
+  updateSummons(0,p,w,log,now);
+  assert(!p.summons.length);assert(!selectWaveriderCorePact(p,other.id,now).ok);
+  now+=30;
   learn(p,other);assert(p.knownAbilities.includes(other.id));
 }
 {
   const corrupted=actor();learn(corrupted,nymph);
+  corrupted.skillTree.version=19;
+  delete corrupted.skillTree.waveriderSummonPact;
+  delete corrupted.skillTree.earnedWaveriderPact;
   corrupted.skillTree.spent[reef.node]=1;corrupted.knownAbilities.push(reef.id);
   const repaired=normalizeProfileSave(sanitizeForSave(corrupted));
-  assert(repaired.skillTree.spent[reef.node]&&!repaired.skillTree.spent[nymph.node]);
+  assert(!repaired.skillTree.spent[reef.node]&&!repaired.skillTree.spent[nymph.node]);
   assert(repaired.knownAbilities.includes(reef.id)&&!repaired.knownAbilities.includes(nymph.id));
 }
-assert(!canSpendSkillTreeNode(actor('gravecaller'),reef.node).ok);
-console.log('PASS exclusive Hydromancy purchases, direct unlock and slot guards, morph mastery gates, respec and profile ownership');
+assert(!selectWaveriderCorePact(actor('gravecaller'),reef.id).ok);
+console.log('PASS exclusive free Core pacts, direct unlock and slot guards, morph mastery gates, respec and profile ownership');
 
 for(const morph of ['base','sunken','cryomancer']){
   const p=actor(),w=world(),s=ready(p,w,reef,morph);

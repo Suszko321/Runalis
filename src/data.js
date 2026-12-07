@@ -3676,14 +3676,13 @@ export const ABILITIES = [
     role:'defence',heldBlock:true,costType:'stamina',cost:0,cd:0,damage:0,range:0,
     animationFamily:'guard',canCharge:false,noUseCharges:true,noChargeUpgrade:true,
     isChargeUpgradeEligible:false,maxCharges:1,progressionCategories:['defence'],
-    desc:'Hold to block incoming attacks, reducing their damage by 62% before class bonuses. Holding drains Stamina and slows movement; absorbed hits cost extra Stamina and can break your guard. Keeping Block on your hotbar grants 25% more Defence XP, even when you do not use it.'
+    desc:'Hold your guard input to block incoming attacks, reducing damage by 62% before class bonuses. Holding drains Stamina and slows movement; blocked hits cost extra Stamina and can break your guard. Block grants 25% more Defence XP.'
   },
   { id:'summonWolf', name:'Summon Wolf', skill:'summoning', tree:'summoning', unlockLevel:1, summonType:'wolf', cost:12, costType:'stamina', cd:8, range:180, animationFamily:'summon', progressionCategories:['summoning','spirit'], desc:'Call one roadside wolf. Activate again to dismiss it. Death or dismissal starts an 8 second recall. Every class may learn this pact.' },
   { id:'summonDemon', name:'Demon Summon', skill:'summoning', tree:'summoning', unlockLevel:1, summonType:'miniDemon', cost:20, costType:'spirit', cd:16, range:180, animationFamily:'summon', progressionCategories:['summoning','spirit','focus'], desc:'Invoke the Demonseed pact deliberately. One demon rends and scorches its foe. Knowledge and mastery persist; casting requires the equipped Demonseed Scythe.' },
   ...COMBAT_EXPANSION_ABILITIES,
   ...WAVERIDER_SUMMON_ABILITIES,
   {
-    ...MELEE_CHARGE,
     id: 'oathkeeperOathStrike',
     key: '1',
     name: 'Oath Strike',
@@ -3692,13 +3691,13 @@ export const ABILITIES = [
     skill: 'blunt',
     tree: 'blade',
     unlockLevel: 1,
-    cd: 1.25,
+    cd: 1.5,
     costType: 'spirit',
-    cost: 7,
+    cost: 6,
     damage: 11,
-    damageMultiplier: 1.38,
-    range: 68,
-    desc: 'Sweep a blessed weapon across the enemies in front of you, dealing heavy close-range damage and building Oathkeeper pressure.'
+    damageMultiplier: 1.06,
+    range: 80,
+    desc: 'Strike quickly in a broad frontal sweep. Landing hits builds Conviction for your next oath technique.'
   },
 
   {
@@ -4038,9 +4037,9 @@ export const ABILITIES = [
     tree: 'spirit',
     unlockLevel: 1,
     requiresSpiritAwakened: true,
-    cd: 0.75,
+    cd: 0.55,
     costType: 'spirit',
-    cost: 12,
+    cost: 6,
     damage: 15,
     damageMultiplier: 1.2,
     range: 600,

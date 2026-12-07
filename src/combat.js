@@ -16,7 +16,8 @@ import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './
 import {applyTankTaunt,getTauntTarget} from './tankTaunt.js';
 import {assistAbilityAim,usesAbilityAimAssist} from './abilityAimAssist.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
-import {healingProgressionMultiplier,supportProgression} from './supportProgression.js';
+import {consumeFellhunterPreparation,prepareFellhunterTarget} from './fellhunterSetup.js';
+import {fieldDressingFraction,healingProgressionMultiplier,supportProgression} from './supportProgression.js';
 import {prepareVeyreignTransformation} from './veyreignTransformation.js';
 import {updateVeyreignCombat} from './veyreignCombat.js';
 import {veyreignVictory} from './veyreignDungeon.js';
@@ -56,7 +57,7 @@ import { executeCombatTechnique, updateCombatTechniques, mitigateTechniqueDamage
 import { skillFeedback } from './skillFeedback.js';
 import { playAbilityAudioEvent } from './abilityAudio.js';
 import { getBalancedAbility, getLastRiteSpiritCost } from './abilityCombatProfiles.js';
-import {applyCombatTempo,directHitMultiplier,attackRecoveryMultiplier,attackProjectileSpeed} from './combatTempo.js';
+import {directHitMultiplier,attackRecoveryMultiplier,attackProjectileSpeed} from './combatTempo.js';
 import {resolveSubclassAbility,resolveAbilityMorph} from './subclassVariants.js';
 import {executeSubclassAbility,updateSubclassCombat,clearSubclassCombatState,mitigateSubclassDamage,getSubclassMovementMultiplier,onSubclassKill,applyFaeSummonHit,applyGardenCompanionHit,getFaeFocus,applyFaeSpellFocus,getSinMeter,spendActiveSin} from './subclassCombat.js';
 import {sinReachMultiplier,sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
@@ -302,14 +303,6 @@ const THORNBINDER_BRIAR_BLOOM_RADIUS = 170;
 // -----------------------------------------------------------------------------
 
 const Q_ABILITY_OVERRIDES = {
-  graveSpark: {
-    aliases: ['graveSpark', 'necroticBolt', 'necrotic bolt', 'grave spark'],
-    costType: 'spirit',
-    cost: 12,
-    cd: 0.4,
-    range: 600
-  },
-
   vineWhip: {
     aliases: ['thornbinderThornLash', 'vineWhip', 'vineLash', 'vine lash', 'thorn lash'],
     costType: 'spirit',
@@ -379,7 +372,10 @@ export function updateCombat(player, world, input, dt, now, log) {
   }
   updateClassMovement(player,world,dt,now);
 
-  const abilityInput = player.activeChannel || vampireActionCommitted(player) ? {...safeInput,attackPressed:false,attackHeld:false} : safeInput;
+  const dedicatedGuard=safeInput.blockHeld&&player.actionState?.blocking;
+  if (dedicatedGuard) cancelHeavyAttackCharge(player,world);
+  const abilityInput = player.activeChannel || vampireActionCommitted(player) || dedicatedGuard
+    ? {...safeInput,attackPressed:false,attackHeld:false,attackReleased:false} : safeInput;
   if (hasWildshape(player,world,now)) {
     const pressed=consumeAttackPressed(abilityInput);
     consumeAttackReleased(abilityInput);
@@ -756,15 +752,19 @@ function updateFellhunterCaltrops(player, world, trap, now, log) {
   if (Number(trap.nextTickAt || 0) > now) return;
 
   trap.nextTickAt = now + Math.max(0.45, Number(trap.tickInterval || 0.75));
-  const targets = findEnemiesInRadius(world, trap.x, trap.y, trap.radius || 64, 8);
+  const targets = findEnemiesInRadius(world, trap.x, trap.y, trap.radius || 64, 8)
+    .filter(({enemy})=>!world.tiles?.length||hasLineOfSight(world,trap.x,trap.y,enemy.x,enemy.y));
 
   for (const info of targets) {
     const enemy = info.enemy;
+    prepareFellhunterTarget(player,world,enemy,null,now);
     const scalar = getEnemyControlScalar(enemy);
     enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.95 * scalar);
     markEnemyExposed(player, enemy, now, 2.1, 12, { source: 'Caltrops', quiet: true });
     damageEnemyDirect(player, world, enemy, trap.damage || 3, 'archery', log, {
+      sourceAbilityId:trap.sourceAbilityId,
       sourceName: 'Caltrops',
+      silentImpact:true,
       color: '#c6ccd4',
       xpMultiplier: 0.14,
       aoe: true,
@@ -774,6 +774,11 @@ function updateFellhunterCaltrops(player, world, trap, now, log) {
   }
 
   if (targets.length) {
+    if (!trap.firstCatch) {
+      trap.firstCatch=true;
+      playAbilityAudioEvent('impact',getAbilityById('fellhunterCaltrops'));
+      spawnWorldEffect(world,{kind:'fellhunterTrapSnap',layer:'front',x:trap.x,y:trap.y,radius:34,ttl:.34});
+    }
     spawnWorldEffect(world, {
       kind: 'fellhunterCaltropsStep',
       layer: 'front',
@@ -790,7 +795,8 @@ function updateFellhunterBomb(player, world, trap, now, log) {
 
   trap.remove = true;
   const radius = trap.radius || 74;
-  const targets = findEnemiesInRadius(world, trap.x, trap.y, radius, 10);
+  const targets = findEnemiesInRadius(world, trap.x, trap.y, radius, 10)
+    .filter(({enemy})=>!world.tiles?.length||hasLineOfSight(world,trap.x,trap.y,enemy.x,enemy.y));
 
   spawnWorldEffect(world, {
     kind: 'fellhunterExplosion',
@@ -803,9 +809,12 @@ function updateFellhunterBomb(player, world, trap, now, log) {
 
   for (const info of targets) {
     const enemy = info.enemy;
+    const preparation=consumeFellhunterPreparation(player,world,enemy,null,now);
+    if (preparation) addFloatingText(enemy,'Quarry caught',{color:'#ffd08b',ttl:.55});
     enemy.slowTimer = Math.max(enemy.slowTimer || 0, 0.6 * getEnemyControlScalar(enemy));
     markEnemyExposed(player, enemy, now, 3.2, 15, { source: 'Bomb Toss', quiet: info.distance > radius * 0.55 });
-    damageEnemyDirect(player, world, enemy, trap.damage || 12, 'archery', log, {
+    damageEnemyDirect(player, world, enemy, (trap.damage || 12)*(1+preparation), 'archery', log, {
+      sourceAbilityId:trap.sourceAbilityId,
       sourceName: 'Bomb Toss',
       color: '#ff9a4d',
       xpMultiplier: 0.34,
@@ -981,6 +990,11 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
   if (!player || !input || world?.opening?.stage === 'weapon') return false;
 
   if (player.hp <= 0 || isActorControlLockedByRevive(player)) return false;
+  if (input.blockHeld) {
+    if (player.activeChannel) stopAbilityChannel(player,'guard');
+    if (player.abilityCharge?.active) cancelAbilityCharge(player);
+    return false;
+  }
   const slots=Array.from({length:HOTBAR_SLOT_COUNT},(_,i)=>i);
   const current=player.abilityCharge?.active?player.abilityCharge:player.activeChannel;
   const currentSlot=Number(current?.slotIndex??current?.slot);
@@ -1311,7 +1325,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
       const buff=entry.actor.buffs?.[key];
       if(buff && buff!==entry.buffs[key]) {
         const potency=(ability._mastery?.damage||1)*progressionPower(player,'warding','defence')*(buff.expertiseScaled?1:getAbilityEffectiveness(player,ability));
-        if(buff.flatAbsorb)buff.flatAbsorb=Math.ceil(buff.flatAbsorb*potency);
+        if(buff.flatAbsorb&&ability.id!=='hydromancerBubbleWard')buff.flatAbsorb=Math.ceil(buff.flatAbsorb*potency);
         if(buff.reduction)buff.reduction=Math.max(entry.buffs[key]?.reduction||0,Math.min(ability.hunterWard ? .3 : .72,buff.reduction*potency));
         registerAbilitySupport(buff,player,ability.id);
       }
@@ -1319,7 +1333,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
     if (!ability.mobilityProfile) rewardMobilityMastery(player,world,ability.id,Math.hypot(player.x-beforeUse.x,player.y-beforeUse.y),now,log);
     // Class drains already scale through actual damage, and the Acolyte rite
     // handles mastery inside its explicit percentage cap. Do not boost twice.
-    if(supportProgression(ability)==='healing'&&(!ability.subclassId||ability.sunkenBase))
+    if(ability.id!=='fellhunterFieldDressing'&&supportProgression(ability)==='healing'&&(!ability.subclassId||ability.sunkenBase))
     for(const entry of partyHealth)if(entry.actor.hp>0) {
       const healing=Math.max(0,entry.actor.hp-entry.hp);
       if(!healing)continue;
@@ -1468,7 +1482,6 @@ export function canUseAbility(player, ability, log, now) {
     if(activeFaeWings(player,now)){log?.('Wildshape is still active.');return false;}
     finishFaeWings(player,now);
   }
-  if(ability.channelEndCooldown&&now-(player.cooldowns[ability.id]??-Infinity)<ability.cd){log?.('The blood beam is recovering.');return false;}
   const useChargeState = getAbilityUseChargeState(player, ability, now);
 
   if (useChargeState.maxCharges > 1) {
@@ -1478,7 +1491,7 @@ export function canUseAbility(player, ability, log, now) {
     }
   } else {
     const lastUsed = player.cooldowns[ability.id] ?? -Infinity;
-    const cooldown = getEffectiveAbilityCooldown(ability);
+    const cooldown = useChargeState.rechargeTime;
 
     if (cooldown > 0 && now - lastUsed < cooldown) {
       const remaining = Math.max(0, cooldown - (now - lastUsed));
@@ -1605,7 +1618,7 @@ function startVisualAbilityAction(player, world, ability, kind, now, releaseAim)
     ? 0.76 + chargeLevel * 0.05
     : kind === 'guard'
       ? 0.46
-      : 0.54 + chargeLevel * 0.05;
+      : (ability.id==='oathkeeperOathStrike' ? 0.42 : 0.54) + chargeLevel * 0.05;
   const duration = Math.max(baseDuration, Number(signature?.duration || 0)) * (channel ? 1 : attackRecoveryMultiplier(ability));
   const releasePoint = channel
     ? 0.12
@@ -1861,7 +1874,7 @@ function useDamageAbility(player, world, ability, log, now, input = null) {
 
 
 
-  if (isNecroticBoltAbility(ability)) {
+  if (ability.id==='graveSpark') {
     return useNecroticBoltProjectile(player, world, ability, log, now, input);
   }
 
@@ -2873,6 +2886,7 @@ function useFellhunterMarkedShot(player, world, ability, log, now, input = null)
     fellhunter: true
   });
   markEnemyExposed(player, target, now, 5.2 * getChargeDurationMultiplier(ability), 14 + Math.max(0, bonuses.markedTargetDamagePct || 0), { source: 'Marked Shot' });
+  prepareFellhunterTarget(player,world,target,null,now);
 
   log?.(`Marked Shot exposed ${target.name || 'enemy'}.`);
   return true;
@@ -3385,7 +3399,7 @@ function useHydromancerWaterTorrent(player, world, ability, log, now, input = nu
   for (const info of targets) {
     damageEnemyDirect(player, world, info.enemy, damage, 'warding', log, {
     sourceAbilityId: ability.id,
-      sourceName: 'Water Torrent',
+      sourceName: ability.name,
       color: '#59d7e8',
       xpMultiplier: 0.38,
       magic: true,
@@ -3396,7 +3410,7 @@ function useHydromancerWaterTorrent(player, world, ability, log, now, input = nu
     info.enemy.slowTimer = Math.max(info.enemy.slowTimer || 0, flow.empowered ? 1.2 : 0.7);
   }
 
-  log?.(`Water Torrent struck ${targets.length} target${targets.length === 1 ? '' : 's'}.`);
+  log?.(`${ability.name} struck ${targets.length} target${targets.length === 1 ? '' : 's'}.`);
   return true;
 }
 
@@ -3411,7 +3425,8 @@ function useHydromancerBubbleWard(player, world, ability, log, now) {
   const combatLevel = getPlayerCombatLevel(player);
   const chargeDuration = getChargeDurationMultiplier(ability);
   const duration = calculateBubbleWardDuration(combatLevel, chargeDuration, flow);
-  const flatAbsorb = calculateBubbleWardFlatAbsorb(player, ability, flow);
+  const potency=(ability._mastery?.damage||1)*progressionPower(player,'warding','defence')*getAbilityEffectiveness(player,ability);
+  const flatAbsorb = calculateBubbleWardFlatAbsorb(player, ability, flow,potency);
   const radius = (ability.range || 118) * (flow.empowered ? 1.25 : 1);
 
   forPartyNear(player, radius, member => {
@@ -3450,8 +3465,8 @@ function useHydromancerBubbleWard(player, world, ability, log, now) {
   });
 
   log?.(flow.empowered
-    ? `Living Water reinforced the Bubble Ward (${flatAbsorb} damage absorbed per hit for ${duration.toFixed(1)}s).`
-    : `Bubble Ward surrounds the party (${flatAbsorb} damage absorbed per hit for ${duration.toFixed(1)}s).`);
+    ? `Living Water reinforced ${ability.name} (${flatAbsorb} damage absorbed per hit for ${duration.toFixed(1)}s).`
+    : `${ability.name} surrounds the party (${flatAbsorb} damage absorbed per hit for ${duration.toFixed(1)}s).`);
   return true;
 }
 
@@ -6975,7 +6990,7 @@ function damageEnemyDirect(player, world, enemy, damage, skill, log, options = {
     const source=resolveAbilityMorph(player,vampireSource,options.subclassId||options.sourceMorph||getSelectedAbilityMorph(player,options.sourceAbilityId));
     if(source)emitSkillPresentation(world,source,{phase:'impact',
       x:enemy.x,y:enemy.y-5,dirX:options.dirX??enemy.x-player.x,dirY:options.dirY??enemy.y-player.y,radius:22,ttl:.28});
-    if(!options.subclassApplied)playAbilityAudioEvent('impact',source);
+    if(!options.subclassApplied&&!options.silentImpact)playAbilityAudioEvent('impact',source);
   }
   enemy.hitFlash = 0.16;
   enemy.hitStopTimer = Math.max(enemy.hitStopTimer || 0, options.channelTick ? 0 : options.crit ? 0.06 : 0.025);
@@ -7088,7 +7103,8 @@ export function calculateAbilityDamage(player, ability) {
   const bonuses = getSkillTreeBonuses(player);
   const base = Number(ability.damage || 6) + equipmentCombatPower(player) * .52;
   const mastery = ability._mastery?.damage || 1;
-  const investment = ability.hellSkill || ability.hunterMorph ? hellstalkerDamageInvestment(ability,bonuses) : 1;
+  const investment = ability.hellSkill || ability.hunterMorph ? hellstalkerDamageInvestment(ability,bonuses) :
+    ability.id==='graveSpark' ? 1+(bonuses.graveBoltDamagePct||0)/100 : 1;
   const power = ability.classId==='fellhunter' ? fellhunterAbilityPower(player) : progressionPower(player,ability.skill);
   const handling = armourHandling(player);
   const close = abilityDisciplines(ability).includes('closeCombat') || (ability.range > 0 && ability.range <= 120);
@@ -7175,10 +7191,6 @@ function getSafeAimDirection(player, input = null) {
 // ABILITY OVERRIDE HELPERS
 // -----------------------------------------------------------------------------
 
-function isNecroticBoltAbility(ability) {
-  return matchesAbility(ability, Q_ABILITY_OVERRIDES.graveSpark.aliases);
-}
-
 function isVineWhipAbility(ability) {
   return matchesAbility(ability, Q_ABILITY_OVERRIDES.vineWhip.aliases);
 }
@@ -7197,16 +7209,8 @@ function matchesAbility(ability, aliases) {
 
 function getQOverride(ability) {
   if(ability?.subclassId)return null;
-  if (isNecroticBoltAbility(ability)) return Q_ABILITY_OVERRIDES.graveSpark;
   if (isVineWhipAbility(ability)) return Q_ABILITY_OVERRIDES.vineWhip;
   return null;
-}
-
-function getEffectiveAbilityCooldown(ability) {
-  if (ability.channelProfile) return 0;
-  if (ability._combatTempo) return ability.cd || 0;
-  const override = getQOverride(ability);
-  return applyCombatTempo({...ability,cd:override?.cd ?? ability.cd ?? 0}).cd || 0;
 }
 
 function getEffectiveAbilityCost(player, ability) {
@@ -7226,7 +7230,7 @@ function getEffectiveAbilityCostType(ability) {
 
 function ensureClassSpiritAvailable(player, ability) {
   const classSpiritAbility =
-    isNecroticBoltAbility(ability) ||
+    ability.id==='graveSpark' ||
     isVineWhipAbility(ability) ||
     ability?.costType === 'spirit' ||
     ability?.skill === 'spirit' ||
@@ -7453,8 +7457,10 @@ function combatTechniqueHooks(player,world,log,now,input=null,ability=null) {
     aid:a=>{
       const recipients = getLivingPartyMembers(player).filter(member =>
         member.hp < member.maxHp && Math.hypot(member.x-player.x,member.y-player.y) <= a.range);
+      const fraction = a.id==='fellhunterFieldDressing'
+        ? fieldDressingFraction(player,a,getSkillTreeBonuses(player),getAbilityEffectiveness(player,a)) : a.healMissingFraction || .12;
       for (const member of recipients) {
-        member.hp = Math.min(member.maxHp, member.hp + Math.ceil((member.maxHp - member.hp) * (a.healMissingFraction || .12)));
+        member.hp = Math.min(member.maxHp, member.hp + Math.ceil((member.maxHp - member.hp) * fraction));
         addFloatingText(member,a.name,{color:'#a4d5a6',ttl:.7});
       }
       if (recipients.length) spawnWorldEffect(world,{kind:'slash',x:player.x,y:player.y,radius:a.range,color:'#a4d5a6',ttl:.35});

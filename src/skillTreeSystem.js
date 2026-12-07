@@ -7,6 +7,7 @@ import {getCoreSkills,getLevelingSkills,isPrincess,RUNALIS_CLASSES} from './clas
 import {getLegacyWaveriderSummonChoice,getWaveriderSummonChoice,getWaveriderSummonPreference,isWaveriderSummonAbility,WAVERIDER_SUMMONS} from './waveriderSummonData.js';
 import {createExpertiseNodes,normalizeExpertisePurchases} from './skillExpertiseSystem.js';
 import {ABILITY_RANK_POINT_COST,MAX_ABILITY_RANK,getAbilityRank,normalizeAbilityRanks} from './abilityRanks.js';
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {SUBCLASS_CLASS_TREES} from './subclassData.js';
 // skillTreeSystem.js
 // Passive skill tree foundation for Runalis progression.
@@ -21,7 +22,7 @@ import { ITEMS, getAbilityById, normalizeAbilityId } from './data.js';
 import {createDisciplinePassives} from './skillTreePassives.js';
 import {getCombatLevel} from './skills.js';
 
-export const SKILL_TREE_VERSION = 20;
+export const SKILL_TREE_VERSION = 21;
 const removedOathNodes=new Set(['blade_execution','blade_guardian_oath']);
 
 export const SKILL_TREE_NODES = {
@@ -86,7 +87,7 @@ export const SKILL_TREE_NODES = {
     tree: 'blade',
     role: 'Smite / AoE',
     name: 'Weight of Judgment',
-    desc: 'Widens Judgment Smite and increases holy, necrotic, and ability damage.',
+    desc: 'Learn Judgment Smite. Increase its reach and gain holy, necrotic, and ability damage.',
     cost: 2,
     requires: ['blade_combo'],
     bonuses: { holyDamagePct: 8, necroticDamagePct: 8, abilityDamagePct: 5, judgmentSmiteRadiusPct: 8 },
@@ -219,7 +220,7 @@ export const SKILL_TREE_NODES = {
     tree: 'archery',
     role: 'Area Denial',
     name: 'Caltrops',
-    desc: 'Unlocks Caltrops: a grounded area-denial tool that slows enemies and makes them Exposed.',
+    desc: 'Strengthens trap damage and extends slows from your area-control tools.',
     cost: 2,
     requires: ['archery_root'],
     bonuses: { trapDamagePct: 6, slowDurationPct: 8 },
@@ -366,11 +367,11 @@ export const SKILL_TREE_NODES = {
     tree: 'spirit',
     role: 'Lichbound Reaper',
     name: "Reaper's Scythe",
-    desc: '+12% single-target damage, a second Blood Lance use, and stronger execute pressure for the Lichbound scythe-caster path.',
+    desc: 'Increase focused damage and execute pressure. Blood Lance gains a second use on its path. Death’s Discipline instead makes Necrotic Bolt hit 12% harder.',
     cost: 3,
     requires: ['spirit_soul_siphon'],
     choiceGroup: 'gravecaller_final_path',
-    bonuses: { singleTargetDamagePct: 12, woundedDamagePct: 8, necroticDamagePct: 8, abilityCharge_bloodLance: 1 }
+    bonuses: { singleTargetDamagePct: 12, woundedDamagePct: 8, necroticDamagePct: 8, graveReaperPath: 1 }
   },
   spirit_minions: {
     id: 'spirit_minions',
@@ -389,7 +390,7 @@ export const SKILL_TREE_NODES = {
     role: 'Lichbound Reaper',
     choiceGroup: 'gravecaller_summon_path',
     name: 'Lichbound Reaper',
-    desc: 'Strengthens your summons and necrotic damage. Locks the Commander of the Dead bonuses.',
+    desc: 'Learn Summon Lich and strengthen summons and necrotic damage. This doctrine excludes Commander of the Dead.',
     cost: 2,
     requires: ['spirit_minions'],
     bonuses: { summonDamagePct: 14, summonHealthPct: 10, gravecallerLichbound: 1, necroticDamagePct: 4 },
@@ -411,7 +412,7 @@ export const SKILL_TREE_NODES = {
     tree: 'spirit',
     role: 'Commander Support',
     name: 'Grave Repair',
-    desc: '+10 maximum Spirit and another base Soul Siphon use. Expands your reserve and strengthens your dedicated recovery tool.',
+    desc: 'Gain 10 Spirit. Soul Siphon gains one use, Acolyte’s field recovers 15% faster, or Deathknight’s drain costs 15% less Spirit per second.',
     cost: 2,
     requires: ['spirit_soul_siphon'],
     choiceGroup: 'gravecaller_final_path',
@@ -421,8 +422,8 @@ export const SKILL_TREE_NODES = {
     id: 'spirit_soul_siphon',
     tree: 'spirit',
     role: 'Doctrine Tool',
-    name: 'Soul Siphon',
-    desc: 'Either doctrine unlocks Soul Siphon: drain nearby enemies and convert part of the damage into survival.',
+    name: 'Siphon Doctrine',
+    desc: 'Either doctrine trains focused strikes and increases necrotic damage. Soul Siphon is earned at Combat Level 6.',
     cost: 2,
     requires: ['spirit_bone_coterie', 'spirit_lich_ascension'],
     requirementMode: 'any',
@@ -434,14 +435,14 @@ export const SKILL_TREE_NODES = {
     tree: 'spirit',
     role: 'Capstone',
     name: 'Sovereign of the Pale Court',
-    desc: 'Capstone: +12% necrotic damage and summon damage. Blood Lance and Soul Siphon recharge 18% faster.',
+    desc: 'Increase necrotic and summon damage by 12%. Blood Lance or Necrotic Bolt recovers 18% faster on its path. Soul Siphon recovers 18% faster, or costs 18% less Spirit per second while channeled.',
     cost: 3,
     requires: ['spirit_soul_reaper', 'spirit_vital_theft'],
     requirementMode: 'any',
     bonuses: {
       necroticDamagePct: 12,
       summonDamagePct: 12,
-      abilityRechargePct_bloodLance: 18,
+      graveSovereignPath: 1,
       abilityRechargePct_soulSiphon: 18
     }
   },
@@ -812,7 +813,7 @@ export const SKILL_TREE_NODES = {
     tree: 'hydromancy',
     role: 'Branch Merge',
     name: 'Flow Discipline',
-    desc: 'Increases maximum Spirit and speeds up Water Torrent recharge.',
+    desc: 'Gain 6 Spirit. Water Torrent and Abyssal Torrent recover 10% faster. Frost Beam instead uses 10% less Spirit per second.',
     cost: 2,
     requires: ['hydromancy_torrent_initiate', 'hydromancy_bubble_adept'],
     requirementMode: 'any',
@@ -901,7 +902,7 @@ export const SKILL_TREE_NODES = {
     tree: 'hydromancy',
     role: 'Capstone',
     name: 'Deluge Crown',
-    desc: 'Capstone: unlock the Waverider signature deluge and a second Water Torrent use.',
+    desc: 'Unlock the signature deluge. Water Torrent and Abyssal Torrent gain another use. Frost Beam instead uses 15% less Spirit per second.',
     cost: 3,
     requires: ['hydromancy_rising_tide'],
     bonuses: { abilityDamagePct: 10, maxSpirit: 10, abilityCharge_hydromancerWaterTorrent: 1 },
@@ -1309,8 +1310,9 @@ const levelingAbilityIds = new Set(Object.keys(RUNALIS_CLASSES).flatMap(getLevel
 levelingAbilityIds.add(WAVERIDER_SUMMONS.seaNymph.id);
 const legacyLevelingPurchases = new Map();
 const retiredLevelingRequirements = new Map();
-const newlyCoreBonusNodes = new Set(['blade_last_sanctuary','spirit_lich_ascension','warding_thornling_grove']);
+const newlyCoreBonusNodes = new Set(['blade_last_sanctuary','warding_thornling_grove','blade_radiant_smite','spirit_soul_siphon','archery_volley']);
 const previousCoreSkills = {oathkeeper:'oathkeeperOathStrike',gravecaller:'graveSpark',thornbinder:'thornbinderLivingBriar'};
+const qaCoreSkills = {oathkeeper:['oathkeeperJudgmentSmite'],gravecaller:['gravecallerSummonLich','gravecallerMurmuringHost']};
 for (const node of Object.values(SKILL_TREE_NODES)) {
   const id = normalizeAbilityId(node.unlocksAbility);
   if (!levelingAbilityIds.has(id)) continue;
@@ -1341,7 +1343,43 @@ function getCoreSkillNode(player, nodeId) {
 }
 
 function getPlayerTreeNode(player, node) {
-  return isPrincess(player) && node?.id === 'warding_thornling_grove' ? {...node, name:'Fae Spirit Grove'} : node;
+  if (isPrincess(player) && node?.id === 'warding_thornling_grove') return {...node,name:'Fae Spirit Grove'};
+  if (!player || !node) return node;
+  if (['spirit_soul_reaper','spirit_vital_theft','spirit_grave_command','hydromancy_flow_discipline','hydromancy_deluge_crown'].includes(node.id)) {
+    const bonuses={...node.bonuses};
+    const spent=player.skillTree?.spent || player.skillTreeProgress || {};
+    const form=id=>player.knownAbilities?.includes(id)?getSelectedAbilityMorph(player,id):player.startingSubclass;
+    if (bonuses.graveReaperPath) {
+      delete bonuses.graveReaperPath;
+      if (spent.spirit_blood_lance) bonuses.abilityCharge_bloodLance=1;
+      else if(spent.spirit_harvest)bonuses.graveBoltDamagePct=12;
+    }
+    if (bonuses.graveSovereignPath) {
+      delete bonuses.graveSovereignPath;
+      if (spent.spirit_blood_lance) bonuses.abilityRechargePct_bloodLance=18;
+      else if(spent.spirit_harvest)bonuses.abilityRechargePct_graveSpark=18;
+      if(form('soulSiphon')==='deathknight'){
+        delete bonuses.abilityRechargePct_soulSiphon;
+        bonuses.deathknightDrainUpkeepPct=18;
+      }
+    }
+    if (node.id==='spirit_vital_theft' && ['acolyte','deathknight'].includes(form('soulSiphon'))) {
+      delete bonuses.abilityCharge_soulSiphon;
+      bonuses[form('soulSiphon')==='acolyte'?'soulFieldRecoveryPct':'deathknightDrainUpkeepPct']=15;
+    }
+    if(form('hydromancerWaterTorrent')==='cryomancer'){
+      if(bonuses.abilityRechargePct_hydromancerWaterTorrent){
+        delete bonuses.abilityRechargePct_hydromancerWaterTorrent;
+        bonuses.frostBeamUpkeepPct=10;
+      }
+      if(bonuses.abilityCharge_hydromancerWaterTorrent){
+        delete bonuses.abilityCharge_hydromancerWaterTorrent;
+        bonuses.frostBeamUpkeepPct=15;
+      }
+    }
+    return {...node,bonuses};
+  }
+  return node;
 }
 
 // Preserve the first-match behavior of the legacy migration without scanning
@@ -1448,11 +1486,12 @@ export function normalizeSkillTreeState(player) {
 
   const classId = normalizeClassId(player.classId);
   const oldCore = previousCoreSkills[classId];
-  if (previousVersion < 20 && oldCore && !isPrincess(player)) {
+  const formerCore = [...(previousVersion < 20 && oldCore && !isPrincess(player)?[oldCore]:[]),
+    ...(previousVersion === 20 ? qaCoreSkills[classId] || [] : [])];
+  if (formerCore.length) {
     const oldSkills = [player.knownAbilities,player.unlockedAbilities,player.loadout?.abilitySlots].filter(Array.isArray).flat();
-    if (oldSkills.some(id=>normalizeAbilityId(id)===oldCore)) {
-      player.independentAbilityUnlocks = [...new Set([...(player.independentAbilityUnlocks || []),oldCore])];
-    }
+    player.independentAbilityUnlocks = [...new Set([...(player.independentAbilityUnlocks || []),
+      ...oldSkills.map(normalizeAbilityId).filter(id=>formerCore.includes(id))])];
   }
   const legacyPact = classId === 'waverider' && getLegacyWaveriderSummonChoice(state.spent);
   if (legacyPact) {
@@ -1949,6 +1988,14 @@ export function getSkillTreeBonuses(player) {
       bonuses[key] = (bonuses[key] || 0) + Number(value || 0) * safeRank;
     }
   }
+  if (bonuses.graveReaperPath) {
+    if (state.spent.spirit_blood_lance) bonuses.abilityCharge_bloodLance = 1;
+    else bonuses.graveBoltDamagePct = 12;
+  }
+  if (bonuses.graveSovereignPath) {
+    const attack = state.spent.spirit_blood_lance ? 'bloodLance' : 'graveSpark';
+    bonuses[`abilityRechargePct_${attack}`] = 18;
+  }
 
   bonusCache.set(player,{key:bonusCacheKey(player),bonuses});
   return bonuses;
@@ -2133,6 +2180,10 @@ export function describeSkillTreeBonuses(bonuses) {
     trapDamagePct: 'Trap Damage',
     trapArmSpeedPct: 'Trap Setup Speed',
     gadgetCooldownPct: 'Gadget Readiness',
+    graveBoltDamagePct: 'Necrotic Bolt Damage',
+    deathknightDrainUpkeepPct: 'Deathknight Drain Upkeep Reduction',
+    soulFieldRecoveryPct: 'Acolyte Soul Siphon Recovery Reduction',
+    frostBeamUpkeepPct: 'Frost Beam Upkeep Reduction',
     bombRadiusPct: 'Bomb Radius',
     grapplingHookRangePct: 'Grappling Hook Range',
     smokeDurationPct: 'Smoke Duration',

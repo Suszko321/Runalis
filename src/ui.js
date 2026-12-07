@@ -35,7 +35,8 @@ import {getSubclassTreeNode,getPlayerSubclass,getClassSubclasses} from './subcla
 import {getAbilityIconRoleLabel,techniqueIconMarkup} from './combatTechniqueIcons.js';
 import { getClassAffinities, CORE_ATTRIBUTES, COMBAT_PROFICIENCIES } from './progressionProfiles.js';
 import { getMasteryProgress, getMasteryBonuses, applyAbilityMastery, HOTBAR_MASTERY_XP_SHARE } from './abilityMasterySystem.js';
-import { ABILITY_GAMEPAD_LABELS, getAbilityBindingLabel } from './abilityBindings.js';
+import { ABILITY_GAMEPAD_LABELS, getAbilityBindingLabel,getGuardBinding,guardBindingLabel } from './abilityBindings.js';
+import {fieldDressingFraction} from './supportProgression.js';
 import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
 import {closeWorkshopService} from './workshopService.js';
@@ -2886,8 +2887,10 @@ function renderCombatHud(player,notice) {
 }
 
 const caravanSignatureHints = {
+  oathkeeperOathStrike: 'Sweep through the torchbearer at close range.',
   oathkeeperDivineLeap: 'Leap into the torchbearer and stagger them.',
   fellhunterBombToss: 'Throw a bomb into the torchbearer’s path.',
+  fellhunterThrowingDaggers: 'Aim down the road and throw daggers while moving.',
   summonLich: 'Raise a skeleton to fight beside you.',
   thornbinderThornLash: 'Aim at the torchbearer and strike with your thorn whip.',
   hydromancerWaterTorrent: 'Aim a torrent down the road. Hold and release for a stronger hit.',
@@ -2940,7 +2943,8 @@ function renderTrackedQuestHud(player,game) {
     const slot = signature ? player.loadout.abilitySlots.indexOf(signature) : -1;
     const mobile = document.body.classList.contains('mobile-input') && !game.primaryControllerActive;
     let title = 'Defend the caravan';
-    let hint = `Face the masked raider and ${mobile ? 'tap Attack' : game.primaryControllerActive ? 'press RB' : 'press Space'} to strike with your weapon.`;
+    const guard=mobile?'Block':getGuardBinding(player,game.primaryControllerActive?'guardButton':'guardKey')[1];
+    let hint = `Face the masked raider and ${mobile ? 'tap Attack' : game.primaryControllerActive ? 'press RB' : 'press Space'} to strike. Hold ${guard==='Off'?guardBindingLabel(player):guard} to guard.`;
     if (opening.stage === 'signature') {
       const ability=slot>=0?resolveSubclassAbility(player,signature):null;
       title = ability ? 'Signature · ' + ability.name : 'Protect the survivors';
@@ -3083,7 +3087,7 @@ function hudAbilitySlot(player, ability, key, now, lockedReason) {
       : 0;
   } else {
     let last = player.cooldowns[ability.id] ?? -Infinity;
-    const cd = ability.cd || 0;
+    const cd = useChargeState.rechargeTime;
 
     if (last > now) {
       delete player.cooldowns[ability.id];
@@ -4336,7 +4340,9 @@ function renderAbilityDetail(player, ability) {
     ${availability.usable?'':`<p class="tag bad-text">${escapeHtml(availability.reason)}</p>`}
     <div class="stat-row"><span>Rank ${rank} / ${MAX_ABILITY_RANK}</span><b>${getAvailableSkillTreePoints(player)} points available</b></div>
     <button type="button" data-upgrade-ability-rank="${escapeHtml(ability.id)}" ${upgrade.ok?'':'disabled'}>${escapeHtml(rankUpgradeLabel(upgrade))}</button>
-    <p class="tag">${ability.heldBlock?`Each rank reduces blocking Stamina costs by ${ABILITY_RANK_BONUS*100}%.`:`Each rank adds ${ABILITY_RANK_BONUS*100}% effectiveness.${effective.cd>0&&!effective.summonType&&(!effective.channelProfile||effective.channelEndCooldown)?` Recovery is ${ABILITY_RANK_RECOVERY_BONUS*100}% shorter per upgrade.`:''}`}</p>
+    <p class="tag">${ability.heldBlock?`Each rank reduces blocking Stamina costs by ${ABILITY_RANK_BONUS*100}%.`:
+      ability.id===WILDSHAPE&&ability.subclassId==='fae'?`Each upgrade shortens recovery by ${ABILITY_RANK_RECOVERY_BONUS*100}% of base. Wing duration, speed and damage bonuses are fixed.`:
+      `Each rank adds ${ABILITY_RANK_BONUS*100}% effectiveness.${effective.cd>0&&!effective.summonType&&(!effective.channelProfile||effective.channelEndCooldown)?` Recovery is ${ABILITY_RANK_RECOVERY_BONUS*100}% shorter per upgrade.`:''}`}</p>
     <div class="stat-row"><span>Mastery ${mastery.level}</span><b>${informationNumber(mastery.xp)} / ${Math.ceil(mastery.next)} XP</b></div>
     <div class="mastery-progress"><i style="width:${Math.round(mastery.progress*100)}%"></i></div>
     <p class="tag">Each skill on your hotbar earns ${HOTBAR_MASTERY_XP_SHARE*100}% of your victory XP as mastery, even when unused. Effective use earns bonus mastery.</p>
@@ -4353,7 +4359,7 @@ function getDisplayedAbilityCost(player, ability) {
 
 function renderAbilityFacts(player,ability) {
   const training = abilityTrainingLabel(ability);
-  if(ability.heldBlock)return `<div class="information-facts"><div class="stat-row"><span>Use</span><b>Hold to block; release to stop</b></div><div class="stat-row"><span>Upkeep</span><b>${informationNumber(4*(1-abilityRankBonus(player,ability)))} Stamina/s before perks; extra on hits</b></div><div class="stat-row"><span>Protection</span><b>62% less damage before class bonuses</b></div><div class="stat-row"><span>Trains</span><b>${escapeHtml(training)}</b></div><div class="stat-row"><span>Equipped bonus</span><b>+25% Defence XP weighting</b></div><div class="stat-row"><span>Scales with</span><b>Blocking perks and block-efficiency gear</b></div></div>`;
+  if(ability.heldBlock)return `<div class="information-facts"><div class="stat-row"><span>Guard</span><b>Hold ${escapeHtml(guardBindingLabel(player))} or touch Block</b></div><div class="stat-row"><span>Upkeep</span><b>${informationNumber(4*(1-abilityRankBonus(player,ability)))} Stamina/s before perks; extra on hits</b></div><div class="stat-row"><span>Protection</span><b>62% less damage before class bonuses</b></div><div class="stat-row"><span>Trains</span><b>${escapeHtml(training)} · +25% Defence XP weighting</b></div><div class="stat-row"><span>Scales with</span><b>Blocking perks and block-efficiency gear</b></div></div>`;
   const profile=getAbilityUseChargeProfile(player,ability), rows=[['Trains',training]];
   const taunt=tankTauntProfile(ability,player,getSkillTreeBonuses(player));
   if(taunt)rows.push(['Taunt',`${informationNumber(taunt.radius/32)} tiles · ${informationNumber(taunt.duration)}s · ordinary enemies`]);
@@ -4371,7 +4377,7 @@ function renderAbilityFacts(player,ability) {
   if(channel?.mode==='hold')rows.push(['Movement',channel.movementMode==='locked'?'Stationary':channel.movementMode==='free'?'Normal speed':`${Math.round((channel.movementMultiplier||0)*100)}% speed`]);
   if(ability.frostBeam)rows.push(['Duration',`Up to ${informationNumber(channel.duration)}s`]);
   if(profile.maxCharges>1)rows.push(['Recovery',`${profile.maxCharges} uses · ${informationNumber(profile.rechargeTime)}s per use`]);
-  else rows.push(['Recovery',ability.channelEndCooldown?`${ability.cd}s after channel ends`:channel&&!ability.frostBeam?'No cooldown':`${informationNumber(profile.rechargeTime)}s${ability.summonType?' after group ends':''}`]);
+  else rows.push(['Recovery',ability.channelEndCooldown?`${informationNumber(profile.rechargeTime)}s after channel ends`:channel?'No cooldown':`${informationNumber(profile.rechargeTime)}s${ability.summonType?' after group ends':''}`]);
   if(ability.range>0&&!ability.summonType)rows.push(['Reach',`${informationNumber(ability.range/32)} tiles${ability.canCharge?' before charge':''}`]);
   if(ability.faeFlowerField){
     rows[rows.findIndex(([label])=>label==='Reach')]=['Area',`${informationNumber(ability.subclassRadius/32)}-tile radius around you, follows your movement`];
@@ -4379,6 +4385,8 @@ function renderAbilityFacts(player,ability) {
   }
   if(ability.id===WILDSHAPE&&ability.subclassId==='fae'){
     rows[rows.findIndex(([label])=>label==='Recovery')]=['Recovery',`${informationNumber(profile.rechargeTime)}s after the form ends`];
+    const rank=getAbilityRank(player,ability);
+    if(rank<MAX_ABILITY_RANK) rows.push(['Next rank recovery',`${informationNumber(profile.rechargeTime*(1-rank*ABILITY_RANK_RECOVERY_BONUS)/(1-(rank-1)*ABILITY_RANK_RECOVERY_BONUS))}s`]);
     rows.push(['Duration',`${ability.duration}s`],['While active','+20% movement speed · +25% personal direct damage']);
   }
   if(ability.petalStorm){
@@ -4417,9 +4425,17 @@ function renderAbilityFacts(player,ability) {
     const protection=defensiveProtection(player,ability),potency=(ability._mastery?.damage||1)*progressionPower(player,'warding','defence')*getAbilityEffectiveness(player,ability);
     rows.splice(1,0,['Protection',`${informationNumber(Math.min(.72,protection.reduction*potency)*100)}% less damage for ${informationNumber(protection.duration)}s`]);
   }
-  if(!ability.subclassId&&ability.id==='hydromancerBubbleWard'){
-    const potency=(ability._mastery?.damage||1)*progressionPower(player,'warding','defence')*getAbilityEffectiveness(player,ability);
-    rows.splice(1,0,['Protection',`${Math.ceil(calculateBubbleWardFlatAbsorb(player,ability,null)*potency)} damage per hit for ${informationNumber(calculateBubbleWardDuration(player.skillState?.combat?.level||player.combatLevel))}s before charge or Flow`]);
+  if((!ability.subclassId||ability.sunkenBase)&&ability.id==='hydromancerBubbleWard'){
+    const rank=getAbilityRank(player,ability),potency=(ability._mastery?.damage||1)*progressionPower(player,'warding','defence');
+    const absorb=rank=>calculateBubbleWardFlatAbsorb(player,ability,null,potency*getAbilityEffectiveness(player,ability,rank));
+    rows.splice(1,0,['Protection',`${absorb(rank)} damage per hit for ${informationNumber(calculateBubbleWardDuration(player.skillState?.combat?.level||player.combatLevel))}s before charge or Flow`]);
+    if(rank<MAX_ABILITY_RANK) rows.splice(2,0,['Next rank protection',`${absorb(rank+1)} damage per hit`]);
+  }
+  if(!ability.subclassId&&ability.id==='fellhunterFieldDressing'){
+    const rank=getAbilityRank(player,ability),bonuses=getSkillTreeBonuses(player);
+    const heal=rank=>fieldDressingFraction(player,ability,bonuses,getAbilityEffectiveness(player,ability,rank));
+    rows.splice(1,0,['Healing',`${informationNumber(100*heal(rank))}% of missing Health`]);
+    if(rank<MAX_ABILITY_RANK) rows.splice(2,0,['Next rank healing',`${informationNumber(100*heal(rank+1))}% of missing Health`]);
   }
   if(ability._mythChannel)rows.push(['Set effect',ability._mythChannel==='torrentSweep'?'Sweeping torrent · less direct damage, higher upkeep':'Beam branches · less direct damage, higher upkeep']);
   if(ability._mythGuard)rows.push(['Set effect','Longer Guard also protects nearby allies; higher cost']);
