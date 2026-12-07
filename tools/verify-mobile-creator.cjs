@@ -65,7 +65,7 @@ async function verifyGallery(browser,settings,errors,mobile){
   assert.equal(result.demo,result.id);
   assert(result.uncommitted);
   assert.deepEqual(result.shown,result.expected);
-  assert.match(result.copy,/First level-up/);
+  assert.match(result.copy,/First Core Skill.*Lv 2/);
   assert.match(result.copy,/Strengths/);
   assert.match(result.copy,/Tradeoffs/);
   await next(page,'class',mobile);

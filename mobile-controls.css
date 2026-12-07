@@ -290,10 +290,13 @@ html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills [dat
 body.mobile-input .mobile-tree-close{display:block;position:sticky;top:0;z-index:3;min-height:44px;width:100%;background:#202c37!important;margin-bottom:8px}
 html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills [data-skill-tree-detail] .skill-node-detail-scroll{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important}
 html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills [data-skill-tree-detail] .tree-learn-button{display:none!important}
+html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills [data-skill-tree-detail] .core-rank-upgrade{display:block!important;position:sticky;bottom:0;width:100%;min-height:44px!important}
 body.mobile-input [data-select-skill-tree-node]{touch-action:manipulation!important}
 html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills .skill-tree-node-index{display:block!important;overflow:auto!important}
 html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills .skill-tree-stage{display:block!important}
 html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills .prerequisite-tree{width:100%!important;min-width:680px!important;height:calc(var(--tree-rows) * 80px + 80px)!important;min-height:0!important}
+html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills .prerequisite-tree .node-type-core{grid-template-rows:minmax(0,1fr) 10px!important}
+html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills .prerequisite-tree .node-type-core b{display:block!important;overflow:hidden;text-overflow:ellipsis}
 
 html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills [data-skill-tree-detail] :is(h3,p,span,b,small){color:#ecdfc4!important}
 html:root body.mobile-input.fullscreen-menu-design #app .game-shell #skills [data-skill-tree-detail] .skill-node-detail-title h3{color:#f4d49a!important}

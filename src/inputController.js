@@ -202,7 +202,7 @@ export function getControllerInput(manager, slotIndex = 0) {
 
     dashPressed: cancelPressed,
 
-    // Five equippable abilities; LT starts with Block.
+    // Five equippable abilities; Block is bound through the hotbar.
     // RT is the swappable first hotbar ability.
     // Y is the second class ability.
     // X is the replaceable tree-earned / bloodline ability.

@@ -1,6 +1,6 @@
 import {synchronizeEquipmentBoundSkills} from './equipmentBoundSkills.js';
 import { ITEMS, getAbilityById,getAbilitySkillRequirement } from './data.js';
-import {normalizeClassId} from './classData.js';
+import {getCoreSkills,normalizeClassId} from './classData.js';
 import { unlockActiveAbility, normalizeAbilityManagementState } from './abilityLoadoutSystem.js';
 
 export const SKILL_SCROLL_OFFERS = Object.freeze([
@@ -30,6 +30,8 @@ export function readSkillScroll(player, bagIndex) {
   if(requirement>(player.skillState?.skills?.[ability.skill]?.level||1))return {ok:false,reason:`${ability.skill} level ${requirement} required. The scroll was kept.`};
   normalizeAbilityManagementState(player);
   if (player.knownAbilities.includes(ability.id)) return { ok:false, reason:'Already learned. The scroll was kept.' };
+  const core = getCoreSkills(player).find(skill => skill.id === ability.id);
+  if (core) return {ok:false,reason:`Earned at Combat Level ${core.level}. The scroll was kept.`};
   if (item.legendaryUnlock && !player.legendarySkillAccess?.[item.legendaryUnlock]) return { ok:false, reason:'Discover the associated legendary weapon first.' };
   if (!unlockActiveAbility(player, ability.id, {autoAssignEmpty:false})) return { ok:false, reason:'Could not learn this ability.' };
   player.independentAbilityUnlocks=[...new Set([...(player.independentAbilityUnlocks||[]),ability.id])];

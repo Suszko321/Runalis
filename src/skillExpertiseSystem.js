@@ -2,6 +2,7 @@ import {getAbilityById} from './data.js';
 import {getClassDefinition} from './classData.js';
 import {CLASS_SUBCLASSES,SUBCLASSES,SUBCLASS_CLASS_TREES,normalizeSubclassClassId} from './subclassData.js';
 import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
+import {abilityRankBonus} from './abilityRanks.js';
 
 // Expertise is a tree purchase, never a restriction on individual morph choices.
 export const EXPERTISE_EFFECTS=Object.freeze({base:1.05,aligned:1.15,outside:.9});
@@ -48,7 +49,9 @@ export function getAbilityExpertise(player,abilityOrId) {
   const family=supplied.subclassId||(typeof abilityOrId==='string'?getSelectedAbilityMorph(player,canonical.id):null)||'base';
   return {choice,family,multiplier:choice.family==='base'?EXPERTISE_EFFECTS.base:choice.family===family?EXPERTISE_EFFECTS.aligned:EXPERTISE_EFFECTS.outside};
 }
-export function getAbilityEffectiveness(player,ability) {return getAbilityExpertise(player,ability).multiplier;}
+export function getAbilityEffectiveness(player,ability) {
+  return getAbilityExpertise(player,ability).multiplier * (1 + abilityRankBonus(player,ability));
+}
 export function expertiseEffectText(player,ability) {
   const effect=getAbilityExpertise(player,ability);
   return effect.choice?`${effect.choice.name}: ${effect.multiplier>1?'+':''}${Math.round((effect.multiplier-1)*100)}% effectiveness`:'';

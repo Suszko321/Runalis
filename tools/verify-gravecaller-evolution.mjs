@@ -12,6 +12,7 @@ import {wireClone} from '../src/onlineProtocol.js';
 const ids=['summonLich','gravecallerSummonLich'],world=()=>({mode:'dungeon',width:32,height:24,tiles:Array.from({length:24},()=>Array.from({length:32},()=>({passable:true,biome:'grass'}))),enemies:[],objects:[],effects:[],drops:[]}),now=performance.now()/1000;
 function actor(slot,morph){
  const p=createPlayer('Grave evolution P'+slot);chooseClass(p,'gravecaller');p.skillTree.bloodlineBonusPoints=100;
+ p.skillState.combat.level=6;
  for(const skill of Object.values(p.skillState.skills))skill.level=80;
  for(const node of ['spirit_root','spirit_harvest','spirit_minions','spirit_lich_ascension'])assert(spendSkillTreeNode(p,node).ok,node);
  migratePlayer(p);Object.assign(p,{id:'grave-owner-'+slot,slot,x:300+slot*35,y:300,spiritAwakened:true,maxSpirit:10000,spirit:10000});

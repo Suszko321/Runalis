@@ -6106,16 +6106,10 @@ function getSummonRules(player, kind, abilityId = null) {
   );
   // Raise the Bound Dead keeps its skeleton identity even on the Lichbound path.
   if(kind==='greaterLich')return {path:'lichbound',evolve:false,maxCount:1,stage:'lich'};
-  const thornlingPathUnlocked = kind === 'thornbeast' && isSkillTreeNodeUnlocked(player, 'warding_thornling_grove');
-  const elderPathUnlocked = kind === 'thornbeast' && isSkillTreeNodeUnlocked(player, 'warding_elder_beast');
-  const thornSwarm = kind === 'thornbeast' && (
-    thornlingPathUnlocked ||
-    (abilityId === 'thornbinderSummonThornlings' && !elderPathUnlocked)
-  );
-  const thornEvolve = kind === 'thornbeast' && (
-    elderPathUnlocked ||
-    abilityId === 'thornbinderSummonElderThornbeast'
-  );
+  const thornSwarm = kind === 'thornbeast' && (abilityId === 'thornbinderSummonThornlings' ||
+    (!abilityId && isSkillTreeNodeUnlocked(player, 'warding_thornling_grove')));
+  const thornEvolve = kind === 'thornbeast' && (abilityId === 'thornbinderSummonElderThornbeast' ||
+    (!abilityId && isSkillTreeNodeUnlocked(player, 'warding_elder_beast')));
   const eldritchSwarm = kind === 'eldritchHorror' && isSkillTreeNodeUnlocked(player, 'eldritch_lesser_things');
   const eldritchEvolve = kind === 'eldritchHorror' && isSkillTreeNodeUnlocked(player, 'eldritch_old_horror');
   const treeBonuses = getSkillTreeBonuses(player);

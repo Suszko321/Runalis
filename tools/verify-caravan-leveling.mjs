@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {getSelectableClassDefinitions,getLevelingSkills} from '../src/classData.js';
+import {getSelectableClassDefinitions,getLevelingSkills,getCoreSkills} from '../src/classData.js';
 import {getSelectedAbilityMorph,getMorphMasteryLevel,selectAbilityMorph} from '../src/abilityMorphSystem.js';
 import {resolveSubclassAbility} from '../src/subclassVariants.js';
 import {ABILITY_GAMEPAD_LABELS} from '../src/abilityBindings.js';
@@ -27,17 +27,21 @@ for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
   const world=createCaravanOpeningWorld(player);
   Object.assign(player,world.spawn,{dirX:1,dirY:0});
   const kit=getLevelingSkills(cls.id);
-  assert.equal(kit.length,4);
-  assert.equal(new Set(kit).size,4);
+  const core=getCoreSkills(cls.id);
+  assert(kit.length===4||kit.length===5);
+  assert.equal(new Set(kit).size,kit.length);
   assert(!Object.values(SKILL_TREE_NODES).some(node=>kit.includes(node.unlocksAbility)),cls.id+' automatic skills must not be sold');
-  assert.deepEqual(player.loadout.abilitySlots,[null,null,null,null,'block']);
-  for (let level=2;level<=5;level++) {
+  assert.deepEqual(player.loadout.abilitySlots.filter(Boolean),kit.length<5?['block']:[]);
+  const expectedSlots=[...player.loadout.abilitySlots];
+  for (let level=2;level<=kit.length+1;level++) {
     const reward=getCombatLevelProgress(player.skillState).next;
     const enemy={...world.enemies[0],id:'fixture'+level,baseCombatXp:reward};
     victory(player,enemy,reward);
     assert.equal(player.combatLevel,level);
     assert.deepEqual(player.knownAbilities.filter(id=>kit.includes(id)),kit.slice(0,level-1));
-    assert.equal(player.loadout.abilitySlots[level-2],kit[level-2]);
+    const slot=core[level-2].slot;
+    expectedSlots[slot]=kit[level-2];
+    assert.equal(player.loadout.abilitySlots[slot],kit[level-2]);
     assert.equal(getSpentSkillTreePoints(player),0);
     assert(getAvailableSkillTreePoints(player)>=level-1);
     if(level===2){
@@ -47,19 +51,19 @@ for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
       try {
         // The basic attack supplies normal resources. No boosted stats or mastery.
         const aim={combatAimX:1,combatAimY:0,hasAim:true,ability0Held:true};
-        assert(useAbility(0,player,world,console.error,30,aim),cls.id+' signature');
+        assert(useAbility(slot,player,world,console.error,30,aim),cls.id+' signature');
         assert(audio.some(e=>e.stage==='cast'&&e.abilityId===kit[0]));
         assert(world.effects.length||player.combatEffects?.length||player.summons?.length||player.activeChannel);
       } finally {stop();}
     }
   }
-  assert.deepEqual(player.loadout.abilitySlots,[...kit,'block']);
+  assert.deepEqual(player.loadout.abilitySlots,expectedSlots);
   assert.deepEqual(player.abilityMorphs,{});
   player.activeChannel=null;
   player.hp=player.maxHp*.6;
   player.stamina=player.maxStamina;
   player.spirit=player.maxSpirit;
-  assert(canUseAbility(player,getAbilityById(kit[2]),console.error,75),cls.id+' recovery at level 5');
+  assert(canUseAbility(player,getAbilityById(kit[2]),console.error,75),cls.id+' third Core Skill');
   clearAbilitySlot(player,0);
   assert(assignAbilityToSlot(player,0,kit[1]).ok);
   const customized=[...player.loadout.abilitySlots];
@@ -69,7 +73,7 @@ for (const cls of getSelectableClassDefinitions({includeHidden:true})) {
   assert.equal(loaded.worldRuntime.opening.stage,'signature');
   assert.deepEqual(loaded.enemies.map(e=>e.caravanStage),['signature']);
   assert.equal(getSpentSkillTreePoints(loaded.player),0);
-  assert.equal(loaded.player.combatLevel,5);
+  assert.equal(loaded.player.combatLevel,kit.length+1);
   if(cls.id==='oathkeeper'){
     player.gold=5;
     assert(spendSkillTreeNode(player,'blade_root').ok);
@@ -90,7 +94,7 @@ princess.hiddenClassUnlocks.princess=true;
 assert(chooseClass(princess,'princess'));
 assert.equal(princess.classId,'thornbinder');
 assert.equal(princess.className,'Princess');
-assert.deepEqual(princess.loadout.abilitySlots,[null,null,null,null,'block']);
+assert.deepEqual(princess.loadout.abilitySlots,[null,null,null,null,null]);
 const princessWorld=createCaravanOpeningWorld(princess);
 Object.assign(princess,princessWorld.spawn,{dirX:1,dirY:0});
 const princessKit=getLevelingSkills(princess);
@@ -98,7 +102,7 @@ const princessSlots=[0,1,3,4,2];
 assert.deepEqual(princessSlots.map(slot=>ABILITY_GAMEPAD_LABELS[slot]),['RT','Y','LB','LT','X']);
 princess.skillTree.bloodlineBonusPoints=30;
 const princessTree=getSkillTreeLayout('warding',princess).nodes;
-assert(!princessTree.some(node=>princessKit.includes(node.unlocksAbility)));
+assert(!princessTree.some(node=>!node.core&&princessKit.includes(node.unlocksAbility)));
 assert.equal(princessTree.find(node=>node.id==='warding_wild_bloom').unlocksAbility,'thornbinderLivingBriar');
 assert(spendSkillTreeNode(princess,'warding_root').ok);
 assert(spendSkillTreeNode(princess,'warding_block').ok);
@@ -179,6 +183,7 @@ for (const [slot,id] of ['fellhunterThrowingDaggers','fellhunterSmokeBomb','fell
   unlockActiveAbility(veteran,id,{autoAssignEmpty:false});
   assert(assignAbilityToSlot(veteran,slot,id).ok);
 }
+assert(assignAbilityToSlot(veteran,4,'block').ok);
 const existing=[...veteran.loadout.abilitySlots];
 victory(veteran,{id:'veteran-reward',x:veteran.x,y:veteran.y,hp:10,baseCombatXp:1800},1800);
 assert(veteran.combatLevel>=5);

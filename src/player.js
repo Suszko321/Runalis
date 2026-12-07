@@ -7,7 +7,8 @@ import {normalizeEquipmentProgression,createGearEntry,isTieredEquipment,getEquip
 import {synchronizeEquipmentBoundSkills} from './equipmentBoundSkills.js';
 import {migrateLichSummons} from './lichSummonSystem.js';
 import {normalizeSubclassState} from './subclassSystem.js';
-import {getLevelingSkills,getPrincessLevelingSlot,isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
+import {getCoreSkills,isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
+import {isWaveriderSummonAbility} from './waveriderSummonData.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
 import {normalizeStartingSubclass} from './subclassData.js';
 import { migrateLegendarySummonAccess } from './skillScrollSystem.js';
@@ -1052,16 +1053,7 @@ export function chooseClass(player, classId, log, {startingSubclass} = {}) {
     player.loadout.abilitySlots.push(null);
   }
 
-  player.loadout.abilitySlots = [null, null, null, null, player.loadout.abilitySlots[4] || null];
-
-  // Gravecallers begin with their basic spell and one bound skeleton. Other
-  // classes retain their existing single starter ability.
-  const starterAbilities = player.caravanTraining || princess ? [] : getStarterClassAbilityIds(classData);
-  for (let index = 0; index < starterAbilities.length; index++) {
-    const abilityId = starterAbilities[index];
-    unlockActiveAbility(player, abilityId, { autoAssignEmpty: false });
-    assignAbilityToSlot(player, index, abilityId);
-  }
+  placeStarterBlockForCoreSkills(player);
 
   refreshDerivedProgression(player, false);
   refreshClassUnlocks(player, log);
@@ -1081,6 +1073,18 @@ export function canUnlockClassSecondAbility(player) {
   return false;
 }
 
+export function placeStarterBlockForCoreSkills(player) {
+  const slots = player.loadout.abilitySlots;
+  const reserved = new Set(getCoreSkills(player).map(skill => skill.slot));
+  const blockSlot = HOTBAR_SLOT_COUNT - 1;
+  // Only during initial class choice, before any Core Skills are assigned.
+  if (player.skillGuide?.assigned || !reserved.has(blockSlot) || slots[blockSlot] !== 'block' ||
+      slots.slice(0, blockSlot).some(Boolean)) return;
+  const spare = slots.findIndex((id, slot) => !id && !reserved.has(slot));
+  slots[blockSlot] = null;
+  if (spare >= 0) slots[spare] = 'block';
+}
+
 export function refreshClassUnlocks(player, log) {
   if (!player) return false;
 
@@ -1094,59 +1098,32 @@ export function refreshClassUnlocks(player, log) {
 
   if (!player.classId) return false;
 
-  const classData = getClassDefinition(player.classId);
-
-  if (!classData) return false;
-
-  const princess = isPrincess(player);
-  const starterAbilities = player.caravanTraining || princess ? [] : getStarterClassAbilityIds(classData);
   let changed = false;
-
-  for (let index = 0; index < starterAbilities.length; index++) {
-    const abilityId = starterAbilities[index];
-    const newlyUnlocked=unlockActiveAbility(player, abilityId, { autoAssignEmpty: false });
-    changed = newlyUnlocked || changed;
-    // A cleared starter stays learned and unassigned through refresh/save/load.
-    if(!newlyUnlocked)continue;
-    if (player.loadout.abilitySlots.includes(abilityId)) continue;
-
-    // Preserve custom loadouts and old saves: prefer the canonical starter
-    // slot, then an empty slot, but never replace a learned assignment.
-    const preferredSlot = !player.loadout.abilitySlots[index]
-      ? index
-      : player.loadout.abilitySlots.findIndex(slot => !slot);
-    if (preferredSlot >= 0) assignAbilityToSlot(player, preferredSlot, abilityId);
-  }
-
   const level = getCombatLevel(player.skillState);
-  const opening = player.story?.flags?.opening;
-  const clearedFirstRaider = opening?.caravanStage && opening.caravanStage !== 'weapon' && opening.caravanFellAt !== 'weapon';
-  for (const [index, id] of getLevelingSkills(player).entries()) {
-    // The shared rescue also teaches the host when a co-op partner lands the killing blow.
-    const learnedAtCaravan = index === 0 && player.caravanTraining && clearedFirstRaider;
-    if (level < index + 2 && !learnedAtCaravan) break;
-    if (player.independentAbilityUnlocks?.includes(id)) continue;
-    player.independentAbilityUnlocks = [...(player.independentAbilityUnlocks || []), id];
-    if (unlockActiveAbility(player, id, {autoAssignEmpty: !princess})) {
-      if (princess) {
-        const slots = player.loadout.abilitySlots;
-        const preferred = getPrincessLevelingSlot(index);
-        const slot = !slots[preferred] || (preferred === 4 && slots[preferred] === 'block')
-          ? preferred : slots.findIndex(value => !value);
-        if (slot >= 0) assignAbilityToSlot(player, slot, id);
-      }
+  const kit = getCoreSkills(player);
+  for (const {id, level: requiredLevel, slot: preferred} of kit) {
+    if (level < requiredLevel) break;
+    const known = player.knownAbilities?.includes(id) || player.unlockedAbilities.includes(id);
+    if (player.independentAbilityUnlocks?.includes(id) && known) continue;
+    if (!player.independentAbilityUnlocks?.includes(id)) {
+      player.independentAbilityUnlocks = [...(player.independentAbilityUnlocks || []), id];
+    }
+    if (isWaveriderSummonAbility(id)) {
+      player.skillTree ||= {};
+      player.skillTree.earnedWaveriderPact = id;
+    }
+    const unlocked = unlockActiveAbility(player, id, {autoAssignEmpty: false});
+    // The pact ownership gate also restores its active summon to the learned pool.
+    if (unlocked || (!known && isWaveriderSummonAbility(id) && player.knownAbilities.includes(id))) {
+      const slots = player.loadout.abilitySlots;
+      const spare = slots.findIndex((value, slot) => !value && !kit.some(skill => skill.level > requiredLevel && skill.slot === slot));
+      const slot = !slots[preferred] ? preferred : spare >= 0 ? spare : slots.findIndex(value => !value);
+      if (slot >= 0) assignAbilityToSlot(player, slot, id);
       changed = true;
       log?.(`${resolveSubclassAbility(player,id)?.name || getAbilityById(id).name} learned.`);
     }
   }
   return changed;
-}
-
-function getStarterClassAbilityIds(classData) {
-  if (!classData) return [];
-  const abilities = [classData.qAbility].filter(Boolean);
-  if (isGravecallerClassId(classData.id)) abilities.push('summonLich');
-  return [...new Set(abilities)];
 }
 
 // -----------------------------------------------------------------------------

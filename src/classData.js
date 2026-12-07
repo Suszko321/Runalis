@@ -1,4 +1,6 @@
 import {HOTBAR_SLOT_COUNT} from './hotbarConfig.js';
+import {ABILITY_GAMEPAD_LABELS} from './abilityBindings.js';
+import {getWaveriderSummonPreference,WAVERIDER_SUMMONS} from './waveriderSummonData.js';
 // classData.js
 // Runalis shared class data.
 // This is the single source of truth for class identity, linked skills,
@@ -26,36 +28,73 @@ export function isGravecallerClassId(classId) {
   return normalizeClassId(classId) === 'gravecaller';
 }
 
-// Combat levels 2–5 grant these original forms in order. Slot five starts with Block.
-const levelingSkills = {
-  oathkeeper: ['oathkeeperDivineLeap', 'oathkeeperOathStrike', 'oathkeeperLastRite', 'oathkeeperJudgmentSmite'],
-  fellhunter: ['fellhunterBombToss', 'fellhunterGrapplingHook', 'fellhunterFieldDressing', 'fellhunterThrowingDaggers'],
-  gravecaller: ['summonLich', 'gravecallerGhostwalk', 'graveSpark', 'gravecallerFuneralUrn'],
-  thornbinder: ['thornbinderThornLash', 'thornbinderBriarstride', 'thornbinderLivingBriar', 'thornbinderRosebiteBurst'],
-  waverider: ['hydromancerWaterTorrent', 'hydromancerRiptideStep', 'hydromancerMendingCurrent', 'hydromancerBubbleWard'],
-  lightbringer: ['lightbringerDawncarver', 'lightbringerDawnstep', 'wayfarerAid', 'lightbringerGleamBolt'],
-  eldritch: ['voidstepBurst', 'eldritchCrimsonConduit', 'wayfarerAid', 'summonEldritchHorror']
-};
-
 export const PRINCESS_CLASS_ID = 'princess';
-const princessLevelingSkills = Object.freeze([
-  'thornbinderThornLash', 'thornbinderSummonThornlings', 'thornbinderBriarstride',
-  'thornbinderRosebiteBurst', 'thornbinderThornstorm'
-]);
-const princessLevelingSlots = [0, 1, 3, 4, 2]; // RT, Y, LB, LT, X
+const core = (id, level, binding, role) => Object.freeze({
+  id, level, slot:ABILITY_GAMEPAD_LABELS.indexOf(binding), role
+});
+const coreSkills = {
+  oathkeeper: [
+    core('oathkeeperDivineLeap',2,'LB','Mobility'), core('oathkeeperHallowedBlades',3,'Y','Persistent offense'),
+    core('oathkeeperLastRite',4,'X','Sustain'), core('oathkeeperJudgmentSmite',5,'RT','Main attack'),
+    core('oathkeeperHeavenbreakerJudgment',6,'LT','Finisher')
+  ],
+  fellhunter: [
+    core('fellhunterBombToss',2,'LT','Burst attack'), core('fellhunterGrapplingHook',3,'LB','Mobility'),
+    core('fellhunterFieldDressing',4,'X','Sustain'), core('fellhunterThrowingDaggers',5,'RT','Main attack')
+  ],
+  gravecaller: [
+    core('summonLich',2,'Y','Summon'), core('gravecallerGhostwalk',3,'LB','Mobility'),
+    core('gravecallerMurmuringHost',4,'RT','Main attack'), core('gravecallerFuneralUrn',5,'LT','Burst attack'),
+    core('gravecallerSummonLich',6,'X','Ranged summon and sustain')
+  ],
+  thornbinder: [
+    core('thornbinderThornLash',2,'RT','Main attack'), core('thornbinderBriarstride',3,'LB','Mobility'),
+    core('thornbinderSummonThornlings',4,'Y','Summon'), core('thornbinderRosebiteBurst',5,'LT','Power skill'),
+    core('thornbinderThornstorm',6,'X','Sustain')
+  ],
+  waverider: [
+    core('hydromancerWaterTorrent',2,'RT','Main attack'), core('hydromancerRiptideStep',3,'LB','Mobility'),
+    core('hydromancerMendingCurrent',4,'X','Sustain'), core('hydromancerBubbleWard',5,'LT','Protection'),
+    core(WAVERIDER_SUMMONS.reefGolem.id,6,'Y','Summon')
+  ],
+  lightbringer: [
+    core('lightbringerDawncarver',2,'RT','Main attack'), core('lightbringerDawnstep',3,'LB','Mobility'),
+    core('wayfarerAid',4,'X','Sustain'), core('lightbringerGleamBolt',5,'LT','Ranged attack')
+  ],
+  eldritch: [
+    core('voidstepBurst',2,'LB','Mobility'), core('eldritchCrimsonConduit',3,'RT','Main attack'),
+    core('wayfarerAid',4,'X','Sustain'), core('summonEldritchHorror',5,'Y','Summon')
+  ],
+  [PRINCESS_CLASS_ID]: [
+    core('thornbinderThornLash',2,'RT','Main attack'), core('thornbinderSummonThornlings',3,'Y','Summon'),
+    core('thornbinderBriarstride',4,'LB','Mobility'), core('thornbinderRosebiteBurst',5,'LT','Power skill'),
+    core('thornbinderThornstorm',6,'X','Sustain')
+  ]
+};
+Object.values(coreSkills).forEach(Object.freeze);
+const nymphCore = Object.freeze(coreSkills.waverider.map(skill =>
+  skill.id === WAVERIDER_SUMMONS.reefGolem.id ? {...skill,id:WAVERIDER_SUMMONS.seaNymph.id} : skill));
 
 export function isPrincess(player) {
   return player?.classId === 'thornbinder' && player.classVariant === PRINCESS_CLASS_ID;
 }
 
+export function getCoreSkills(classId) {
+  if (isPrincess(classId)) classId = PRINCESS_CLASS_ID;
+  if (classId && typeof classId === 'object') {
+    if (normalizeClassId(classId.classId) === 'waverider' &&
+        getWaveriderSummonPreference(classId) === WAVERIDER_SUMMONS.seaNymph.id) return nymphCore;
+    classId = classId.classId;
+  }
+  return coreSkills[normalizeClassId(classId)] || [];
+}
+
 export function getLevelingSkills(classId) {
-  if (classId === PRINCESS_CLASS_ID || isPrincess(classId)) return princessLevelingSkills;
-  if (typeof classId === 'object') classId = classId?.classId;
-  return levelingSkills[normalizeClassId(classId)] || [];
+  return getCoreSkills(classId).map(skill => skill.id);
 }
 
 export function getPrincessLevelingSlot(index) {
-  return princessLevelingSlots[index];
+  return getCoreSkills(PRINCESS_CLASS_ID)[index]?.slot;
 }
 
 export const RUNALIS_CLASSES = {

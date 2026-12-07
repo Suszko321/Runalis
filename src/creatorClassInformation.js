@@ -1,4 +1,5 @@
-import {getClassDefinition,getLevelingSkills} from './classData.js';
+import {getClassDefinition,getCoreSkills} from './classData.js';
+import {ABILITY_GAMEPAD_LABELS} from './abilityBindings.js';
 import {getClassAffinities} from './progressionProfiles.js';
 import {ITEMS,getAbilityById} from './data.js';
 import {informationLabel} from './uiInformation.js';
@@ -72,7 +73,8 @@ export function creatorClassInformationHtml(option,gear={},startingSubclass=null
   const baseClassId=option.baseClassId||option.id;
   const definition=getClassDefinition(baseClassId);
   const kit=Object.values(gear).map(id=>ITEMS[id]?.name||id).join(' / ');
-  const signatureId=getLevelingSkills(option.id)[0];
+  const firstCore=getCoreSkills(option.id)[0];
+  const signatureId=firstCore?.id;
   const signature=getAbilityMorphOptions({classId:baseClassId,startingSubclass},signatureId).find(form=>form.selected)?.ability||getAbilityById(signatureId);
   const affinities=getClassAffinities({classId:baseClassId}).map(informationLabel).join(' / ');
   const morphs=CLASS_SUBCLASSES[baseClassId]||[];
@@ -88,7 +90,7 @@ export function creatorClassInformationHtml(option,gear={},startingSubclass=null
       <section class="creator-insight-core-info">
         <p class="creator-insight-class-identity"><span>${html(STYLE[option.id])}</span>${startingSubclass?`<span class="creator-insight-current-form">${html(MORPH_COPY[startingSubclass])}</span>`:''}</p>
         <div class="creator-insight-facts-grid">
-          <section class="creator-insight-fact creator-insight-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p>${signature ? `<p>First level-up · ${html(signature.name)}</p>` : ''}</section>
+          <section class="creator-insight-fact creator-insight-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p>${signature ? `<p>First Core Skill · ${html(signature.name)} · Lv ${firstCore.level} · ${ABILITY_GAMEPAD_LABELS[firstCore.slot]}</p>` : ''}</section>
           <section class="creator-insight-fact creator-insight-passive-card"><h3>${passive?html(passive.name):'Classless'}</h3><p>${html(PASSIVES[baseClassId]||'No class passive. Train ordinary disciplines and learn scroll skills freely.')}</p></section>
           <section class="creator-insight-fact creator-insight-training"><h3>+25% XP</h3><p>${html(affinities)}</p><small>Training bonus only.</small>${health?`<p class="creator-insight-health-note">${html(health)}</p>`:''}</section>
         </div>

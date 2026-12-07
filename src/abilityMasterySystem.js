@@ -12,6 +12,7 @@ import { addFloatingText } from './floatingText.js';
 import { playAbilityAudioEvent } from './abilityAudio.js';
 import { getBalancedAbility } from './abilityCombatProfiles.js';
 import {abilityDisciplines, armourHandling} from './trainingProfiles.js';
+import {applyAbilityRankRecovery} from './abilityRanks.js';
 
 export const MASTERY_MILESTONES = [5, 10, 20, 30, 50, 100, 250, 500];
 export const HOTBAR_MASTERY_XP_SHARE = .02;
@@ -68,7 +69,7 @@ export function getMasteryBonuses(player, abilityId) {
 export function applyAbilityMastery(player, ability, {previewForm=false} = {}) {
   if (!ability) return ability;
   const balanced=getBalancedAbility(ability);
-  ability=applyCombatTempo(previewForm?balanced:resolveSubclassAbility(player,balanced));
+  ability=applyAbilityRankRecovery(player,applyCombatTempo(previewForm?balanced:resolveSubclassAbility(player,balanced)));
   const bonus = getMasteryBonuses(player, ability.id);
   const disciplines = abilityDisciplines(ability);
   const channel = !!ability.channelProfile;

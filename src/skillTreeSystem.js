@@ -3,13 +3,16 @@ import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {endVampireForm} from './vampireSystem.js';
 import { COMBAT_EXPANSION_ABILITIES } from './combatExpansionData.js';
 import {getSubclassPassiveBonuses} from './subclassSystem.js';
-import {getClassDefinition,getLevelingSkills,isGravecallerClassId,isPrincess,RUNALIS_CLASSES} from './classData.js';
+import {getCoreSkills,getLevelingSkills,isPrincess,RUNALIS_CLASSES} from './classData.js';
+import {getLegacyWaveriderSummonChoice,getWaveriderSummonChoice,getWaveriderSummonPreference,isWaveriderSummonAbility,WAVERIDER_SUMMONS} from './waveriderSummonData.js';
 import {createExpertiseNodes,normalizeExpertisePurchases} from './skillExpertiseSystem.js';
+import {ABILITY_RANK_POINT_COST,MAX_ABILITY_RANK,getAbilityRank,normalizeAbilityRanks} from './abilityRanks.js';
 import {SUBCLASS_CLASS_TREES} from './subclassData.js';
 // skillTreeSystem.js
 // Passive skill tree foundation for Runalis progression.
 
 import {
+  assignAbilityToSlot,
   normalizeAbilityManagementState,
   unlockActiveAbility,
   unlockPassive
@@ -18,7 +21,7 @@ import { ITEMS, getAbilityById, normalizeAbilityId } from './data.js';
 import {createDisciplinePassives} from './skillTreePassives.js';
 import {getCombatLevel} from './skills.js';
 
-export const SKILL_TREE_VERSION = 18;
+export const SKILL_TREE_VERSION = 20;
 const removedOathNodes=new Set(['blade_execution','blade_guardian_oath']);
 
 export const SKILL_TREE_NODES = {
@@ -61,6 +64,11 @@ export const SKILL_TREE_NODES = {
     cost: 1,
     requires: ['blade_root'],
     bonuses: { abilityDamagePct: 5, woundedDamagePct: 6, holyDamagePct: 6, necroticDamagePct: 6 }
+  },
+  blade_oath_strike: {
+    id:'blade_oath_strike',tree:'blade',name:'Oath Strike',role:'Active Skill',
+    desc:'Learn Oath Strike and unlock its alternate forms through skill mastery.',
+    cost:1,requires:['blade_root'],bonuses:{},unlocksAbility:'oathkeeperOathStrike'
   },
   blade_divine_leap: {
     id: 'blade_divine_leap',
@@ -156,8 +164,8 @@ export const SKILL_TREE_NODES = {
     id: 'blade_last_sanctuary',
     tree: 'blade',
     role: 'Capstone',
-    name: 'Heavenbreaker Judgment',
-    desc: 'Unlocks Heavenbreaker Judgment. Also improves armour, Last Rite efficiency, and Oathkeeper recharge flow.',
+    name: 'Heavenbreaker Discipline',
+    desc: 'Improves armour, power, Last Rite efficiency, and the recovery of Judgment Smite and Bastion Bash.',
     cost: 3,
     requires: ['blade_sunbreaker', 'blade_living_bastion'],
     requirementMode: 'any',
@@ -325,6 +333,11 @@ export const SKILL_TREE_NODES = {
     requires: [],
     bonuses: { maxSpirit: 10, power: 2 }
   },
+  spirit_necrotic_bolt: {
+    id:'spirit_necrotic_bolt',tree:'spirit',name:'Necrotic Bolt',role:'Active Skill',
+    desc:'Learn a fast necrotic orb whose direct hits drain life.',
+    cost:1,requires:['spirit_root'],bonuses:{},unlocksAbility:'graveSpark'
+  },
   spirit_harvest: {
     id: 'spirit_harvest',
     tree: 'spirit',
@@ -376,7 +389,7 @@ export const SKILL_TREE_NODES = {
     role: 'Lichbound Reaper',
     choiceGroup: 'gravecaller_summon_path',
     name: 'Lichbound Reaper',
-    desc: 'Learn Summon Lich as a separate ability, with optional mastery morphs into a ghostly specter or goliath deathknight. Keep Raise the Bound Dead. Locks Commander of the Dead.',
+    desc: 'Strengthens your summons and necrotic damage. Locks the Commander of the Dead bonuses.',
     cost: 2,
     requires: ['spirit_minions'],
     bonuses: { summonDamagePct: 14, summonHealthPct: 10, gravecallerLichbound: 1, necroticDamagePct: 4 },
@@ -482,8 +495,8 @@ export const SKILL_TREE_NODES = {
     tree: 'warding',
     role: 'Multiple Lesser Summons',
     choiceGroup: 'thornbinder_summon_path',
-    name: 'Thornling Pack',
-    desc: 'Unlock Summon Thornlings: three fragile rose-headed beasts that spread slows and wounds across groups.',
+    name: 'Thornling Grove',
+    desc: 'Strengthens your summons and improves support healing.',
     cost: 2,
     requires: ['warding_thorns'],
     bonuses: { summonDamagePct: 4, summonHealthPct: 6, supportHealingPct: 5 },
@@ -1293,8 +1306,11 @@ Object.assign(SKILL_TREE_NODES, Object.fromEntries(Object.entries(createDiscipli
 // Level-up owns these active unlocks. Keep the stat upgrades and their saved
 // IDs, and let descendants of unlock-only nodes use the earlier prerequisite.
 const levelingAbilityIds = new Set(Object.keys(RUNALIS_CLASSES).flatMap(getLevelingSkills));
+levelingAbilityIds.add(WAVERIDER_SUMMONS.seaNymph.id);
 const legacyLevelingPurchases = new Map();
 const retiredLevelingRequirements = new Map();
+const newlyCoreBonusNodes = new Set(['blade_last_sanctuary','spirit_lich_ascension','warding_thornling_grove']);
+const previousCoreSkills = {oathkeeper:'oathkeeperOathStrike',gravecaller:'graveSpark',thornbinder:'thornbinderLivingBriar'};
 for (const node of Object.values(SKILL_TREE_NODES)) {
   const id = normalizeAbilityId(node.unlocksAbility);
   if (!levelingAbilityIds.has(id)) continue;
@@ -1314,17 +1330,18 @@ for (const node of Object.values(SKILL_TREE_NODES)) {
 
 Object.assign(SKILL_TREE_NODES, createExpertiseNodes(SKILL_TREE_NODES));
 
-const princessThornstormNode = 'technique_thornbinderThornstorm';
+const coreNodePrefix = 'core_';
+function getCoreSkillNode(player, nodeId) {
+  if (!nodeId?.startsWith(coreNodePrefix)) return null;
+  const skill = getCoreSkills(player).find(skill => nodeId === coreNodePrefix + skill.id);
+  return skill ? {
+    id:nodeId, name:getAbilityById(skill.id).name, core:skill, bonuses:{},
+    tree:CLASS_SKILL_TREE_LOCKS[player.classId], unlocksAbility:skill.id, requires:[], cost:0
+  } : null;
+}
+
 function getPlayerTreeNode(player, node) {
-  if (!node || !isPrincess(player) || node.tree !== 'warding') return node;
-  if (node.id === princessThornstormNode) return null;
-  if (node.id === 'warding_thornling_grove') return {...node, name:'Fae Spirit Grove', unlocksAbility:undefined,
-    desc:'Strengthens summons and support healing. Summon Fae Spirits is learned at combat level 3.'};
-  if (node.id === 'warding_wild_bloom') return {...node, unlocksAbility:'thornbinderLivingBriar',
-    desc:'Unlocks Living Briar, strengthens Briar Bloom and increases support healing.'};
-  if (node.requires?.includes(princessThornstormNode)) return {...node,
-    requires:[...new Set(node.requires.flatMap(id=>id===princessThornstormNode?SKILL_TREE_NODES[id].requires:[id]))]};
-  return node;
+  return isPrincess(player) && node?.id === 'warding_thornling_grove' ? {...node, name:'Fae Spirit Grove'} : node;
 }
 
 // Preserve the first-match behavior of the legacy migration without scanning
@@ -1429,24 +1446,36 @@ export function normalizeSkillTreeState(player) {
     state.lockedTree = CLASS_SKILL_TREE_LOCKS[player.classId];
   }
 
-  // Keep an active skill that a legacy character bought ahead of its grant level.
-  // A new purchase of the same passive must never grant that active.
-  if (previousVersion < 18) {
-    const classGrants = getLevelingSkills(player.classId);
-    for (const [nodeId, abilityId] of legacyLevelingPurchases) {
-      if (!(state.spent[nodeId] > 0) || !classGrants.includes(abilityId)) continue;
-      unlockActiveAbility(player, abilityId, { autoAssignEmpty: false });
-      if (!player.independentAbilityUnlocks?.includes(abilityId)) {
-        player.independentAbilityUnlocks = [...(player.independentAbilityUnlocks || []), abilityId];
-      }
+  const classId = normalizeClassId(player.classId);
+  const oldCore = previousCoreSkills[classId];
+  if (previousVersion < 20 && oldCore && !isPrincess(player)) {
+    const oldSkills = [player.knownAbilities,player.unlockedAbilities,player.loadout?.abilitySlots].filter(Array.isArray).flat();
+    if (oldSkills.some(id=>normalizeAbilityId(id)===oldCore)) {
+      player.independentAbilityUnlocks = [...new Set([...(player.independentAbilityUnlocks || []),oldCore])];
     }
+  }
+  const legacyPact = classId === 'waverider' && getLegacyWaveriderSummonChoice(state.spent);
+  if (legacyPact) {
+    state.waveriderSummonPact = legacyPact;
+    state.earnedWaveriderPact = legacyPact;
+    player.independentAbilityUnlocks = [...new Set([...(player.independentAbilityUnlocks || []),legacyPact])];
+  }
+
+  // Preserve paid skills from old saves but leave current passive purchases passive.
+  const coreIds = getLevelingSkills(player);
+  for (const [nodeId, costPaid] of Object.entries(state.spent)) {
+    const abilityId = legacyLevelingPurchases.get(nodeId);
+    const oldPurchase = previousVersion < 18 || retiredLevelingRequirements.has(nodeId) ||
+      (previousVersion < 20 && newlyCoreBonusNodes.has(nodeId));
+    if (!(costPaid > 0 && oldPurchase && coreIds.includes(abilityId)) || isWaveriderSummonAbility(abilityId) ||
+        (isPrincess(player) && nodeId === 'warding_thornling_grove')) continue;
+    unlockActiveAbility(player, abilityId, {autoAssignEmpty:false});
   }
   state.version = SKILL_TREE_VERSION;
 
   for (const nodeId of Object.keys(state.spent)) {
     if (!SKILL_TREE_NODES[nodeId]) delete state.spent[nodeId];
   }
-  if (state.spent.hydromancy_reef_pact && state.spent.hydromancy_nymph_pact) delete state.spent.hydromancy_nymph_pact;
   const obsoleteExpertise=id=>typeof id==='string'&&id.includes('_expertise_')&&!SKILL_TREE_NODES[id];
   if(Array.isArray(player.unlockedPassives)&&player.unlockedPassives.some(obsoleteExpertise))player.unlockedPassives=player.unlockedPassives.filter(id=>!obsoleteExpertise(id));
 
@@ -1474,6 +1503,10 @@ export function normalizeSkillTreeState(player) {
     const retired=id=>id.startsWith('vampire_')&&!VAMPIRE_NODES[id];
     player.unlockedPassives=(player.unlockedPassives||[]).filter(id=>!retired(id));
     state.vampireOverhaulVersion=1;
+  }
+  if (previousVersion < SKILL_TREE_VERSION || !state.abilityRanks ||
+      typeof state.abilityRanks !== 'object' || Array.isArray(state.abilityRanks)) {
+    state.abilityRanks = normalizeAbilityRanks(state.abilityRanks);
   }
   normalizeExpertisePurchases(state.spent);
   player.skillTree = state;
@@ -1503,9 +1536,11 @@ function migrateKnownAbilityUnlockNodes(player, state) {
       : [];
   const lockedTree = state.lockedTree || (player.classId ? CLASS_SKILL_TREE_LOCKS[normalizeClassId(player.classId)] : null);
   const bloodlineId = player?.bloodline?.id || player?.raceId || null;
+  const coreIds = getLevelingSkills(player);
 
   for (const rawAbilityId of known) {
     const abilityId = normalizeAbilityId(rawAbilityId);
+    if (coreIds.includes(abilityId)) continue;
     if (player.independentAbilityUnlocks?.includes(abilityId)) continue;
     const ability = getAbilityById(abilityId);
     if (!ability || ability.waveriderSummon) continue;
@@ -1604,11 +1639,13 @@ export function getSpentSkillTreePoints(player) {
   const state = normalizeSkillTreeState(player);
   if (!state) return 0;
 
+  const rankPoints = Object.values(state.abilityRanks).reduce((sum, rank) =>
+    sum + ABILITY_RANK_POINT_COST * Math.max(0, Math.min(MAX_ABILITY_RANK, Math.floor(Number(rank) || 1)) - 1), 0);
   return Object.entries(state.spent).reduce((sum, [nodeId, rank]) => {
     const node = SKILL_TREE_NODES[nodeId];
     if (!node || !isSkillTreeAllowedForPlayer(player, node.tree)) return sum;
     return sum + (node ? Math.max(0, Math.floor(rank || 0)) * node.cost : 0);
-  }, 0);
+  }, rankPoints);
 }
 
 export function getAvailableSkillTreePoints(player) {
@@ -1616,17 +1653,73 @@ export function getAvailableSkillTreePoints(player) {
 }
 
 export function isSkillTreeNodeUnlocked(player, nodeId) {
+  const coreNode = getCoreSkillNode(player, nodeId);
+  if (coreNode) return player.knownAbilities?.includes(coreNode.unlocksAbility) || false;
   const state = normalizeSkillTreeState(player);
   return !!state?.spent?.[nodeId];
 }
 
-export function canSpendSkillTreeNode(player, nodeId) {
-  const node = getPlayerTreeNode(player, SKILL_TREE_NODES[nodeId]);
-  if (isPrincess(player) && nodeId === princessThornstormNode) return {ok:false,reason:'Thornstorm is learned at combat level 6.'};
-  if (!node) return { ok: false, reason: 'Unknown node.' };
-  if (node.choiceGroup==='hydromancy_summon_pact' && normalizeClassId(player?.classId)!=='waverider') {
-    return {ok:false,reason:'Requires the Waverider class.'};
+export function canUpgradeAbilityRank(player, abilityId) {
+  abilityId = normalizeAbilityId(abilityId);
+  if (!getAbilityById(abilityId) || !player?.knownAbilities?.includes(abilityId)) {
+    return {ok:false,reason:'Learn this skill first.'};
   }
+  const rank = getAbilityRank(player, abilityId);
+  const nextRank = rank + 1;
+  if (rank >= MAX_ABILITY_RANK) return {ok:false, rank, reason:'Maximum rank'};
+  if (getAvailableSkillTreePoints(player) < ABILITY_RANK_POINT_COST) {
+    return {ok:false, rank, nextRank, reason:'Needs 1 skill point.'};
+  }
+  return {ok:true, rank, nextRank, reason:'Upgrade available'};
+}
+
+export function upgradeAbilityRank(player, abilityId) {
+  abilityId = normalizeAbilityId(abilityId);
+  const check = canUpgradeAbilityRank(player, abilityId);
+  if (!check.ok) return check;
+  player.skillTree.abilityRanks[abilityId] = check.nextRank;
+  return {ok:true, rank:check.nextRank, reason:`Rank ${check.nextRank}`};
+}
+
+export function selectWaveriderCorePact(player, abilityId, now = performance.now() / 1000) {
+  if (normalizeClassId(player?.classId) !== 'waverider' || !isWaveriderSummonAbility(abilityId)) {
+    return {ok:false,reason:'Only Waveriders can choose this pact.'};
+  }
+  const state = normalizeSkillTreeState(player);
+  if (getWaveriderSummonPreference(player) === abilityId) return {ok:false,reason:'This pact is already selected.'};
+  const previous = getWaveriderSummonChoice(player);
+  const requiredLevel = getCoreSkills(player).find(skill=>isWaveriderSummonAbility(skill.id)).level;
+  if (previous && getCombatLevel(player.skillState) < requiredLevel) {
+    return {ok:false,reason:`Your legacy pact can be changed at Combat Level ${requiredLevel}.`};
+  }
+  if (player.summons?.some(summon=>isWaveriderSummonAbility(summon?.sourceAbilityId || summon?.summonAbilityId))) {
+    return {ok:false,reason:'Dismiss your current pact summon before changing pacts.'};
+  }
+  if (previous && now - (player.cooldowns?.[previous] ?? -Infinity) < getAbilityById(previous).cd) {
+    return {ok:false,reason:'Wait for your current pact to recover before changing pacts.'};
+  }
+
+  const slot = previous ? player.loadout.abilitySlots.indexOf(previous) : -1;
+  state.waveriderSummonPact = abilityId;
+  if (previous) {
+    state.earnedWaveriderPact = abilityId;
+    player.independentAbilityUnlocks = [...(player.independentAbilityUnlocks || []).filter(id=>!isWaveriderSummonAbility(id)),abilityId];
+    normalizeAbilityManagementState(player);
+    if (slot >= 0) assignAbilityToSlot(player,slot,abilityId);
+  }
+  return {ok:true,reason:`${getAbilityById(abilityId).name} pact selected.`};
+}
+
+export function canSpendSkillTreeNode(player, nodeId) {
+  const coreNode = getCoreSkillNode(player, nodeId);
+  if (coreNode) {
+    if (!isSkillTreeNodeUnlocked(player, nodeId)) {
+      return {ok:false, reason:`Earned at Combat Level ${coreNode.core.level}`};
+    }
+    return canUpgradeAbilityRank(player, coreNode.unlocksAbility);
+  }
+  const node = getPlayerTreeNode(player, SKILL_TREE_NODES[nodeId]);
+  if (!node) return { ok: false, reason: 'Unknown node.' };
 
   if (hasSkillTreeDependencyCycle(nodeId)) {
     return { ok: false, reason: 'Invalid tree dependency.' };
@@ -1683,6 +1776,11 @@ export function canSpendSkillTreeNode(player, nodeId) {
 }
 
 export function spendSkillTreeNode(player, nodeId) {
+  const coreNode = getCoreSkillNode(player, nodeId);
+  if (coreNode) {
+    const check = canSpendSkillTreeNode(player, nodeId);
+    return check.ok ? {...upgradeAbilityRank(player, coreNode.unlocksAbility), node:coreNode} : check;
+  }
   const check = canSpendSkillTreeNode(player, nodeId);
   if (!check.ok) return check;
 
@@ -1704,7 +1802,7 @@ export function respecSkillTree(player) {
   if(!refunded)return {ok:false,reason:'No spent skill points to refund.'};
   if(!(Number(player.gold)>=1))return {ok:false,reason:'Respec costs 1 gold.'};
   if(!(player.hp>0)||player.activeChannel||player.abilityCharge?.active)return {ok:false,reason:'Finish your current action before resetting skills.'};
-  const classDef=getClassDefinition(player.classId),starters=new Set([classDef?.qAbility,...(isGravecallerClassId(player.classId)?[classDef?.rAbility]:[])]);
+  const starters=new Set(getLevelingSkills(player));
   const independent=new Set(player.independentAbilityUnlocks||[]);
   const revoked=new Set(Object.keys(state.spent).map(id=>getPlayerTreeNode(player,SKILL_TREE_NODES[id])?.unlocksAbility).filter(id=>id&&!starters.has(id)&&!independent.has(id)).map(normalizeAbilityId));
   player.knownAbilities=(player.knownAbilities||[]).filter(id=>!revoked.has(id));
@@ -1715,7 +1813,7 @@ export function respecSkillTree(player) {
   // refunded active nodes at the next render or load.
   endVampireForm(player,performance.now()/1000);
   player.vampireFrenzyUntil=0;
-  state.spent={};state.migratedAbilityUnlocks={};state.respecVersion=1;
+  state.spent={};state.abilityRanks={};state.migratedAbilityUnlocks={};state.respecVersion=1;
   player.skillTreeProgress=state.spent;player.gold-=1;
   player.abilityUseCharges={};player.traps=[];player.combatEffects=[];
   player.buffs={};player.gravecallerPath='unbound';if(player.gravecaller)player.gravecaller.path='unbound';
@@ -1730,6 +1828,8 @@ export function getSkillTreeNodesByTree(tree) {
 
 export function getSkillTreeLayout(tree, player) {
   const nodes = getSkillTreeNodesByTree(tree).map(node=>getPlayerTreeNode(player,node)).filter(Boolean);
+  const coreNodes = tree === CLASS_SKILL_TREE_LOCKS[player?.classId]
+    ? getCoreSkills(player).map(skill => getCoreSkillNode(player, coreNodePrefix + skill.id)) : [];
   const nodeIds = new Set(nodes.map(node => node.id));
   const nodesById = new Map(nodes.map(node => [node.id,node]));
   const depths = new Map();
@@ -1762,9 +1862,10 @@ export function getSkillTreeLayout(tree, player) {
   const finalRow=1+Math.max(0,...nodes.filter(n=>!n.expertise).map(n=>depths.get(n.id)||0));
   for(const node of nodes.filter(n=>n.expertise))depths.set(node.id,finalRow);
   const rows = new Map();
+  if (coreNodes.length) rows.set(0, coreNodes);
 
   for (const node of nodes) {
-    const row = depths.get(node.id) || 0;
+    const row = (depths.get(node.id) || 0) + (coreNodes.length ? 1 : 0);
     if (!rows.has(row)) rows.set(row, []);
     rows.get(row).push(node);
   }
@@ -1796,7 +1897,7 @@ export function getSkillTreeLayout(tree, player) {
 
       layoutNodes.push({
         ...node,
-        type: node.expertise ? 'expertise' : node.unlocksAbility ? 'activeAbility' : node.role === 'Capstone' ? 'capstone' : 'passive',
+        type: node.core ? 'core' : node.expertise ? 'expertise' : node.unlocksAbility ? 'activeAbility' : node.role === 'Capstone' ? 'capstone' : 'passive',
         branchGroupId: node.choiceGroup || null,
         mutuallyExclusiveWith,
         position: {

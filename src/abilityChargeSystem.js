@@ -1,6 +1,7 @@
 import {resolveSubclassAbility} from './subclassVariants.js';
 import {applyCombatTempo,mobilityUseCharges} from './combatTempo.js';
 import {getBalancedAbility} from './abilityCombatProfiles.js';
+import {applyAbilityRankRecovery} from './abilityRanks.js';
 // Independent ability-use charges.
 //
 // Hold-to-charge attacks remain owned by chargeSystem.js. This module only
@@ -13,7 +14,7 @@ const MAX_ABILITY_USE_CHARGES = 3;
 const MAX_RECHARGE_REDUCTION_PCT = 60;
 
 export function getAbilityUseChargeProfile(player, abilityOrId) {
-  const ability = applyCombatTempo(resolveSubclassAbility(player,getBalancedAbility(resolveAbility(abilityOrId))));
+  const ability = applyAbilityRankRecovery(player,applyCombatTempo(resolveSubclassAbility(player,getBalancedAbility(resolveAbility(abilityOrId)))));
   const mobilityCharges = mobilityUseCharges(ability);
   const cooldown = Math.max(0, Number(ability?.cd || 0));
   const summonEligible = !ability?.summonType || ability?.allowUseCharges === true;

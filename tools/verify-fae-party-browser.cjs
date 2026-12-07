@@ -131,6 +131,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
           Object.assign(p,g.world.spawn,{profileId,spiritAwakened:true,act1OpeningPending:false});
           migratePlayer(p);p.spirit=p.maxSpirit;
           for(const [i,id] of skills.entries()){
+            if(!id)continue;
             unlockActiveAbility(p,id,{autoAssignEmpty:false});getAbilityMastery(p,id,true).level=20;
             if(getSelectedAbilityMorph(p,id)!==morph||!assignAbilityToSlot(p,i,id).ok)throw Error('Could not equip '+id);
           }
@@ -139,7 +140,8 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
         };
         const host=create('Acolyte','gravecaller','acolyte',['summonLich','gravecallerSummonLich'],'playerSmoke');
         const fae=create('Fae partner','thornbinder','fae',['thornbinderSummonThornlings','thornbinderRosebiteBurst',
-          'thornbinderBriarHook','thornbinderLivingBriar','thornbinderThornstorm'],'faePartner');
+          'thornbinderLivingBriar',null,'thornbinderThornstorm'],'faePartner');
+        fae.loadout.abilitySlots[3]=null;
         g.applySave(createSaveState({...g,player:host}));
         writeProfiles({...readProfiles(),faePartner:{id:'faePartner',name:fae.name,updated:Date.now(),state:createSaveState({...g,player:fae})}});
         pad(0);pad(1,9);
@@ -152,9 +154,11 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
         const {getSelectedAbilityMorph,selectAbilityMorph}=await import('/src/abilityMorphSystem.js');
         const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');
         const {getCombatLevelProgress}=await import('/src/skills.js');
+        const {spendSkillTreeNode}=await import('/src/skillTreeSystem.js');
+        const {clearAbilitySlot}=await import('/src/abilityLoadoutSystem.js');
         const {grantSharedCombatKillXp,recordEnemyCombatContribution}=await import('/src/combatProgression.js');
         const host=faeGame().player,guest=host.coop.players[0],id='thornbinderBriarstride';
-        const hostBefore=JSON.stringify([host.startingSubclass,host.abilityMorphs,host.loadout,host.combatLevel]);
+        const hostBefore=JSON.stringify([host.startingSubclass,host.abilityMorphs,host.loadout,host.combatLevel,host.skillTree.abilityRanks]);
         while(guest.combatLevel<3){
           const xp=getCombatLevelProgress(guest.skillState).next;
           const enemy={id:`guest-level-${guest.combatLevel}`,x:guest.x,y:guest.y,hp:15,maxHp:15,baseCombatXp:xp};
@@ -162,13 +166,18 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
           const level=guest.combatLevel;
           grantSharedCombatKillXp(guest,enemy,xp);
           if(guest.combatLevel<=level)throw Error('Expected real P2 combat XP to level up');
+          if(guest.combatLevel===2 && guest.loadout.abilitySlots[3]==='thornbinderThornLash'){
+            clearAbilitySlot(guest,3);
+          }
         }
         const earned=getSelectedAbilityMorph(guest,id);
+        const slot=guest.loadout.abilitySlots.indexOf(id);
+        const rank=spendSkillTreeNode(guest,'core_'+id).rank;
         getAbilityMastery(guest,id,true).level=5;
         const manual=selectAbilityMorph(guest,id,'base').ok;
-        return {earned,manual,hostUnchanged:JSON.stringify([host.startingSubclass,host.abilityMorphs,host.loadout,host.combatLevel])===hostBefore};
+        return {earned,slot,rank,manual,hostUnchanged:JSON.stringify([host.startingSubclass,host.abilityMorphs,host.loadout,host.combatLevel,host.skillTree.abilityRanks])===hostBefore};
       });
-      assert.deepEqual(ownership,{earned:'fae',manual:true,hostUnchanged:true});
+      assert.deepEqual(ownership,{earned:'fae',slot:3,rank:2,manual:true,hostUnchanged:true});
       await page.evaluate(async()=>{
         const g=faeGame(),{enterDungeon}=await import('/src/dungeonSystem.js');
         enterDungeon(g,{...g.world.spawn,id:'fae-party-review',dungeonId:'fae-party-review',name:'Fae party review'});
@@ -193,7 +202,7 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
           radius:11,attackCooldown:90,combatTargetKind:'player',combatTargetId:p.id};
         w.enemies.push(e);
         const before=a.hp;
-        if(!useAbility(3,p,w,log,now,aim))throw Error('Fae Living Briar failed');
+        if(!useAbility(2,p,w,log,now,aim))throw Error('Fae Living Briar failed');
         let heal;
         for(let i=0;i<156;i++){
           const t=now+i/60;
@@ -330,12 +339,13 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       await page.waitForFunction(()=>faeGame().player.coop.players.length===1);
       const saved=await page.evaluate(async()=>{
         const {getSelectedAbilityMorph}=await import('/src/abilityMorphSystem.js');
+        const {getAbilityRank}=await import('/src/abilityRanks.js');
         const host=faeGame().player,p=host.coop.players[0];
         return {same:p===faeReview.p2,summons:p.summons.filter(s=>s.summonMorph==='fae').length,
           wings:!!p.buffs.faeWings,morph:getSelectedAbilityMorph(p,'thornbinderRosebiteBurst'),manual:p.abilityMorphs.thornbinderBriarstride,
-          hostSubclass:host.startingSubclass,guestSubclass:p.startingSubclass};
+          hostSubclass:host.startingSubclass,guestSubclass:p.startingSubclass,coreSlot:p.loadout.abilitySlots[3],coreRank:getAbilityRank(p,'thornbinderBriarstride')};
       });
-      assert.deepEqual(saved,{same:false,summons:0,wings:false,morph:'fae',manual:'base',hostSubclass:'acolyte',guestSubclass:'fae'});
+      assert.deepEqual(saved,{same:false,summons:0,wings:false,morph:'fae',manual:'base',hostSubclass:'acolyte',guestSubclass:'fae',coreSlot:'thornbinderBriarstride',coreRank:2});
       const rejoinBars=await page.evaluate(async()=>{
         const {useAbility}=await import('/src/combat.js'),g=faeGame(),p=g.player.coop.players[0];
         const before=readSummonBars().length;

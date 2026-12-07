@@ -3,7 +3,9 @@ import {getSinMeter} from './subclassCombat.js';
 import {MAX_SIN} from './oathkeeperMorphs.js';
 import {mobileSkillSlotStyle,MOBILE_ATTACK_ICON} from './mobileHudLayout.js';
 import {getAbilityMorphOptions} from './abilityMorphSystem.js';
-import {getLevelingSkills,getPrincessLevelingSlot,isPrincess} from './classData.js';
+import {getCoreSkills,isPrincess} from './classData.js';
+import {isWaveriderSummonAbility,WAVERIDER_SUMMONS} from './waveriderSummonData.js';
+import {ABILITY_RANK_BONUS,ABILITY_RANK_RECOVERY_BONUS,MAX_ABILITY_RANK,getAbilityRank,abilityRankBonus} from './abilityRanks.js';
 import {getHiredAdventurer} from './livingAdventurers.js';
 import {TRAINING_PRIORITIES, trainingPriority} from './trainingProfiles.js';
 import {tankTauntProfile} from './tankTaunt.js';
@@ -30,10 +32,10 @@ import {activeFaeWings} from './faeTuning.js';
 import {WILDSHAPE} from './thornbinderFormProfiles.js';
 import {getLastRiteSpiritCost} from './abilityCombatProfiles.js';
 import {getSubclassTreeNode,getPlayerSubclass,getClassSubclasses} from './subclassSystem.js';
-import {getAbilityIconRoleLabel} from './combatTechniqueIcons.js';
+import {getAbilityIconRoleLabel,techniqueIconMarkup} from './combatTechniqueIcons.js';
 import { getClassAffinities, CORE_ATTRIBUTES, COMBAT_PROFICIENCIES } from './progressionProfiles.js';
 import { getMasteryProgress, getMasteryBonuses, applyAbilityMastery, HOTBAR_MASTERY_XP_SHARE } from './abilityMasterySystem.js';
-import { getAbilityBindingLabel } from './abilityBindings.js';
+import { ABILITY_GAMEPAD_LABELS, getAbilityBindingLabel } from './abilityBindings.js';
 import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
 import {closeWorkshopService} from './workshopService.js';
@@ -123,6 +125,9 @@ import {
   describeSkillTreeBonuses,
   getSkillTreeBonuses,
   canSpendSkillTreeNode,
+  canUpgradeAbilityRank,
+  selectWaveriderCorePact,
+  upgradeAbilityRank,
   spendSkillTreeNode,
   isSkillTreeNodeUnlocked,
   getSkillTreeLayout,
@@ -1107,6 +1112,10 @@ function handleAbilityControllerInput(game, input) {
     clearAbilityHotbarSlot(game, state.hotbarIndex);
     return true;
   }
+  if (input.yPressed && state.region === 'ability' && view.selected) {
+    buyAbilityRankFromUi(game.player, game, view.selected.id);
+    return true;
+  }
 
   const direction = input.leftPressed ? 'left'
     : input.rightPressed ? 'right'
@@ -1482,6 +1491,12 @@ function closeMainPanel(game) {
 function handleSkillTreeControllerInput(game, input) {
   if(handleSubclassTreeControls(game,input,renderUI))return true;
   game.uiSkillTreeControllerState = syncSkillTreeControllerState(game);
+  const pactButton = input.yPressed && game.uiSkillTreeControllerState.column === 'node' &&
+    document.querySelector('[data-select-core-pact]');
+  if (pactButton) {
+    pactButton.click();
+    return true;
+  }
 
   const direction = input.leftPressed ? 'left'
     : input.rightPressed ? 'right'
@@ -1724,7 +1739,7 @@ function spendSkillTreeNodeFromUi(game, player, nodeId) {
         : 'Commander of the Dead';
       const summonOutcome = nodeId === 'spirit_bone_coterie'
         ? 'Raise the Bound Dead will call three of your selected form: skeletons, specters or lesser goliath knights.'
-        : 'Learn Summon Lich as a separate ability. Raise the Bound Dead stays available.';
+        : 'Strengthen your summons and necrotic damage. Summon Lich is earned through combat levels.';
       game?.log?.(`${pathName} is a Gravecaller doctrine choice and will lock ${lockedName}. ${summonOutcome} Press A/Select again to confirm.`);
       return { ok: false, pending: true, reason: 'Confirm doctrine choice.' };
     }
@@ -1735,12 +1750,12 @@ function spendSkillTreeNodeFromUi(game, player, nodeId) {
     if (game.uiState.pendingSkillTreeNodeConfirm !== nodeId) {
       game.uiState.pendingSkillTreeNodeConfirm = nodeId;
       const pathName = nodeId === 'warding_thornling_grove'
-        ? 'Thornling Pack'
+        ? 'Thornling Grove'
         : 'Elder Thornbeast';
       const lockedName = nodeId === 'warding_thornling_grove'
         ? 'Elder Thornbeast'
-        : 'Thornling Pack';
-      game?.log?.(`${pathName} is a living companion path and will lock ${lockedName}. Thornlings offer flexible swarm control; Elder Thornbeast offers one durable rosemaw with unique power. Press A/Select again to confirm.`);
+        : 'Thornling Grove';
+      game?.log?.(`${pathName} will lock the ${lockedName} branch. Summon Thornlings is earned through combat levels. Press A/Select again to confirm.`);
       return { ok: false, pending: true, reason: 'Confirm companion path.' };
     }
   }
@@ -1751,7 +1766,7 @@ function spendSkillTreeNodeFromUi(game, player, nodeId) {
 
   const result = spendSkillTreeNode(player, nodeId);
   if (result.ok) {
-    player.skillGuide = {...player.skillGuide, purchased: true};
+    if (!result.rank) player.skillGuide = {...player.skillGuide, purchased: true};
     if (result.node.unlocksAbility) game.uiState.selectedAbilityId = result.node.unlocksAbility;
     game.save?.(false);
   }
@@ -1765,6 +1780,10 @@ function logSkillTreeSpendResult(game, result) {
   }
 
   const unlockedAbility = result.node?.unlocksAbility;
+  if (result.rank && unlockedAbility) {
+    game?.log?.(`${resolveSubclassAbility(game.player,unlockedAbility)?.name || unlockedAbility} upgraded to Rank ${result.rank}.`);
+    return;
+  }
   if (unlockedAbility) {
     game?.log?.(`Skill Unlocked: ${resolveSubclassAbility(game.player,unlockedAbility)?.name || unlockedAbility}. Open Abilities to assign it to your hotbar.`);
     return;
@@ -2111,13 +2130,15 @@ function getMenuContextPrompts(game, panelId, focusedElement = null) {
     prompts[2] = ['A', 'Inspect'];
   } else if (panelId === 'skills' && game.uiState.skillsSubtab === 'trees') {
     prompts[0] = ['LB/RB', 'Skill Tabs'];
-    prompts[2] = ['A', focusedElement?.hasAttribute('data-skill-respec')?'Reset Points':data.selectSkillTreeNode ? 'Unlock / Inspect' : 'Select Path'];
+    prompts[2] = ['A', focusedElement?.hasAttribute('data-skill-respec')?'Reset Points':data.coreSkill ? (data.earned === 'true' ? 'Upgrade Rank' : 'Inspect') : data.selectSkillTreeNode ? 'Unlock / Inspect' : 'Select Path'];
+    if (data.coreSkill && document.querySelector('[data-select-core-pact]')) prompts.push(['Y','Change Pact']);
   } else if (panelId === 'skills' && game.uiState.skillsSubtab === 'abilities') {
     const region = game.uiState.abilityAssignmentMode ? 'hotbar' : game.uiAbilityControllerState?.region || 'ability';
     prompts[0] = ['LB/RB', 'Skill Tabs'];
     prompts[2] = ['A', region === 'morph' ? 'Select Morph' : region === 'hotbar' ? 'Place Ability' : region === 'category' ? 'Select' : 'Assign Ability'];
     if (region === 'hotbar') prompts.push(['X', 'Clear Slot']);
     else if (region === 'ability' && getAbilityMorphControllerButtons().length) prompts.push(['X', 'Choose Morph']);
+    if (region === 'ability' && document.querySelector('[data-upgrade-ability-rank]:not(:disabled)')) prompts.push(['Y', 'Upgrade Rank']);
     prompts.push(['B', region === 'hotbar' || region === 'morph' ? 'Return to Skills' : 'Close']);
     return prompts;
   } else if (panelId === 'skills' && data.selectSkillId) {
@@ -2322,7 +2343,7 @@ function bindSubtabs(player, game) {
         game.mobileTreeTap=null;
         closeMobileTreeDetail(game);
         const result=spendSkillTreeNodeFromUi(game,player,nodeId);
-        game.uiState.mobileTreeFeedback=result.ok?`${result.node?.name||'Skill'} learned.`:result.pending?'This is an exclusive path choice. Double-tap the skill again to confirm.':result.reason||'Skill unavailable.';
+        game.uiState.mobileTreeFeedback=result.ok?`${resolveSubclassAbility(player,result.node?.unlocksAbility)?.name||result.node?.name||'Skill'} ${result.rank?`upgraded to Rank ${result.rank}`:'learned'}.`:result.pending?'This is an exclusive path choice. Double-tap the skill again to confirm.':result.reason||'Skill unavailable.';
         if(!result.pending)logSkillTreeSpendResult(game,result);
         renderUI(player,game.logLines||[],game);
         return;
@@ -2348,6 +2369,7 @@ function bindSubtabs(player, game) {
   bindSubclassTreeControls(player,game,renderUI);
   bindMobileTreeDetail(game);
   bindAbilityMorphControls(player,game,renderUI);
+  bindAbilityRankControl(player, game);
   document.querySelectorAll('[data-skill-tree-node]').forEach(btn => {
     btn.onclick = () => {
       const nodeId = btn.dataset.skillTreeNode;
@@ -2829,18 +2851,9 @@ function renderCombatHud(player,notice) {
 
   const weapon = player.equipment?.weapon ? ITEMS[player.equipment.weapon] : null;
   const progression = getProgressionSummary(player);
-  const kit = getLevelingSkills(player);
-  const princess = isPrincess(player);
-  const upcoming = kit.filter((id,index) => index + 2 > progression.combatLevel && !player.knownAbilities.includes(id));
-  let emptyIndex = 0;
   const equippedHudAbilities = player.loadout.abilitySlots.map((id, slot) => {
-    const next = !id && (princess
-      ? upcoming.find(abilityId=>getPrincessLevelingSlot(kit.indexOf(abilityId))===slot)
-      : upcoming[emptyIndex++]);
-    const level = next && kit.indexOf(next) + 2;
-    const hintAbility = next && resolveAbilityMorph(player,next,princess?'fae':player.startingSubclass);
-    const hint = hintAbility ? `${hintAbility.name} at level ${level}` : 'Assign a learned technique';
-    return hudAbilitySlot(player, getAbilityById(id), getAbilityBindingLabel(player,slot), now, hint);
+    const hint = !id && upcomingCoreSlotHint(player,slot,progression.combatLevel);
+    return hudAbilitySlot(player, getAbilityById(id), getAbilityBindingLabel(player,slot), now, hint || 'Assign a learned technique');
   });
 
   hud.innerHTML = `
@@ -2923,7 +2936,7 @@ function renderTrackedQuestHud(player,game) {
   }
 
   if (opening) {
-    const signature = getLevelingSkills(player)[0];
+    const signature = getCoreSkills(player)[0]?.id;
     const slot = signature ? player.loadout.abilitySlots.indexOf(signature) : -1;
     const mobile = document.body.classList.contains('mobile-input') && !game.primaryControllerActive;
     let title = 'Defend the caravan';
@@ -3727,6 +3740,7 @@ function resolveSelectedSkillTreeNode(player, game, tree) {
   const preferred = game?.uiState?.selectedSkillTreeNodeId || remembered;
   const found = preferred ? nodes.find(node => node.id === preferred) : null;
   const fallback =
+    nodes.find(node => node.core) ||
     nodes.find(node => !isSkillTreeNodeUnlocked(player, node.id) && canSpendSkillTreeNode(player, node.id).ok) ||
     nodes.find(node => isSkillTreeNodeUnlocked(player, node.id)) ||
     nodes[0] ||
@@ -3817,29 +3831,35 @@ function skillTreeNodeListButton(player, node, selectedNodeId, layout) {
   const check = canSpendSkillTreeNode(player, node.id);
   const branchBlocked = !check.ok && /^Choice locked/i.test(check.reason || '');
   const state = learned ? 'learned' : check.ok ? 'available' : branchBlocked ? 'blocked' : 'locked';
+  const form = node.core && treeUnlockForm(player, node.unlocksAbility);
+  const name = form?.name || node.name;
+  const coreStatus = node.core && (learned ? `Rank ${getAbilityRank(player,node.unlocksAbility)} / ${MAX_ABILITY_RANK}` : check.reason);
+  const coreInfo = node.core && `${form.subclassName || 'Original'} · ${getAbilityIconRoleLabel(form)} · ${getAbilityBindingLabel(player,node.core.slot)}`;
 
   return `
     <button
       type="button"
       class="compact-node-button ${selectedNodeId === node.id ? 'active' : ''} ${state} node-type-${escapeHtml(node.type || 'passive')}"
       data-select-skill-tree-node="${escapeHtml(node.id)}"
+      ${node.core ? `data-core-skill="${escapeHtml(node.unlocksAbility)}" data-earned="${learned}"` : ''}
       data-tree-row="${Number(node.position?.row || 0)}"
       data-tree-column="${Number(node.position?.column || 0)}"
       data-prerequisites="${escapeHtml((node.requires||[]).join(' '))}"
       aria-pressed="${selectedNodeId === node.id}"
-      aria-label="${escapeHtml(`${node.name}. ${node.expertise?'Final Expertise':node.unlocksAbility?'Active skill':'Passive'}. ${learned?'Learned':check.reason}. ${node.cost} points.`)}"
-      title="${escapeHtml(node.name+(node.choiceGroup?' · Exclusive branch choice':'')+(!document.body.classList.contains('mobile-input')?' · Double-click to learn':''))}"
+      aria-label="${escapeHtml(node.core ? `${name}. ${coreInfo}. ${coreStatus}.` : `${name}. ${node.expertise?'Final Expertise':node.unlocksAbility?'Active skill':'Passive'}. ${learned?'Learned':check.reason}. ${node.cost} points.`)}"
+      title="${escapeHtml(node.core ? `${name} · ${coreInfo} · ${coreStatus}` : name+(node.choiceGroup?' · Exclusive branch choice':'')+(!document.body.classList.contains('mobile-input')?' · Double-click to learn':''))}"
       style="left:${node.position.x/layout.width*100}%;top:${node.position.y/layout.height*100}%;width:${140/layout.width*100}%;height:${54/layout.height*100}%"
     >
-      <i title="${escapeHtml(skillTreeNodeTypeGlyph(node))}">${skillTreeIconMarkup(node)}</i>
-      <span class="tree-node-name">${escapeHtml(node.name)}</span>
-      <b>${learned ? '✓ Learned' : `${node.expertise?'Expertise':node.unlocksAbility?'Active':'Passive'} · ${node.cost} pt`}</b>
+      <i title="${escapeHtml(skillTreeNodeTypeGlyph(node))}">${form ? techniqueIconMarkup(form) || hudArtIcon(form.id,'',player) : skillTreeIconMarkup(node)}</i>
+      <span class="tree-node-name">${node.core ? `<small class="core-skill-binding">${ABILITY_GAMEPAD_LABELS[node.core.slot]}</small> ` : ''}${escapeHtml(name)}</span>
+      <b>${coreStatus ? escapeHtml(coreStatus) : learned ? '✓ Learned' : `${node.expertise?'Expertise':node.unlocksAbility?'Active':'Passive'} · ${node.cost} pt`}</b>
       ${node.choiceGroup?'<em class="tree-choice-mark" aria-label="Exclusive branch choice">◇</em>':''}
     </button>
   `;
 }
 
 function skillTreeNodeTypeGlyph(node) {
+  if (node.core) return 'Core Skill';
   if (node.expertise) return 'EXP';
   if (node.type === 'capstone') return 'CAP';
   if (node.unlocksAbility) return 'ACT';
@@ -3849,6 +3869,7 @@ function skillTreeNodeTypeGlyph(node) {
 }
 
 function renderSkillTreeGraph(player, layout, selectedNodeId, feedback='') {
+  const hasCore = layout.nodes.some(node => node.core);
   const nodes=new Map(layout.nodes.map(node=>[node.id,node]));
   const connections=layout.connections.map(edge=>{
     const from=nodes.get(edge.from).position,to=nodes.get(edge.to).position;
@@ -3862,13 +3883,13 @@ function renderSkillTreeGraph(player, layout, selectedNodeId, feedback='') {
     return `<path class="tree-edge ${learned?'learned':ready?'ready':''} ${edge.merge?'either':''} ${edge.to===selectedNodeId?'selected':''}" data-tree-from="${escapeHtml(edge.from)}" data-tree-to="${escapeHtml(edge.to)}" d="${path}"/><path class="tree-arrow" d="M${to.x-3} ${y2-5} L${to.x} ${y2} L${to.x+3} ${y2-5}"/>`;
   }).join('');
   return `
-    <p class="mobile-tree-tip">Tap a skill for its description. Double-tap the same skill to learn it using skill points. Close the description to return to the tree.</p>
+    <p class="mobile-tree-tip">Tap a skill to inspect it. Double-tap to learn a branch skill or upgrade an earned Core Skill.</p>
     ${feedback?`<p class="mobile-tree-tip" role="status">${escapeHtml(feedback)}</p>`:''}
-    <div class="tree-reading-key"><span>START AT THE TOP · FOLLOW THE ARROWS</span><span><i class="key-learned"></i> Learned <i class="key-ready"></i> Available <i class="key-either"></i> Either prerequisite · ◇ Exclusive choice</span></div>
+    <div class="tree-reading-key"><span>${hasCore?'CORE SKILLS · EARNED BY LEVELING':'START AT THE TOP · FOLLOW THE ARROWS'}</span><span><i class="key-learned"></i> Learned <i class="key-ready"></i> Available <i class="key-either"></i> Either prerequisite · ◇ Exclusive choice</span></div>
     <div class="branching-skill-tree prerequisite-tree" data-branching-skill-tree="${escapeHtml(layout.tree)}" style="--tree-rows:${layout.rowCount};--tree-columns:${layout.columnCount}">
       <svg class="tree-connections" viewBox="0 0 ${layout.width} ${layout.height}" preserveAspectRatio="none" aria-hidden="true">${connections}</svg>
-      <span class="tree-foundation-heading" style="left:${(40+(layout.columnCount-.5)*156)/layout.width*100}%;top:${40/layout.height*100}%;width:${140/layout.width*100}%">FOUNDATIONS<small>Optional passives</small></span>
-      ${Array.from({length:layout.rowCount},(_,row)=>`<span class="tree-tier" style="top:${(row*80+40)/layout.height*100}%" title="Prerequisite tier ${row+1}">${String(row+1).padStart(2,'0')}</span>`).join('')}
+      ${!hasCore? `<span class="tree-foundation-heading" style="left:${(40+(layout.columnCount-.5)*156)/layout.width*100}%;top:${40/layout.height*100}%;width:${140/layout.width*100}%">FOUNDATIONS<small>Optional passives</small></span>`:''}
+      ${Array.from({length:layout.rowCount},(_,row)=>`<span class="tree-tier" style="top:${(row*80+40)/layout.height*100}%" title="${hasCore&&row===0?'Core Skills':`Prerequisite tier ${row+1}`}">${hasCore&&row===0?'Core':String(row+1).padStart(2,'0')}</span>`).join('')}
       ${layout.nodes.map(node=>skillTreeNodeListButton(player,node,selectedNodeId,layout)).join('')}
     </div>
     <div class="tree-footnote">${layout.nodes.length} skills · ${layout.nodes.filter(n=>!n.unlocksAbility).length} passives <span>${layout.nodes.some(n=>n.expertise)?'Final row: choose one Expertise · respec to change.':'Foundations: four optional passives in the right-hand branch.'}</span></div>
@@ -3886,6 +3907,7 @@ function renderSkillTreeNodeDetail(player, node, tree) {
 
   const learned = isSkillTreeNodeUnlocked(player, node.id);
   const check = canSpendSkillTreeNode(player, node.id);
+  if (node.core) return renderCoreSkillDetail(player, node, learned, check);
   const bonusLines = describeSkillTreeBonuses(node.bonuses);
   const exclusiveNames = (node.mutuallyExclusiveWith || [])
     .map(nodeId => getSkillTreeNodesByTree(tree).find(candidate => candidate.id === nodeId)?.name || nodeId);
@@ -3942,6 +3964,41 @@ function treeUnlockForm(player,id){
  return applyMythicalAbilityModifiers(player,applyAbilityMastery(player,preview,{previewForm:!learned&&!!preview?.subclassId}));
 }
 
+function rankUpgradeLabel(check) {
+  return check.nextRank ? `Upgrade to Rank ${check.nextRank} · 1 point` : check.reason;
+}
+
+function renderCoreSkillDetail(player, node, learned, check) {
+  const ability = treeUnlockForm(player, node.unlocksAbility);
+  const rank = getAbilityRank(player, ability);
+  const actualSlot = player.loadout.abilitySlots.indexOf(ability.id);
+  const otherPact = isWaveriderSummonAbility(ability.id) &&
+    Object.values(WAVERIDER_SUMMONS).find(pact=>pact.id!==ability.id);
+  return `
+    <button type="button" class="mobile-tree-close" data-mobile-tree-close>Close description ×</button>
+    <div class="skill-node-detail-scroll">
+      <div class="detail-title-row skill-node-detail-title">
+        <i>${techniqueIconMarkup(ability) || hudArtIcon(ability.id,'',player)}</i>
+        <div><h3>${escapeHtml(ability.name)}</h3><p class="tag gold">Core Skill · ${escapeHtml(ability.subclassName || 'Original')} · ${escapeHtml(getAbilityIconRoleLabel(ability))}</p></div>
+      </div>
+      <p class="detail-copy skill-node-detail-copy">${escapeHtml(abilitySummary(ability,player))}</p>
+      <div class="skill-node-requirements">
+        <span>Status <b>${learned ? 'Earned' : escapeHtml(check.reason)}</b></span>
+        <span>Preferred slot <b>${escapeHtml(getAbilityBindingLabel(player,node.core.slot))} · Skill ${node.core.slot+1}</b></span>
+        <span>Core role <b>${escapeHtml(node.core.role)}</b></span>
+        ${learned ? `<span>Current slot <b>${actualSlot < 0 ? 'Unassigned' : escapeHtml(getAbilityBindingLabel(player,actualSlot))}</b></span>
+        <span>Rank <b>${rank} / ${MAX_ABILITY_RANK}</b></span><span>Mastery <b>${getMasteryProgress(player,ability.id).level}</b></span>` :
+          '<span>Learning cost <b>Free</b></span>'}
+      </div>
+      ${learned ? `<button type="button" data-place-tree-skill="${escapeHtml(ability.id)}">Choose hotbar slot</button>` : ''}
+      ${otherPact ? `<button type="button" data-select-core-pact="${escapeHtml(otherPact.id)}">Choose ${escapeHtml(otherPact.name)} pact</button>
+        <p class="tag">One pact at a time. You can choose either summon for this Core slot.</p>` : ''}
+      ${renderAbilityFacts(player,ability)}
+    </div>
+    ${learned ? `<button type="button" class="primary tree-learn-button core-rank-upgrade" data-skill-tree-node="${escapeHtml(node.id)}" title="${escapeHtml(check.reason)}" ${check.ok?'':'disabled'}>${escapeHtml(rankUpgradeLabel(check))}</button>` : ''}
+  `;
+}
+
 function treeNodeDescription(player,node){
  const text=String(node.desc||'');
  if(!Object.keys(node.bonuses||{}).length)return text;
@@ -3969,6 +4026,18 @@ function bindMobileTreeDetail(game){
     game.uiState.skillsSubtab = 'abilities';
     game.uiState.abilityCategory = 'all';
     beginAbilityAssignment(game, place.dataset.placeTreeSkill);
+  };
+  const pact = document.querySelector('[data-select-core-pact]');
+  if (pact) pact.onclick = () => {
+    const result = selectWaveriderCorePact(game.player, pact.dataset.selectCorePact);
+    game.log?.(result.reason);
+    if (!result.ok) return;
+    const nodeId = 'core_' + pact.dataset.selectCorePact;
+    game.uiState.selectedSkillTreeNodeId = nodeId;
+    rememberSelectedSkillTreeNode(game,'hydromancy',nodeId);
+    game.save?.(false);
+    renderUI(game.player,game.logLines || [],game);
+    if (game.primaryControllerActive) applySkillTreeControllerFocus(game);
   };
   document.querySelector('[data-mobile-tree-close]')?.addEventListener('click',()=>closeMobileTreeDetail(game));
 }
@@ -4239,7 +4308,7 @@ function abilityPoolButton(player, ability, selectedId, pendingId = null) {
       class="ability-pool-button ${selectedId === ability.id ? 'active' : ''} ${pendingId === ability.id ? 'pending-assignment' : ''} ${availability.usable ? '' : 'unavailable'}"
       data-select-ability-id="${escapeHtml(ability.id)}">
       <i>${hudArtIcon(ability.id,escapeHtml(HUD_ABILITY_ICONS[ability.id] || createAbilityFallbackIcon(ability)),player)}</i>
-      <span><b>${escapeHtml(ability.name)}</b><em>${escapeHtml(ability.subclassName||'Original')} · ${getAbilityIconRoleLabel(ability)} · M${getMasteryProgress(player,ability.id).level}</em></span>
+      <span><b>${escapeHtml(ability.name)}</b><em>${escapeHtml(ability.subclassName||'Original')} · ${getAbilityIconRoleLabel(ability)} · Rank ${getAbilityRank(player,ability)} · M${getMasteryProgress(player,ability.id).level}</em></span>
       <strong title="${escapeHtml(availability.reason || '')}">${hasFirstMorphChoice(player,ability.id) ? 'Morph ready' : assigned ? 'Hotbar' : availability.usable ? '' : 'Unavailable'}</strong>
     </button>
   `;
@@ -4256,6 +4325,8 @@ function renderAbilityDetail(player, ability) {
   const mastery = getMasteryProgress(player,ability.id);
   const bonus = getMasteryBonuses(player,ability.id);
   const effective=applyMythicalAbilityModifiers(player,applyAbilityMastery(player,ability));
+  const rank = getAbilityRank(player, ability);
+  const upgrade = canUpgradeAbilityRank(player, ability.id);
   return `
     <div class="detail-title-row ability-detail-title"><i>${hudArtIcon(ability.id,escapeHtml(HUD_ABILITY_ICONS[ability.id] || createAbilityFallbackIcon(ability)),player)}</i><div><h3>${escapeHtml(ability.name)}</h3><p class="tag gold">${getAbilityIconRoleLabel(effective)}${effective.subclassName ? ` · ${escapeHtml(effective.subclassName)}` : ''}</p></div>${availability.usable?'':`<b>Unavailable</b>`}</div>
     ${renderAbilityMorphChoices(player,ability.id)}
@@ -4263,6 +4334,9 @@ function renderAbilityDetail(player, ability) {
     <p class="detail-copy information-purpose">${escapeHtml(abilitySummary(effective,player))}</p>
     ${renderAbilityFacts(player,effective)}
     ${availability.usable?'':`<p class="tag bad-text">${escapeHtml(availability.reason)}</p>`}
+    <div class="stat-row"><span>Rank ${rank} / ${MAX_ABILITY_RANK}</span><b>${getAvailableSkillTreePoints(player)} points available</b></div>
+    <button type="button" data-upgrade-ability-rank="${escapeHtml(ability.id)}" ${upgrade.ok?'':'disabled'}>${escapeHtml(rankUpgradeLabel(upgrade))}</button>
+    <p class="tag">${ability.heldBlock?`Each rank reduces blocking Stamina costs by ${ABILITY_RANK_BONUS*100}%.`:`Each rank adds ${ABILITY_RANK_BONUS*100}% effectiveness.${effective.cd>0&&!effective.summonType&&(!effective.channelProfile||effective.channelEndCooldown)?` Recovery is ${ABILITY_RANK_RECOVERY_BONUS*100}% shorter per upgrade.`:''}`}</p>
     <div class="stat-row"><span>Mastery ${mastery.level}</span><b>${informationNumber(mastery.xp)} / ${Math.ceil(mastery.next)} XP</b></div>
     <div class="mastery-progress"><i style="width:${Math.round(mastery.progress*100)}%"></i></div>
     <p class="tag">Each skill on your hotbar earns ${HOTBAR_MASTERY_XP_SHARE*100}% of your victory XP as mastery, even when unused. Effective use earns bonus mastery.</p>
@@ -4279,7 +4353,7 @@ function getDisplayedAbilityCost(player, ability) {
 
 function renderAbilityFacts(player,ability) {
   const training = abilityTrainingLabel(ability);
-  if(ability.heldBlock)return `<div class="information-facts"><div class="stat-row"><span>Use</span><b>Hold to block; release to stop</b></div><div class="stat-row"><span>Upkeep</span><b>4 Stamina/s before perks; extra on hits</b></div><div class="stat-row"><span>Protection</span><b>62% less damage before class bonuses</b></div><div class="stat-row"><span>Trains</span><b>${escapeHtml(training)}</b></div><div class="stat-row"><span>Equipped bonus</span><b>+25% Defence XP weighting</b></div><div class="stat-row"><span>Scales with</span><b>Blocking perks and block-efficiency gear</b></div></div>`;
+  if(ability.heldBlock)return `<div class="information-facts"><div class="stat-row"><span>Use</span><b>Hold to block; release to stop</b></div><div class="stat-row"><span>Upkeep</span><b>${informationNumber(4*(1-abilityRankBonus(player,ability)))} Stamina/s before perks; extra on hits</b></div><div class="stat-row"><span>Protection</span><b>62% less damage before class bonuses</b></div><div class="stat-row"><span>Trains</span><b>${escapeHtml(training)}</b></div><div class="stat-row"><span>Equipped bonus</span><b>+25% Defence XP weighting</b></div><div class="stat-row"><span>Scales with</span><b>Blocking perks and block-efficiency gear</b></div></div>`;
   const profile=getAbilityUseChargeProfile(player,ability), rows=[['Trains',training]];
   const taunt=tankTauntProfile(ability,player,getSkillTreeBonuses(player));
   if(taunt)rows.push(['Taunt',`${informationNumber(taunt.radius/32)} tiles · ${informationNumber(taunt.duration)}s · ordinary enemies`]);
@@ -4353,13 +4427,22 @@ function renderAbilityFacts(player,ability) {
 }
 function informationLabelForResource(id){return id==='spirit'?'Spirit':id==='stamina'?'Stamina':id||'resources';}
 
+function upcomingCoreSlotHint(player, slot, level = player.combatLevel) {
+  const next = getCoreSkills(player).find(skill => skill.slot === slot &&
+    skill.level > (level || 1) && !player.knownAbilities?.includes(skill.id));
+  if (!next) return '';
+  const form = resolveAbilityMorph(player,next.id,isPrincess(player)?'fae':player.startingSubclass);
+  return `${form.name} · Earned at Combat Level ${next.level}`;
+}
+
 function abilityHotbarSlot(player, slot, selected, assignmentMode = false, awaitingSkill=false, suggested=false) {
   const assigned = resolveSubclassAbility(player,player.loadout?.abilitySlots?.[slot]);
   const availability = assigned ? getAbilityAvailability(player, assigned) : null;
+  const slotHint = !assigned && upcomingCoreSlotHint(player,slot);
 
   return `
     <div ${document.body.classList.contains('mobile-input')?`style="${mobileSkillSlotStyle(slot)}"`:''} class="ability-hotbar-slot ${assigned && !availability?.usable ? 'unavailable' : ''} ${assignmentMode ? 'assignment-target' : ''}">
-      <button type="button" class="ability-hotbar-assign ${suggested ? 'guide-option' : ''} ${awaitingSkill?'awaiting-skill':''}" data-ability-hotbar-slot="${slot}" data-assign-selected-slot="${slot}" aria-pressed="${awaitingSkill}" aria-label="${escapeHtml(`${abilitySlotLabel(slot,player)}: ${assigned?.name||'Empty'}${assigned?.subclassName?` · ${assigned.subclassName}`:''}${awaitingSkill?' · Selected; choose a skill':''}`)}" title="${escapeHtml(awaitingSkill?'Selected — choose a skill':assigned?.name||'Select this hotbar slot')}" ${selected ? '' : 'disabled'}>
+      <button type="button" class="ability-hotbar-assign ${suggested ? 'guide-option' : ''} ${awaitingSkill?'awaiting-skill':''}" data-ability-hotbar-slot="${slot}" data-assign-selected-slot="${slot}" aria-pressed="${awaitingSkill}" aria-label="${escapeHtml(`${abilitySlotLabel(slot,player)}: ${assigned?.name||'Empty'}${assigned?.subclassName?` · ${assigned.subclassName}`:''}${awaitingSkill?' · Selected; choose a skill':''}${slotHint?` · ${slotHint}`:''}`)}" title="${escapeHtml(awaitingSkill?'Selected — choose a skill':assigned?.name||slotHint||'Select this hotbar slot')}" ${selected ? '' : 'disabled'}>
         ${awaitingSkill?'<span class="hotbar-selection-marker" aria-hidden="true">✓</span>':''}
         <i class="ability-hotbar-icon" aria-hidden="true">${assigned?hudArtIcon(assigned.id,escapeHtml(HUD_ABILITY_ICONS[assigned.id]||createAbilityFallbackIcon(assigned)),player):'<span class="hotbar-empty-symbol">◇</span>'}</i>
         <b class="ability-hotbar-binding">${escapeHtml(document.body.classList.contains('mobile-input')?`Skill ${slot+1}`:abilitySlotLabel(slot,player))}</b>
@@ -4375,11 +4458,31 @@ function updateAbilityManagementPreview(player, game) {
   const ability = getAbilityById(game?.uiState?.selectedAbilityId);
   const detail = document.querySelector('[data-ability-detail-pane]');
   if (detail) detail.innerHTML = renderAbilityDetail(player, ability);
-  if(detail)bindAbilityMorphControls(player,game,renderUI,detail);
+  if(detail){
+    bindAbilityMorphControls(player,game,renderUI,detail);
+    bindAbilityRankControl(player,game,detail);
+  }
 
   document.querySelectorAll('[data-select-ability-id]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.selectAbilityId === ability?.id);
   });
+}
+
+function bindAbilityRankControl(player, game, root = document) {
+  const button = root.querySelector('[data-upgrade-ability-rank]');
+  if (button) button.onclick = () => buyAbilityRankFromUi(player, game, button.dataset.upgradeAbilityRank);
+}
+
+function buyAbilityRankFromUi(player, game, id) {
+  const result = upgradeAbilityRank(player, id);
+  if (!result.ok) {
+    game.log?.(result.reason);
+    return;
+  }
+  game.log?.(`${resolveSubclassAbility(player,id).name} upgraded to Rank ${result.rank}.`);
+  game.save?.(false);
+  renderUI(player, game.logLines || [], game);
+  if (game.primaryControllerActive) applyAbilityControllerFocus(game);
 }
 
 function abilitySlotLabel(slot,player) {

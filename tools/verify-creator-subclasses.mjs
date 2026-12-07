@@ -28,7 +28,7 @@ for(const [classId,families] of Object.entries(CLASS_SUBCLASSES).filter(([id])=>
   const id=getLevelingSkills(classId)[0];
   for(const starting of [null,...families]){
     const p=recruit(classId,starting);
-    assert.deepEqual(p.loadout.abilitySlots,[null,null,null,null,'block']);
+    assert.deepEqual(p.loadout.abilitySlots.filter(Boolean),getLevelingSkills(classId).length<5?['block']:[]);
     assert.equal(getSelectedAbilityMorph(p,id),null,'Unlearned skill has no active form');
     assert(unlockActiveAbility(p,id));
     const firstAlternate=starting?original:families[0];

@@ -623,6 +623,7 @@ function creatorHtml(state, appearance, selectedClass) {
             </label>
             ${classRow}
             ${subclassRow}
+            ${subclassRow && !state.classLocked ? '<p class="creator-subclass-note">Your subclass sets the starting form of your class skills. You can switch to other forms as you unlock them through skill mastery.</p>' : ''}
             <div class="creator-options">${APPEARANCE_FIELDS.map(field=>appearanceFieldRowHtml(field,appearance)).join('')}</div>
             ${state.classLocked ? '' : classUnlockHtml(state)}
           </div>

@@ -312,3 +312,9 @@ html:root body.mobile-input #characterCreatorOverlay .creator-details {overflow-
 @media (orientation:portrait) {
  html:root body.mobile-input #characterCreatorOverlay .creator-columns {grid-template-columns:150px 120px minmax(240px,1fr)!important}
 }
+.creator-unified .creator-subclass-note {
+  margin: 0 0 3px;
+  color: #d3c7b2;
+  font-size: clamp(10px, 1vw, 12px);
+  line-height: 1.25;
+}

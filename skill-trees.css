@@ -57,6 +57,8 @@ html body #skills .prerequisite-tree .compact-node-button.available { border-col
 html body #skills .prerequisite-tree .compact-node-button.learned { border-color:#96b487 !important; background:linear-gradient(135deg,#293628,#19251c) !important; }
 html body #skills .prerequisite-tree .compact-node-button.learned b { color:#bad2ac !important; }
 html body #skills .prerequisite-tree .compact-node-button.node-type-capstone { border-width:2px !important; }
+html body #skills .prerequisite-tree .compact-node-button.node-type-core { border-color:#a58a55 !important; }
+html body #skills .prerequisite-tree .core-skill-binding { color:#ebc881; font:600 .8em/1 system-ui,sans-serif; }
 html body #skills .prerequisite-tree .compact-node-button:is(.active,:focus-visible,.game-ui-controller-focus) { border-color:#ffe1a0 !important; outline:1px solid #efcc88 !important; outline-offset:2px !important; box-shadow:0 0 16px #d4b07333 !important; z-index:2 !important; }
 html body #skills .prerequisite-tree .compact-node-button.is-prerequisite { border-color:#d8c394 !important; }
 html body #skills[data-skills-subtab="trees"] .skill-tree-detail-pane { display:grid !important; grid-template-rows:minmax(0,1fr) auto !important; gap:8px !important; min-height:0 !important; overflow:hidden !important; padding:14px !important; }

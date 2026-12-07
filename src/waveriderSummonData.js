@@ -14,9 +14,26 @@ export const WAVERIDER_SUMMON_ABILITIES = Object.entries(WAVERIDER_SUMMONS).map(
   cd:kind==='reefGolem'?22:18,range:form.range,damage:0,noUseCharges:true,noChargeUpgrade:true,animationFamily:'ritual'
 }));
 
+export function isWaveriderSummonAbility(id) {
+  return id===WAVERIDER_SUMMONS.reefGolem.id || id===WAVERIDER_SUMMONS.seaNymph.id;
+}
+
+export function getLegacyWaveriderSummonChoice(spent) {
+  return Object.values(WAVERIDER_SUMMONS).find(form=>spent?.[form.node]>0)?.id || null;
+}
+
+export function getWaveriderSummonPreference(player) {
+  const choice = player?.skillTree?.waveriderSummonPact;
+  return isWaveriderSummonAbility(choice) ? choice :
+    getLegacyWaveriderSummonChoice(player?.skillTree?.spent || player?.skillTreeProgress) || WAVERIDER_SUMMONS.reefGolem.id;
+}
+
 export function getWaveriderSummonChoice(player) {
   if(!['waverider','hydromancer'].includes(player?.classId))return null;
-  return Object.values(WAVERIDER_SUMMONS).find(form=>player.skillTree?.spent?.[form.node]??player.skillTreeProgress?.[form.node])?.id||null;
+  const id = getWaveriderSummonPreference(player);
+  const learned = player.skillTree?.earnedWaveriderPact === id ||
+    getLegacyWaveriderSummonChoice(player.skillTree?.spent || player.skillTreeProgress) === id;
+  return learned ? id : null;
 }
 
 export function waveriderSummonName(kind,morph) {

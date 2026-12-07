@@ -21,9 +21,8 @@ import {handleCampaignInteraction} from './act1CampaignRuntime.js';
 import {CAMPFIRE_RECIPES} from './workshopAccess.js';
 import {prepareDiscoveryClaim,rememberDiscoveryClaim,announceLootDiscovery} from './gameplayDiscoveries.js';
 import {filterChestEquipment,rollRegionalMythical} from './regionalLootSystem.js';
-import {isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
+import {isClassAvailable,PRINCESS_CLASS_ID} from './classData.js';
 import {normalizeStartingSubclass} from './subclassData.js';
-import {resolveSubclassAbility} from './subclassVariants.js';
 import { openMarketShop } from './shopSystem.js';
 import {discoverStone,investigateSecret,regionalHarvest,rememberHarvest,localizeHarvestBonuses,soundWorldRelic} from './worldExploration.js';
 import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
@@ -51,7 +50,9 @@ import {
   countItem,
   gainXp,
   awakenSpirit,
-  migratePlayer
+  migratePlayer,
+  placeStarterBlockForCoreSkills,
+  refreshClassUnlocks
 } from './player.js';
 
 import {
@@ -1111,22 +1112,7 @@ export function chooseClass(game, classId, {startingSubclass} = {}) {
     player.spiritAwakened = true;
   }
 
-  const qAbility = !player.caravanTraining && !princess && CLASS_Q_ABILITIES[classId];
-
-  if (qAbility) {
-    player.loadout.abilitySlots = [null, null, null, null];
-    unlockActiveAbility(player, qAbility, { autoAssignEmpty: false });
-    assignAbilityToSlot(player, 0, qAbility);
-
-    // Gravecallers are summoners from the moment the class is chosen. The
-    // Commander expands this rite; Lichbound later unlocks Summon Lich separately.
-    if (classId === 'gravecaller') {
-      unlockActiveAbility(player, 'summonLich', { autoAssignEmpty: false });
-      assignAbilityToSlot(player, 1, 'summonLich');
-    }
-  } else if (classId === 'classless') {
-    player.loadout.abilitySlots = [null, null, null, null];
-  }
+  placeStarterBlockForCoreSkills(player);
 
   if (classId === 'gravecaller' || classId === 'oathkeeper' || classId === 'thornbinder' || classId === 'waverider' || classId === 'lightbringer' || classId === 'eldritch') {
     const startingSpirit = classId === 'eldritch'
@@ -1158,14 +1144,6 @@ export function chooseClass(game, classId, {startingSubclass} = {}) {
     game.log(`${skillLabel(chosenSkill)} XP is now boosted by 50%.`);
   }
 
-  if (qAbility) {
-    game.log(`${resolveSubclassAbility(player,qAbility)?.name || abilityName(qAbility)} unlocked.`);
-  }
-
-  if (qAbility && classId === 'gravecaller') {
-    game.log('Raise the Bound Dead unlocked. It raises one skeletal henchman. Mastery unlocks specter and lesser knight forms; Commander of the Dead raises three.');
-  }
-
   if (grantedGear.length) {
     game.log(`Class weapon equipped: ${grantedGear.join(', ')}.`);
   }
@@ -1195,36 +1173,8 @@ export function chooseClass(game, classId, {startingSubclass} = {}) {
 }
 
 export function refreshClassAbilityUnlocks(game) {
-  const player = game.player;
-
-  migratePlayer(player);
-
-  if (player.caravanTraining || isPrincess(player) || !player.classId || !player.classSkill) {
-    return;
-  }
-
-  const qAbility = CLASS_Q_ABILITIES[player.classId];
-
-  player.unlockedAbilities = player.unlockedAbilities || [];
-  player.loadout = player.loadout || {};
-  player.loadout.abilitySlots = player.loadout.abilitySlots || [null, null, null, null];
-
-  while (player.loadout.abilitySlots.length < HOTBAR_SLOT_COUNT) {
-    player.loadout.abilitySlots.push(null);
-  }
-
-  if (qAbility && !player.unlockedAbilities.includes(qAbility)) {
-    unlockActiveAbility(player, qAbility, { autoAssignEmpty: false });
-  }
-
-  if (player.classId === 'gravecaller') {
-    const summonAbility = 'summonLich';
-    if (!player.unlockedAbilities.includes(summonAbility)) {
-      unlockActiveAbility(player, summonAbility, { autoAssignEmpty: false });
-    }
-
-    // Ownership refresh must not refill slots the player deliberately cleared.
-  }
+  migratePlayer(game.player);
+  return refreshClassUnlocks(game.player, game.log);
 }
 
 function grantOathkeeperStarterLoadout(player, { assignDefaults = false } = {}) {

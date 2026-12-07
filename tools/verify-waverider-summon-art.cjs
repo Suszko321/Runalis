@@ -33,7 +33,7 @@ async function verify({engine,launch,page:settings}) {
       const {SUMMON_VISUAL_MILESTONES}=await import('/src/summonEvolution.js');
       const {getAbilityById}=await import('/src/data.js');
       const {resolveAbilityMorph}=await import('/src/subclassVariants.js');
-      const {getSkillTreeLayout,SKILL_TREE_NODES}=await import('/src/skillTreeSystem.js');
+      const {getSkillTreeLayout}=await import('/src/skillTreeSystem.js');
       const {skillTreeIconMarkup}=await import('/src/skillTreeIconArt.js');
       const {abilitySummary}=await import('/src/uiInformation.js');
       const check=(value,message)=>{if(!value)throw Error(message);};
@@ -139,31 +139,36 @@ async function verify({engine,launch,page:settings}) {
           motionSheet.fillStyle='#e6dfc9';motionSheet.font='11px sans-serif';motionSheet.fillText(`${name} · quarter-second samples`,8,index*160+14);
         }
       }finally{Object.defineProperty(performance,'now',{configurable:true,value:nativeNow});ctx.drawImage=nativeDraw;}
-      const ids=['hydromancy_reef_pact','hydromancy_nymph_pact'];
-      const icons=ids.map(id=>skillTreeIconMarkup(SKILL_TREE_NODES[id]));
+      const ids=['waveriderSummonReefGolem','waveriderSummonSeaNymph'];
+      const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js');
+      const {selectWaveriderCorePact}=await import('/src/skillTreeSystem.js');
+      const preview=createPlayer('Pact review');chooseClass(preview,'waverider');
+      const nodes=ids.map((id,index)=>{
+        if(index>0)check(selectWaveriderCorePact(preview,id).ok,'Preview the alternate Core pact');
+        const visible=getSkillTreeLayout('hydromancy',preview).nodes.filter(node=>node.core&&ids.includes(node.unlocksAbility));
+        check(visible.length===1&&visible[0].unlocksAbility===id,'Only one pact occupies the Core tier');
+        return visible[0];
+      });
+      const icons=nodes.map(skillTreeIconMarkup);
       check(icons.every(icon=>icon.includes('combat-icons/'))&&icons[0]!==icons[1],'Pacts need separate icons');
       const iconsHost=document.createElement('div');iconsHost.innerHTML=icons.join('');
       await Promise.all([...iconsHost.querySelectorAll('img')].map(img=>img.decode()));
-      for(const [i,id] of ids.entries()){
-        const node=getSkillTreeLayout('hydromancy').nodes.find(n=>n.id===id);
-        check(node.mutuallyExclusiveWith.includes(ids[1-i]),'Skill tree must display the paired branch');
+      for(const node of nodes){
         const base=getAbilityById(node.unlocksAbility);
         for(const morph of ['sunken','cryomancer']){
           const form=resolveAbilityMorph({classId:'waverider'},base,morph);
           check(form.summonType===base.summonType&&abilitySummary(form)===form.desc,'Morph tooltip describes the summoned form');
         }
       }
-      const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js');
-      const {spendSkillTreeNode}=await import('/src/skillTreeSystem.js');
       const {assignAbilityToSlot}=await import('/src/abilityLoadoutSystem.js');
       const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');
       const {selectAbilityMorph}=await import('/src/abilityMorphSystem.js');
       const {useAbility,updateSummons}=await import('/src/combat.js');
       const {drawWorldEffects}=await import('/src/combatVisualsRenderer.js');
       const player=createPlayer('Glacial art review');chooseClass(player,'waverider');
+      check(selectWaveriderCorePact(player,'waveriderSummonSeaNymph').ok,'Choose the nymph Core pact');
       player.skillState.combat.level=40;for(const skill of Object.values(player.skillState.skills))skill.level=40;
       migratePlayer(player);Object.assign(player,{x:400,y:400,spiritAwakened:true,spirit:1000,maxSpirit:1000});
-      for(const id of ['hydromancy_root','hydromancy_torrent_initiate','hydromancy_flow_discipline','hydromancy_nymph_pact'])check(spendSkillTreeNode(player,id).ok,'Learn nymph pact');
       const abilityId='waveriderSummonSeaNymph',now=performance.now()/1000;
       getAbilityMastery(player,abilityId,true).level=10;
       check(selectAbilityMorph(player,abilityId,'cryomancer',now).ok,'Glacial morph');

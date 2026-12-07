@@ -1,6 +1,7 @@
 import {armourHandling} from './trainingProfiles.js';
 import {recordDefensiveTraining} from './encounterLedger.js';
 import {isBlockSkillHeld,hasEquippedBlock} from './hotbarConfig.js';
+import {abilityRankBonus} from './abilityRanks.js';
 import {wantsConjuredThornGuard,onThornGuard,isPetalWildshapeActive} from './thornbinderForms.js';
 import { attributeHandling } from './combatPower.js';
 import {getEquipmentStatBonuses} from './setBonusSystem.js';
@@ -227,7 +228,7 @@ export function applyDefensiveDamage(player, incomingDamage, log, attacker = nul
   const oathkeeperStaminaScalar = isOathkeeper(player) ? (bulwarkActive ? 0.62 : 0.78) : 1;
   const staminaDamage = Math.max(
     1,
-    Math.ceil(damage * STAMINA_ACTIONS.block.staminaDamageMultiplier * oathkeeperStaminaScalar * (1-(getEquipmentStatBonuses(player).blockEfficiency||0)))
+    Math.ceil(damage * STAMINA_ACTIONS.block.staminaDamageMultiplier * oathkeeperStaminaScalar * (1-(getEquipmentStatBonuses(player).blockEfficiency||0)) * (1-abilityRankBonus(player,'block')))
   );
 
   player.stamina = Math.max(0, player.stamina - staminaDamage);
@@ -406,7 +407,7 @@ function updateBlock(player, wantsBlock, dt, now, log) {
 
   const bonuses = getSkillTreeBonuses(player);
   const reduction = Math.max(0, Math.min(0.5, (bonuses.blockCostReductionPct || 0) / 100));
-  const drain = hasUnlimitedStamina(player)?0:STAMINA_ACTIONS.block.staminaPerSecond * (1 - reduction) * dt;
+  const drain = hasUnlimitedStamina(player)?0:STAMINA_ACTIONS.block.staminaPerSecond * (1 - reduction) * (1-abilityRankBonus(player,'block')) * dt;
   player.stamina = Math.max(0, player.stamina - drain);
   state.staminaRegenDelay = Math.max(
     state.staminaRegenDelay,
