@@ -17,7 +17,7 @@ export function renderSubclassTreeChoice(player,game){
   const spent=getSpentSkillTreePoints(player),reset=game.uiState?.pendingSkillRespec;
   const vampireTree=game.uiState?.selectedSkillTreeId==='vampire';
   return `<section class="subclass-tree-choice chosen" aria-label="Skill point reset">
-    <span class="skill-morph-tree-help">${vampireTree?'Blood Sorcery · Beast Dominion · Predatory Combat. Active powers consume maximum HP; choose mastery forms in <b>Abilities</b>.':'Learn original skills here. Choose mastery morphs in <b>Abilities</b>.'} ${vampireTree?'':getPlayerExpertise(player)?`Calling: <b>${html(getPlayerExpertise(player).name)}</b>.`:CLASS_SUBCLASSES[normalizeSubclassClassId(player.classId)]?'Your final Expertise follows the class capstone.':''}</span>
+    <span class="skill-morph-tree-help">${vampireTree?'Blood Sorcery · Beast Dominion · Predatory Combat. Active powers consume maximum HP; choose mastery forms in <b>Abilities</b>.':'Learn skills here and change unlocked forms in <b>Abilities</b>.'} ${vampireTree?'':getPlayerExpertise(player)?`Calling: <b>${html(getPlayerExpertise(player).name)}</b>.`:CLASS_SUBCLASSES[normalizeSubclassClassId(player.classId)]?'Your final Expertise follows the class capstone.':''}</span>
     <div class="subclass-respec"><span>${reset?`Refund all <b>${spent}</b> spent points for <b>1 gold</b>? Tree abilities must be learned again. Your Expertise is also reset. Skills earned by leveling, starter skills, scroll skills, mastery and morph choices are kept.`:'Reset spent skill points'}</span><button type="button" data-skill-respec ${spent&&player.gold>=1?'':'disabled'}>${reset?'Confirm reset · 1 gold':'Respec Reset · 1 gold'}</button>${reset?'<button type="button" data-respec-cancel>Cancel</button>':''}</div>
   </section>`;
 }
@@ -54,14 +54,18 @@ export function renderAbilityMorphChoices(player,id){
   const firstMorph = learned && !player.skillGuide?.morphed;
   let hint = 'Shared mastery';
   if (firstMorph) {
-    hint = options.some(option => option.id !== 'base' && option.unlocked)
-      ? 'Choose a glowing form to change this skill.'
-      : `Use this skill in combat to unlock its first morph at mastery ${options[1].requiredMastery}.`;
+    const alternate=options.find(option=>!option.selected);
+    hint = options.some(option => !option.selected && option.unlocked)
+      ? 'Choose an available form to change this skill.'
+      : `${alternate.name} unlocks at Mastery ${alternate.requiredMastery} with this skill.`;
   }
   return `<section class="ability-morph-picker ${firstMorph ? 'guide-morph' : ''}" aria-label="Skill morphs"><div class="ability-morph-heading"><h4>Skill forms</h4><span>${hint}</span></div>
-    <div class="ability-morph-options">${options.map(o=>`<button type="button" data-ability-morph="${o.id}" data-morph-ability="${id}" aria-pressed="${o.selected}" class="ability-morph-option ${o.selected?'active':''}" ${o.unlocked&&learned?'':'disabled'}>
-      <span class="ability-morph-symbol">${techniqueIconMarkup(o.ability)}</span><span class="ability-morph-copy"><b>${html(o.name)}${o.selected?'<span class="morph-selected-mark" aria-label="Selected">✓</span>':''}</b><small>${getAbilityIconRoleLabel(o.ability)} · ${!learned?'Learn skill first':o.selected?'Selected':o.id==='base'?'Always available':o.unlocked?'Available':`Mastery ${o.requiredMastery} required`}</small><em title="${html(abilitySummary(o.ability,player))}">${html(o.ability.formPreview||(o.id==='base'?'Original class skill':SUBCLASSES[o.id]?.role||'Skill morph'))}</em><small class="morph-training">Trains ${html(abilityTrainingLabel(o.ability))}</small>${expertiseEffectText(player,o.ability)?`<small class="morph-expertise">${html(expertiseEffectText(player,o.ability))}</small>`:''}</span>
-    </button>`).join('')}</div></section>`;
+    <div class="ability-morph-options">${options.map(o=>{
+      const status=!learned?'Learn skill first':o.selected?'Selected':o.unlocked?'Available':`Mastery ${o.requiredMastery} required`;
+      return `<button type="button" data-ability-morph="${o.id}" data-morph-ability="${id}" aria-pressed="${o.selected}" class="ability-morph-option ${o.selected?'active':''}" ${o.unlocked&&learned?'':'disabled'}>
+        <span class="ability-morph-symbol">${techniqueIconMarkup(o.ability)}</span><span class="ability-morph-copy"><b>${html(o.name)}${o.selected?'<span class="morph-selected-mark" aria-label="Selected">✓</span>':''}</b><small>${getAbilityIconRoleLabel(o.ability)} · ${status}</small><em title="${html(abilitySummary(o.ability,player))}">${html(o.ability.formPreview||(o.id==='base'?'Original class skill':SUBCLASSES[o.id]?.role||'Skill morph'))}</em><small class="morph-training">Trains ${html(abilityTrainingLabel(o.ability))}</small>${expertiseEffectText(player,o.ability)?`<small class="morph-expertise">${html(expertiseEffectText(player,o.ability))}</small>`:''}</span>
+      </button>`;
+    }).join('')}</div></section>`;
 }
 export function bindAbilityMorphControls(player,game,render,root=document){
   root.querySelectorAll('[data-ability-morph]').forEach(btn=>btn.onclick=()=>{

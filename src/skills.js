@@ -75,9 +75,9 @@ export const RUNALIS_SKILLS = {
     description: 'Spirit reserves and magical force: soul magic, curses, lifedrain, ghosts, and unnatural power. Summoned creatures train Summoning separately.',
     primaryVerb: 'Invoke',
     combatWeight: 1,
-    classLinkedTo: 'Lightbringer / Eldritch',
-    classIdLinkedTo: 'lightbringer',
-    classNote: 'Lightbringers and Eldritch train Spirit 25% faster. Every identity has Spirit reserves and can learn universal Spirit techniques.'
+    classLinkedTo: 'Eldritch',
+    classIdLinkedTo: 'eldritch',
+    classNote: 'Classes with a Spirit affinity train it 25% faster. Every identity has Spirit reserves and can learn universal Spirit techniques.'
   },
 
   warding: {

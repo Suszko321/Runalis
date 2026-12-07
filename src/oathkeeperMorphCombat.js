@@ -1,4 +1,5 @@
 import {OATHKEEPER_MORPHS,RECLAIM_FORSAKEN,sinDamageMultiplier,sinReachMultiplier,sinSpendDamageMultiplier} from './oathkeeperMorphs.js';
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {startAbilityChannel} from './abilityChannelSystem.js';
 import {moveActorWithCollision} from './world.js';
 import {isBossEnemy} from './enemyControl.js';
@@ -176,7 +177,7 @@ export function buildOathkeeperBlock(s,now){buildResolve(s,now);}
 export function updateOathkeeperMorphs(p,w,s,h,api){
  const o=s.oath;if(!o)return;
  const sources=[...o.fields,...o.pending,...o.contacts,o.guard,o.mark,o.borrowed,o.reclaim].filter(Boolean);
- for(const {a} of sources)if(p.active===false||!p.knownAbilities?.includes(a.id)||p.abilityMorphs?.[a.id]!==a.subclassId){
+ for(const {a} of sources)if(p.active===false||!p.knownAbilities?.includes(a.id)||getSelectedAbilityMorph(p,a.id)!==a.subclassId){
   clearOathkeeperMorph(s,a.id);
   if(p.buffs?.defense?.sourceAbilityId===a.id)delete p.buffs.defense;
  }

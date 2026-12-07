@@ -42,6 +42,7 @@ import { drawHumanActor } from './humanRenderer.js?v=20260924b';
 import { isHumanoidEnemy, getHumanoidEnemyActor, getEnemyNameplate } from './humanoidEnemies.js';
 import {getEnemyVisualProfile,getEnemyBossVisual} from './enemyVisualProfiles.js';
 import { drawSummonAsset } from './codeAssets.js';
+import { drawWoundedSummonBar } from './summonHealthBar.js';
 import { drawFloatingTexts } from './floatingText.js';
 import { getVisualStatus, isDeveloperArtMode, shouldRenderVisual } from './modelRegistry.js';
 
@@ -152,13 +153,23 @@ export function draw(ctx, world, player, camera, options = {}) {
     if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({y: enemy.y+WORLD_ART_STANDARD.actorFootOffset,
       drawActor: () => drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,()=>drawMalakarActor(ctx,enemy,world,()=>drawEnemy(ctx, enemy, camera, {hideNameplate: !nameplates.has(enemy)}))))))});
   }
-  for (const summon of player.summons || []) if (summon && summon.alive !== false) {
-    const p = screen(summon, camera);
-    if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({y: summon.y+16,
-      drawActor: () => drawSummons(ctx, player, camera, [summon])});
+  const allies=getActiveCoopPlayers(player);
+  const summonViewport=options.woundedSummonBars ? viewport : null;
+  const drawnSummons=summonViewport ? new Set() : null;
+  const summonNow=summonViewport ? performance.now()/1000 : 0;
+  // Split views place both owners' summons individually in the world depth
+  // queue. A partner's camera position must not decide if their summon draws.
+  for(const owner of summonViewport ? [player,...allies] : [player]){
+    for(const summon of owner.summons||[]){
+      if(!summon||summon.alive===false||drawnSummons?.has(summon))continue;
+      const p=screen(summon,camera);
+      if(!isOnScreen(ctx,p.x,p.y,260))continue;
+      drawnSummons?.add(summon);
+      actorLayers.push({y:summon.y+16,drawActor:()=>drawSummons(ctx,owner,camera,[summon],summonViewport,summonNow)});
+    }
   }
-  for (const ally of getActiveCoopPlayers(player)) if (ally && ally.active !== false) {
-    actorLayers.push({y: ally.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawCoopPlayers(ctx, player, camera, world, [ally])});
+  for (const ally of allies) {
+    actorLayers.push({y: ally.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawCoopPlayers(ctx, player, camera, world, [ally], !summonViewport)});
   }
   drawObjects(ctx, world, camera, player, actorLayers);
   drawCombatProjectiles(ctx, player, camera);
@@ -221,14 +232,14 @@ function drawPlayer(ctx, player, camera, world) {
   drawDownedIndicator(ctx, player, camera);
 }
 
-function drawCoopPlayers(ctx, player, camera, world, allies = getActiveCoopPlayers(player)) {
+function drawCoopPlayers(ctx, player, camera, world, allies = getActiveCoopPlayers(player), drawAlliedSummons = true) {
   for (const ally of allies) {
     if (!ally || ally.active === false) continue;
 
     const p = screen(ally, camera);
     if (!isOnScreen(ctx, p.x, p.y, 130)) continue;
 
-    drawSummons(ctx, ally, camera);
+    if(drawAlliedSummons)drawSummons(ctx, ally, camera);
 
     const {ready,...equipmentStance}=sampleEquipmentStance(ally,world);
     drawHumanActor(ctx, ally, camera, {
@@ -317,7 +328,7 @@ function drawDownedIndicator(ctx, actor, camera) {
   ctx.restore();
 }
 
-function drawSummons(ctx, player, camera, summons = player.summons || []) {
+function drawSummons(ctx, player, camera, summons = player.summons || [], viewport = null, now = 0) {
   for (const summon of summons) {
     if (!summon || summon.alive === false) continue;
 
@@ -327,7 +338,7 @@ function drawSummons(ctx, player, camera, summons = player.summons || []) {
     if(!drawVampireBat(ctx,summon,player,p.x,p.y))drawSummonAsset(ctx, summon, player, p.x, p.y);
     drawSummonSupportVisuals(ctx,summon,camera);
 
-    // Intentionally no summon HP bar.
+    if(viewport)drawWoundedSummonBar(ctx,summon,player,p.x,p.y,viewport,now);
   }
 }
 

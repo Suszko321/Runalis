@@ -376,6 +376,10 @@ class OnlineSession {
   }
   const party=[g.player,...(g.player.coop?.players||[]).filter(a=>a.active!==false)].map(a=>{
    const visual=wireClone(pick(a,[...VISUAL_FIELDS,'equippedGear','buffs','abilityMorphs','knownAbilities']),refs);
+   visual.startingSubclass=a.startingSubclass??null;
+   // Guests receive their own full mastery in the profile packet. Remote
+   // visuals only need mastery for explicit form choices validated by the host.
+   if(a!==p)visual.abilityMastery=pick(a.abilityMastery||{},Object.keys(a.abilityMorphs||{}));
    visual.networkDisconnected=!!a.networkDisconnected;
    visual.summons=(a.summons||[]).map(s=>wireClone(s,refs));
    visual.partyMapSlot=a.slot||a.playerNumber||1;

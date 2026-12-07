@@ -1,3 +1,5 @@
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
+
 // Independent lifetimes prevent a weak hit from preserving a whole rack of
 // powerful old wounds. One bounded pool per owner/enemy, shared across skills.
 export const BLOODHOUND_BALANCE=Object.freeze({interval:1,cadence:.4,
@@ -28,7 +30,7 @@ export function applyBloodhoundAilments(entry,a,power,now,empowered=false){
 export function updateBloodhoundAilments(p,entry,now,tick){
  // Morph changes/respec must revoke only that skill's wounds, not another
  // skill's stacks on the same enemy. No timers or world objects are saved.
- const valid=s=>p.active!==false&&p.knownAbilities?.includes(s.a.id)&&p.abilityMorphs?.[s.a.id]==='bloodhound';
+ const valid=s=>p.active!==false&&p.knownAbilities?.includes(s.a.id)&&getSelectedAbilityMorph(p,s.a.id)==='bloodhound';
  entry.bleeds=entry.bleeds.filter(valid);entry.venoms=entry.venoms.filter(valid);
  let steps=0;
  while(entry.nextAilmentTick<=now+1e-8&&steps++<16){

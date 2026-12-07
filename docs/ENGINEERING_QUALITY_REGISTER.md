@@ -1,5 +1,27 @@
 # RUNALIS engineering quality register
 
+## Wounded summons in local split-screen
+
+- Each local split camera draws both players’ summons through the world depth queue. The compact bar reads the summon’s current HP and max HP while it draws. It uses atlas body extents, the camera’s local bounds and the viewport clip. The same frame removes a bar when the summon is healed, dismissed, dead, or absent. The option is scoped to offline split-screen.
+- Desktop and emulated mobile landscape exercised a Fae/Acolyte pair with both armies present, partial and full Thornstorm healing, one-camera visibility at the divider, death and dismissal, dungeon travel, and guest rejoin. A browser fixture also checked the bar height across evolution tiers for wolf, demon, horror, Vampire Bat, Waverider and Petalknight summons. Physical controllers and native online play were not tested.
+
+## Guild recruit variety
+
+- New Guild hires roll a selectable class, one of its current subclasses, an outfit, and a coordinated dye palette. The saved roster owns those choices, and the NPC renderer uses the saved dyes. The recruit equips its class attack and early techniques in the rolled form and uses them through the regular companion AI. Existing hires keep their saved identities and loadouts.
+- The recruitment regression covers all ten eligible class and subclass combinations, actual AI signature casts, five outfits, six palettes, rendered chest and leg dye inputs, and save/reload. Existing dismissal, rehire, gear transfers, XP, and Lightbringer retirement checks continue to use the same roster.
+
+## Lightbringer retirement
+
+- The shared availability gate excludes Lightbringer from new characters, direct class selection, and combat practice. Orrakai's trainer and the new hire and traveler options are retired. Existing Lightbringer profiles and old Guild hires retain their class and progression. The roster regressions exercise both selection paths, legacy mastery, morph and hotbar restoration, the former Lightbringer hire roll, and direct links into combat practice.
+- Desktop and emulated mobile creator checks, Guild recruitment, combat morphs, the build, and all 16 engineering checks passed. The separate class-skill requirements suite still stops at the Reef Golem fixture because it attempts to learn the summon without its pact. That failure reproduced on `fe2f8d0`.
+
+## Starting subclasses in the character creator
+
+- The new-character Subclass row uses the live class catalogue and icons. It starts on Original, clears incompatible choices as Class changes, and is read-only in appearance editing. Compact landscape keeps the actions visible while customization fields can scroll and shows the selected playstyle in the class dossier.
+- The profile stores `startingSubclass` separately from explicit skill overrides. Eligible skills use it at Mastery 1, with Original at 5 and the other form at 10. Original profiles keep the existing 1/5/10 order, and Princess keeps free Original/Fae and Mastery 10 Petalknight. A skill announcement, HUD, and combat resolve the same active form. Progression and hotbar ownership still use the canonical skill ID.
+- Regressions cover all six class catalogues, Fae Thorn Lash's caravan grant and cast, tree unlocks, real Mastery 5 announcements, manual Original through saves and hotbar changes, old mixed saves, and Princess. Desktop and emulated mobile split-screen verify a P2-only level-up and persistence through rejoin. Simulated online transport verifies separate host and guest defaults and a guest override through join and reconnect. Physical hardware and native remote-network connections were not exercised.
+- The older subclass-reduction and Fellhunter identity checks still stop at assertions reproduced on `fe2f8d0`. The subclass-reduction fixture assumes unrestricted Waverider summon learning, and the Fellhunter snapshot still expects stamina costs on Holyknight Vowchain.
+
 ## Princess creator option and Fae level grants
 
 - The Princess code unlocks a creator option on the current browser. Princess profiles store a variant on the existing Thornbinder class, sharing its equipment, passive, tree, and combat skills. Eligible learned skills select Fae at Mastery 1. Explicit morph choices persist without awarding Mastery XP.

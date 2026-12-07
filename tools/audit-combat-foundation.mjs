@@ -59,7 +59,7 @@ const sections=[
   '# RUNALIS combat catalogue',
   'Generated from current runtime exports by `node tools/audit-combat-foundation.mjs`. Regenerate after catalogue changes. These are authored/resolved definitions, not universal final hit values. Runtime balance overrides, mastery, charge, Expertise, gear and hit delivery apply afterward. `0` damage can still reach a generic reference-power formula; handlers decide whether it deals damage.',
   '## Scope',table(['Measure','Count'],Object.entries(counts)),
-  '## Classes',table(['ID','Name','Availability','Passive','Starting slots'],canonicalClasses.map(c=>[c.id,c.name,TEMPORARILY_UNAVAILABLE_CLASSES.includes(c.id)?'Unavailable for new selection':c.hidden?'Hidden / unlock required':'Selectable',c.passive?.name,c.abilitySlots.join(', ')])),
+  '## Classes',table(['ID','Name','Availability','Passive','Starting slots'],canonicalClasses.map(c=>[c.id,c.name,c.legacyOnly?'Existing characters only':TEMPORARILY_UNAVAILABLE_CLASSES.includes(c.id)?'Unavailable for new selection':c.hidden?'Hidden / unlock required':'Selectable',c.passive?.name,c.abilitySlots.join(', ')])),
   '## Morph families',table(['Class','Mastery 5','Mastery 10'],Object.entries(CLASS_SUBCLASSES).map(([id,f])=>[id,...f])),
   '## Original skills and every supported form',
   'Costs and cooldowns below are before progression modifiers. Range is in world pixels; radius is separate. Channel upkeep is per second. See `catalogue.json` for every resolved property, flags, targeting caps, status metadata and descriptions.',

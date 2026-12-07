@@ -2,7 +2,9 @@ import {adventurerNerve} from './adventurerMind.js';
 import {getWeaponTypeFromPlayer} from './combatMoves.js';
 import {canAdventurerFight} from './livingAdventurers.js';
 import {createPlayer,chooseClass,migratePlayer} from './player.js';
-import {ABILITIES} from './data.js';
+import {ABILITIES,getAbilityById} from './data.js';
+import {getClassDefinition,getLevelingSkills} from './classData.js';
+import {getAbilityMastery} from './abilityMasterySystem.js';
 import {ensureSimulatedSubclass} from './subclassSystem.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
 import {getClassSubclasses} from './subclassSystem.js';
@@ -17,20 +19,10 @@ export function initializeSimulatedSubclassPlayer(npc){
   if(!npc?.simulatedPlayer&&!npc?.isSimulatedPlayer)return null;
   if(brains.has(npc))return npc;
   const saved={...npc},p=createPlayer(npc.name||'Traveling adventurer');
-  chooseClass(p,npc.classId);Object.assign(npc,p,saved);
+  chooseClass(p,npc.classId,undefined,{startingSubclass:npc.startingSubclass});Object.assign(npc,p,saved);
   const sub=ensureSimulatedSubclass(npc);if(!sub)return null;
   npc.spiritAwakened=true;
-  const kit=ABILITIES.filter(a=>a.classId===sub.classId).sort((a,b)=>(a.unlockLevel||1)-(b.unlockLevel||1)||(a.cost||0)-(b.cost||0));
-  const families=getClassSubclasses(npc.classId);let hash=0;
-  for(const ch of String(npc.id||npc.name))hash=(hash*31+ch.charCodeAt(0))>>>0;
-  npc.knownAbilities=kit.map(a=>a.id);npc.unlockedAbilities=[...npc.knownAbilities];
-  kit.forEach((a,i)=>{npc.abilityMastery[a.id]={level:20,xp:0};const form=(hash+i)%(families.length+1);if(form<families.length)npc.abilityMorphs[a.id]=families[form].id;});
-  // A finite four-skill loadout uses the same IDs and execution as a player.
-  const pick=mode=>kit.find(a=>mode.includes(resolveSubclassAbility(npc,a).subclassMode));
-  const selected=[pick(['bolt','melee','chain','beam']),pick(['field','mark','trap','burst']),pick(['ward','heal','retaliation','ritual','spirits']),pick(['dash','retreat','empower','auraChannel'])];
-  for(const a of kit)if(selected.filter(Boolean).length<4&&!selected.includes(a))selected.push(a);
-  const ids=[...new Set(selected.filter(Boolean).map(a=>a.id))].slice(0,4);
-  for(const a of selected.filter(Boolean))if(npc.skillState.skills[a.skill])npc.skillState.skills[a.skill].level=Math.max(npc.skillState.skills[a.skill].level,a.unlockLevel||1);
+  const ids=npc.startingSubclass ? recruitSkillIds(npc) : mixedSkillIds(npc,sub.classId);
   npc.knownAbilities=ids;npc.unlockedAbilities=[...ids];npc.loadout.abilitySlots=[...ids];
   while(npc.loadout.abilitySlots.length<4)npc.loadout.abilitySlots.push(null);
   npc.loadout.abilitySlots.push('block');
@@ -42,6 +34,27 @@ export function initializeSimulatedSubclassPlayer(npc){
   }
   brains.set(npc,{nextDecision:0,nextWeapon:0,skillReadyAt:new Map(),releaseAt:0,slot:-1,nextSkill:0,origin:{x:npc.x,y:npc.y}});
   return npc;
+}
+
+function recruitSkillIds(npc){
+  // Give the recruit a signature attack and the same early techniques a
+  // player learns. The starting subclass resolves every eligible skill.
+  const ids=[...new Set([getClassDefinition(npc.classId).qAbility,...getLevelingSkills(npc)])].filter(Boolean).slice(0,4);
+  for(const id of ids)getAbilityMastery(npc,id,true).level=20;
+  return ids;
+}
+
+function mixedSkillIds(npc,classId){
+  const kit=ABILITIES.filter(a=>a.classId===classId).sort((a,b)=>(a.unlockLevel||1)-(b.unlockLevel||1)||(a.cost||0)-(b.cost||0));
+  const families=getClassSubclasses(npc.classId);let hash=0;
+  for(const ch of String(npc.id||npc.name))hash=(hash*31+ch.charCodeAt(0))>>>0;
+  npc.knownAbilities=kit.map(a=>a.id);npc.unlockedAbilities=[...npc.knownAbilities];
+  kit.forEach((a,i)=>{getAbilityMastery(npc,a.id,true).level=20;const form=(hash+i)%(families.length+1);if(form<families.length)npc.abilityMorphs[a.id]=families[form].id;});
+  const pick=mode=>kit.find(a=>mode.includes(resolveSubclassAbility(npc,a).subclassMode));
+  const selected=[pick(['bolt','melee','chain','beam']),pick(['field','mark','trap','burst']),pick(['ward','heal','retaliation','ritual','spirits']),pick(['dash','retreat','empower','auraChannel'])];
+  for(const a of kit)if(selected.filter(Boolean).length<4&&!selected.includes(a))selected.push(a);
+  for(const a of selected.filter(Boolean))if(npc.skillState.skills[a.skill])npc.skillState.skills[a.skill].level=Math.max(npc.skillState.skills[a.skill].level,a.unlockLevel||1);
+  return [...new Set(selected.filter(Boolean).map(a=>a.id))].slice(0,4);
 }
 
 export function updateSimulatedSubclassPlayers(game,dt,now=performance.now()/1000){
@@ -73,7 +86,7 @@ export function updateSimulatedSubclassPlayers(game,dt,now=performance.now()/100
       const dx=target.x-npc.x,dy=target.y-npc.y,d=Math.hypot(dx,dy)||1;
       npc.dirX=dx/d;npc.dirY=dy/d;
       input.combatAimX=npc.dirX;input.combatAimY=npc.dirY;
-      const skills=npc.loadout.abilitySlots.map(id=>resolveSubclassAbility(npc,ABILITIES.find(a=>a.id===id))).filter(Boolean);
+      const skills=npc.loadout.abilitySlots.map(id=>resolveSubclassAbility(npc,getAbilityById(id))).filter(Boolean);
       const melee=!['bow','crossbow','spiritFocus','grimoire','eldritch'].includes(getWeaponTypeFromPlayer(npc));
       const nerve=adventurerNerve(npc.adventurerMind);
       const desired=melee?38:145+(2-nerve)*8;
@@ -86,11 +99,20 @@ export function updateSimulatedSubclassPlayers(game,dt,now=performance.now()/100
       if(now>=brain.nextDecision&&brain.slot<0&&!npc.activeChannel&&!npc.abilityCharge){
         const support=skills.find(a=>['heal','ward','ritual','retaliation'].includes(a.subclassMode)&&[host,npc].some(p=>p.hp<p.maxHp*.7));
         const available=skills.filter(a=>now>=(brain.skillReadyAt.get(a.id)||0)&&canUseAbility(npc,a,undefined,now)&&
+          (!npc.startingSubclass||a.role!=='damage'||!a.range||d<=a.range+15)&&
           (!['auraChannel','melee','ward','retaliation','heal','ritual'].includes(a.subclassMode)||d<=(['melee'].includes(a.subclassMode)?a.range:a.subclassRadius)+15));
         const ordered=skills.map((_,i)=>skills[(brain.nextSkill+i)%skills.length]);
         const a=available.includes(support)?support:ordered.find(a=>available.includes(a));
-        if(a){attemptedSkill=a;brain.nextSkill=(skills.indexOf(a)+1)%skills.length;}
-        if(a){const slot=npc.loadout.abilitySlots.indexOf(a.id);brain.slot=slot;brain.releaseAt=now+(['beam','auraChannel'].includes(a.subclassMode)?2.4:a.canCharge?.85:.12);input[`ability${slot}Pressed`]=true;input[`ability${slot}Held`]=true;}
+        if(a){
+          attemptedSkill=a;
+          brain.nextSkill=(skills.indexOf(a)+1)%skills.length;
+          const slot=npc.loadout.abilitySlots.indexOf(a.id);
+          const sustained=(npc.startingSubclass&&a.channelProfile)||['beam','auraChannel'].includes(a.subclassMode);
+          brain.slot=slot;
+          brain.releaseAt=now+(sustained ? 2.4 : a.canCharge ? .85 : .12);
+          input[`ability${slot}Pressed`]=true;
+          input[`ability${slot}Held`]=true;
+        }
         brain.nextDecision=now+(a?1.5:.4);
       }
     }

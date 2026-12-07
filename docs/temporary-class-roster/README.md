@@ -1,12 +1,12 @@
 # Temporary class roster
 
-Lightbringer and Classless are temporarily unavailable for new characters. The creator lists Gravecaller, Thornbinder, Waverider, Oathkeeper and Fellhunter; Eldritch remains hidden until unlocked.
+Lightbringer is retired from the playable roster for new characters. Classless is temporarily unavailable. The creator lists Gravecaller, Thornbinder, Waverider, Oathkeeper and Fellhunter. Eldritch and Princess require their existing unlock codes.
 
-The shared availability gate also rejects new selections through both player and game-interaction APIs. The combat practice selector excludes the two classes and ignores a direct link requesting their class skills. The Lightbringer trainer is omitted from newly generated Orrakai.
+The shared availability gate also rejects new selections through both player and game-interaction APIs. The combat practice selector excludes both classes and ignores direct links requesting their class skills. Orrakai's Lightbringer trainer is retired, and the Guild no longer rolls Lightbringer recruits.
 
 Definitions, skill effects, gear, aliases and progression data remain intact for existing profiles and future restoration. Saved Lightbringer/Classless characters still migrate with their class, level, mastery and known abilities preserved. Their locked appearance editor retains the correct existing class instead of substituting Gravecaller. Unchosen characters remain an internal creation state, not a selectable Classless path.
 
-The temporary exclusions live in `TEMPORARILY_UNAVAILABLE_CLASSES` in `src/classData.js`. No stored player data was rewritten.
+Lightbringer's `legacyOnly` flag and the temporary roster exclusions live in `src/classData.js`. Legacy Lightbringers and previously hired companions keep their saved identities.
 
 ## Verification
 

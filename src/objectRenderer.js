@@ -781,6 +781,7 @@ export function getNpcRenderActor(npc) {
     visualFactionId,
     professionId,
     bodyType: npcStyle.bodyType || 'male',
+    ...(npc.livingAdventurer ? {startingSubclass:npc.startingSubclass,hairStyle:npc.hairStyle,appearance:npc.appearance} : {}),
     equipment: npc.equipment,
     skin: npcStyle.skin,
     hair: npcStyle.hair,

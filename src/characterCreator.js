@@ -1,5 +1,7 @@
-import {creatorClassInformationHtml} from './creatorClassInformation.js';
+import {creatorClassEmblem,creatorClassInformationHtml} from './creatorClassInformation.js';
 import {isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
+import {CLASS_SUBCLASSES,SUBCLASSES,normalizeStartingSubclass} from './subclassData.js';
+import {subclassIconMarkup} from './subclassArt.js';
 import {directionalMenuItem} from './menuNavigation.js';
 import {APPEARANCE_SHADES} from './appearancePalette.js';
 // characterCreator.js
@@ -11,7 +13,7 @@ import {APPEARANCE_SHADES} from './appearancePalette.js';
 //   public hooks used by the rest of the game.
 
 import { renderUI } from './ui.js';
-import {installMenuSheets,captureTouchMenuScroll} from './menuSheets.js';
+import {installMenuSheets,captureTouchMenuScroll,revealMenuFocus} from './menuSheets.js';
 import {
   chooseClass as chooseGameClass,
   CLASS_STARTER_GEAR
@@ -448,6 +450,7 @@ export function openCharacterCreator(game) {
   const classLocked = !!game.player.classId;
   const state = {
     classId: isPrincess(game.player) ? PRINCESS_CLASS_ID : normalizeCreatorClassId(game.player.classId) || DEFAULT_CLASS_ID,
+    startingSubclass: isPrincess(game.player) ? 'fae' : normalizeStartingSubclass(game.player.classId,game.player.startingSubclass),
     classLocked,
     eldritchUnlocked: isEldritchClassUnlocked(game.player),
     princessUnlocked: isPrincessUnlocked(game.player),
@@ -594,13 +597,16 @@ function renderCharacterCreator(overlay) {
 
 function creatorHtml(state, appearance, selectedClass) {
   const classRow=appearanceFieldRowHtml({id:'class',label:'Class'},appearance,selectedClass,state.classLocked);
+  const subclassOptions=getCreatorSubclassOptions(state);
+  const subclass=subclassOptions.find(option=>option.id===state.startingSubclass) || subclassOptions[0];
+  const subclassRow=subclass ? appearanceFieldRowHtml({id:'subclass',label:'Subclass'},appearance,subclass,state.classLocked||state.classId===PRINCESS_CLASS_ID) : '';
   const caption=CLASS_PREVIEW_DEMOS[state.classId]?.caption;
   return `
     <div class="character-creator-panel creator-unified" role="dialog" aria-modal="true" aria-labelledby="creatorTitle">
       <header class="creator-heading"><h1 id="creatorTitle">Character Creator</h1></header>
       <div class="creator-columns">
         <section class="creator-details" aria-label="Class details" data-creator-class-detail>
-          ${creatorClassInformationHtml(selectedClass, CLASS_STARTER_GEAR[selectedClass.baseClassId || state.classId] || {})}
+          ${creatorClassInformationHtml(selectedClass, CLASS_STARTER_GEAR[selectedClass.baseClassId || state.classId] || {},state.startingSubclass)}
         </section>
         <figure class="creator-stage" style="--class-color:${escapeHtml(selectedClass.color)}">
           <div class="creator-stage-frame">
@@ -616,6 +622,7 @@ function creatorHtml(state, appearance, selectedClass) {
                 placeholder="Wayfarer" autocomplete="off" spellcheck="false" data-creator-name data-focus-id="appearance-name" data-focus-kind="text">
             </label>
             ${classRow}
+            ${subclassRow}
             <div class="creator-options">${APPEARANCE_FIELDS.map(field=>appearanceFieldRowHtml(field,appearance)).join('')}</div>
             ${state.classLocked ? '' : classUnlockHtml(state)}
           </div>
@@ -652,7 +659,7 @@ function appearanceFieldRowHtml(field, appearance, selected=null, locked=false) 
       <button type="button" tabindex="-1" aria-label="Previous ${label}" data-creator-prev="${id}" ${locked?'disabled':''}>‹</button>
       <div class="creator-value">
         <span>${label}${locked?' · Locked':''}</span>
-        <strong>${field.color?`<i style="--swatch:${escapeHtml(option.value)}"></i>`:''}${value}</strong>
+        <strong>${field.color?`<i style="--swatch:${escapeHtml(option.value)}"></i>`:''}${option.icon||''}${value}</strong>
       </div>
       <button type="button" tabindex="-1" aria-label="Next ${label}" data-creator-next="${id}" ${locked?'disabled':''}>›</button>
     </div>`;
@@ -728,7 +735,9 @@ function bindCharacterCreatorEvents(overlay) {
 function selectCreatorClass(overlay, classId) {
   const state=getCreatorState(overlay);
   if(state.classLocked||state.classId===classId||!getAvailableClassOptions(state).some(option=>option.id===classId))return;
+  const previousSubclass=state.classId===PRINCESS_CLASS_ID ? null : state.startingSubclass;
   state.classId=classId;
+  state.startingSubclass=classId===PRINCESS_CLASS_ID ? 'fae' : normalizeStartingSubclass(classId,previousSubclass);
   state.focusedId='appearance-class';
   state.holdYProgress=0;
   overlay.__creatorDemo=createClassPreviewDemo(classId,getNow()/1000);
@@ -758,7 +767,7 @@ function finishCharacterCreation(overlay) {
 
   if (!game.player.classId) {
     if (state.classId === PRINCESS_CLASS_ID && state.princessUnlocked) unlockHiddenClass(game.player, PRINCESS_CLASS_ID);
-    if (chooseGameClass(game, state.classId || DEFAULT_CLASS_ID) === false) return;
+    if (chooseGameClass(game, state.classId || DEFAULT_CLASS_ID, {startingSubclass:state.startingSubclass}) === false) return;
     game.startCaravanCinematic?.();
   }
 
@@ -774,6 +783,17 @@ function changeAppearanceField(overlay, fieldId, direction=1) {
     const options=getAvailableClassOptions(state);
     const index=options.findIndex(option=>option.id===state.classId);
     selectCreatorClass(overlay,options[(index+direction+options.length)%options.length]?.id);
+    return;
+  }
+  if(fieldId==='subclass'){
+    if(state.classLocked||state.classId===PRINCESS_CLASS_ID)return;
+    const options=getCreatorSubclassOptions(state);
+    if(!options.length)return;
+    const index=options.findIndex(option=>option.id===state.startingSubclass);
+    state.startingSubclass=options[(index+direction+options.length)%options.length].id;
+    state.focusedId='appearance-subclass';
+    state.holdYProgress=0;
+    renderCharacterCreator(overlay);
     return;
   }
   const field=APPEARANCE_FIELDS.find(entry=>entry.id===fieldId);
@@ -874,6 +894,7 @@ function applyCreatorFocus(overlay, focusId) {
   state.focusedId = target.id;
   target.el.classList.add('controller-focus');
   target.el.focus?.({ preventScroll: true });
+  revealMenuFocus(target.el);
 }
 
 function setCreatorFocusedId(overlay, focusId) {
@@ -1041,6 +1062,7 @@ function drawPreviewBackdrop(ctx, width, height, classColor, classId, time) {
 function getCreatorState(overlay) {
   overlay.__creatorWorkingState = overlay.__creatorWorkingState || {
     classId: DEFAULT_CLASS_ID,
+    startingSubclass: null,
     classLocked: false,
     eldritchUnlocked: false,
     princessUnlocked: false,
@@ -1064,6 +1086,13 @@ function getAvailableClassOptions(state) {
     const unlocked = option.id === PRINCESS_CLASS_ID ? state.princessUnlocked : state.eldritchUnlocked;
     return !option.hidden || unlocked || state.classId === option.id;
   });
+}
+
+function getCreatorSubclassOptions(state) {
+  const familyIds=CLASS_SUBCLASSES[state.classId];
+  const format=id=>({id,name:SUBCLASSES[id].name,icon:subclassIconMarkup(id)});
+  if(state.classId===PRINCESS_CLASS_ID)return [format('fae')];
+  return familyIds?.length ? [{id:null,name:'Original',icon:creatorClassEmblem(state.classId)},...familyIds.map(format)] : [];
 }
 
 function getClassOption(classId) {

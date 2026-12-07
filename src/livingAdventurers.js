@@ -11,11 +11,38 @@ import {hasLineOfSight} from './world.js';
 import {ITEMS,TILE} from './data.js';
 import {findNearestActorPassablePoint,isActorPositionPassable,moveActorWithCollision} from './world.js';
 import {initializeSimulatedSubclassPlayer} from './simulatedSubclassPlayers.js';
+import {getClassDefinition,getSelectableClassDefinitions} from './classData.js';
+import {CLASS_SUBCLASSES,SUBCLASSES} from './subclassData.js';
+import {validDyeColour} from './gearDye.js';
 
 const runtime = new WeakMap();
-const classes = ['fellhunter','gravecaller','oathkeeper','thornbinder','waverider','lightbringer'];
-const weapons = ['hunterBow','graveScythe','oathkeepersMace','rootStaff','tideglassRapier','crackedDawnlens'];
-const torsos = ['patchedRoadLeathers','necromancerRobe','leatherVest','thornbinderGarb','veyrCourtCoat','patchedTunic'];
+const legacyKits = {
+  fellhunter: {weapon:'hunterBow',chest:'patchedRoadLeathers'},
+  gravecaller: {weapon:'graveScythe',chest:'necromancerRobe'},
+  oathkeeper: {weapon:'oathkeepersMace',chest:'leatherVest'},
+  thornbinder: {weapon:'rootStaff',chest:'thornbinderGarb'},
+  waverider: {weapon:'tideglassRapier',chest:'veyrCourtCoat'},
+  lightbringer: {weapon:'crackedDawnlens',chest:'patchedTunic'}
+};
+const hireableClasses=getSelectableClassDefinitions().filter(({id})=>CLASS_SUBCLASSES[id]?.length).map(({id})=>id);
+const recruitOutfits = [
+  {chest:'patchedRoadLeathers',legs:'roughLegwraps'},
+  {chest:'necromancerRobe',legs:'roughLegwraps'},
+  {chest:'thornbinderGarb',legs:'graveclothGreaves'},
+  {chest:'leatherVest',legs:'roughLegwraps'},
+  {chest:'roadwardenCoat',legs:'ironGreaves'}
+];
+const recruitPalettes = [
+  ['#6a344b','#34303b','#442932'],
+  ['#3e6665','#343d51','#302927'],
+  ['#585181','#3b334e','#3b2c35'],
+  ['#916342','#47402e','#483024'],
+  ['#556646','#43363b','#3a2a22'],
+  ['#873f38','#393444','#352b30']
+];
+const recruitComplexions=['#e9c5a8','#c48e66','#a97756','#77503d'];
+const recruitHair=['#28202b','#55342a','#774935','#b99862','#b3a39a'];
+const roll=(options,random)=>options[Math.floor(random()*options.length)];
 export const ADVENTURER_HIRE_PRICE = 500;
 const COMPANION_TALK_DELAY = 3;
 const REVIVE_SECONDS = 20;
@@ -40,14 +67,22 @@ export function hireGuildAdventurer(game,vendor,actor,random=Math.random) {
     game.log?.('You need 500 gold to hire an adventurer.');return false;
   }
   const records=roster(actor);
-  const index=Math.floor(random()*classes.length);
+  const classId=roll(hireableClasses,random);
+  const startingSubclass=roll(CLASS_SUBCLASSES[classId],random);
   const name=rollAdventurerName(records,random);
   for(const record of records){record.hired=false;ensureAdventurerMind(record);}
-  const record={id:'guild-hire-'+(records.length+1),name,classId:classes[index],bodyType:random()<.5?'female':'male',hired:true};
+  const bodyType=random()<.5?'female':'male';
+  const outfit=roll(recruitOutfits,random);
+  const [shirt,pants,boots]=roll(recruitPalettes,random);
+  const look={shirt,pants,boots,skin:roll(recruitComplexions,random),hair:roll(recruitHair,random),
+    hairStyle:roll(bodyType==='female'?['tied','long']:['short','shaved'],random)};
+  const equipment={weapon:legacyKits[classId]?.weapon,...outfit};
+  const record={id:'guild-hire-'+(records.length+1),name,classId,startingSubclass,bodyType,look,
+    outfitDyes:{[outfit.chest]:shirt,[outfit.legs]:pants},equipment,hired:true};
   rememberAdventurer(ensureAdventurerMind(record,random,records),'event','Joined '+actor.name+' through the Adventurers Guild.');
   records.push(record);
   actor.gold-=ADVENTURER_HIRE_PRICE;
-  game.log?.(`${name} joined your party for 500 gold.`);
+  game.log?.(`${name} joined your party for 500 gold. ${getClassDefinition(classId).name} · ${SUBCLASSES[startingSubclass].name}`);
   return true;
 }
 
@@ -189,12 +224,17 @@ export function updateLivingAdventurers(game,dt) {
     }
     if(!actor){
       // The roster owns identity. Resident objects are merely scene projections.
+      const look=Object.fromEntries(['skin','hair','shirt','pants','boots']
+        .filter(key=>validDyeColour(record.look?.[key])).map(key=>[key,record.look[key]]));
+      if(['short','shaved','tied','long'].includes(record.look?.hairStyle))look.hairStyle=record.look.hairStyle;
       actor={kind:'npc',id:record.id,name:record.name,classId:record.classId,bodyType:record.bodyType,
+        startingSubclass:record.startingSubclass,...look,
+        ...(record.outfitDyes ? {appearance:{gearDyes:record.outfitDyes}} : {}),
         livingAdventurer:true,hiredAdventurer:hired,simulatedPlayer:true,interactable:true,suppressQuestMarker:true,
         disposition:'friendly',r:10,...position};
       initializeSimulatedSubclassPlayer(actor);
-      const kit=Math.max(0,classes.indexOf(record.classId));
-      actor.equipment={...actor.equipment,weapon:weapons[kit],chest:torsos[kit],legs:'roughLegwraps',...record.equipment};
+      const kit=legacyKits[record.classId]||legacyKits.fellhunter;
+      actor.equipment={...actor.equipment,...kit,legs:'roughLegwraps',...record.equipment};
       actor.adventurerMind=ensureAdventurerMind(record);
       if(hired&&!world.safeZone)rememberAdventurer(actor.adventurerMind,'event','Travelled with '+player.name+' to '+(world.name||'the wilds')+'.');
       actor.equippedGear={...record.gear};

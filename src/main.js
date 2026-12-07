@@ -4,6 +4,7 @@ import {
   requestCaravanContinue, updateCaravanCinematic
 } from './caravanCinematic.js';
 import { getLevelingSkills } from './classData.js';
+import { resolveSubclassAbility } from './subclassVariants.js';
 import {endVampireForm} from './vampireSystem.js';
 import {frameVeyreignCamera} from './veyreignTransformation.js';
 import {updateMalakarEncounter,handleMalakarInput,handleMalakarKeyboard} from './malakarEncounter.js';
@@ -113,7 +114,7 @@ import {cameraPreference,partyCameraLayout} from './coopCamera.js';
 import {createLocalPlayerMenus} from './localPlayerMenus.js';
 import {createBanking} from './bankUi.js';
 
-import { TILE, getAbilityById } from './data.js';
+import { TILE } from './data.js';
 import { ACT1_OVERWORLD_DISPLAY_NAME, getDefaultWorldName, normalizePlayerFacingWorldName } from './worldNames.js';
 import { createDeveloperEditor } from './developerEditor.js';
 import { createDeveloperWorld, DEVELOPER_MAP_OPTIONS } from './developerWorldFactory.js';
@@ -499,7 +500,7 @@ class RunalisGame {
     this.bind();
     this.mobileControls = createMobileControls(this, {
       unlock: unlockAudio,
-      abilityName: id => getAbilityById(id)?.name,
+      abilityName: id => resolveSubclassAbility(this.player,id)?.name,
       cancelCharge: () => { this.onlineSession?.cancelCharges();cancelActiveAbilityCharge(this.player); cancelActiveHeavyAttackCharge(this.player, this.world); },
       menu: () => {
         if(this.trading?.isBusy(this.player)||this.banking?.isBusy(this.player))return;
@@ -2082,6 +2083,7 @@ class RunalisGame {
       draw(this.ctx, this.world, this.player, camera, {
         viewport,
         viewActor:member,
+        woundedSummonBars:!this.onlineSession?.role,
         hideHud: true,
         interactionActors: [member]
       });

@@ -33,7 +33,7 @@ const placements = {
  orrakaiMarket:[33,25],orrakaiFoodStall:[40,23],orrakaiMarketVendor:[32,26],orrakaiBank:[20,26],orrakaiBanker:[21,25],
  orrakaiBlacksmith:[50,26],smith:[52,27],orrakaiAlchemist:[49,39],orrakaiAlchemistApprentice:[50,38],
  orrakaiTrainingYard:[54,12],orrakaiPvpArena:[62,13],mercenaryTrainer:[53,15],necromancerTrainer:[56,10],
- orenFenwickObject:[49,39],waveriderTrainer:[50,13],lightbringerTrainer:[57,15],templarTrainer:[18,13],
+ orenFenwickObject:[49,39],waveriderTrainer:[50,13],templarTrainer:[18,13],
  orrakaiWeatheredShrine:[14,11],orrakaiTownHearth:[40,38],orrakaiTrialTower:[63,39],
  orrakaiSickVillagerObject:[27,38],orrakaiWellStoresAttendantObject:[31,28],orrakaiWaterDistributionObject:[31,37],
  orrakaiLowerGateGuardObject:[34,36],orrakaiRefugeeParentObject:[20,39],lightwardenCaelenObject:[13,17],

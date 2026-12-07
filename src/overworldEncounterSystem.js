@@ -8,6 +8,7 @@ import {ecologyAt} from './worldAuthorship.js';
 // small temporary encounters so roads and wild spaces keep feeling active.
 
 import { TILE } from './data.js';
+import {isClassAvailable} from './classData.js';
 import { ACT1_LANDMARKS, makeEnemy, makeObject, scaleEnemyStats } from './overworldUtils.js';
 import { isPassable } from './world.js';
 import {continentRegionAt,continentRoadAt} from './continentDefinition.js';
@@ -84,7 +85,7 @@ export const HOSTILE_TEMPLATES = [
 ];
 
 const TRAVELER_TEMPLATES = [
-  ...['waverider','oathkeeper','gravecaller','thornbinder','lightbringer','fellhunter'].map(classId=>({id:`${classId}-adventurer`,classId,name:`Traveling ${classId[0].toUpperCase()+classId.slice(1)}`,shirt:'#7d8093',talk:'Traveling adventurer: "Every calling changes the way you fight. Choose yours with care."'})),
+  ...['waverider','oathkeeper','gravecaller','thornbinder','fellhunter'].filter(isClassAvailable).map(classId=>({id:`${classId}-adventurer`,classId,name:`Traveling ${classId[0].toUpperCase()+classId.slice(1)}`,shirt:'#7d8093',talk:'Traveling adventurer: "Every calling changes the way you fight. Choose yours with care."'})),
   {
     id: 'lost-miner',
     name: 'Lost Miner',

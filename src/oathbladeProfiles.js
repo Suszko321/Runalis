@@ -1,10 +1,11 @@
 import {getPlayerExpertise} from './skillExpertiseSystem.js';
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 export const OATH_BLADE_ID='oathkeeperHallowedBlades';
 export function getOathVisualFamily(player){
  if(!['oathkeeper','templar'].includes(player?.classId))return 'base';
  const chosen=getPlayerExpertise(player);if(chosen?.classId==='oathkeeper')return chosen.family;
  const families=['base','holyknight','sinner'],counts=Object.fromEntries(families.map(f=>[f,0]));
- for(const id of player?.loadout?.abilitySlots||[])if(String(id).startsWith('oathkeeper'))counts[player.abilityMorphs?.[id]||'base']++;
+ for(const id of player?.loadout?.abilitySlots||[])if(String(id).startsWith('oathkeeper'))counts[getSelectedAbilityMorph(player,id)||'base']++;
  return families.reduce((best,f)=>counts[f]>counts[best]?f:best,'base');
 }
 export const OATH_BLADE_PROFILES=Object.freeze({

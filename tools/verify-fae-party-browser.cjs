@@ -27,7 +27,8 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
         await page.evaluate(async()=>{
           const {asset}=await import('/src/spriteArt.js');
           window.faeStageAtlases=['summons-ancient','summon-evolution-fae-elder',
-            'fae-spirit-golem','fae-spirit-fairy','fae-spirit-hunter'].map(asset);
+            'fae-spirit-golem','fae-spirit-fairy','fae-spirit-hunter','waverider-reef-base',
+            'waverider-nymph-cryomancer','petalknight-rose-stalker'].map(asset);
         });
         await page.waitForFunction(()=>faeStageAtlases.every(atlas=>atlas?.ready));
         const visuals=await page.evaluate(async()=>{
@@ -35,8 +36,20 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
           const {drawHumanActor}=await import('/src/humanRenderer.js');
           const {synchronizeSummonEvolution}=await import('/src/summonEvolution.js');
           const {hudPortraitUrl}=await import('/src/hudPortrait.js');
+          const {drawWoundedSummonBar}=await import('/src/summonHealthBar.js');
           const canvas=document.createElement('canvas');canvas.width=200;canvas.height=166;
           const ctx=canvas.getContext('2d',{willReadFrequently:true});
+          const otherBodies=[{kind:'wolf'},{kind:'miniDemon'},{kind:'eldritchHorror',evolutionStage:'oldHorror'},
+            {kind:'vampireBat'},{kind:'reefGolem'},{kind:'seaNymph',summonMorph:'cryomancer'},
+            {kind:'thornbeast',summonMorph:'petalknight',evolutionStage:'thornbeast'}];
+          const barHeights=otherBodies.map(summon=>[1,50].map(mastery=>{
+            const s={...summon,hp:40,maxHp:100,summonVisualMastery:mastery,vampireMastery:mastery};
+            ctx.clearRect(0,0,200,166);
+            drawWoundedSummonBar(ctx,s,{},100,132,canvas,performance.now()/1000);
+            const pixels=ctx.getImageData(87,0,1,166).data;
+            for(let y=0;y<166;y++)if(pixels[y*4]===240&&pixels[y*4+1]===164)return y;
+            return -1;
+          }));
           const sheet=document.createElement('canvas');sheet.width=790;sheet.height=414;
           const preview=sheet.getContext('2d');preview.fillStyle='#202b27';preview.fillRect(0,0,sheet.width,sheet.height);
           preview.fillStyle='#e8d4aa';preview.font='14px Georgia';
@@ -91,11 +104,12 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
               for(let i=3;i<body.length;i+=4)if(body[i]&&overlap[i])bodyPixelsCovered++;
             }
           }
-          return {results,bodyPixelsCovered,portraitCount:new Set(portraits).size,sheet:sheet.toDataURL('image/png')};
+          return {results,bodyPixelsCovered,barHeights,portraitCount:new Set(portraits).size,sheet:sheet.toDataURL('image/png')};
         });
         assert.deepEqual(visuals.results,Array.from({length:4},()=>({distinctTiers:5,animated:true})));
         assert.equal(visuals.portraitCount,3,'Each spirit gets a separate HUD portrait');
         assert.equal(visuals.bodyPixelsCovered,0,'The foreground Golem leaves the walking owner’s central silhouette visible');
+        assert(visuals.barHeights.every(([base,evolved])=>evolved>=0&&evolved<base),JSON.stringify(visuals.barHeights));
         if(process.env.RUNALIS_FAE_PREVIEW){
           fs.mkdirSync(process.env.RUNALIS_FAE_PREVIEW,{recursive:true});
           fs.writeFileSync(path.join(process.env.RUNALIS_FAE_PREVIEW,'fae-spirit-evolutions.png'),Buffer.from(visuals.sheet.split(',')[1],'base64'));
@@ -105,27 +119,27 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       await page.evaluate(async()=>{
         const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js');
         const {unlockActiveAbility,assignAbilityToSlot}=await import('/src/abilityLoadoutSystem.js');
-        const {selectAbilityMorph}=await import('/src/abilityMorphSystem.js');
+        const {getSelectedAbilityMorph}=await import('/src/abilityMorphSystem.js');
         const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');
         const {createSaveState,readProfiles,writeProfiles}=await import('/src/gameSave.js');
         const {COOP_CAMERA_KEY}=await import('/src/coopCamera.js');
         localStorage.setItem(COOP_CAMERA_KEY,'forced');
         const g=faeGame();
         const create=(name,classId,morph,skills,profileId)=>{
-          const p=createPlayer(name);chooseClass(p,classId);
+          const p=createPlayer(name);chooseClass(p,classId,undefined,{startingSubclass:morph});
           for(const s of Object.values(p.skillState.skills))s.level=25;
           Object.assign(p,g.world.spawn,{profileId,spiritAwakened:true,act1OpeningPending:false});
           migratePlayer(p);p.spirit=p.maxSpirit;
           for(const [i,id] of skills.entries()){
             unlockActiveAbility(p,id,{autoAssignEmpty:false});getAbilityMastery(p,id,true).level=20;
-            if(!selectAbilityMorph(p,id,morph).ok||!assignAbilityToSlot(p,i,id).ok)throw Error('Could not equip '+id);
+            if(getSelectedAbilityMorph(p,id)!==morph||!assignAbilityToSlot(p,i,id).ok)throw Error('Could not equip '+id);
           }
           p.story.flags.opening={introPlayed:true,maraConversationComplete:true};
           return p;
         };
         const host=create('Acolyte','gravecaller','acolyte',['summonLich','gravecallerSummonLich'],'playerSmoke');
         const fae=create('Fae partner','thornbinder','fae',['thornbinderSummonThornlings','thornbinderRosebiteBurst',
-          'thornbinderBriarHook','thornbinderLivingBriar'],'faePartner');
+          'thornbinderBriarHook','thornbinderLivingBriar','thornbinderThornstorm'],'faePartner');
         g.applySave(createSaveState({...g,player:host}));
         writeProfiles({...readProfiles(),faePartner:{id:'faePartner',name:fae.name,updated:Date.now(),state:createSaveState({...g,player:fae})}});
         pad(0);pad(1,9);
@@ -134,6 +148,27 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       await profile.waitFor();
       await page.evaluate(()=>pad(1));await profile.click();
       await page.waitForFunction(()=>faeGame().player.coop.players.length===1);
+      const ownership=await page.evaluate(async()=>{
+        const {getSelectedAbilityMorph,selectAbilityMorph}=await import('/src/abilityMorphSystem.js');
+        const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');
+        const {getCombatLevelProgress}=await import('/src/skills.js');
+        const {grantSharedCombatKillXp,recordEnemyCombatContribution}=await import('/src/combatProgression.js');
+        const host=faeGame().player,guest=host.coop.players[0],id='thornbinderBriarstride';
+        const hostBefore=JSON.stringify([host.startingSubclass,host.abilityMorphs,host.loadout,host.combatLevel]);
+        while(guest.combatLevel<3){
+          const xp=getCombatLevelProgress(guest.skillState).next;
+          const enemy={id:`guest-level-${guest.combatLevel}`,x:guest.x,y:guest.y,hp:15,maxHp:15,baseCombatXp:xp};
+          recordEnemyCombatContribution(enemy,guest,'warding',15,{source:'weapon'});
+          const level=guest.combatLevel;
+          grantSharedCombatKillXp(guest,enemy,xp);
+          if(guest.combatLevel<=level)throw Error('Expected real P2 combat XP to level up');
+        }
+        const earned=getSelectedAbilityMorph(guest,id);
+        getAbilityMastery(guest,id,true).level=5;
+        const manual=selectAbilityMorph(guest,id,'base').ok;
+        return {earned,manual,hostUnchanged:JSON.stringify([host.startingSubclass,host.abilityMorphs,host.loadout,host.combatLevel])===hostBefore};
+      });
+      assert.deepEqual(ownership,{earned:'fae',manual:true,hostUnchanged:true});
       await page.evaluate(async()=>{
         const g=faeGame(),{enterDungeon}=await import('/src/dungeonSystem.js');
         enterDungeon(g,{...g.world.spawn,id:'fae-party-review',dungeonId:'fae-party-review',name:'Fae party review'});
@@ -181,6 +216,90 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       assert(combat.allyHealing>0&&combat.army>=2&&combat.injuredTarget&&combat.pursuit,JSON.stringify(combat));
       assert.deepEqual(combat.fae,['golem','fairy','hunter']);
       assert.match(combat.label,/^Wings Unbound 15s$/,'The wings are still active during ordinary combat');
+      const bars=await page.evaluate(async()=>{
+        const {useAbility,updateCombat,updateSummons}=await import('/src/combat.js');
+        const {draw}=await import('/src/render.js');
+        const g=faeGame(),w=g.world,host=g.player,fae=host.coop.players[0];
+        const golem=fae.summons.find(s=>s.faeSpiritRole==='golem'),specter=host.summons[0];
+        const now=performance.now()/1000+3,aim={hasAim:true,combatAimX:1,combatAimY:0};
+        const cast=slot=>useAbility(slot,fae,w,()=>{},now,aim);
+        window.readSummonBars=(drawWorld=()=>g.drawWorld())=>{
+          const ctx=g.ctx,original=ctx.fillRect,bars=[];
+          ctx.fillRect=function(x,y,width,height){
+            if(this.fillStyle==='#f0a495'&&height===3&&width<=26){
+              const offset=this.getTransform();
+              bars.push({x,y,width,viewX:offset.e,viewY:offset.f});
+            }
+            return original.call(this,x,y,width,height);
+          };
+          try{drawWorld();}finally{ctx.fillRect=original;}
+          return bars;
+        };
+        const snapshot=()=>readSummonBars();
+        const shareView=()=>{
+          Object.assign(host,{x:fae.x,y:fae.y});
+          Object.assign(golem,{x:fae.x-44,y:fae.y+26});
+          Object.assign(specter,{x:fae.x+42,y:fae.y+68});
+          [...host.summons,...fae.summons].filter(s=>s!==golem&&s!==specter).forEach((s,i)=>{
+            Object.assign(s,{x:fae.x+(i%2===0?-130:130),y:fae.y+26+Math.floor(i/2)*75});
+          });
+        };
+        w.enemies=[];w.effects=[];
+        shareView();
+        for(const s of [...host.summons,...fae.summons])s.hp=s.maxHp;
+        const healthy=snapshot();
+        specter.hp=specter.maxHp-36;
+        golem.hp=golem.maxHp-36;
+        const both=snapshot();
+        const colors=both.map(({x,y,width,viewX,viewY})=>Array.from(g.ctx.getImageData(x+viewX,y+viewY,width,3).data));
+        if(!cast(4))throw Error('Fae Thornstorm unavailable');
+        for(let i=1;i<=75;i++)updateCombat(fae,w,aim,1/60,now+i/60,()=>{});
+        const partial=snapshot();
+        for(let i=76;i<=420;i++)updateCombat(fae,w,aim,1/60,now+i/60,()=>{});
+        const healed={bars:snapshot(),hp:[golem,specter].map(s=>[s.hp,s.maxHp])};
+        golem.hp=Math.floor(golem.maxHp*.45);
+        const woundedAgain=snapshot();
+        golem.hidden=true;
+        const hidden=snapshot();
+        delete golem.hidden;
+        const savedPositions=[host,fae,golem].map(s=>({x:s.x,y:s.y}));
+        const views=g.getSplitViewportsForMemberCount(2);
+        host.x=32;fae.x=(w.tiles[0].length-1)*32;
+        const first=g.buildCameraForActor(host,views[0].width,views[0].height);
+        Object.assign(golem,{x:first.x+views[0].width-5,y:first.y+views[0].height*.6});
+        const separated=snapshot();
+        const seamPixel=separated.length&&Array.from(g.ctx.getImageData(views[1].x+2,separated[0].y,1,1).data);
+        [host,fae,golem].forEach((s,index)=>Object.assign(s,savedPositions[index]));
+        const fullScreen=readSummonBars(()=>draw(g.ctx,w,host,g.buildCameraForActor(host,g.canvas.width,g.canvas.height)));
+        const originalRole=g.onlineSession.role;
+        g.onlineSession.role='host';
+        const online=readSummonBars(()=>g.drawSplitScreen([host,fae]));
+        g.onlineSession.role=originalRole;
+        specter.hp=Math.floor(specter.maxHp*.45);
+        const beforeDeath=snapshot();
+        specter.hp=0;
+        updateSummons(1/60,host,w,()=>{},now+7.1);
+        const afterDeath=snapshot();
+        return {healthy,both,colors,partial,healed,woundedAgain,hidden,separated,seamPixel,fullScreen,online,beforeDeath,afterDeath,views};
+      });
+      const perView=entries=>bars.views.map(view=>entries.filter(entry=>entry.viewX===view.x&&entry.viewY===view.y));
+      assert.deepEqual(bars.healthy,[]);
+      assert.deepEqual(perView(bars.both).map(view=>view.length),[2,2]);
+      const hasFillColor=([r,g,b,a])=>r>170&&r-g>45&&g>b&&g-b<35&&a===255;
+      assert(bars.colors.every(pixels=>pixels.some((_,i)=>i%4===0&&hasFillColor(pixels.slice(i,i+4)))),
+        `Both viewports visibly paint the fill ${JSON.stringify(bars.both)}`);
+      assert(perView(bars.partial).every((view,index)=>view.length===2&&view.every((bar,i)=>bar.width>perView(bars.both)[index][i].width)),JSON.stringify(bars.partial));
+      assert(bars.healed.hp.every(([hp,maxHp])=>hp===maxHp),JSON.stringify(bars.healed));
+      assert.deepEqual(bars.healed.bars,[]);
+      assert.deepEqual(perView(bars.woundedAgain).map(view=>view.length),[1,1]);
+      assert.deepEqual(bars.hidden,[]);
+      assert.deepEqual(perView(bars.separated).map(view=>view.length),[1,0]);
+      assert(bars.separated[0].x+bars.separated[0].width<=bars.views[0].width);
+      assert(!hasFillColor(bars.seamPixel));
+      assert.deepEqual(bars.fullScreen,[]);
+      assert.deepEqual(bars.online,[]);
+      assert.deepEqual(perView(bars.beforeDeath).map(view=>view.length),[2,2]);
+      assert.deepEqual(perView(bars.afterDeath).map(view=>view.length),[1,1]);
       if(process.env.RUNALIS_FAE_PREVIEW){
         const out=process.env.RUNALIS_FAE_PREVIEW;
         fs.mkdirSync(out,{recursive:true});
@@ -194,29 +313,47 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:18783';
       await ready.first().click();await ready.last().click();
       await page.waitForFunction(()=>faeGame().world.floor===2&&!faeReview.p2.buffs.faeWings);
       assert.deepEqual(await page.evaluate(()=>faeReview.p2.summons.map(s=>s.faeSpiritRole)),['golem','fairy','hunter'],'Floor travel retains the live formation');
+      const floorBars=await page.evaluate(()=>{
+        const g=faeGame(),host=g.player,fae=host.coop.players[0],golem=fae.summons.find(s=>s.faeSpiritRole==='golem');
+        Object.assign(host,{x:fae.x,y:fae.y});Object.assign(golem,{x:fae.x,y:fae.y+22});
+        return {wounded:golem.hp>0&&golem.hp<golem.maxHp,count:readSummonBars().length};
+      });
+      assert.equal(floorBars.count,floorBars.wounded?2:0,'Only the surviving Golem can retain a bar on the new floor');
       await page.evaluate(()=>{
         const g=faeGame(),p=g.player.coop.players[0];
         g.world.enemies=[];
         if(!g.leaveCoopSessionForActor(p))throw Error('Fae did not save before leaving');
+        if(readSummonBars().length)throw Error('Dropout left a summon bar behind');
         pad(1,0);
       });
       await profile.waitFor();await page.evaluate(()=>pad(1));await profile.click();
       await page.waitForFunction(()=>faeGame().player.coop.players.length===1);
-      const saved=await page.evaluate(()=>{
-        const p=faeGame().player.coop.players[0];
+      const saved=await page.evaluate(async()=>{
+        const {getSelectedAbilityMorph}=await import('/src/abilityMorphSystem.js');
+        const host=faeGame().player,p=host.coop.players[0];
         return {same:p===faeReview.p2,summons:p.summons.filter(s=>s.summonMorph==='fae').length,
-          wings:!!p.buffs.faeWings,morph:p.abilityMorphs.thornbinderRosebiteBurst};
+          wings:!!p.buffs.faeWings,morph:getSelectedAbilityMorph(p,'thornbinderRosebiteBurst'),manual:p.abilityMorphs.thornbinderBriarstride,
+          hostSubclass:host.startingSubclass,guestSubclass:p.startingSubclass};
       });
-      assert.deepEqual(saved,{same:false,summons:0,wings:false,morph:'fae'});
-      assert.equal(await page.evaluate(async()=>{
+      assert.deepEqual(saved,{same:false,summons:0,wings:false,morph:'fae',manual:'base',hostSubclass:'acolyte',guestSubclass:'fae'});
+      const rejoinBars=await page.evaluate(async()=>{
         const {useAbility}=await import('/src/combat.js'),g=faeGame(),p=g.player.coop.players[0];
+        const before=readSummonBars().length;
         p.spirit=p.maxSpirit=1000;
-        if(!useAbility(p.loadout.abilitySlots.indexOf('thornbinderSummonThornlings'),p,g.world,()=>{}))return -1;
-        return new Set(p.summons.map(s=>s.id)).size;
-      }),3,'The rejoined profile can summon exactly one new pack');
+        const slot=p.loadout.abilitySlots.indexOf('thornbinderSummonThornlings');
+        if(!useAbility(slot,p,g.world,()=>{}))throw Error('The rejoined profile could not summon');
+        const count=new Set(p.summons.map(s=>s.id)).size;
+        const golem=p.summons.find(s=>s.faeSpiritRole==='golem');
+        Object.assign(g.player,{x:p.x,y:p.y});
+        Object.assign(golem,{x:p.x,y:p.y+22,hp:Math.floor(golem.maxHp*.45)});
+        const wounded=readSummonBars().length;
+        if(!useAbility(slot,p,g.world,()=>{}))throw Error('The wounded summon could not be dismissed');
+        return {before,count,wounded,dismissed:readSummonBars().length};
+      });
+      assert.deepEqual(rejoinBars,{before:0,count:3,wounded:2,dismissed:0});
       assert.deepEqual(errors,[]);
       await page.close();
-      console.log(`PASS ${mobile?'mobile landscape':'desktop'} split-screen Fae/Acolyte healing, summons, dungeon travel and dropout/rejoin`);
+      console.log(`PASS ${mobile?'mobile landscape':'desktop'} split-screen Fae/Acolyte healing, wounded summon bars, divider clipping, dungeon travel and dropout/rejoin`);
     }
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -22,6 +22,8 @@ import {CAMPFIRE_RECIPES} from './workshopAccess.js';
 import {prepareDiscoveryClaim,rememberDiscoveryClaim,announceLootDiscovery} from './gameplayDiscoveries.js';
 import {filterChestEquipment,rollRegionalMythical} from './regionalLootSystem.js';
 import {isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
+import {normalizeStartingSubclass} from './subclassData.js';
+import {resolveSubclassAbility} from './subclassVariants.js';
 import { openMarketShop } from './shopSystem.js';
 import {discoverStone,investigateSecret,regionalHarvest,rememberHarvest,localizeHarvestBonuses,soundWorldRelic} from './worldExploration.js';
 import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
@@ -1026,7 +1028,7 @@ function triggerCacheAmbush(game, cache) {
   game.log('The cache was bait. Corrupted hunters close in.');
 }
 
-export function chooseClass(game, classId) {
+export function chooseClass(game, classId, {startingSubclass} = {}) {
   const player = game.player;
 
   migratePlayer(player);
@@ -1074,6 +1076,10 @@ export function chooseClass(game, classId) {
 
   player.classId = classId;
   if (princess) player.classVariant = PRINCESS_CLASS_ID;
+  else {
+    const startingForm = normalizeStartingSubclass(classId,startingSubclass);
+    if(startingForm)player.startingSubclass = startingForm;
+  }
   player.className = chosenName;
   player.classSkill = chosenSkill;
   player.classXpMultiplier = classId === 'classless' ? 1 : 1.5;
@@ -1153,7 +1159,7 @@ export function chooseClass(game, classId) {
   }
 
   if (qAbility) {
-    game.log(`${abilityName(qAbility)} unlocked.`);
+    game.log(`${resolveSubclassAbility(player,qAbility)?.name || abilityName(qAbility)} unlocked.`);
   }
 
   if (qAbility && classId === 'gravecaller') {

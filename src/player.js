@@ -9,6 +9,7 @@ import {migrateLichSummons} from './lichSummonSystem.js';
 import {normalizeSubclassState} from './subclassSystem.js';
 import {getLevelingSkills,getPrincessLevelingSlot,isClassAvailable,isPrincess,PRINCESS_CLASS_ID} from './classData.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
+import {normalizeStartingSubclass} from './subclassData.js';
 import { migrateLegendarySummonAccess } from './skillScrollSystem.js';
 import { affinityMultiplier, getClassAffinities, weaponProficiency } from './progressionProfiles.js';
 import { safeXP, levelStat, levelPower } from './progressionMath.js';
@@ -1001,7 +1002,7 @@ function getGearUpgradeStatBonus(player, slot) {
 // CLASS SELECTION
 // -----------------------------------------------------------------------------
 
-export function chooseClass(player, classId, log) {
+export function chooseClass(player, classId, log, {startingSubclass} = {}) {
   migratePlayer(player);
   classId = normalizeClassId(classId);
   const princess = classId === PRINCESS_CLASS_ID;
@@ -1024,6 +1025,10 @@ export function chooseClass(player, classId, log) {
 
   player.classId = classData.id;
   if (princess) player.classVariant = PRINCESS_CLASS_ID;
+  else {
+    const startingForm=normalizeStartingSubclass(player.classId,startingSubclass);
+    if(startingForm)player.startingSubclass=startingForm;
+  }
   player.className = princess ? 'Princess' : classData.name;
   player.classSkill = classData.skill || null;
   player.classXpMultiplier = classData.xpMultiplier || 1.25;

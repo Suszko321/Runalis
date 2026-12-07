@@ -1,5 +1,6 @@
 import {hasSkillEquipment,equipmentSkillReason} from './equipmentBoundSkills.js';
 import {resolveSubclassAbility} from './subclassVariants.js';
+import {awakenSpiritForMorph,getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {getWaveriderSummonChoice} from './waveriderSummonData.js';
 // Persistent ability ownership and explicit hotbar assignment.
 //
@@ -88,6 +89,9 @@ export function unlockActiveAbility(player, abilityId, options = {}) {
   if (newlyUnlocked) {
     player.knownAbilities.push(abilityId);
     player.unlockedAbilities.push(abilityId);
+    if(player.startingSubclass&&!player.spiritAwakened&&getSelectedAbilityMorph(player,abilityId)){
+      awakenSpiritForMorph(player,resolveSubclassAbility(player,abilityId));
+    }
   }
 
   if (newlyUnlocked && options.autoAssignEmpty !== false) {
@@ -118,7 +122,7 @@ export function assignAbilityToSlot(player, slotIndex, abilityId) {
     return { ok: false, reason: 'Ability has not been unlocked.' };
   }
 
-  const ability = getAbilityById(abilityId);
+  const ability = resolveSubclassAbility(player,abilityId);
   if (!ability) return { ok: false, reason: 'Unknown active ability.' };
 
   const availability = getAbilityAvailability(player, ability);

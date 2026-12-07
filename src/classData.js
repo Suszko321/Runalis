@@ -208,6 +208,7 @@ export const RUNALIS_CLASSES = {
   lightbringer: {
     id: 'lightbringer',
     name: 'Lightbringer',
+    legacyOnly: true,
 
     skill: 'spirit',
     xpMultiplier: 1.25,
@@ -347,12 +348,12 @@ export function getClassDefinition(classId) {
   return RUNALIS_CLASSES[normalizeClassId(classId)] || null;
 }
 
-// Temporary roster exclusions. Keep the definitions/aliases available to
-// saved characters; all new class-selection entry points use this gate.
+// Keep unavailable definitions available to saved characters. New class
+// selection and world generation share this gate.
 export const TEMPORARILY_UNAVAILABLE_CLASSES=Object.freeze(['classless']);
 export function isClassAvailable(classId){
   const definition=getClassDefinition(classId);
-  return !!definition&&!TEMPORARILY_UNAVAILABLE_CLASSES.includes(definition.id);
+  return !!definition&&!definition.legacyOnly&&!TEMPORARILY_UNAVAILABLE_CLASSES.includes(definition.id);
 }
 export function getSelectableClassDefinitions({includeHidden=false}={}){
   return Object.values(RUNALIS_CLASSES).filter(c=>!c.aliasFor&&isClassAvailable(c.id)&&(includeHidden||!c.hidden));

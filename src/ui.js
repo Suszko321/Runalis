@@ -1188,7 +1188,7 @@ function handleAbilityControllerInput(game, input) {
 }
 
 function beginAbilityAssignment(game, abilityId) {
-  const ability = getAbilityById(abilityId);
+  const ability = resolveSubclassAbility(game.player,abilityId);
   if (!ability) return;
 
   const availability = getAbilityAvailability(game.player, ability);
@@ -1766,7 +1766,7 @@ function logSkillTreeSpendResult(game, result) {
 
   const unlockedAbility = result.node?.unlocksAbility;
   if (unlockedAbility) {
-    game?.log?.(`Skill Unlocked: ${abilityName(unlockedAbility)}. Open Abilities to assign it to your hotbar.`);
+    game?.log?.(`Skill Unlocked: ${resolveSubclassAbility(game.player,unlockedAbility)?.name || unlockedAbility}. Open Abilities to assign it to your hotbar.`);
     return;
   }
 
@@ -2838,7 +2838,7 @@ function renderCombatHud(player,notice) {
       ? upcoming.find(abilityId=>getPrincessLevelingSlot(kit.indexOf(abilityId))===slot)
       : upcoming[emptyIndex++]);
     const level = next && kit.indexOf(next) + 2;
-    const hintAbility = next && (princess ? resolveAbilityMorph(player,next,'fae') : getAbilityById(next));
+    const hintAbility = next && resolveAbilityMorph(player,next,princess?'fae':player.startingSubclass);
     const hint = hintAbility ? `${hintAbility.name} at level ${level}` : 'Assign a learned technique';
     return hudAbilitySlot(player, getAbilityById(id), getAbilityBindingLabel(player,slot), now, hint);
   });
@@ -2929,12 +2929,17 @@ function renderTrackedQuestHud(player,game) {
     let title = 'Defend the caravan';
     let hint = `Face the masked raider and ${mobile ? 'tap Attack' : game.primaryControllerActive ? 'press RB' : 'press Space'} to strike with your weapon.`;
     if (opening.stage === 'signature') {
-      title = slot >= 0 ? 'Signature · ' + getAbilityById(signature).name : 'Protect the survivors';
+      const ability=slot>=0?resolveSubclassAbility(player,signature):null;
+      title = ability ? 'Signature · ' + ability.name : 'Protect the survivors';
       const keys = slot >= 0 ? getAbilityBindingLabel(player,slot).split(' / ') : [];
-      const binding = mobile ? 'Tap skill ' + (slot + 1) : 'Press ' + keys[game.primaryControllerActive ? 1 : 0];
-      hint = slot >= 0 ? (isPrincess(player)
-        ? `${binding.replace(/^(Tap|Press)/,'Hold')} to channel butterflies toward the torchbearer.`
-        : `${binding}. ${caravanSignatureHints[signature]}`) : 'Defeat the torchbearer beside the wagon.';
+      const control=mobile?'skill '+(slot+1):keys[game.primaryControllerActive?1:0];
+      if(ability?.subclassId){
+        hint=ability.id==='thornbinderThornLash'&&ability.subclassId==='fae'
+          ? `Hold ${control} to channel butterflies toward the torchbearer.`
+          : `${ability.channelProfile?'Hold':mobile?'Tap':'Press'} ${control} to use ${ability.name} against the torchbearer.`;
+      }else if(ability){
+        hint=`${mobile?'Tap':'Press'} ${control}. ${caravanSignatureHints[signature]}`;
+      }else hint='Defeat the torchbearer beside the wagon.';
     } else if (caravanRallies[opening.stage]) {
       const rally = caravanRallies[opening.stage];
       const angle = Math.atan2(rally.y-player.y,rally.x-player.x);
@@ -3890,6 +3895,8 @@ function renderSkillTreeNodeDetail(player, node, tree) {
   const modifiesAbilityCharges = Object.keys(node.bonuses || {}).some(key => {
     return key.startsWith('abilityCharge_') || key.startsWith('abilityRechargePct_');
   });
+  const unlockForm=node.unlocksAbility && treeUnlockForm(player,node.unlocksAbility);
+  const description=unlockForm ? abilitySummary(unlockForm,player) : treeNodeDescription(player,node);
 
   return `
     <button type="button" class="mobile-tree-close" data-mobile-tree-close>Close description ×</button>
@@ -3902,10 +3909,10 @@ function renderSkillTreeNodeDetail(player, node, tree) {
       </div>
       <b>${learned ? 'Learned' : `${node.cost} point${node.cost === 1 ? '' : 's'}`}</b>
     </div>
-    ${treeNodeDescription(player,node)?`<p class="detail-copy skill-node-detail-copy">${escapeHtml(treeNodeDescription(player,node))}</p>`:''}
+    ${description?`<p class="detail-copy skill-node-detail-copy">${escapeHtml(description)}</p>`:''}
     ${!learned && node.unlocksAbility && player.knownAbilities.includes(node.unlocksAbility)
       ? '<p class="tag">You already know this skill. The point purchases the tree node and its listed bonuses.</p>' : ''}
-    ${node.unlocksAbility?renderAbilityFacts(player,applyMythicalAbilityModifiers(player,applyAbilityMastery(player,getAbilityById(node.unlocksAbility)))):''}
+    ${unlockForm?renderAbilityFacts(player,unlockForm):''}
     <div class="tree-bonus-list compact detail-bonus-list">
       ${bonusLines.map(text => `<span>${escapeHtml(text)}</span>`).join('')}
       ${node.expertise?`<span>${escapeHtml(node.expertiseNote)}</span>`:!node.unlocksAbility?'<span>Permanent bonus</span>':''}
@@ -3928,8 +3935,14 @@ function renderSkillTreeNodeDetail(player, node, tree) {
   `;
 }
 
+function treeUnlockForm(player,id){
+ const learned=player.knownAbilities?.includes(id);
+ const original=getAbilityById(id);
+ const preview=learned?original:resolveAbilityMorph(player,original,isPrincess(player)?'fae':player.startingSubclass);
+ return applyMythicalAbilityModifiers(player,applyAbilityMastery(player,preview,{previewForm:!learned&&!!preview?.subclassId}));
+}
+
 function treeNodeDescription(player,node){
- if(node.unlocksAbility)return abilitySummary(applyMythicalAbilityModifiers(player,applyAbilityMastery(player,getAbilityById(node.unlocksAbility))),player);
  const text=String(node.desc||'');
  if(!Object.keys(node.bonuses||{}).length)return text;
  return text.split(/(?<=[.!?])\s+/).filter(sentence=>!/^\+\d/.test(sentence)&&!/^Opens /.test(sentence)&&!((node.mutuallyExclusiveWith||[]).length&&/^Locks /.test(sentence))).join(' ');
@@ -4211,7 +4224,9 @@ function abilitySheet(player, game) {
 }
 
 function hasFirstMorphChoice(player, id) {
-  return !player.skillGuide?.morphed && getAbilityMorphOptions(player,id).some(option => option.id !== 'base' && option.unlocked && !option.selected);
+  if(player.skillGuide?.morphed)return false;
+  const options=getAbilityMorphOptions(player,id);
+  return options.length>1 && options.some(option => option.unlocked && !option.selected);
 }
 
 function abilityPoolButton(player, ability, selectedId, pendingId = null) {
@@ -4370,10 +4385,6 @@ function updateAbilityManagementPreview(player, game) {
 function abilitySlotLabel(slot,player) {
   return getAbilityBindingLabel(player,slot);
 
-}
-
-function abilityName(abilityId) {
-  return getAbilityById(abilityId)?.name || abilityId || 'Ability';
 }
 
 function abilityLockReason(player, ability) {

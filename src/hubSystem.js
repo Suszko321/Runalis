@@ -3,7 +3,6 @@ import {resetFailedDungeonArena} from './dungeonArenaSystem.js';
 import {dressWorld} from './worldAuthorship.js';
 import {reconstructOrrakai, migrateOrrakaiPosition,ensureRootRetortAccess,ensureArenSmithIdentity,ensureOrrakaiStoryNpcPositions,ensureOrrakaiSouthGate} from './orrakaiLayout.js';
 import {migrateEchorynPosition} from './echorynLayout.js';
-import {isClassAvailable} from './classData.js';
 // hubSystem.js
 // Orrakai town hub and RPG services.
 
@@ -713,14 +712,6 @@ function createCapitalObjects() {
       dirY: -1,
       talk: 'Tideglass Mentor: "Move with the water. If you stand still, the road decides for you."'
     }),
-    ...(isClassAvailable('lightbringer')?[hubObject('npc', 'lightbringerTrainer', 'Dawnlens Acolyte', 60, 32, {
-      classId: 'lightbringer',
-      factionId: 'covenantOfLight',
-      disposition: 'friendly',
-      dirX: 0,
-      dirY: -1,
-      talk: 'Dawnlens Acolyte: "A steady beam is a promise. Point it only where you mean to cut."'
-    })]:[]),
     hubObject('npc', 'frontierRoadQuartermaster', 'Frontier Quartermaster', 31, 10, {
       factionId: 'outpost',
       disposition: 'friendly',

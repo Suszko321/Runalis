@@ -65,9 +65,10 @@ export function getMasteryBonuses(player, abilityId) {
     channelEfficiency:1 - .24 * (1 - Math.exp(-Math.max(0, level - 1) / 25)),
     tier:MASTERY_MILESTONES.filter(l => level >= l).length, extraBounce:level >= 20 ? 1 : 0, extraSwarm:level >= 30 ? 1 : 0};
 }
-export function applyAbilityMastery(player, ability) {
+export function applyAbilityMastery(player, ability, {previewForm=false} = {}) {
   if (!ability) return ability;
-  ability=applyCombatTempo(resolveSubclassAbility(player,getBalancedAbility(ability)));
+  const balanced=getBalancedAbility(ability);
+  ability=applyCombatTempo(previewForm?balanced:resolveSubclassAbility(player,balanced));
   const bonus = getMasteryBonuses(player, ability.id);
   const disciplines = abilityDisciplines(ability);
   const channel = !!ability.channelProfile;
@@ -93,8 +94,8 @@ export function grantAbilityMasteryXp(player, abilityId, amount, now = performan
   entry.lastMasteryGainAt = now;
   if (entry.level > previous) {
     const milestone = MASTERY_MILESTONES.some(l => l > previous && l <= entry.level);
-    const ability = getAbilityById(abilityId);
-    const unlocked=getAbilityMorphOptions(player,ability.id).filter(o=>o.id!=='base'&&o.requiredMastery>previous&&o.requiredMastery<=entry.level);
+    const ability = resolveSubclassAbility(player,abilityId);
+    const unlocked=getAbilityMorphOptions(player,ability.id).filter(o=>o.requiredMastery>previous&&o.requiredMastery<=entry.level);
     addFloatingText(player, `${ability.name} · Mastery ${entry.level}${unlocked.length?' · Morph unlocked':''}`, {color:milestone?'#ead49a':'#c3cfdd',size:milestone?13:10,ttl:1.1,offsetY:-70});
     log?.(`${ability.name} reaches Mastery ${entry.level}${unlocked.length?` — ${unlocked.map(o=>o.name).join(', ')} morph unlocked in Abilities.`:milestone ? ' — technique refined.' : '.'}`);
     player.masteryMilestoneEvent = milestone ? {abilityId,level:entry.level,at:now} : player.masteryMilestoneEvent;

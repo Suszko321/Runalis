@@ -1,4 +1,5 @@
 import {vampireOutsideHealing} from './vampireRules.js';
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {getAbilityEffectiveness} from './skillExpertiseSystem.js';
 import {hasLineOfSight} from './world.js';
 // One timed buff per owner, using actual post-mitigation damage from the ledger.
@@ -10,7 +11,7 @@ export function beginPetalStorm(p,a,now,radius){
 }
 export function endPetalStorm(p,expected=null){const s=storms.get(p);if(s&&(!expected||expected===s||expected===s.a.id)){s.active=false;storms.delete(p);}}
 export function getPetalStorm(p,now=performance.now()/1000){
- const s=storms.get(p);return s?.active&&s.until>now&&p.hp>0&&p.active!==false&&(!p.lifeState||p.lifeState==='alive')&&p.knownAbilities?.includes(s.a.id)&&p.abilityMorphs?.[s.a.id]==='petalknight'?s:null;
+ const s=storms.get(p);return s?.active&&s.until>now&&p.hp>0&&p.active!==false&&(!p.lifeState||p.lifeState==='alive')&&p.knownAbilities?.includes(s.a.id)&&getSelectedAbilityMorph(p,s.a.id)==='petalknight'?s:null;
 }
 export function petalStormReduction(p,now){const s=getPetalStorm(p,now);return s?Math.min(.3,PETAL_STORM.reduction*getAbilityEffectiveness(p,s.a)):0;}
 export function restorePetalStormHealth(p,damage,enemy,now=performance.now()/1000){

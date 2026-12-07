@@ -3,7 +3,7 @@ import {getClassAffinities} from './progressionProfiles.js';
 import {ITEMS,getAbilityById} from './data.js';
 import {informationLabel} from './uiInformation.js';
 import {SUBCLASSES,CLASS_SUBCLASSES} from './subclassData.js';
-import {MORPH_MASTERY_LEVELS} from './abilityMorphSystem.js';
+import {getAbilityMorphOptions,MORPH_MASTERY_LEVELS} from './abilityMorphSystem.js';
 import {subclassIconMarkup} from './subclassArt.js';
 
 const html=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -50,29 +50,30 @@ const PLAYSTYLE={
 };
 // Each theme remains an optional skill form. The final tree calling rewards specialization.
 const MORPH_COPY={
-  cryomancer:'Slow and freeze foes, then Shatter prepared targets. Heal, ward and clear slows or frost from allies. Bosses resist freezing.',
-  sunken:'Midnight-blue water builds shared Depth over 20 seconds. Carry rising damage between foes; five seconds without a hit resets it.',
-  holyknight:'A close-range bruiser. Melee hits and clean blocks build Resolve for heavy finishers or Second Wind.',
-  sinner:'A necrotic deathblade. Defeat non-undead foes to build Sin and expand the reach and damage of your attacks.',
-  acolyte:'Nearby deaths yield Soul Fragments; ancestral rites spend them to heal allies.',
-  deathknight:'Necrotic melee drains life and weakens foes. Death rites retaliate.',
-  fae:'Fae butterflies and summons weaken foes; companions and gardens heal.',
-  petalknight:'Root lesser foes with close thorn strikes. Bark wards retaliate against attackers.',
-  sunscorched:'Burning beams and solar bursts build Heat for stronger burns.',
-  dawnblade:'Light-blade combos, movement strikes and brief parries favor mobile melee.',
-  bloodhound:'Stack 10s Bleed and 14s Poison wounds. Low ticks keep working while you vault, trap and shoot.',
-  hellstalker:'Demonic spells burn hard for 1.8s. Vault through rifts and turn three Embers into Flashover.'
+  cryomancer:'Slow, freeze and shatter foes. Frost wards protect allies.',
+  sunken:'Chain water hits to build Depth and raise damage.',
+  holyknight:'Build Resolve through melee and blocks. Spend it on finishers or healing.',
+  sinner:'Defeat living foes to build Sin for wider, harder-hitting blasts.',
+  acolyte:'Gather Soul Fragments to heal allies and command undead.',
+  deathknight:'Drain life in melee and retaliate with death rites.',
+  fae:'Mobile ranged damage, butterfly healing and three Fae spirits.',
+  petalknight:'A melee knight who guards with roses and reflects damage with thorns.',
+  sunscorched:'Build Heat with beams and bursts for stronger burns.',
+  dawnblade:'Close in with light-blade combos and quick parries.',
+  bloodhound:'Stack Bleed and Poison while vaulting, trapping and shooting.',
+  hellstalker:'Slip through rifts and build Embers for burst damage.'
 };
 
 export function creatorClassEmblem(id){
   return `<svg class="creator-insight-class-emblem" viewBox="0 0 32 32" aria-hidden="true"><path d="${EMBLEMS[id]||EMBLEMS.classless}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"/></svg>`;
 }
-export function creatorClassInformationHtml(option,gear={}){
+export function creatorClassInformationHtml(option,gear={},startingSubclass=null){
   if(!option)return '';
   const baseClassId=option.baseClassId||option.id;
   const definition=getClassDefinition(baseClassId);
   const kit=Object.values(gear).map(id=>ITEMS[id]?.name||id).join(' / ');
-  const signature=getAbilityById(getLevelingSkills(option.id)[0]);
+  const signatureId=getLevelingSkills(option.id)[0];
+  const signature=getAbilityMorphOptions({classId:baseClassId,startingSubclass},signatureId).find(form=>form.selected)?.ability||getAbilityById(signatureId);
   const affinities=getClassAffinities({classId:baseClassId}).map(informationLabel).join(' / ');
   const morphs=CLASS_SUBCLASSES[baseClassId]||[];
   const health=option.id==='gravecaller'?'Health -12% vs base':option.id==='oathkeeper'?'Health +16% vs base':null;
@@ -85,7 +86,7 @@ export function creatorClassInformationHtml(option,gear={}){
     </header>
     <div class="creator-insight-dossier" aria-label="Class details" style="--class-color:${html(option.color)}">
       <section class="creator-insight-core-info">
-        <p class="creator-insight-class-identity">${html(STYLE[option.id])}</p>
+        <p class="creator-insight-class-identity"><span>${html(STYLE[option.id])}</span>${startingSubclass?`<span class="creator-insight-current-form">${html(MORPH_COPY[startingSubclass])}</span>`:''}</p>
         <div class="creator-insight-facts-grid">
           <section class="creator-insight-fact creator-insight-starting-kit"><h3>Starts with</h3><p>${html(kit)}</p>${signature ? `<p>First level-up · ${html(signature.name)}</p>` : ''}</section>
           <section class="creator-insight-fact creator-insight-passive-card"><h3>${passive?html(passive.name):'Classless'}</h3><p>${html(PASSIVES[baseClassId]||'No class passive. Train ordinary disciplines and learn scroll skills freely.')}</p></section>
@@ -94,13 +95,14 @@ export function creatorClassInformationHtml(option,gear={}){
         <div class="creator-insight-playstyle-row"><p><b>Strengths</b> ${html(strength)}</p><p><b>Tradeoffs</b> ${html(tradeoff)}</p></div>
       </section>
       <section class="creator-insight-morph-overview" aria-label="Subclass themes and skill morphs">
-        <div class="creator-insight-morph-heading"><h3>Subclass morphs</h3><p class="creator-insight-morph-explainer">${option.baseClassId?'Skills with a Fae form default to it when learned.':morphs.length?"Each skill's mastery unlocks forms in Abilities. Specialize at the tree's end.":'Original skills'}</p></div>
+        <div class="creator-insight-morph-heading"><h3>Subclass morphs</h3><p class="creator-insight-morph-explainer">${option.baseClassId?'Skills with a Fae form default to it when learned.':morphs.length?"Each skill's mastery unlocks alternate forms in Abilities.":'Original skills'}</p></div>
+        ${morphs.length&&!option.baseClassId?`<p class="creator-insight-original" ${startingSubclass?'':'data-starting-form'}><b>Original</b> <span class="creator-insight-mastery-badge">${startingSubclass?'Mastery 5':'Ready when learned'}</span><span class="creator-insight-morph-description"> · Standard class techniques.</span></p>`:''}
         ${morphs.length?`
         <div class="creator-insight-morph-cards">${morphs.map((id,index)=>{
           const family=SUBCLASSES[id];
-          return `<article class="creator-insight-morph-card" data-creator-morph-theme="${html(id)}" style="--morph-color:${family.colors[0]}">
+          return `<article class="creator-insight-morph-card" data-creator-morph-theme="${html(id)}" ${startingSubclass===id?'data-starting-form':''} style="--morph-color:${family.colors[0]}">
             <div class="creator-insight-morph-emblem">${subclassIconMarkup(id)}</div>
-            <div class="creator-insight-morph-title"><h4>${html(family.name)}</h4><span class="creator-insight-mastery-badge">${option.baseClassId&&id==='fae'?'Ready when learned':`Mastery ${MORPH_MASTERY_LEVELS[index]}`}</span></div>
+            <div class="creator-insight-morph-title"><h4>${html(family.name)}</h4><span class="creator-insight-mastery-badge">${startingSubclass===id||option.baseClassId&&id==='fae'?'Ready when learned':`Mastery ${startingSubclass?10:MORPH_MASTERY_LEVELS[index]}`}</span></div>
             <p class="creator-insight-morph-description">${html(MORPH_COPY[id])}</p>
           </article>`;
         }).join('')}</div>`:`<p class="creator-insight-morph-explainer">${option.id==='classless'?'No subclass morphs. Build your playstyle with weapons, gear and learned scrolls.':'No subclass morphs. Eldritch uses its original lightning, void and horror skills.'}</p>`}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createPlayer,chooseClass} from '../src/player.js';
-import {RUNALIS_CLASSES,TEMPORARILY_UNAVAILABLE_CLASSES} from '../src/classData.js';
+import {RUNALIS_CLASSES,isClassAvailable} from '../src/classData.js';
 import {purchaseSkillScroll,readSkillScroll} from '../src/skillScrollSystem.js';
 import {assignAbilityToSlot} from '../src/abilityLoadoutSystem.js';
 import {useAbility,updateCombat} from '../src/combat.js';
@@ -12,7 +12,7 @@ const aim = {combatAimX:1,combatAimY:0,hasAim:true};
 const world = () => ({mode:'dungeon',width:40,height:30,tiles:Array.from({length:30},()=>Array.from({length:40},()=>({passable:true,biome:'grass'}))),enemies:[],objects:[],effects:[]});
 const enemy = (x,y) => ({kind:'rat',hp:1000,maxHp:1000,x,y,r:14,radius:14,combatLevel:10,xp:100,aggro:5});
 const now = performance.now()/1000;
-const classes = Object.keys(RUNALIS_CLASSES).filter(id=>!TEMPORARILY_UNAVAILABLE_CLASSES.includes(id));
+const classes = Object.keys(RUNALIS_CLASSES).filter(isClassAvailable);
 for (const [index,classId] of classes.entries()) {
   const p = createPlayer(classId);
   chooseClass(p,classId);

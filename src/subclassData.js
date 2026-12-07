@@ -19,3 +19,7 @@ export const SUBCLASSES = Object.freeze({
 export const CLASS_SUBCLASSES=Object.freeze({"waverider":["sunken","cryomancer"],"oathkeeper":["holyknight","sinner"],"gravecaller":["acolyte","deathknight"],"thornbinder":["fae","petalknight"],"lightbringer":["sunscorched","dawnblade"],"fellhunter":["bloodhound","hellstalker"]});
 export const SUBCLASS_CLASS_TREES=Object.freeze({oathkeeper:'blade',fellhunter:'archery',gravecaller:'spirit',thornbinder:'warding',waverider:'hydromancy',lightbringer:'lightbringer'});
 export function normalizeSubclassClassId(id){return ({templar:'oathkeeper',mercenary:'fellhunter',necromancer:'gravecaller',hydromancer:'waverider'})[id]||id;}
+export function normalizeStartingSubclass(classId, subclassId) {
+  const families=CLASS_SUBCLASSES[normalizeSubclassClassId(classId)];
+  return Array.isArray(families)&&families.includes(subclassId) ? subclassId : null;
+}

@@ -127,10 +127,19 @@ const launch = require('./browser-game-smoke.cjs');
       const {createOnlineSession} = await import('/src/onlineSession.js');
       const {createTrading} = await import('/src/tradeUi.js');
       const {createPlayer,chooseClass} = await import('/src/player.js');
+      const {getAbilityMastery} = await import('/src/abilityMasterySystem.js');
+      const {selectAbilityMorph} = await import('/src/abilityMorphSystem.js');
       const {readProfiles,writeProfiles,createSaveState} = await import('/src/gameSave.js');
       const guest = coopGame();
+      const guestPlayer=createPlayer('Recovery guest');
+      chooseClass(guestPlayer,'thornbinder',undefined,{startingSubclass:'petalknight'});
+      Object.assign(guestPlayer,guest.world.spawn,{profileId:guest.profileId,act1OpeningPending:false});
+      guestPlayer.story.flags.opening={introPlayed:true,maraConversationComplete:true};
+      getAbilityMastery(guestPlayer,'thornbinderThornLash',true).level=5;
+      if(!selectAbilityMorph(guestPlayer,'thornbinderThornLash','base').ok)throw Error('Could not prepare manual guest form');
+      guest.applySave(createSaveState({...guest,player:guestPlayer}));
       const player = createPlayer('Recovery host');
-      chooseClass(player,'oathkeeper');
+      chooseClass(player,'oathkeeper',undefined,{startingSubclass:'holyknight'});
       player.profileId = 'hostRecovery';
       Object.assign(player,guest.world.spawn,{gold:500});
       const host = window.recoveryHost = {
@@ -161,6 +170,21 @@ const launch = require('./browser-game-smoke.cjs');
     await page.evaluate(()=>{recoveryHost.onlineSession.acceptConnection=originalAccept;});
     console.log('Connection timeout and version mismatch produce distinct, retryable messages');
     await join();
+    await page.evaluate(async()=>{
+      const {unlockActiveAbility}=await import('/src/abilityLoadoutSystem.js');
+      const host=recoveryHost.player,guest=host.coop.players[0];
+      if(host.startingSubclass!=='holyknight'||guest.startingSubclass!=='petalknight')throw Error('Joined with the wrong subclass identity');
+      unlockActiveAbility(guest,'thornbinderBriarstride');
+    });
+    await page.waitForFunction(()=>coopGame().player.knownAbilities.includes('thornbinderBriarstride'));
+    const forms=()=>page.evaluate(async()=>{
+      const {getSelectedAbilityMorph}=await import('/src/abilityMorphSystem.js');
+      const guest=coopGame().player,remoteHost=guest.coop.players.find(p=>p.name==='Recovery host');
+      return [guest.startingSubclass,getSelectedAbilityMorph(guest,'thornbinderThornLash'),getSelectedAbilityMorph(guest,'thornbinderBriarstride'),
+        remoteHost?.startingSubclass,getSelectedAbilityMorph(remoteHost,'oathkeeperOathStrike')];
+    });
+    const expectedForms=['petalknight',null,'petalknight','holyknight','holyknight'];
+    assert.deepEqual(await forms(),expectedForms);
     const before = await page.evaluate(async () => {
       const host = recoveryHost;
       const ally = window.originalGuestActor = host.player.coop.players[0];
@@ -185,6 +209,7 @@ const launch = require('./browser-game-smoke.cjs');
     });
     assert.deepEqual(before,{reserved:1,hostRole:'host',tradeActive:false,hostGold:500,guestGold:321,hostCount:1});
     await page.waitForFunction(()=>coopGame().onlineSession.status==='Reconnected to the host’s world.');
+    assert.deepEqual(await forms(),expectedForms);
     assert.deepEqual(await page.evaluate(()=>{
       const host=recoveryHost, a=host.player, b=a.coop.players[0], remote=coopGame().player;
       return {sameActor:b===originalGuestActor,count:a.coop.players.length,guestGold:remote.gold,

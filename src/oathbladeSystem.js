@@ -1,4 +1,5 @@
 import {OATH_BLADE_PROFILES} from './oathbladeProfiles.js';
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {hasLineOfSight,isPassable} from './world.js';
 import {getAbilityEffectiveness} from './skillExpertiseSystem.js';
 import {sinDamageMultiplier,sinReachMultiplier} from './oathkeeperMorphs.js';
@@ -23,7 +24,7 @@ export function startOathBlades(p,w,a,s,h){
 export function updateOathBlades(p,w,s,dt,now,h){
  const f=s.statuses.oathBlades;if(!f)return;
  const a=f.ability,c=OATH_BLADE_PROFILES[a.oathBladeFamily||'base'];
- if(f.until<=now||p.hp<=0||p.active===false||p.lifeState&&p.lifeState!=='alive'||!p.knownAbilities?.includes(a.id)||(p.abilityMorphs?.[a.id]||'base')!==(a.oathBladeFamily||'base')){delete s.statuses.oathBlades;return;}
+ if(f.until<=now||p.hp<=0||p.active===false||p.lifeState&&p.lifeState!=='alive'||!p.knownAbilities?.includes(a.id)||(getSelectedAbilityMorph(p,a.id)||'base')!==(a.oathBladeFamily||'base')){delete s.statuses.oathBlades;return;}
  if(now>=f.nextLaunch){const target=nearest(p,w,f.range);let blade=null;for(let i=0;i<f.blades.length;i++){const b=f.blades[(f.nextBlade+i)%f.blades.length];if(b.phase==='orbit'&&b.readyAt<=now){blade=b;f.nextBlade=(b.index+1)%f.blades.length;break;}}
   if(target&&blade){blade.phase='windup';blade.target=target;blade.windupUntil=now+(c.windup??.18);f.nextLaunch=now+c.interval;}
   else f.nextLaunch=now+.12;

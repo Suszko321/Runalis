@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
 import {ABILITIES,getAbilityById} from '../src/data.js';
 import {CLASS_SUBCLASSES} from '../src/subclassData.js';
+import {getClassDefinition} from '../src/classData.js';
 import {resolveSubclassAbility,SUBCLASS_SKILL_PLANS} from '../src/subclassVariants.js';
 import {MORPH_MASTERY_LEVELS,getAbilityMorphOptions,selectAbilityMorph,getSelectedAbilityMorph} from '../src/abilityMorphSystem.js';
 import {useAbility,updateCombat,updateAbilityInput,updateSummons} from '../src/combat.js';
@@ -20,7 +21,10 @@ import {WAVERIDER_SUMMONS} from '../src/waveriderSummonData.js';
 const aim={combatAimX:1,combatAimY:0,hasAim:true,ability0Held:true};
 const world=()=>({mode:'dungeon',width:64,height:48,tiles:Array.from({length:48},()=>Array.from({length:64},()=>({passable:true,biome:'grass'}))),objects:[],enemies:[],effects:[],drops:[]});
 const clock=()=>performance.now()/1000+20;
-function player(cls){const p=createPlayer('Morph review');chooseClass(p,cls);p.id='morph-review';p.x=260;p.y=320;p.dirX=1;p.dirY=0;p.gold=40;
+function player(cls){const p=createPlayer('Morph review');const definition=getClassDefinition(cls);
+  if(definition.legacyOnly)Object.assign(p,{classId:cls,className:definition.name,spiritAwakened:true});
+  else assert(chooseClass(p,cls));
+  p.id='morph-review';p.x=260;p.y=320;p.dirX=1;p.dirY=0;p.gold=40;
   for(const skill of Object.values(p.skillState.skills))skill.level=50;
   migratePlayer(p);p.hp=p.maxHp*.65;p.spirit=p.maxSpirit=2000;p.stamina=p.maxStamina=2000;return p;}
 function foes(p,rank='normal'){return [32,64,100,160,210,280,350].map((d,i)=>({id:`foe${i}`,name:'Test foe',kind:'rat',x:p.x+d,y:p.y+(i%2?8:0),hp:10000,maxHp:10000,r:12,radius:12,xp:15,level:50,aggro:3,combatTargetKind:'player',combatTargetId:p.id,attackCooldown:10,...(rank==='boss'?{isBoss:true}:rank==='elite'?{elite:true}:{})}));}

@@ -1,4 +1,5 @@
 import {vampireOutsideHealing} from './vampireRules.js';
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {getAbilityEffectiveness} from './skillExpertiseSystem.js';
 import {healingProgressionMultiplier} from './supportProgression.js';
 import {hasLineOfSight} from './world.js';
@@ -8,7 +9,7 @@ import {registerAbilitySupport,rewardAbilitySupport,rewardCombatPurpose} from '.
 // recipients are captured at cast time rather than multiplying an aura heal.
 const owners=new WeakMap(),recipients=new WeakMap();
 const living=(actor,now)=>actor&&actor.hp>0&&actor.active!==false&&actor.alive!==false&&!actor.dead&&!actor.remove&&!actor.dismissed&&(!actor.lifeState||actor.lifeState==='alive')&&(!actor.expiresAt||actor.expiresAt>now);
-const ready=(m,now,w)=>m?.active&&living(m.owner,now)&&m.owner.knownAbilities?.includes(m.a.id)&&m.owner.abilityMorphs?.[m.a.id]==='petalknight'&&(!w||w===m.world);
+const ready=(m,now,w)=>m?.active&&living(m.owner,now)&&m.owner.knownAbilities?.includes(m.a.id)&&getSelectedAbilityMorph(m.owner,m.a.id)==='petalknight'&&(!w||w===m.world);
 export function roseMantleProfile(p,a,bonuses={}){
  const charge=a._charge?.damageMultiplier||1,expertise=getAbilityEffectiveness(p,a);
  // Bound ordinary progression before charging so holding still improves the

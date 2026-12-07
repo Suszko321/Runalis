@@ -1,6 +1,7 @@
 // Visual-only combat feedback profiles. They decorate existing damage, AI, loot,
 // and projectile systems without changing their authoritative timing.
 import {getEnemyVisualProfile} from './enemyVisualProfiles.js';
+import {getSelectedAbilityMorph} from './abilityMorphSystem.js';
 import {getOathVisualFamily} from './oathbladeProfiles.js';
 
 export const ENEMY_REACTION_PROFILES = Object.freeze({
@@ -199,7 +200,7 @@ export function recordEnemyContactImpact(enemy,origin,world,options={}){
   material,color:options.color||colors[material]||'#dbc8b2',dirX:dir.x,dirY:dir.y,heavy,dot,age:0,ttl:dot?.13:heavy?.24:.17,radius:dot?7:heavy?22:11,
   blunt:options.skill==='blunt'||['mace','hammer'].includes(options.weaponType),
   oathkeeper:String(options.sourceAbilityId||'').startsWith('oathkeeper')||origin?.classId==='oathkeeper'&&(options.skill==='blunt'||['mace','hammer'].includes(options.weaponType)),
-  subclassId:options.subclassId??(options.sourceAbilityId?origin?.abilityMorphs?.[options.sourceAbilityId]:getOathVisualFamily(origin))};
+  subclassId:options.subclassId??(options.sourceAbilityId?getSelectedAbilityMorph(origin,options.sourceAbilityId):getOathVisualFamily(origin))};
  world.effects.push(fx);return fx;
 }
 
