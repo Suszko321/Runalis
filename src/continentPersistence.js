@@ -3,6 +3,7 @@
 import {protectNavSanctuary} from './navStoneSanctuary.js';
 import {scaleEnemyStats} from './overworldUtils.js';
 import {restoreVeyreignGuardPosition} from './veyreignSurfaceLayout.js';
+import {ORRAKAI_SURFACE_GATE_ID} from './orrakaiExterior.js';
 const objectBaselines = new WeakMap();
 const OBJECT_FLAGS = ['depleted', 'claimed', 'remove', 'removed', 'locked', 'opened', 'activated', 'completed', 'looted', 'triggered', 'eventTriggered', 'rewardClaimed'];
 const ENEMY_FLAGS = ['dead', 'remove', 'enemyWorldLootGenerated', 'enemyEquipmentLootRolled', 'deathHandled', 'bossRewardClaimed', 'defeatRewardClaimed'];
@@ -196,6 +197,7 @@ export function continentalEncounterSuppressed(player, id) {
 
 // Call on freshly hydrated chunk entities, before exposing them to gameplay.
 export function applyContinentalEntityState(entity, player, kind = 'object') {
+  if (entity?.id === ORRAKAI_SURFACE_GATE_ID && entity.kind === 'capitalGate') return entity;
   if (!entity || !safeId(entity.id)) return entity;
   if (kind !== 'enemy' && kind !== 'enemies') baseline(entity);
   const memory = continentalMemory(player);

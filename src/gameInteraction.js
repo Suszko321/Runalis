@@ -442,7 +442,7 @@ export function interact(game) {
       return;
 
     case 'capitalGate':
-      enterCapitalHub(game,nearest);
+      enterCapitalHub(game);
       return;
 
     case 'travelRouteGate':

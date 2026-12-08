@@ -1,5 +1,11 @@
 # RUNALIS engineering quality register
 
+## Orrakai South Gate exit
+
+- Reproduced the graveyard arrival with a device-local Echoryn map override that removed the current gate and retained an old gate inside Wayside Graves. Orrakai exits now use the authored northwest road landing. Continental generation restores the current gate and its resident chunk after local overrides, removes obsolete Orrakai entrances, and preserves other overrides and Saint Orvane’s gates. Legacy object flags cannot hide the current gate.
+- The regression checks cover the stale override, an outdated cached world, missing gate data, an old return snapshot, a town reload, and saved gate flags. Surface enemy health carries through the return. The browser suite exercises the normal desktop and landscape touch Interact controls, the Nav Stone road and town re-entry.
+- The general continent-road suite still stops on outdated Eastwatch gate dialogue copy. The same assertion fails on the pre-patch `b8ef74f` source.
+
 ## First-clear boss spoils
 
 - Boss gear now rolls once per persistent character and canonical encounter at final defeat. The audit exercises 65 reward identities across the current continent, campaign dungeons, optional instances and side-zone fixtures. It includes named Guild and eastern hunt leaders, generated guardians, Malakar’s story and Guild forms, the Veyreign rematch and the Act II guardian challenges. A combat-pattern ID alone cannot merge two different bosses. Summons, illusions, practice targets and unfinished transformations are excluded.

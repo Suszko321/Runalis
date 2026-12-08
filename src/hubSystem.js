@@ -2,7 +2,6 @@ import {rememberRepeatableInstance} from './instanceEncounterMemory.js';
 import {resetFailedDungeonArena} from './dungeonArenaSystem.js';
 import {dressWorld} from './worldAuthorship.js';
 import {reconstructOrrakai, migrateOrrakaiPosition,ensureRootRetortAccess,ensureArenSmithIdentity,ensureOrrakaiStoryNpcPositions,ensureOrrakaiSouthGate} from './orrakaiLayout.js';
-import {migrateEchorynPosition} from './echorynLayout.js';
 // hubSystem.js
 // Orrakai town hub and RPG services.
 
@@ -11,7 +10,7 @@ import { createWorld, findNearestActorPassablePoint } from './world.js';
 import { createOverworldReturnState, restoreOverworldFromState,rememberDungeonRun } from './dungeonSystem.js';
 import { captureContinentalState, restoreContinentalState } from './continentPersistence.js';
 import { CONTINENT_VERSION } from './continentDefinition.js';
-import {ORRAKAI_SURFACE_GATE} from './orrakaiExterior.js';
+import {ORRAKAI_SURFACE_GATE,ORRAKAI_SURFACE_GATE_ID,ORRAKAI_SURFACE_ARRIVAL} from './orrakaiExterior.js';
 import { addItem, removeItem, countItem, gainXp } from './player.js';
 import { addLootText, addQuestText, addStatusText } from './floatingText.js';
 import { openMarketShop } from './shopSystem.js';
@@ -25,7 +24,7 @@ import { applyPublishedWorldOverride } from './developerWorldPersistence.js';
 const ORRAKAI_DISCOVERY_ID = 'orrakai';
 const LEGACY_CAPITAL_DISCOVERY_ID = 'capitalPrototype';
 
-export function enterCapitalHub(game, entrance = null) {
+export function enterCapitalHub(game) {
   const hostGame = getWorldTransitionGame(game);
   const actor = game?.player || hostGame?.player;
 
@@ -44,14 +43,13 @@ export function enterCapitalHub(game, entrance = null) {
   // A map return always leads to Orrakai's south approach, even from a remote
   // expedition. Legacy postern returns also use the South Gate now.
   const surfaceWorld = surface ? hostGame.world : createWorld({spawnRegionId:'hearthmereFrontier'});
-  const gate = entrance?.gateId!=='east'&&entrance || surfaceCapitalGate(surfaceWorld, 'south');
   const gateId = 'south';
   hostGame.capitalReturnWorld = surfaceWorld.continentId === 'runalis' ? surfaceWorld : null;
-  hostGame.overworldState = createOverworldReturnState({...hostGame,world:surfaceWorld}, gate || {x:surfaceWorld.spawn.x,y:surfaceWorld.spawn.y});
+  hostGame.overworldState = createOverworldReturnState({...hostGame,world:surfaceWorld}, ORRAKAI_SURFACE_GATE);
   Object.assign(hostGame.overworldState, {
-    gateId, entranceId:gate?.id || null,
-    regionId:gate?.sourceRegionId || 'hearthmereFrontier',
-    returnPoint:surfaceGateArrival(surfaceWorld, gate, gateId)
+    gateId, entranceId:ORRAKAI_SURFACE_GATE_ID,
+    regionId:'hearthmereFrontier',
+    returnPoint:{...ORRAKAI_SURFACE_ARRIVAL}
   });
 
   const hub = createCapitalHubWorld();
@@ -113,22 +111,19 @@ export function exitCapitalHub(game, exit = null) {
   if (!hostGame?.player || hostGame.world?.mode !== 'capital') return false;
 
   const cached=hostGame.capitalReturnWorld;
-  const cachedGate=cached&&surfaceCapitalGate(cached,'south');
+  const cachedGate=cached?.continentRuntime?.findObject?.(ORRAKAI_SURFACE_GATE_ID);
   // A town exit belongs to the current authored approach. Old return snapshots
   // and cached pre-relocation gates must not choose the retired entrance.
-  const currentApproach=cached?.continentId==='runalis'&&cached.continentRuntime&&cachedGate&&
+  const currentApproach=cached?.continentId==='runalis'&&cachedGate?.kind==='capitalGate'&&
     Math.hypot(cachedGate.x-ORRAKAI_SURFACE_GATE.x,cachedGate.y-ORRAKAI_SURFACE_GATE.y)<1;
   hostGame.world=currentApproach?cached:createWorld({spawnRegionId:'hearthmereFrontier'});
-  const gateId = 'south';
-  const gate = surfaceCapitalGate(hostGame.world,gateId);
-  const arrival = surfaceGateArrival(hostGame.world,gate,gateId);
+  const arrival = ORRAKAI_SURFACE_ARRIVAL;
   hostGame.world.continentRuntime?.activate?.([arrival],hostGame.player,true);
   restoreContinentalState(hostGame);
   const returnPoint = findNearestActorPassablePoint(hostGame.world, arrival.x, arrival.y, 12);
 
   hostGame.player.x = returnPoint.x;
   hostGame.player.y = returnPoint.y;
-  migrateEchorynPosition(hostGame.world,hostGame.player);
   hostGame.player.currentPosition={x:hostGame.player.x,y:hostGame.player.y};
   hostGame.player.dirX=0;
   hostGame.player.dirY=1;
@@ -150,14 +145,6 @@ export function exitCapitalHub(game, exit = null) {
   });
 
   return true;
-}
-
-function surfaceCapitalGate(world, gateId) {
-  return world.continentRuntime?.findObject?.('capital-gate-prototype') || world.objects?.find(o=>o.kind==='capitalGate'&&o.gateId!=='east');
-}
-
-function surfaceGateArrival(world, gate, gateId) {
-  return gate ? {x:gate.x,y:gate.y+TILE*1.35} : {...world.spawn};
 }
 
 function getWorldTransitionGame(game) {
