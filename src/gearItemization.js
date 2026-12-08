@@ -2,6 +2,8 @@ import {ITEMS} from './data.js';
 import {isGear,GEAR_BAG_CAPACITY,GEAR_RARITIES,canonicalGearRarity,instanceGearItem,gearDropChance,gearGradeAllowed} from './gearRarity.js';
 import {endgameLootPool,ENDGAME_LOOT_SHARE} from './endgameEquipmentData.js';
 import {dungeonLootTier,isDungeonFinalLootBoss,rollEnemyGearRarity} from './dungeonLootPolicy.js';
+import {bossRewardExclusiveGear} from './bossRewardData.js';
+import {BOSS_ARMORY_ITEMS} from './bossArmoryData.js';
 export function gearBagCount(player){return (player?.inventory||[]).reduce((n,e)=>n+(isGear(ITEMS[e.id])?Math.max(1,Number(e.qty)||1):0),0);}
 export function canCarryGear(player,id,qty=1){return !isGear(ITEMS[id])||gearBagCount(player)+Math.max(1,Number(qty)||1)<=GEAR_BAG_CAPACITY;}
 export function gearEquipReason(player,id,metadata={}){
@@ -31,15 +33,19 @@ export function gearRewardReason(player,rewards=[]){
  return gearBagCount(player)+reserved>GEAR_BAG_CAPACITY?'Make room in the 20-slot gear bag before claiming these rewards.':'';
 }
 export function randomGearPool(){return Object.values(ITEMS).filter(item=>isGear(item)&&!item.questItem&&!item.noRandomDrop);}
-export function rollUniversalGear(enemy,owner,rng=Math.random,world={}){
- const finalBoss=dungeonLootTier(world)==='legendary'&&isDungeonFinalLootBoss(enemy);
- const chance=gearDropChance(enemy);
+export function rollUniversalGear(enemy,owner,rng=Math.random,world={},bossReward=null){
+ const finalBoss=!bossReward&&dungeonLootTier(world)==='legendary'&&isDungeonFinalLootBoss(enemy);
+ const ordinaryChance=gearDropChance(enemy);
+ const chance=bossReward?.profile.levels[1]<25&&!bossReward.first.has(owner)?Math.min(.08,ordinaryChance):ordinaryChance;
  if(rng()>=(chance>0&&finalBoss?1:chance))return null;
  // Keep the existing chance/base/rarity RNG consumption order for old seeded loot.
  let selection=Math.max(0,Math.min(.999999999,rng()));
  const rawLevel=Number(owner?.combatLevel??owner?.skillState?.combat?.level??owner?.level),level=Number.isFinite(rawLevel)?Math.max(1,Math.floor(rawLevel)):1;
- const rarity=rollEnemyGearRarity(level,enemy,world,rng),exclusive=endgameLootPool(rarity,level,enemy);
- let pool=randomGearPool().filter(item=>gearGradeAllowed(item,rarity));
+ const rolled=rollEnemyGearRarity(bossReward?Math.min(level,bossReward.profile.levels[1]):level,enemy,world,rng);
+ const maxRarity=bossReward?.profile.levels[1]<50?bossReward.profile.rarities.at(-1):null;
+ const rarity=maxRarity&&GEAR_RARITIES[rolled].rank>GEAR_RARITIES[maxRarity].rank?maxRarity:rolled;
+ const exclusive=endgameLootPool(rarity,level,enemy);
+ let pool=randomGearPool().filter(item=>gearGradeAllowed(item,rarity)&&!BOSS_ARMORY_ITEMS[item.id]&&(!bossReward||!bossRewardExclusiveGear.has(item.id)));
  if(exclusive.length){if(selection<ENDGAME_LOOT_SHARE){pool=exclusive;selection/=ENDGAME_LOOT_SHARE;}else selection=(selection-ENDGAME_LOOT_SHARE)/(1-ENDGAME_LOOT_SHARE);}
  if(!pool.length)return null;
  const item=pool[Math.min(pool.length-1,Math.floor(selection*pool.length))];

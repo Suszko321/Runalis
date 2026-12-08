@@ -91,7 +91,7 @@ export function dressEasternRoads({site,art,resource,interactive,sign,enemies,st
   for(const [i,[species,title,dx,dy]] of group.entries()){
    const e=makeEnemy(species,`eastern-hunt-${id}-${i}`,title,x+dx,y+dy,{sourceRegionId:region});
    configureEncounterEnemy(e,profile,e.id,{rank:i===0?'elite':'ordinary'});
-   if(i===0)Object.assign(e,{namedExteriorElite:true,eliteModifier:modifier,eliteModifiers:[modifier]});
+   if(i===0)Object.assign(e,{bossRewardId:e.id,namedExteriorElite:true,eliteModifier:modifier,eliteModifiers:[modifier]});
    enemies.push(e);
   }
   const s={id:'eastern-hunt-'+id,sourceRegionId:region};

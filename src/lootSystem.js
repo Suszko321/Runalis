@@ -10,6 +10,7 @@ import {isTieredEquipment} from './equipmentProgressionSystem.js';
 
 import { ENEMY_ITEM_DROP_RATE_SCALAR, ITEMS, RARITY, rollEnemyLoot } from './data.js';
 import {rollEnemyCollectible} from './enemyEquipmentLoot.js';
+import {bossRewardExclusiveGear} from './bossRewardData.js';
 import { addItem } from './player.js';
 import { addLootText } from './floatingText.js';
 import { findNearestActorPassablePoint, isActorPositionPassable, isPassable } from './world.js';
@@ -37,7 +38,7 @@ export function grantWorldItem(player,world,id,qty=1){
  addLootText(player,'Gear bag full — reward left on the ground',{color:'#ffffff'});return false;
 }
 
-export function createEnemyLootDrops(enemy, partyLeader, world, log) {
+export function createEnemyLootDrops(enemy, partyLeader, world, log, bossReward=null) {
   if (!enemy || !world || enemy.rewardSuppressed || enemy.summonedBy || enemy.summonedByBoss) return [];
   if(enemy.enemyWorldLootGenerated)return [];
   enemy.enemyWorldLootGenerated=true;
@@ -56,17 +57,22 @@ export function createEnemyLootDrops(enemy, partyLeader, world, log) {
   world.drops = Array.isArray(world.drops) ? world.drops : [];
 
   const finalDrops=[];
+  const repeat=!!bossReward&&!bossReward.first.has(owner);
+  const upper=bossReward?.profile.levels[1];
   for(const drop of drops){
-    const item=ITEMS[drop.item];if(!item||isTieredEquipment(item))continue;
+    const item=ITEMS[drop.item];if(!item||isTieredEquipment(item)||bossReward&&bossRewardExclusiveGear.has(item.id))continue;
+    if(repeat&&!item.questItem&&(drop.item==='ashCoin'&&enemy.isBoss&&!enemy.miniBoss||drop.item==='bossCore'&&upper<25||
+      upper<25&&(drop.item==='dungeonRelicShard'||drop.item==='crackedRelic'||lootDiscoveryProfile(drop.item)?.kind==='material')))continue;
     if(isGear(item)||item.learnsAbility){finalDrops.push(drop);continue;}
-    const qty=Math.max(1,Math.floor(Number(drop.qty)||1));
+    const amount=Math.max(1,Math.floor(Number(drop.qty)||1));
+    const qty=repeat&&drop.item==='ashCoin'?Math.min(amount,Math.max(3,Math.floor(upper/3))):amount;
     if(addItem(owner,drop.item,qty)){
       markPartyCollectObjective(owner,drop.item,qty);
       announceLootDiscovery(owner,drop.item,world,log);
       recordLootCollection(owner,drop.item,drop.item==='ashCoin'?'Gold':item.name,qty);
     }
   }
-  const gear=rollUniversalGear(enemy,owner,rng,world);if(gear)finalDrops.push(gear);
+  const gear=rollUniversalGear(enemy,owner,rng,world,bossReward);if(gear)finalDrops.push(gear);
   const created = finalDrops.map((drop, index) => {
     const item = instanceGearItem(ITEMS[drop.item],drop);
     const angle = (index / Math.max(1, drops.length)) * Math.PI * 2;

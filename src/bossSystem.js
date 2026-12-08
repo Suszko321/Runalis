@@ -1,6 +1,5 @@
 import {ACT2_PHASE_LINES,buildAct2BossTell,releaseAct2BossTell} from './act2BossPatterns.js';
 import {vampireIncoming} from './vampireRules.js';
-import {encounterRng} from './encounterData.js';
 import { rewardAbilitySupport } from './abilityMasterySystem.js';
 import { applyDefensiveDamage } from './combatActions.js';
 import { mitigateTechniqueDamage } from './combatExpansion.js';
@@ -11,7 +10,7 @@ import {questNpcRefugeAt} from './questNpcRefuges.js';
 // Reusable boss phase/death reward helpers.
 
 import { ITEMS, RARITY, TILE } from './data.js';
-import { addItem, getArmour } from './player.js';
+import { getArmour } from './player.js';
 import { addLootText, addQuestText, addStatusText } from './floatingText.js';
 import { playSfx } from './audioSystem.js';
 import { announceLegendaryPickup } from './legendarySystem.js';
@@ -63,7 +62,7 @@ export function updateBossFramework(enemy, world, player, dt, now, log, canStart
   }
 }
 
-export function applyBossDefeatRewards(enemy, player, world, log) {
+export function applyBossDefeatRewards(enemy, player, world, log, firstClear=null) {
   if (!enemy?.isBoss || !player || enemy.bossRewardClaimed || enemy.rewardSuppressed || enemy.summonedByBoss) return;
   enemy.bossRewardClaimed=true;
 
@@ -83,11 +82,11 @@ export function applyBossDefeatRewards(enemy, player, world, log) {
   }
 
   const firstKillMap = player.completedBossFirstKills || {};
-  const firstKill = !firstKillMap[bossId];
+  const firstKill = firstClear ? firstClear.first.has(player) : !firstKillMap[bossId];
   player.completedBossFirstKills = firstKillMap;
   player.completedBossFirstKills[bossId] = true;
 
-  const rewards = getBossRewardBundle(enemy, firstKill).filter(reward=>!enemy.orchardCustodian||reward.itemId!=='orrakaiFoundersSignet');
+  const rewards = getBossRewardBundle(enemy, firstKill, firstClear);
 
   for (const reward of rewards) {
     const item = ITEMS[reward?.itemId];
@@ -863,199 +862,25 @@ function spawnNetworkEchoes(enemy, world, count) {
   }
 }
 
-function getBossRewardBundle(enemy, firstKill) {
-  const rng=enemy.rewardSeed?encounterRng(`${enemy.rewardSeed}:boss`):Math.random;
-  const randomBossReward=rewards=>rewards?.length?rewards[Math.min(rewards.length-1,Math.floor(rng()*rewards.length))]:null;
-  const chanceBossReward=(chance,itemId,qty=1,color=null)=>rng()<chance?bossReward(itemId,qty,color):null;
-  const type = getBossType(enemy);
-  const rewards = [
-    bossReward('bossCore', 1),
-    bossReward('ashCoin', firstKill ? 42 : 24)
-  ];
+const firstBossMaterials={
+  demonLord:[['redGlassIchor',2],['redSealFragment',3]],
+  veyrWarden:[['veyrSigil',2]],
+  hollowElk:[['briarRoot',4],['thornSeed',2]],
+  redSealExecutioner:[['redSealFragment',4],['redGlassIchor',2]],
+  graveMawBear:[['graveAsh',4],['tornHide',3]],
+  briarTitan:[['livingBark',3],['thornSeed',3]],
+  seraphel:[['seraphelFeather',1],['radiantSplinter',3]],
+  zephyrLight:[['zephyrShard',1],['towerFragment',4]],
+};
 
-  if (firstKill) {
-    rewards.push(bossReward('dungeonRelicShard', 2));
-  } else if (rng() < 0.45) {
-    rewards.push(bossReward('crackedRelic', 1));
-  }
-
-  if (type === 'demonLord') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('redSealScythe', 1, '#ef6f6c'),
-            bossReward('redGlassIchor', 2, '#ef6f6c'),
-            bossReward('redSealFragment', 3, '#ef6f6c')
-          ]
-        : [
-            randomBossReward([
-              bossReward('redSealFragment', 2, '#ef6f6c'),
-              bossReward('redGlassIchor', 1, '#ef6f6c'),
-              bossReward('redSealRing', 1, '#ef6f6c')
-            ]),
-            chanceBossReward(0.16, 'redSealConductor', 1, '#ef6f6c')
-          ])
-    );
-  } else if (type === 'veyrWarden') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('veyrRapier', 1, '#6fa8ef'),
-            bossReward('veyrSilkMantle', 1, '#6fa8ef'),
-            bossReward('veyrSigil', 2, '#6fa8ef')
-          ]
-        : [
-            randomBossReward([
-              bossReward('veyrSigil', 2, '#6fa8ef'),
-              bossReward('veyrglassShard', 2, '#6fa8ef'),
-              bossReward('graveboundHelm', 1, '#6fa8ef')
-            ]),
-            chanceBossReward(0.14, 'veyrGraveLens', 1, '#6fa8ef')
-          ])
-    );
-  } else if (type === 'hollowElk') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('blackbriarCrown', 1, '#73d18a'),
-            bossReward('briarRoot', 4, '#73d18a'),
-            bossReward('thornSeed', 2, '#73d18a')
-          ]
-        : [
-            randomBossReward([
-              bossReward('thornCharm', 1, '#73d18a'),
-              bossReward('briarRoot', 3, '#73d18a'),
-              bossReward('livingBark', 2, '#73d18a')
-            ]),
-            chanceBossReward(0.16, 'thornhookStaff', 1, '#73d18a')
-          ])
-    );
-  } else if (type === 'redSealExecutioner') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('redSealConductor', 1, '#ef6f6c'),
-            bossReward('redSealFragment', 4, '#ef6f6c'),
-            bossReward('redGlassIchor', 2, '#ef6f6c')
-          ]
-        : [
-            randomBossReward([
-              bossReward('redSealFragment', 3, '#ef6f6c'),
-              bossReward('redGlassIchor', 2, '#ef6f6c'),
-              bossReward('redSealRing', 1, '#ef6f6c')
-            ]),
-            chanceBossReward(0.14, 'redSealConductor', 1, '#ef6f6c')
-          ])
-    );
-  } else if (type === 'graveMawBear') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('graveboundHelm', 1, '#b68cff'),
-            bossReward('graveAsh', 4, '#b68cff'),
-            bossReward('tornHide', 3, '#d9ad4f')
-          ]
-        : [
-            randomBossReward([
-              bossReward('graveAsh', 3, '#b68cff'),
-              bossReward('boneShard', 4, '#e8dcae'),
-              bossReward('tornHide', 3, '#d9ad4f')
-            ]),
-            chanceBossReward(0.12, 'graveboundHelm', 1, '#b68cff')
-          ])
-    );
-  } else if (type === 'briarTitan') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('thornhookStaff', 1, '#73d18a'),
-            bossReward('livingBark', 3, '#73d18a'),
-            bossReward('thornSeed', 3, '#73d18a')
-          ]
-        : [
-            randomBossReward([
-              bossReward('livingBark', 2, '#73d18a'),
-              bossReward('thornSeed', 2, '#73d18a'),
-              bossReward('thornCharm', 1, '#73d18a')
-            ]),
-            chanceBossReward(0.12, 'blackbriarCrown', 1, '#73d18a')
-          ])
-    );
-  } else if (type === 'seraphel') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('seraphelFeather', 1, '#d7e8ff'),
-            bossReward('everdawnCarver', 1, '#ffcc66'),
-            bossReward('radiantSplinter', 3, '#d7e8ff')
-          ]
-        : [
-            randomBossReward([
-              bossReward('lightstormWard', 1, '#d7e8ff'),
-              bossReward('radiantSplinter', 2, '#d7e8ff'),
-              bossReward('dawncarverLens', 1, '#ffcc66')
-            ]),
-            chanceBossReward(0.12, 'sunfractureGauntlet', 1, '#ffcc66')
-          ])
-    );
-  } else if (type === 'zephyrLight') {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('zephyrShard', 1, '#66f0ff'),
-            bossReward('zephyrglassAmulet', 1, '#66f0ff'),
-            bossReward('towerFragment', 4, '#66f0ff')
-          ]
-        : [
-            randomBossReward([
-              bossReward('towerFragment', 3, '#66f0ff'),
-              bossReward('watcherGlass', 2, '#66f0ff'),
-              bossReward('uncrownedPrism', 1, '#66f0ff')
-            ]),
-            chanceBossReward(0.1, 'seraphsBrokenWing', 1, '#d7e8ff')
-          ])
-    );
-  } else if (enemy.worldBoss && enemy.firstKillTrophy) {
-    if (firstKill) rewards.push(bossReward(enemy.firstKillTrophy));
-  } else {
-    rewards.push(
-      ...(firstKill
-        ? [
-            bossReward('crackedRelic', 2, '#6fa8ef'),
-            bossReward('dungeonRelicShard', 1, '#b68cff'),
-            chanceBossReward(0.18, 'orrakaiFoundersSignet', 1, '#ffcc66')
-          ]
-        : [
-            randomBossReward([
-              bossReward('dungeonRelicShard', 1, '#b68cff'),
-              bossReward('crackedRelic', 1, '#6fa8ef'),
-              bossReward('arcaneDust', 2, '#b68cff')
-            ])
-          ])
-    );
-  }
-
-  return mergeBossRewards(rewards.filter(Boolean));
+function getBossRewardBundle(enemy,firstKill,reward) {
+  const upper=reward?.profile.levels[1]||Number(enemy.combatLevel||enemy.level)||10;
+  if(!firstKill)return [{itemId:'ashCoin',qty:Math.min(12,Math.max(3,Math.floor(upper/3)))}];
+  const materials=firstBossMaterials[getBossType(enemy)]||
+    (enemy.firstKillTrophy?[[enemy.firstKillTrophy,1]]:[['crackedRelic',2],['dungeonRelicShard',1]]);
+  return mergeBossRewards([['bossCore',1],['ashCoin',42],['dungeonRelicShard',2],...materials]
+    .map(([itemId,qty])=>({itemId,qty})));
 }
-
-function bossReward(itemId, qty = 1, color = null) {
-  return {
-    itemId,
-    qty,
-    color
-  };
-}
-
-function randomBossReward(rewards) {
-  const valid = rewards.filter(reward => reward?.itemId);
-  if (!valid.length) return null;
-  return valid[Math.floor(Math.random() * valid.length) % valid.length];
-}
-
-function chanceBossReward(chance, itemId, qty = 1, color = null) {
-  return Math.random() < chance ? bossReward(itemId, qty, color) : null;
-}
-
 function mergeBossRewards(rewards) {
   const merged = [];
 

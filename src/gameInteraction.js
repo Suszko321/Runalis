@@ -9,6 +9,8 @@ import {openTailor} from './tailorService.js';
 import {equipGearEntry} from './equipmentProgressionSystem.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {grantWorldItem} from './lootSystem.js';
+import {bossSpoilsAtNavStone,claimBossFirstClear} from './bossRewardSystem.js';
+import {ENCOUNTER_CACHE_SUPPLIES} from './bossRewardData.js';
 import {HOTBAR_SLOT_COUNT} from './hotbarConfig.js';
 import {returnToZoneEntrance} from './bossReturnPortals.js';
 import {handleGroveInteraction} from './blightedGrove.js';
@@ -284,10 +286,13 @@ export function interact(game) {
     case 'worldRelic':
       soundWorldRelic(game,nearest);
       return;
-    case 'navStone':
+    case 'navStone': {
       discoverStone(game, nearest);
+      const spoils=bossSpoilsAtNavStone(game.player,game.world);
+      if(spoils&&claimBossFirstClear(game,spoils))return;
       openGameMenuTab(game,'map');
       return;
+    }
     case 'worldSecret':
       investigateSecret(game, nearest);
       return;
@@ -685,6 +690,7 @@ export function claimWorldCache(game, cache) {
 
 function claimDungeonChest(game, chest) {
   if (!game?.player || !chest) return false;
+  if(chest.firstClearBossId)return claimBossFirstClear(game,chest.firstClearBossId);
 
   if (chest.claimed || chest.depleted) {
     game.log(`${chest.name || 'Chest'} is already open.`);
@@ -709,14 +715,15 @@ function claimDungeonChest(game, chest) {
     chest.locked = false;
   }
 
-  const rewards = Array.isArray(chest.rewards) && chest.rewards.length
+  const encounterCache=['boss','miniBoss'].includes(chest.chestType);
+  const rewards = encounterCache ? ENCOUNTER_CACHE_SUPPLIES : Array.isArray(chest.rewards) && chest.rewards.length
     ? chest.rewards
     : generateDungeonChestFallbackRewards(game, chest);
 
   chest.claimed = true;
   chest.depleted = true;
   const tunedRewards=filterChestEquipment(rewards,chest);
-  const mythical=rollRegionalMythical(chest,game.world,Math.random,'chest',game.player);if(mythical)tunedRewards.push([mythical.item,1]);
+  const mythical=!encounterCache&&rollRegionalMythical(chest,game.world,Math.random,'chest',game.player);if(mythical)tunedRewards.push([mythical.item,1]);
 
   if (dungeonState) {
     dungeonState.openedChests = dungeonState.openedChests || {};
@@ -736,7 +743,7 @@ function claimDungeonChest(game, chest) {
     });
   }
 
-  const xp = Math.max(0, Number(chest.xp || (chest.chestType === 'boss' ? 90 : 24)));
+  const xp = encounterCache ? 0 : Math.max(0, Number(chest.xp || 24));
   if (xp > 0) {
     gainXp(game.player, 'renown', xp, game.log);
   }
@@ -793,14 +800,7 @@ function generateDungeonChestFallbackRewards(game, chest) {
   const rewards = [];
   const profile = getFallbackRewardProfile(text);
 
-  if (type === 'boss') {
-    pushRewardEntry(rewards, 'bossCore', 1);
-    pushRewardEntry(rewards, 'ashCoin', 36);
-    pushRewardEntry(rewards, 'dungeonRelicShard', 2);
-    pushRewardEntry(rewards, profile.rareMaterial, 2);
-    pushRewardEntry(rewards, profile.bossGear, 1);
-    pushChanceRewardEntry(rewards, 0.32, profile.legendaryGear, 1);
-  } else if (type === 'locked') {
+  if (type === 'locked') {
     pushRewardEntry(rewards, 'ashCoin', 24);
     pushRewardEntry(rewards, profile.rareMaterial, 2);
     pushRewardEntry(rewards, 'dungeonRelicShard', 1);
@@ -828,9 +828,7 @@ function getFallbackRewardProfile(text) {
       rareMaterial: 'veyrglassShard',
       commonGear: 'graveclothGreaves',
       rareGear: 'veyrSilkMantle',
-      lockedGear: 'veyrCourtCoat',
-      bossGear: 'veyrGraveLens',
-      legendaryGear: 'veyrglassBlade'
+      lockedGear: 'veyrCourtCoat'
     };
   }
 
@@ -840,9 +838,7 @@ function getFallbackRewardProfile(text) {
       rareMaterial: 'redSealFragment',
       commonGear: 'cultistMantle',
       rareGear: 'redSealRing',
-      lockedGear: 'sealglassPrism',
-      bossGear: 'redSealConductor',
-      legendaryGear: 'demonseedScythe'
+      lockedGear: 'sealglassPrism'
     };
   }
 
@@ -852,9 +848,7 @@ function getFallbackRewardProfile(text) {
       rareMaterial: 'briarRoot',
       commonGear: 'thornCharm',
       rareGear: 'thornhookStaff',
-      lockedGear: 'thornCharm',
-      bossGear: 'heartrootStaff',
-      legendaryGear: 'blackbriarCrown'
+      lockedGear: 'thornCharm'
     };
   }
 
@@ -864,9 +858,7 @@ function getFallbackRewardProfile(text) {
       rareMaterial: 'radiantSplinter',
       commonGear: 'pilgrimsFocus',
       rareGear: 'dawncarverLens',
-      lockedGear: 'sealglassPrism',
-      bossGear: 'sunfractureGauntlet',
-      legendaryGear: 'everdawnCarver'
+      lockedGear: 'sealglassPrism'
     };
   }
 
@@ -875,9 +867,7 @@ function getFallbackRewardProfile(text) {
     rareMaterial: 'paleEssence',
     commonGear: 'patchedRoadLeathers',
     rareGear: 'graveScythe',
-    lockedGear: 'moonlitReliquary',
-    bossGear: 'moonlitReliquary',
-    legendaryGear: 'orrakaiFoundersSignet'
+    lockedGear: 'moonlitReliquary'
   };
 }
 

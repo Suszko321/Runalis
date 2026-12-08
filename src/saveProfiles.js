@@ -1,3 +1,4 @@
+import {normalizeBossRewardRecords} from './bossRewardSystem.js';
 // saveProfiles.js
 // Versioned profile/game-state normalization helpers for Runalis.
 //
@@ -129,6 +130,7 @@ export function normalizeProfileSave(profile, options = {}) {
   player.summonCooldowns = rebaseCooldownMap(player.summonCooldowns,profile?.cooldownClockSeconds,cooldownClock);
   player.cooldownClockSeconds=cooldownClock;
   player.completedBossFirstKills = normalizeRecordMap(player.completedBossFirstKills);
+  if(player.bossFirstClearRewards)player.bossFirstClearRewards=normalizeBossRewardRecords(player.bossFirstClearRewards);
   player.knownAbilities = uniqueStrings([
     ...(Array.isArray(player.knownAbilities) ? player.knownAbilities : []),
     ...(Array.isArray(player.unlockedAbilities) ? player.unlockedAbilities : [])

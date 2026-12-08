@@ -1,3 +1,4 @@
+import {flushBossRewardSaves} from './bossRewardSystem.js';
 import {fallAtCaravan} from './caravanAssault.js';
 import {
   closeCaravanCinematic, handleCaravanCinematicKey, preloadCaravanArt,
@@ -1629,6 +1630,7 @@ class RunalisGame {
         const mode = this.developerEditor.simulationMode;
         if (!this.developerEditor.aiPaused && ['active', 'full'].includes(mode)) {
           updateEnemies(dt, this.player, this.world, this.log, now, this);
+          flushBossRewardSaves(this);
           this.updateAmbientNpcs(dt);
         }
         if (mode === 'full') {
@@ -1791,6 +1793,7 @@ class RunalisGame {
 
     if (!this.developerEditor || !this.developerEditor.aiPaused) {
       updateEnemies(dt, this.player, this.world, this.log, now, this);
+      flushBossRewardSaves(this);
       if(partyEntryPending(this))return;
       if(this.resolveCombatDefeat(now))return;
       updateOverworldEncounters(this, dt, now);
@@ -1851,6 +1854,7 @@ class RunalisGame {
     updateWorldExploration(this, dt);
     if (!this.developerEditor || !this.developerEditor.aiPaused) {
       updateEnemies(dt, this.player, this.world, this.log, now, this);
+      flushBossRewardSaves(this);
       if(partyEntryPending(this))return;
       if(this.resolveCombatDefeat(now))return;
       updateOverworldEncounters(this, dt, now);

@@ -5,6 +5,7 @@ import {migratePlayer,getClassDefinition} from './player.js';
 import {joinOnlineCoopPlayer,leaveCouchCoopPlayer} from './couchCoop.js';
 import {updateDialogueInput,closeDialogue} from './dialogueSystem.js';
 import {GUILD_HUNT_BY_ID} from './guildHuntData.js';
+import {ensureBossRewardCharacterId,normalizeBossRewardRecords} from './bossRewardSystem.js';
 import {openWorkshopService,closeWorkshopService} from './workshopService.js';
 import {openMarketShop,closeMarketShop,updateGuildMarketShop,finishGuildMarketPurchase} from './shopSystem.js';
 import {canShopAtGuild,guildShopSnapshot,purchaseGuildOffer} from './guildShop.js';
@@ -131,8 +132,18 @@ class OnlineSession {
     if(!usableCharacter(packet.player)){this.rejectClient(record,'Could not load this character. Save locally and retry.');return;}
     const players=this.game.player.coop?.players||[];
     if(players.filter(actor=>actor.active!==false).length>=3){this.rejectClient(record,'This world is full (four players).');return;}
+    ensureBossRewardCharacterId(packet.player);
+    const owner=packet.player.bossRewardCharacterId;
+    if([this.game.player,...players].some(actor=>actor.active!==false&&ensureBossRewardCharacterId(actor)===owner)){
+     this.rejectClient(record,'That character is already in this world. Reconnect to its existing session.',true);return;
+    }
+    delete packet.player.bossRewardGuestJournal;
     record.actor=joinOnlineCoopPlayer(this.game,rebaseCharacterClock(packet.player,performance.now()/1000),record.connection.peer);
     if(!record.actor){this.rejectClient(record,'This party cannot add players during a sealed encounter. Try again when the party is safe.');return;}
+    const journal=this.game.player.bossRewardGuestJournal;
+    if(Object.hasOwn(journal||{},owner)){
+     record.actor.bossFirstClearRewards={...normalizeBossRewardRecords(journal[owner]),...record.actor.bossFirstClearRewards};
+    }
     record.resumeToken=crypto.randomUUID()+crypto.randomUUID();
    }
    record.lastInput=Date.now();this.refreshHostStatus();this.sendInitial(record);return;
@@ -270,6 +281,7 @@ class OnlineSession {
    const connection=this.connection,key=this.room.key;
    if(!await checkRoomProof(key,'host:'+packet.challenge,packet.proof))throw Error('The host could not verify the world password.');
    const proof=await roomProof(key,'guest:'+packet.challenge);
+   if(!this.resumeToken)ensureBossRewardCharacterId(this.game.player);
    if(this.connection===connection)this.wire?.send({type:'authenticate',protocol:ONLINE_PROTOCOL,build:ONLINE_BUILD,proof,
     ...(this.resumeToken?{resumeToken:this.resumeToken}:{player:createSaveState(this.game).player})});
    return;
@@ -291,6 +303,16 @@ class OnlineSession {
    return;
   }
   if(packet.type==='character-accepted'){if(packet.revision===this.characterRevision)this.menuCommitPending=false;return;}
+  if(packet.type==='bossReward'&&this.role==='guest'){
+   this.game.player.bossFirstClearRewards=normalizeBossRewardRecords(packet.records);
+   if(packet.economy){
+    this.tradeRevision=packet.tradeRevision||0;
+    Object.assign(this.game.player,packet.economy);
+    this.menuCommitPending=false;
+   }
+   if(!this.saveGuest(false))this.game.log('First-clear spoils are held in this session. Free browser storage and use Save.');
+   return;
+  }
   if(packet.type==='guildShopResult'&&this.role==='guest'){
    if(packet.economy){
     this.tradeRevision=packet.tradeRevision;
@@ -312,7 +334,9 @@ class OnlineSession {
    this.game.trading?.reset();this.game.banking?.reset();this.tradeRevision=packet.tradeRevision||0;
    if(this.game.marketShop?.active)closeMarketShop(this.game,{announce:false});
    applySaveToGame(this.game,packet.state);this.game.setUiOwner(this.game.player);this.game.player.networkRemote=false;
-   this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.initializing=false;this.ready=true;this.lastSnapshot=Date.now();this.menu.close();this.menu.clearPassword();this.setStatus(resuming?'Reconnected to the host’s world.':'Joined the host’s world.');this.wire.send({type:'ready'});return;
+   this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.initializing=false;this.ready=true;this.lastSnapshot=Date.now();this.menu.close();this.menu.clearPassword();this.setStatus(resuming?'Reconnected to the host’s world.':'Joined the host’s world.');this.wire.send({type:'ready'});
+   if(Object.keys(this.game.player.bossFirstClearRewards||{}).length)this.saveGuest(false);
+   return;
   }
   if(packet.type==='state'&&this.role==='guest'&&this.ready){
    this.lastSnapshot=Date.now();this.syncClock(packet.clock);this.receiveState(packet);return;
@@ -467,6 +491,20 @@ class OnlineSession {
   g.input.attackPressed=g.input.attackReleased=g.input.dashPressed=false;g.clearAbilityInputEdges();
  }
  commitCharacter(){if(this.role==='guest'&&this.ready&&!this.leaving&&this.wire&&!this.game.trading?.isBusy(this.game.player)){this.menuCommitPending=true;this.characterRevision=(this.characterRevision||0)+1;this.wire.send({type:'character',revision:this.characterRevision,tradeRevision:this.tradeRevision||0,character:wireClone(pick(this.game.player,CHARACTER_FIELDS))});}}
+ publishBossReward(actor,claimed=false){
+  if(this.role!=='host')return;
+  const records=normalizeBossRewardRecords(actor.bossFirstClearRewards);
+  if(!claimed){
+   const owner=ensureBossRewardCharacterId(actor),journal=this.game.player.bossRewardGuestJournal ||= {};
+   const pending=Object.fromEntries(Object.entries(records).filter(([,reward])=>reward.state==='pending'));
+   if(Object.keys(pending).length)Object.defineProperty(journal,owner,{value:{...journal[owner],...pending},writable:true,enumerable:true,configurable:true});
+  }
+  const client=[...this.clients.values()].find(record=>record.actor===actor&&!record.leaving);
+  if(!client)return;
+  if(claimed)client.tradeRevision=(client.tradeRevision||0)+1;
+  client.wire.send({type:'bossReward',records,tradeRevision:client.tradeRevision||0,
+   economy:claimed?wireClone(pick(actor,['inventory','gearInstanceSequence'])):null});
+ }
  sendTradeCommand(command){if(this.role==='guest'&&this.ready)this.wire?.send({type:'trade',command});}
  sendTradeStates(actors,message=''){
   if(this.role!=='host')return;
@@ -503,7 +541,7 @@ class OnlineSession {
   const original=this.backup.player,player=wireClone(this.game.player);
   sanitizeActorReviveStateForSave(player);
   const liveQuests=player.quests;
-  for(const field of ['x','y','currentZone','currentRegion','regions','story','quests','worldMemory','lastSafeLocation','act1OpeningPending'])if(original[field]!==undefined)player[field]=original[field];
+  for(const field of ['x','y','currentZone','currentRegion','regions','story','quests','worldMemory','lastSafeLocation','act1OpeningPending','bossRewardGuestJournal'])if(original[field]!==undefined)player[field]=original[field];
   player.quests=wireClone(player.quests||{});
   for(const state of ['active','completed']){
    const solo=player.quests[state]||{};

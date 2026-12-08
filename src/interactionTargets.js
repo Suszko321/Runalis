@@ -1,3 +1,4 @@
+import {hasPendingBossReward} from './bossRewardSystem.js';
 import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
 import {isRetiredTowerObject} from './retiredTowers.js';
 import {isQuestObjectVisible} from './questInteractables.js';
@@ -36,6 +37,7 @@ export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE)
 
   for (const object of world?.objects || []) {
     if (!objectInInteractionRange(actor,object,range) || object.presentationRetired || isRetiredTowerObject(object)) continue;
+    if(object.firstClearBossId&&!hasPendingBossReward(actor,object.firstClearBossId))continue;
     if (object.hiredAdventurer && (actor.isMoving||object.simulatedInCombat)) continue;
     if (!isQuestObjectVisible(object,actor)) continue;
     if (!canReachSurfaceRoom(world,actor,object,range)) continue;

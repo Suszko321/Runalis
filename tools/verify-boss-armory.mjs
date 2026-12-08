@@ -10,7 +10,9 @@ import {useAbility} from '../src/combat.js';
 import {getPetalStorm} from '../src/petalStormSustain.js';
 import {equipGearEntry} from '../src/equipmentProgressionSystem.js';
 import {calculateWeaponDamage,requestBasicAttack,requestHeavyAttack,updateWeaponCombat,getProjectiles} from '../src/combatMoves.js';
-import {createEnemyLootDrops,updateWorldLootPickups} from '../src/lootSystem.js';
+import {createEnemyLootDrops} from '../src/lootSystem.js';
+import {claimBossFirstClear,recordBossFirstClear} from '../src/bossRewardSystem.js';
+import {isGear} from '../src/gearRarity.js';
 import {sanitizeForSave} from '../src/gameSave.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
 const now=performance.now()/1000+30,aim={combatAimX:1,combatAimY:0,hasAim:true};
@@ -52,6 +54,14 @@ for(let slot=1;slot<=4;slot++)for(const item of focuses)for(const heavy of [fals
 }
 console.log('PASS all 21 focus identities, light/heavy shots, four slots and equipment changes during windup');
 const random=Math.random;try{
- Math.random=()=>.001;for(const seed of bosses){const p=actor(),w=world(),boss={...seed,x:260,y:320,kind:'basicBeast',name:'Boss',hp:0,maxHp:500,level:30};const drops=createEnemyLootDrops(boss,p,w);assert.equal(drops.filter(d=>BOSS_ARMORY_ITEMS[d.itemId]).length,1);const id=drops.find(d=>BOSS_ARMORY_ITEMS[d.itemId]).itemId;assert.deepEqual(createEnemyLootDrops(boss,p,w),[]);for(const d of w.drops){d.x=p.x;d.y=p.y;}updateWorldLootPickups(w,p,.01,()=>{});assert(p.inventory.some(e=>e.id===id));}
+ Math.random=()=>.001;
+ for(const seed of bosses){
+  const p=actor(),w=world(),boss={...seed,veyreignFeral:!!seed.veyreignLord,x:260,y:320,kind:'basicBeast',name:'Boss',hp:0,maxHp:500,level:30};
+  const reward=recordBossFirstClear(w,boss,[p]);
+  assert(isGear(ITEMS[p.bossFirstClearRewards[reward.id].itemId]));
+  assert(!createEnemyLootDrops(boss,p,w,null,reward).some(d=>BOSS_ARMORY_ITEMS[d.itemId]));
+  assert(claimBossFirstClear({player:p,world:w},reward.id));
+  assert(!claimBossFirstClear({player:p,world:w},reward.id));
+ }
 }finally{Math.random=random;}
-console.log('PASS actual boss death drops, exactly-once generation, world pickup and inventory acquisition');
+console.log('PASS first-clear chest acquisition with an independent ordinary loot roll');

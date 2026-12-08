@@ -1,4 +1,5 @@
 import {ZARYNTH_CAPITAL,isAct2Instance} from './act2CampaignData.js';
+import {ENCOUNTER_CACHE_SUPPLIES} from './bossRewardData.js';
 import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 import {buildAct2Instance,repairSeraphWorld} from './act2World.js';
 import {checkAct2Entrance,recordAct2Entrance,updateAct2Instance} from './act2CampaignRuntime.js';
@@ -2264,8 +2265,7 @@ function createDungeonChestObject({ id, name, x, y, chestType = 'normal', locked
 }
 
 function getDungeonChestXp(chestType) {
-  if (chestType === 'boss') return 90;
-  if (chestType === 'miniBoss') return 64;
+  if (chestType === 'boss' || chestType === 'miniBoss') return 0;
   if (chestType === 'locked') return 44;
   if (chestType === 'puzzle') return 42;
   if (chestType === 'resource') return 32;
@@ -2337,6 +2337,7 @@ function applyDungeonPersistentObjectState(objects, config) {
 }
 
 function getDungeonChestRewards(config, chestType = 'normal') {
+  if (chestType === 'boss' || chestType === 'miniBoss') return ENCOUNTER_CACHE_SUPPLIES;
   const floor = Math.max(1, Number(config.floor || 1));
   const classification = config.classification || 'minor';
   const profile = getDungeonRewardProfile(config);
@@ -2345,26 +2346,12 @@ function getDungeonChestRewards(config, chestType = 'normal') {
   const materialBonus = classification === 'story' ? 2 : classification === 'major' ? 1 : 0;
   const rewards = [];
 
-  if (chestType === 'boss') {
-    pushDungeonReward(rewards, 'bossCore', 1);
-    pushDungeonReward(rewards, 'ashCoin', coinBase + (classification === 'story' ? 36 : classification === 'major' ? 26 : 18));
-    pushDungeonReward(rewards, profile.rareMaterial, 2 + materialBonus);
-    pushDungeonReward(rewards, 'dungeonRelicShard', classification === 'story' ? 2 : 1);
-    pushDungeonReward(rewards, profile.bossGear, 1);
-    pushChanceDungeonReward(rewards, classification === 'story' ? 0.55 : classification === 'major' ? 0.38 : 0.22, profile.legendaryGear, 1);
-    pushChanceDungeonReward(rewards, 0.42, profile.secondaryMaterial, 1 + materialBonus);
-  } else if (chestType === 'locked') {
+  if (chestType === 'locked') {
     pushDungeonReward(rewards, 'ashCoin', coinBase + 14 + floor * 2);
     pushDungeonReward(rewards, profile.rareMaterial, 2 + materialBonus);
     pushDungeonReward(rewards, profile.lockedGear, 1);
     pushChanceDungeonReward(rewards, 0.44, 'dungeonRelicShard', 1);
     pushChanceDungeonReward(rewards, 0.32, profile.rareGear, 1);
-  } else if (chestType === 'miniBoss') {
-    pushDungeonReward(rewards, 'ashCoin', coinBase + 22 + floor * 3);
-    pushDungeonReward(rewards, profile.rareMaterial, 2 + materialBonus);
-    pushDungeonReward(rewards, profile.secondaryMaterial, 1 + materialBonus);
-    pushChanceDungeonReward(rewards, 0.48, profile.rareGear, 1);
-    pushChanceDungeonReward(rewards, classification === 'story' ? 0.22 : classification === 'major' ? 0.14 : 0.08, profile.legendaryGear, 1);
   } else if (chestType === 'puzzle') {
     pushDungeonReward(rewards, 'ashCoin', coinBase + 12);
     pushDungeonReward(rewards, profile.secondaryMaterial, 2 + materialBonus);
@@ -2434,9 +2421,7 @@ function getDungeonRewardProfile(config) {
       rareMaterial: 'veyrglassShard',
       commonGear: 'graveclothGreaves',
       rareGear: 'veyrSilkMantle',
-      lockedGear: 'veyrCourtCoat',
-      bossGear: 'veyrGraveLens',
-      legendaryGear: 'veyrglassBlade'
+      lockedGear: 'veyrCourtCoat'
     };
   }
 
@@ -2447,9 +2432,7 @@ function getDungeonRewardProfile(config) {
       rareMaterial: 'redSealFragment',
       commonGear: 'cultistMantle',
       rareGear: 'redSealRing',
-      lockedGear: 'sealglassPrism',
-      bossGear: 'redSealConductor',
-      legendaryGear: 'demonseedScythe'
+      lockedGear: 'sealglassPrism'
     };
   }
 
@@ -2460,9 +2443,7 @@ function getDungeonRewardProfile(config) {
       rareMaterial: 'briarRoot',
       commonGear: 'thornCharm',
       rareGear: 'thornhookStaff',
-      lockedGear: 'thornCharm',
-      bossGear: 'heartrootStaff',
-      legendaryGear: 'blackbriarCrown'
+      lockedGear: 'thornCharm'
     };
   }
 
@@ -2473,9 +2454,7 @@ function getDungeonRewardProfile(config) {
       rareMaterial: 'watcherGlass',
       commonGear: 'pilgrimsFocus',
       rareGear: 'dawncarverLens',
-      lockedGear: 'sealglassPrism',
-      bossGear: 'sunfractureGauntlet',
-      legendaryGear: 'everdawnCarver'
+      lockedGear: 'sealglassPrism'
     };
   }
 
@@ -2486,9 +2465,7 @@ function getDungeonRewardProfile(config) {
       rareMaterial: 'watcherGlass',
       commonGear: 'moonlitReliquary',
       rareGear: 'watcherGlassCharm',
-      lockedGear: 'moonlitReliquary',
-      bossGear: 'uncrownedPrism',
-      legendaryGear: 'zephyrglassAmulet'
+      lockedGear: 'moonlitReliquary'
     };
   }
 
@@ -2498,9 +2475,7 @@ function getDungeonRewardProfile(config) {
     rareMaterial: 'paleEssence',
     commonGear: 'patchedRoadLeathers',
     rareGear: 'graveScythe',
-    lockedGear: 'moonlitReliquary',
-    bossGear: 'moonlitReliquary',
-    legendaryGear: 'orrakaiFoundersSignet'
+    lockedGear: 'moonlitReliquary'
   };
 }
 

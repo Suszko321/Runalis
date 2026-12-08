@@ -213,6 +213,7 @@ export function createProceduralSideZoneWorld(options = {}) {
     isBoss: false,
     isDungeonMainBoss:false,arenaDormant:false,arenaId:null,
     miniBoss: true,
+    bossRewardRole:'warden',
     bossId: null,
     bossType: null,
     bossName: null,

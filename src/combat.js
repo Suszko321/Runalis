@@ -21,6 +21,7 @@ import {fieldDressingFraction,healingProgressionMultiplier,supportProgression} f
 import {prepareVeyreignTransformation} from './veyreignTransformation.js';
 import {updateVeyreignCombat} from './veyreignCombat.js';
 import {veyreignVictory} from './veyreignDungeon.js';
+import {recordBossFirstClear,repeatBossXp} from './bossRewardSystem.js';
 import {updateMalakarCombat} from './malakarCombat.js';
 import {updateGroveCombat} from './blightedGroveCombat.js';
 import {updateOrchardCombat} from './ashenOrchardCombat.js';
@@ -5776,12 +5777,14 @@ function handleEnemyDeath(enemy, player, world, log) {
   if(enemy.rewardSuppressed||enemy.summonedBy||enemy.summonedByBoss)return;
   const hunters=new Set(qualifyingKillContributors(enemy).map(entry=>entry.actor));
   if(!player.livingAdventurer)hunters.add(player);
+  const firstClear=recordBossFirstClear(world,enemy,[...hunters],log);
   for(const hunter of hunters)recordGuildHuntKill(hunter,enemy,world);
   // A companion can finish an engaged player's capstone without losing the
   // shared dungeon clear. Standalone companion kills keep their existing rules.
   if(player.livingAdventurer&&(enemy.malakarSolo||enemy.veyreignLord)&&hunters.size)player=hunters.values().next().value;
   if(player.livingAdventurer){
-    grantSharedCombatKillXp(player,enemy,enemy.xp ?? defaultEnemyXp(enemy),()=>{});
+    grantSharedCombatKillXp(player,enemy,enemy.xp ?? defaultEnemyXp(enemy),()=>{},
+      firstClear ? (actor,xp)=>firstClear.first.has(actor)?xp:repeatBossXp(firstClear,xp) : null);
     return;
   }
   const questPlayer = player.questOwner || player;
@@ -5796,7 +5799,7 @@ function handleEnemyDeath(enemy, player, world, log) {
       log?.(`${world.name || 'Dungeon'} cleared. A portal opens back to the entrance.`);
     }
 
-    applyBossDefeatRewards(enemy, questPlayer, world, log);
+    applyBossDefeatRewards(enemy, questPlayer, world, log,firstClear);
     playSfx('boss', { volume: 1, throttle: 0.2 });
   } else if (enemy.miniBoss && world?.mode === 'dungeon') {
     if (unlockDungeonMiniBossRewards(world, enemy)) {
@@ -5811,13 +5814,14 @@ function handleEnemyDeath(enemy, player, world, log) {
 
   recordBossReturnVictory(world,enemy);
   const xp = enemy.rewardSuppressed||enemy.summonedBy||enemy.summonedByBoss ? 0 : enemy.xp ?? defaultEnemyXp(enemy);
-  gainXp(player, 'renown', xp, log);
-  grantSharedCombatKillXp(player, enemy, xp, log);
+  const bossXp=firstClear ? (actor,amount)=>firstClear.first.has(actor)?amount:repeatBossXp(firstClear,amount) : null;
+  gainXp(player, 'renown', bossXp?bossXp(player,xp):xp, log);
+  grantSharedCombatKillXp(player, enemy, xp, log,bossXp);
   if (world.mode === 'act1Opening' && enemy.caravanStage) {
     recordCaravanKill(questPlayer, enemy, world, log);
   }
 
-  const drops = createEnemyLootDrops(enemy, player, world, log);
+  const drops = createEnemyLootDrops(enemy, player, world, log,firstClear);
   playSfx(enemy.isBoss ? 'boss' : 'enemyDeath', {
     volume: enemy.isBoss ? 1 : 0.65,
     throttle: 0.06

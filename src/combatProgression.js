@@ -122,7 +122,7 @@ export function qualifyingKillContributors(enemy, contributors=killContributors(
   return contributors.filter(c => !c.actor.livingAdventurer && c.playerParticipation &&
     Math.hypot((c.actor.x || 0) - (enemy.x || 0), (c.actor.y || 0) - (enemy.y || 0)) <= 1000);
 }
-export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
+export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log, adjustReward=null) {
   if (!enemy || enemy.combatSkillXpAwarded) return;
   if (enemy.trainingDummy || enemy.friendly || enemy.rewardSuppressed || enemy.summonedByBoss || enemy.summonedBy) {enemy.combatSkillXpAwarded=true;return;}
   // A death-triggered pact becomes useful when its marked target dies, including a teammate's kill.
@@ -141,7 +141,8 @@ export function grantSharedCombatKillXp(finalActor, enemy, baseXp, log) {
   // The companion receives a full enemy award only on their final hit.
   const recipients=credited?.livingAdventurer?[...qualifying,{actor:credited}]:qualifying;
   for (const contribution of recipients) {
-    const actor = contribution.actor, budget = reward * (actor === credited ? 1 : .5);
+    const actor = contribution.actor;
+    const budget = (adjustReward?adjustReward(actor,reward):reward) * (actor === credited ? 1 : .5);
     const masteryAwards = actor.livingAdventurer ? [] : allocateEncounterMastery(contribution,budget);
     const combat = addCombatXP(actor, budget, {log});
     if(actor.livingAdventurer){

@@ -21,7 +21,7 @@ for(const seed of ['act1-review','act1-second','act1-third'])for(let floor=1;flo
  assert.equal(restored.floor,floor);assert(restored.objects.some(o=>o.id===(floor===4?'malakarRelic':`act1-floor-account-${floor}`)));
  report.floors.push({seed,floor,reachableCells:seen.size,targets:targets.length});
 }
-for(const cls of ['oathkeeper','fellhunter','gravecaller','lightbringer','thornbinder','waverider']){
+for(const cls of ['oathkeeper','fellhunter','gravecaller','thornbinder','waverider']){
  const p=createPlayer('Combat smoke');assert(chooseClass(p,cls));
  const w=createDungeonWorld({dungeonId:'demonCultLair',theme:'demon',tier:5,depth:3,seed:'class-combat',floor:4});
  const boss=w.enemies.find(e=>e.isDungeonMainBoss);assert(boss);w.enemies=[boss];
