@@ -534,7 +534,7 @@ function addCanonicalActOneWorldStory(objects, enemies) {
     evidence('act1OrchardPurificationRecord', 'Purification Slate', 105, 88,
       'The Covenant slate records clean water, correct incense, and a successful outer burn. The inner roots returned from beneath an older floor.'),
 
-    // Pilgrim Bridge: a medical convoy destroyed by people, not the Rot.
+    // The convoy turnout east of Pilgrim Crossing.
     prop('act1BridgeWreckedWagon', 'sickWagon', 245, 104, { scale: 1.02 }),
     prop('act1BridgeScatteredMedicine', 'medicineCrates', 242, 106, { scale: 0.95 }),
     prop('act1BridgeBarricade', 'barricade', 248, 106, { scale: 0.95, orientation: 'diagonalRight' }),
@@ -703,9 +703,6 @@ function addExpandedLandmarkDressing(objects) {
 
   // Pilgrim Bridge - narrative crossing on the road to the chapel.
   objects.push(makeDecorObject('signpost', 'pilgrim-bridge-sign', 'Pilgrim Bridge Sign', 181, 76, { scale: 0.9 }));
-  objects.push(makeDecorObject('brokenWall', 'pilgrim-bridge-wall-1', 'Old Bridge Stone', 178, 80, { scale: 0.85 }));
-  objects.push(makeDecorObject('brokenWall', 'pilgrim-bridge-wall-2', 'Old Bridge Stone', 187, 78, { scale: 0.85 }));
-  objects.push(makeDecorObject('ruinPillar', 'pilgrim-bridge-pillar-1', 'Pilgrim Pillar', 183, 73, { scale: 0.8 }));
 
   // Lantern Marsh - safer rest area inside Iron Mire.
   objects.push(makeDecorObject('signpost', 'lantern-marsh-sign', 'Lantern Marsh Sign', 176, 194, { scale: 0.88 }));
@@ -896,6 +893,7 @@ function addExpandedDungeonEntrances(objects) {
   objects.push(makeObject('dungeonEntrance', 'pilgrimCryptEntrance', 'Pilgrim Crypt', 184, 79, {
     r: 24,
     poiId: 'pilgrimBridge',
+    skipPoiDiscovery: true,
     seed: 'pilgrim-crypt-01',
     theme: 'grave',
     structureArchetype: 'crypt',
@@ -904,7 +902,7 @@ function addExpandedDungeonEntrances(objects) {
     depth: 2,
     tier: 2,
     recommendedLevel: 8,
-    talk: 'A narrow stair vanishes beneath the bridge stones.'
+    talk: 'A narrow stair vanishes beneath the old riverbank.'
   }));
 
   objects.push(makeObject('dungeonEntrance', 'watcherRidgeVaultEntrance', 'Watcher Ridge Vault', 272, 134, {

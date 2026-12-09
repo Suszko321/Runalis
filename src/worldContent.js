@@ -432,18 +432,23 @@ export const WORLD_POIS = {
     tags: ['earlyDungeon', 'grave', 'questHub', 'investigation', 'branchingPoi']
   },
 
+  bellwade: {
+    id:'bellwade',name:'Bellwade',kind:'settlement',factionId:'chapel',tileX:231,tileY:101,radius:10,
+    recommendedLevel:7,description:'A Lantern River village with a busy harvest market, a hilltop bell and a working millrace.',
+    discoveredText:'Bellwade discovered.',mapIcon:'town',theme:'woodland',tags:['settlement','market']
+  },
   pilgrimBridge: {
     id: 'pilgrimBridge',
-    name: 'Pilgrim Bridge',
+    name: 'Pilgrim Crossing',
     kind: 'bridge',
     factionId: 'chapel',
-    tileX: 184,
-    tileY: 78,
+    tileX: 250,
+    tileY: 100,
     radius: 30,
     recommendedLevel: 7,
     description:
-      'A cracked stone bridge used by pilgrims before the chapel road collapsed into undead territory.',
-    discoveredText: 'Pilgrim Bridge discovered.',
+      'The stone bridge and toll shelter on the road east out of Bellwade.',
+    discoveredText: 'Pilgrim Crossing discovered.',
     mapIcon: 'bridge',
     theme: 'ruin',
     tags: ['bridge', 'chapel', 'danger']

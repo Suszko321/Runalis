@@ -158,18 +158,21 @@ export const ACT1_WORLD_MAP = {
       tags: ['side quest', 'spirit'],
       description: 'A strange roadside shrine tied to frontier offerings and spirit-leaning side work.'
     },
+    {id:'bellwade',sourcePoiId:'bellwade',name:'Bellwade',type:'town',category:'Settlement',
+      x:231,y:101,icon:'BW',major:true,recommendedLevel:7,
+      description:'Bellwade’s harvest market, pilgrim chapel and mill occupy the western bank of the Lantern River.'},
     {
       id: 'lanternSpan',
       sourcePoiId: 'pilgrimBridge',
-      name: 'Lantern Span',
+      name: 'Pilgrim Crossing',
       type: 'bridge',
       category: 'Bridge',
       x: L.pilgrimBridge[0],
       y: L.pilgrimBridge[1],
-      icon: 'LS',
+      icon: 'PC',
       major: true,
       recommendedLevel: 7,
-      description: 'The main crossing on the chapel road. The map marks it as Lantern Span for readability.'
+      description: 'The stone bridge and toll approach on the eastern road from Bellwade.'
     },
     {
       id: 'brokenChapel',

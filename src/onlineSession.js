@@ -19,6 +19,7 @@ import {observeSfx,playSfx} from './audioSystem.js';
 import {cancelActiveAbilityCharge,cancelActiveHeavyAttackCharge} from './combat.js';
 import {isActorDeadForCoop,isActorAliveForCoop,sanitizeActorReviveStateForSave} from './coopReviveSystem.js';
 import {answerPartyEntry,partyEntrySnapshot,receivePartyEntry,partyEntryPending,cancelPartyEntry} from './partyEntrySystem.js';
+import {BELLWADE_QUEST} from './bellwadeQuestData.js';
 
 const CHARACTER_FIELDS=['name','appearance','bodyType','skin','hair','shirt','pants','boots','inventory','equipment','equippedGear','equipmentProgressionVersion','gearInstanceSequence','equipmentInstances','ownedGear','gearInstances','loadout','gold','storage','attributes','attributePoints','skillState','skillTree','skills','knownAbilities','unlockedAbilities','unlockedPassives','abilityMorphs','abilityMastery','abilityExpertise','skillExpertise','expertise','crafting','craftingState','recipeUnlocks','inputBindings'];
 const VISUAL_FIELDS=['name','x','y','dirX','dirY','hp','maxHp','stamina','maxStamina','spirit','maxSpirit','isMoving','walkTime','lifeState','downedState','reviveAction','combatState','actionState','visualAction','thornbinderFormVisual','visualHitUntil','vampireForm','vampireFrenzyUntil','vampireInstinct','abilityCharge','activeChannel','summons','traps','combatEffects','floatingTexts','flags','classId','className','classVariant','appearance','bodyType','skin','hair','shirt','pants','boots','equipment','loadout','level','combatLevel','bloodline','gravecaller','lightbringer','currentZone','lastCombatAimX','lastCombatAimY','eliteFrost','eliteFrozenUntil','eliteFrostRecoveryUntil'];
@@ -413,7 +414,9 @@ class OnlineSession {
   for(const entry of party)for(const key of ['eliteFrost','eliteFrozenUntil','eliteFrostRecoveryUntil'])entry.visual[key] ??=0;
   const full=Date.now()>(record.profileAt||0);if(full)record.profileAt=Date.now()+500;
   const sounds=this.audioQueue.filter(e=>e.id>(record.audioCursor||0));record.audioCursor=this.audioSequence;
-  return {type:'state',trade:g.trading?.snapshot(p)||null,clock:performance.now(),groups,party,sounds,eliteEncounters:eliteEncounterPresentation(g.world,refs),self:p.networkId,profile:full?wireClone(p,refs):null,entryReady:partyEntrySnapshot(g,p),partyWipe:!!g.coopPartyWipe,paused:!!g.paused||partyEntryPending(g),meta:wireClone(pick(g.world,['mode','name','theme','floor','depth','tier','regionId','actId','safeZone','cleared','dungeonState','bossRoomCenter','floorType','bossArena','arenaBarriers','eastwatchOpen'])),dialogue:g.dialogue?.active&&g.dialogue.actor===p?wireClone({...g.dialogue,actor:undefined,world:undefined}):null,fishing:g.fishingMiniGame?.active&&g.fishingMiniGame.player===p?wireClone({...g.fishingMiniGame,object:undefined,player:undefined,objectId:g.fishingMiniGame.object?.id}):null};
+  const journal=full?wireClone({active:g.player.quests?.active?.[BELLWADE_QUEST]||null,
+   completed:g.player.quests?.completed?.[BELLWADE_QUEST]||null}):undefined;
+  return {type:'state',trade:g.trading?.snapshot(p)||null,clock:performance.now(),groups,party,sounds,eliteEncounters:eliteEncounterPresentation(g.world,refs),self:p.networkId,profile:full?wireClone(p,refs):null,bellwadeJournal:journal,entryReady:partyEntrySnapshot(g,p),partyWipe:!!g.coopPartyWipe,paused:!!g.paused||partyEntryPending(g),meta:wireClone(pick(g.world,['mode','name','theme','floor','depth','tier','regionId','actId','safeZone','cleared','dungeonState','bossRoomCenter','floorType','bossArena','arenaBarriers','eastwatchOpen','bellwadeGate','bellwadeDrainClosed','dungeonId'])),dialogue:g.dialogue?.active&&g.dialogue.actor===p?wireClone({...g.dialogue,actor:undefined,world:undefined}):null,fishing:g.fishingMiniGame?.active&&g.fishingMiniGame.player===p?wireClone({...g.fishingMiniGame,object:undefined,player:undefined,objectId:g.fishingMiniGame.object?.id}):null};
  }
  receiveState(packet){
   if(isRetiredTowerMode(packet.meta?.mode)){this.disconnect({message:'This host uses a retired game mode. Update the host before reconnecting.'});return;}
@@ -427,6 +430,7 @@ class OnlineSession {
   g.player.coop={enabled:others.length>0,players:others};g.player.slot=g.player.playerNumber=1;g.player.networkRemote=false;
   const liveIds=new Set(others.map(a=>a.networkId));for(const [id,actor]of this.partyActors)if(!liveIds.has(id)){this.smoothing.delete(actor);this.partyActors.delete(id);}
   Object.assign(g.world,packet.meta||{},{networkGuest:true});
+  if(packet.bellwadeJournal)this.bellwadeJournal=packet.bellwadeJournal;
   this.game.trading?.receive(packet.trade);
   for(const [group,delta]of Object.entries(packet.groups||{})){
    if(!['objects','enemies','effects','combatEffects','drops'].includes(group))continue;
@@ -629,7 +633,7 @@ class OnlineSession {
   if((wasHost||sentDeparture)&&peer)setTimeout(()=>peer.destroy(),500);else peer?.destroy();
   if(this.nativeNow){if(this.performanceDescriptor)Object.defineProperty(performance,'now',this.performanceDescriptor);else delete performance.now;this.nativeNow=null;}
   if(wasGuest&&restore&&state&&!this.game.destroyed){closeWorkshopService(this.game);closeCharacterCreator();closeMarketShop(this.game,{announce:false});document.querySelector('.panel')?.classList.remove('open');this.game.uiState.activeMainTab=null;this.game.applySave(state);this.game.setUiOwner(this.game.player);this.game.blur();}
-  this.backup=null;this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.wasMenuBusy=false;this.hostPaused=false;this.hostPartyWipe=false;this.pendingInput=null;this.menuCommitPending=false;this.lastAudioId=0;this.audioQueue=[];this.audioTimes.clear();
+  this.backup=null;this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.wasMenuBusy=false;this.hostPaused=false;this.hostPartyWipe=false;this.pendingInput=null;this.menuCommitPending=false;this.lastAudioId=0;this.audioQueue=[];this.audioTimes.clear();this.bellwadeJournal=null;
   if(wasGuest&&state){
    const saved=this.lastSaveSucceeded===true;
    message+=saved

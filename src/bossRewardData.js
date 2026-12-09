@@ -56,6 +56,7 @@ export function canonicalBossRewardId(enemy,world) {
 }
 
 const authoredAreas={
+  bellwadeDrownedBloom:[6,11],bellwadeDawnsTithe:[8,13],
   motherOfBriars:[7,13],alderVerranCustodian:[3,8],drownedIronForeman:[12,20],
   alistairVeyreign:[20,30],malakar:[24,34],theVeyrWarden:[20,30],
   seraphelTheUncrowned:[35,48],zephyrLight:[52,65],
@@ -93,13 +94,13 @@ export function bossRewardProfile(enemy,world,id=canonicalBossRewardId(enemy,wor
   const area=rewardDungeonId(world);
   const region=(enemy.sourceRegionId||enemy.encounterRegion||world?.regionId||'').replace(/Route$/,'');
   const instance=['dungeon','sideZone'].includes(world?.mode), domain=SERAPH_DOMAINS[id];
-  const levels=(instance&&DUNGEON_ENCOUNTERS[area]) || (domain&&[domain.level,domain.level+2]) || authoredAreas[id] ||
+  const levels=(enemy.bellwadeBoss&&authoredAreas[id]) || (instance&&DUNGEON_ENCOUNTERS[area]) || (domain&&[domain.level,domain.level+2]) || authoredAreas[id] ||
     (instance ? dungeonEncounterProfile({...world,floor:1,totalFloors:1}).levels :
       FRONTIER_ENCOUNTERS[enemy.encounterRegion]?.levels || FRONTIER_ENCOUNTERS[region]?.levels ||
       CONTINENT_REGIONS.find(entry=>entry.id===region)?.levels || [3,10]);
   const theme=[id,area,region,enemy.kind,world?.theme].join(' ');
   const pool=/mire|river|drown|tide|marsh/i.test(theme)?'mire':
-    /demon|dawnspire|cult|malakar|sealkeeper|redseal/i.test(theme)?'cult':
+    /demon|dawnspire|dawnstithe|cult|malakar|sealkeeper|redseal/i.test(theme)?'cult':
     /choir|pilgrim|chapel|zephyr|bastion|seraphel|unfinished/i.test(theme)?'holy':
     /grave|veyr|hollow|ossuary|crypt|warden|blight/i.test(theme)?'crypt':
     /wood|briar|wolf|grove|elk|orchard|hart/i.test(theme)?'wood':'road';

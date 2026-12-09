@@ -180,6 +180,7 @@ const launch = require('./browser-game-smoke.cjs');
       unlockActiveAbility(guest,'thornbinderBriarstride');
     });
     await page.waitForFunction(()=>coopGame().player.knownAbilities.includes('thornbinderBriarstride'));
+    await page.waitForFunction(()=>coopGame().player.coop.players.some(p=>p.name==='Recovery host'));
     const forms=()=>page.evaluate(async()=>{
       const {getSelectedAbilityMorph}=await import('/src/abilityMorphSystem.js');
       const guest=coopGame().player,remoteHost=guest.coop.players.find(p=>p.name==='Recovery host');
@@ -285,6 +286,30 @@ const launch = require('./browser-game-smoke.cjs');
     }),['claimed','pending']);
     console.log('Online newcomer kept the same roll through disconnect and a full bag. Claimed and pending spoils carried back to solo.');
     await join();
+    await page.evaluate(async()=>{
+      const {createWorld}=await import('/src/world.js'),{updateBellwade}=await import('/src/bellwadeQuest.js');
+      const host=recoveryHost,a=host.player,b=a.coop.players[0];
+      host.world=createWorld();
+      Object.assign(a,{x:243.5*32,y:98.1*32});Object.assign(b,{x:244.5*32,y:99.5*32});
+      host.world.continentRuntime.refresh(host);updateBellwade(host);
+    });
+    await page.waitForFunction(()=>coopGame().world.bellwadeGate&&
+      coopGame().world.objects.some(o=>o.id==='bellwade-grille'&&!o.activated)&&
+      coopGame().onlineSession.bellwadeJournal?.active?.currentStageId==='crossingClosed');
+    await page.evaluate(async()=>{
+      const {resolveBellwadeChoice,updateBellwade}=await import('/src/bellwadeQuest.js');
+      const {answerPartyEntry}=await import('/src/partyEntrySystem.js');
+      const host=recoveryHost,a=host.player,b=a.coop.players[0];
+      resolveBellwadeChoice('forcePassage',a,host.world,'bellwade-resident-bram');
+      updateBellwade(host);
+      if(!host.partyEntryReady||answerPartyEntry(host,a,true)||!answerPartyEntry(host,b,true))throw Error('Shared decision did not wait for both actors');
+      updateBellwade(host,3);
+    });
+    await page.waitForFunction(()=>coopGame().world.bellwadeGate===null&&
+      coopGame().world.objects.some(o=>o.id==='bellwade-grille'&&o.activated)&&
+      coopGame().onlineSession.bellwadeJournal?.completed?.resolutionId==='force');
+    assert.equal(await page.evaluate(()=>coopGame().player.story.flags.bellwade?.bridgeOpen),undefined);
+    console.log('Online Bellwade gate, wagon clearance and journal follow the host without rewriting the guest’s solo history');
     await page.evaluate(()=>recoveryHost.onlineSession.disconnect());
     await page.waitForFunction(()=>!coopGame().onlineSession.role);
     assert.match(await page.evaluate(()=>coopGame().onlineSession.status),/^The host closed the world.*saved/);

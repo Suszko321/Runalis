@@ -16,6 +16,7 @@ import {drawLastDawnKeepGround,queueLastDawnKeepLayers,drawLastDawnKeepRoof} fro
 import {drawVeyreignSurfaceGround,queueVeyreignSurfaceLayers} from './veyreignSurfaceArt.js';
 import {queueEastwatchLayers} from './eastwatchArt.js';
 import {drawAuthoredGround} from './authoredLandscapes.js';
+import {drawBellwadeGround,drawBellwadeMillGround,drawBellwadeBoss,drawBellwadeTells} from './bellwadeArt.js';
 // render.js
 // Runalis main renderer orchestration.
 //
@@ -119,6 +120,8 @@ export function draw(ctx, world, player, camera, options = {}) {
 
   if(!drawUpstairsInterior(ctx,world,camera))drawTiles(ctx, world, camera, bounds);
   drawAuthoredGround(ctx, world, camera);
+  drawBellwadeGround(ctx,world,camera,bounds);
+  drawBellwadeMillGround(ctx,world,camera);
   drawLastDawnKeepGround(ctx,world,camera,viewport);
   drawVeyreignSurfaceGround(ctx,world,camera);
   drawMalakarGround(ctx,world,camera);
@@ -151,7 +154,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   for (const enemy of world.enemies || []) if (enemy && enemy.alive !== false && !enemy.remove) {
     const p = screen(enemy, camera);
     if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({y: enemy.y+WORLD_ART_STANDARD.actorFootOffset,
-      drawActor: () => drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,()=>drawMalakarActor(ctx,enemy,world,()=>drawEnemy(ctx, enemy, camera, {hideNameplate: !nameplates.has(enemy)}))))))});
+      drawActor: () => drawBellwadeBoss(ctx,enemy,camera,()=>drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,()=>drawMalakarActor(ctx,enemy,world,()=>drawEnemy(ctx, enemy, camera, {hideNameplate: !nameplates.has(enemy)})))))))});
   }
   const allies=getActiveCoopPlayers(player);
   const summonViewport=options.woundedSummonBars ? viewport : null;
@@ -171,7 +174,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   for (const ally of allies) {
     actorLayers.push({y: ally.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawCoopPlayers(ctx, player, camera, world, [ally], !summonViewport)});
   }
-  drawObjects(ctx, world, camera, player, actorLayers);
+  drawObjects(ctx, world, camera, player, actorLayers,viewActor);
   drawCombatProjectiles(ctx, player, camera);
   drawAttackVisual(ctx, player, camera);
   drawActionStateVisuals(ctx, player, camera);
@@ -186,6 +189,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawOrchardTells(ctx,world,camera);
   drawIronMireTells(ctx,world,camera);
   drawAct2Tells(ctx,world,camera);
+  drawBellwadeTells(ctx,world,camera);
   drawVeyreignEffects(ctx,world,camera);
   drawEnvironmentAtmosphere(ctx, world, camera, 'front', viewport);
   drawPresentationFront(ctx, world, player, camera, options);

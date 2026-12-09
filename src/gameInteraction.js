@@ -1,6 +1,7 @@
 import {createSaintOrvane,orvaneExteriorArrival} from './saintOrvane.js';
 import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 import {createWorld} from './world.js';
+import {handleBellwadeInteraction} from './bellwadeQuest.js';
 import {clearPartyTravelCombatState,placePartyNearHost} from './hubSystem.js';
 import {requestPartyEntry} from './partyEntrySystem.js';
 import {showLoadingScreen,hideLoadingScreen} from './gameSave.js';
@@ -273,6 +274,7 @@ export function interact(game) {
   }
 
   if(nearest.orvaneGate){crossOrvaneGate(game,nearest);return;}
+  if(nearest.bellwadeNpc==='outfall'){talk(game,nearest);return;}
   if(nearest.orvaneStock){openMarketShop(game,nearest);return;}
   if(nearest.orvaneWorkshop){openWorkshopService(game,nearest);return;}
   if(nearest.id==='orrakaiGuildStairs'||nearest.id==='guildLoungeStairs'){
@@ -280,7 +282,7 @@ export function interact(game) {
     return;
   }
 
-  if (handleAct2Station(game,nearest)||handleIronMireInteraction(game,nearest)||handleVeyreignInteraction(game,nearest)||handleOrchardInteraction(game,nearest)||handleGroveInteraction(game,nearest)||handleCampaignInteraction(game,nearest)) return;
+  if (handleBellwadeInteraction(game,nearest)||handleAct2Station(game,nearest)||handleIronMireInteraction(game,nearest)||handleVeyreignInteraction(game,nearest)||handleOrchardInteraction(game,nearest)||handleGroveInteraction(game,nearest)||handleCampaignInteraction(game,nearest)) return;
 
   switch (nearest.kind) {
     case 'worldRelic':

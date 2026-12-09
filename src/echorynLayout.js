@@ -6,6 +6,7 @@ import {composeEchorynDiscoveries} from './echorynDiscoveries.js';
 import {WAYSIDE_GRAVES,isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 import {LAST_DAWN_KEEP,keepRect,insideKeepBounds} from './lastDawnKeepLayout.js';
 import {composeVeyreignSurface,insideVeyreignSurface} from './veyreignSurfaceLayout.js';
+import {composeBellwade,insideBellwade} from './bellwadeLayout.js';
 import {ECHORYN_REVISION,ECHORYN_ROADS,ECHORYN_RIVERS,ECHORYN_LAKES,ECHORYN_REGIONS,ECHORYN_ESCARPMENTS,echorynRegionAt,alongRoute,routeDistance} from './echorynGeography.js';
 
 const palettes={outpost:'grass',hollowRoad:'grass',thornwood:'grass',gravefields:'dead',chapelRuins:'ruin',hunterReach:'grass',riverlands:'grass',ironMire:'dead',oldHollow:'dead',highDanger:'dead'};
@@ -123,6 +124,7 @@ export function reconstructEchoryn(world){
    Object.assign(cell,{passable:!isWall,echorynInterior:true});
   }
  }
+ composeBellwade(world);
  // Existing fishing IDs move to the closest bank when the watershed changes.
  for(const o of world.objects.filter(o=>o.kind==='fish')){
   const nearWater=(x,y)=>{for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(world.tiles[Math.floor(y)+dy]?.[Math.floor(x)+dx]?.biome==='water')return true;return false;};
@@ -163,6 +165,7 @@ export function reconstructEchoryn(world){
      x>=WAYSIDE_GRAVES.tileX+10&&x<WAYSIDE_GRAVES.tileX+14&&Math.abs(y-WAYSIDE_GRAVES.tileY)<1.6)return;
   if(insideKeepBounds((x+.5)*TILE,(y+.5)*TILE,keepCourt))return;
   if(insideVeyreignSurface((x+.5)*TILE,(y+.5)*TILE))return;
+  if(insideBellwade((x+.5)*TILE,(y+.5)*TILE))return;
   if(Object.values(ACT1_LANDMARKS).some(p=>Math.hypot(x-p[0],y-p[1])<10))return;
   if(x>90&&x<133&&y>78&&y<122)return;
   const r=echorynRegionAt(x,y);treeList.push({x:(x+.5)*TILE,y:(y+.5)*TILE,size,kind:kind==='oak'&&['oldHollow','ironMire','gravefields'].includes(r.id)?'dead':kind,seed:Math.floor(textureHash(Math.floor(x),Math.floor(y))*10000)});

@@ -38,7 +38,7 @@ export const FRONTIER_ENCOUNTERS=Object.freeze({
 // Fallbacks are geographic content defaults, never player-derived difficulty.
 export const DUNGEON_ENCOUNTERS=Object.freeze({
  hollowRootCellar:[3,7],ashenOrchard:[3,8],mirrorGrove:[9,15],pilgrimBridge:[7,13],watcherRidge:[16,24],thornrootHollow:[7,13],oldHollowDungeon:[16,24],
- ironMireDungeon:[12,20],redSealKeep:[22,30],castleVeyr:[20,30],
+ bellwadeOldMill:[6,11],ironMireDungeon:[12,20],redSealKeep:[22,30],castleVeyr:[20,30],
  dawnspireRoot:[24,34],demonCultLair:[24,34],confessionVaults:[28,38],
  lightBeneathNames:[32,44],shatteredChoir:[35,48],ascensionSpire:[52,65]
 });

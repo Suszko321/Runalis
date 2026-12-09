@@ -37,6 +37,8 @@ import {prepareEnemyTactics,updateEnemyTacticalMovement} from './enemyTactics.js
 import {updateClassMovement,presentClassMobility} from './classMovement.js';
 import {updateEliteEncounters,mitigateEliteHit,clearEliteEncounters,getEliteControlMultiplier} from './eliteEncounterSystem.js';
 import {updateDungeonArena} from './dungeonArenaSystem.js';
+import {updateBellwadeCombat} from './bellwadeCombat.js';
+import {recordBellwadeBossDefeat} from './bellwadeQuest.js';
 import {partyEntryPending} from './partyEntrySystem.js';
 import {applyTargetDamage,updateQuestNpcRetreat} from './enemyBehaviors.js';
 import {questNpcRefugeAt,refreshQuestNpcRefuges} from './questNpcRefuges.js';
@@ -1148,6 +1150,7 @@ export function updateEnemies(dt, player, world, log, now = performance.now() / 
     if(enemy.orchardCustodian&&updateOrchardCombat(enemy,world,player,dt,now,game))continue;
     if((enemy.veyreignLord||enemy.batBeast)&&updateVeyreignCombat(enemy,world,player,dt,now,game))continue;
     if(enemy.malakarSolo&&updateMalakarCombat(enemy,world,player,dt,now,game))continue;
+    if(enemy.bellwadeBoss){updateEnemyTimers(enemy,dt);if(updateBellwadeCombat(enemy,world,player,dt,now,game))continue;}
     updateFloatingTexts(enemy,dt);
     if(enemy.arenaDormant&&enemy.hp>0)continue;
 
@@ -5747,6 +5750,7 @@ function handleEnemyDeath(enemy, player, world, log) {
   }
 
   enemy.deathHandled = true;
+  const worldQuestOwner=player;
   player = resolveEnemyKillActor(enemy, player);
   vampireKill(player,enemy,world,performance.now()/1000);
   if(enemy.veyreignLord)enemy.veyreignAttack=null;
@@ -5756,6 +5760,7 @@ function handleEnemyDeath(enemy, player, world, log) {
   recordRepeatableEnemyDeath(world,player,enemy);
   enemy.dead = true;
   enemy.hp = 0;
+  if(enemy.bellwadeBoss)recordBellwadeBossDefeat(world,worldQuestOwner,enemy);
   enemy.removeTimer = enemy.veyreignFeral||enemy.ironMireForeman?1.4:enemy.groveMother||enemy.orchardCustodian||enemy.batBeast?1.05:0.35;
   recordEnemyDeathVisual(enemy, {
     classId: player?.classId,

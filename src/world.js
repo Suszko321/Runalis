@@ -1,5 +1,6 @@
 import {dressWorld} from './worldAuthorship.js';
 import {createContinentalWorld} from './continentWorld.js';
+import {bellwadeGateBlocks} from './bellwadeQuestData.js';
 import {reconstructEchoryn,nearbyEchorynTrees} from './echorynLayout.js';
 import {orrakaiWalkLevel} from './orrakaiLayout.js';
 import {applyAuthoredLandscapes} from './authoredLandscapes.js';
@@ -128,7 +129,7 @@ export function isPassable(world, worldX, worldY) {
 
   const tileX = worldToTile(worldX);
   const tileY = worldToTile(worldY);
-  if(pointInsideEncounterBarrier(world.encounterBarriers,worldX,worldY)||pointInsideEncounterBarrier(world.arenaBarriers,worldX,worldY))return false;
+  if(bellwadeGateBlocks(world,worldX,worldY)||pointInsideEncounterBarrier(world.encounterBarriers,worldX,worldY)||pointInsideEncounterBarrier(world.arenaBarriers,worldX,worldY))return false;
 
   return isTilePassable(world, tileX, tileY)&&!nearbyEchorynTrees(world,worldX,worldY).some(t=>Math.hypot(worldX-t.x,worldY-t.y)<9*t.size)&&!world.continentRuntime?.blocksAt?.(worldX,worldY);
 }
@@ -167,7 +168,7 @@ export function hasLineOfSight(world, fromX, fromY, toX, toY, options = {}) {
 
   // Exact segment/rectangle clipping catches thin conjured walls even when a
   // fast projectile or a diagonal ray skips them between terrain samples.
-  for(const b of [...(world.encounterBarriers||[]),...(world.arenaBarriers||[])]){
+  for(const b of [...(world.encounterBarriers||[]),...(world.arenaBarriers||[]),...(world.bellwadeGate?[world.bellwadeGate]:[])]){
     let low=startSkip/steps,high=1-endSkip/steps;
     for(const [origin,delta,min,max] of [[startX,endX-startX,b.x,b.x+b.w],[startY,endY-startY,b.y,b.y+b.h]]){
       if(Math.abs(delta)<1e-9){if(origin<min||origin>max){high=-1;break;}}

@@ -272,6 +272,7 @@ import {
 import { updateOldWellQuest } from './oldWellSystem.js';
 import { updateAct2Campaign } from './act2CampaignRuntime.js';
 import { updateAct1Campaign } from './act1CampaignRuntime.js';
+import {updateBellwade} from './bellwadeQuest.js';
 
 import {
   createAudioSystem,
@@ -1661,6 +1662,7 @@ class RunalisGame {
       updateAct1Opening(this, dt, now);
       updateOldWellQuest(this, dt, now);
       updateAct1Campaign(this, dt);
+      updateBellwade(this,dt);
       updateAct2Campaign(this, dt);
       this.applyPendingQuestRewards();
     }

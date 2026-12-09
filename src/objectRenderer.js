@@ -51,6 +51,7 @@ import { drawPropSprite, drawTownPropSprite } from './spriteArt.js';
 import {worldObjectDepth} from './worldArtDirection.js';
 import {drawNarrativeProp,drawDungeonInteractable} from './propArt.js';
 import {drawArchitectureArt,drawEnvironmentProp,drawTownBuildingArt,drawLandmarkArt,drawTownDetailProp} from './environmentArt.js';
+import {drawBellwadeObject} from './bellwadeArt.js';
 import { TILE } from './data.js';
 import {
   drawPixelGroundShadow,
@@ -79,7 +80,7 @@ let activeEnvironmentProfile = getEnvironmentVisualProfile(null);
 // PUBLIC API
 // -----------------------------------------------------------------------------
 
-export function drawObjects(ctx, world, camera, questActor = null, actorLayers = []) {
+export function drawObjects(ctx, world, camera, questActor = null, actorLayers = [], viewActor = questActor) {
   if (!ctx || !world || !camera) return;
 
   labelReservations = [];
@@ -120,7 +121,7 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
 
   for (const object of objects) {
     if (typeof object.drawActor === 'function') object.drawActor();
-    else drawObject(ctx, object, camera, questActor);
+    else if(!drawBellwadeObject(ctx,object,camera,viewActor,world))drawObject(ctx, object, camera, questActor);
   }
 }
 

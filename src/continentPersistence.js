@@ -4,6 +4,7 @@ import {protectNavSanctuary} from './navStoneSanctuary.js';
 import {scaleEnemyStats} from './overworldUtils.js';
 import {restoreVeyreignGuardPosition} from './veyreignSurfaceLayout.js';
 import {ORRAKAI_SURFACE_GATE_ID} from './orrakaiExterior.js';
+import {insideBellwade} from './bellwadeLayout.js';
 const objectBaselines = new WeakMap();
 const OBJECT_FLAGS = ['depleted', 'claimed', 'remove', 'removed', 'locked', 'opened', 'activated', 'completed', 'looted', 'triggered', 'eventTriggered', 'rewardClaimed'];
 const ENEMY_FLAGS = ['dead', 'remove', 'enemyWorldLootGenerated', 'enemyEquipmentLootRolled', 'deathHandled', 'bossRewardClaimed', 'defeatRewardClaimed'];
@@ -206,6 +207,7 @@ export function applyContinentalEntityState(entity, player, kind = 'object') {
   if (state.retireAt != null && Number(state.retireAt) <= elapsed(player)&&!activePopulationMember(memory,entity.id)) { delete memory.entities[entity.id]; return entity; }
   const isEnemy = kind === 'enemy' || kind === 'enemies' || state.kind === 'enemy';
   for (const key of isEnemy ? [...ENEMY_FLAGS, 'alive', 'hp', 'x', 'y','eliteHealRemaining'] : OBJECT_FLAGS) {
+    if (entity.bellwadeRemapped&&(key==='x'||key==='y')&&insideBellwade(state.x,state.y))continue;
     if (Object.prototype.hasOwnProperty.call(state, key)) entity[key] = state[key];
   }
   if (isEnemy && state.dead) { entity.hp = 0; entity.dead = true; entity.remove = true; entity.alive = false; }

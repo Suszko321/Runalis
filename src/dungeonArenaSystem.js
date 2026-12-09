@@ -7,6 +7,8 @@ import {findNearestActorPassablePoint,isActorPositionPassable,isTilePassable} fr
 import {clearEliteEncounters} from './eliteEncounterSystem.js';
 import {tuneDungeonBoss} from './dungeonBossDifficulty.js';
 import {requestPartyEntry,partyEntryPending} from './partyEntrySystem.js';
+import {isBellwadeMill} from './bellwadeQuestData.js';
+import {resetBellwadeBattle} from './bellwadeQuest.js';
 const entryLatches = new WeakSet();
 
 const living=e=>e&&!e.dead&&!e.remove&&(e.hp>0||e.veyreignTransform!=null);
@@ -21,6 +23,7 @@ export function bossRetryArrival(world){
  return gates.find(p=>!contains(a,p,-24)&&isActorPositionPassable(world,p.x,p.y,18))||world.spawn;
 }
 export function initializeDungeonArena(world){
+ if(isBellwadeMill(world))return world.bossArena||null;
  if(!['dungeon'].includes(world?.mode)&&!(world?.mode==='sideZone'&&world.dungeonState?.grove))return null;
  const bosses=(world.enemies||[]).filter(e=>e.isDungeonMainBoss||e.isBoss&&!e.miniBoss&&!e.summonedBy&&!e.summonedByBoss);
  if(isAct2Instance(world.dungeonId)&&!bosses.length&&!world.dungeonState?.cleared)return null;
@@ -64,6 +67,13 @@ function activateArena(world,a,party,bosses){
  for(const e of bosses){e.arenaDormant=false;e.awakened=true;e.aggro=true;e.hasDetectedPlayer=true;e.isInCombat=true;}
  for(const e of bosses)if(e.groveMother||e.orchardCustodian||e.veyreignLord||e.ironMireForeman||e.act2Boss){tuneDungeonBoss(e,party.length);e.dungeonBossPartyLocked=true;}
 }
+export function activateManualDungeonArena(world,room,party,boss){
+ const a={id:room.id,x:room.x*TILE,y:room.y*TILE,w:room.w*TILE,h:room.h*TILE,bossIds:[boss.id]};
+ world.bossArena=a;world.arenaGates=arenaGates(world,room);world.arenaBarriers=[];
+ boss.arenaId=a.id;
+ activateArena(world,a,party,[boss]);
+ return a;
+}
 export function updateDungeonArena(world,player,game=null){
  if(!['dungeon'].includes(world?.mode)&&!(world?.mode==='sideZone'&&world.dungeonState?.grove))return;
  const a=world.bossArena||initializeDungeonArena(world);if(!a)return;
@@ -94,6 +104,7 @@ export function updateDungeonArena(world,player,game=null){
  }
 }
 export function resetFailedDungeonArena(world){
+ if(resetBellwadeBattle(world))return;
  entryLatches.delete(world);
  resetMalakar(world);
  const a=world?.bossArena;if(!a||a.phase==='defeated'||world.dungeonState?.cleared)return;

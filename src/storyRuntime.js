@@ -123,7 +123,7 @@ export function markTravelStoryProgress(player, routeId, arrivedRegionId, log = 
   if (routeId === 'pilgrimRoad') {
     applyStoryFlags(player, ['region.aureateMarches.reached']);
     ensureActQuest(player, 'act2');
-    markRouteArrivalDiscovery(player, 'pilgrimBridge', 'Pilgrim Road Checkpoint');
+    markRouteArrivalDiscovery(player, 'pilgrimBridge', 'Pilgrim Crossing');
     log?.('The Pilgrim Road reaches Saint Orvane. Ask for Examiner Sera about the Concordant Ward.');
     addStatusText(player, 'Act II Started', { color: '#ffcc66', ttl: 1.2 });
   }

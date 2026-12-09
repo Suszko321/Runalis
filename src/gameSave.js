@@ -15,6 +15,10 @@ import {migrateOrrakaiPosition} from './orrakaiLayout.js';
 import {isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 import {LAST_DAWN_KEEP,keepRect,insideKeepBounds} from './lastDawnKeepLayout.js';
 import {insideVeyreignSurface} from './veyreignSurfaceLayout.js';
+import {insideBellwade} from './bellwadeLayout.js';
+import {isBellwadeMill} from './bellwadeQuestData.js';
+import {installBellwadeDungeon} from './bellwadeDungeon.js';
+import {resetBellwadeBattle,updateBellwade} from './bellwadeQuest.js';
 import {installVeyreign} from './veyreignDungeon.js';
 import {syncDungeonCompletion} from './dungeonCompletion.js';
 import {migrateEchorynPosition} from './echorynLayout.js';
@@ -743,10 +747,10 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
       }
     }else if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
       Object.assign(actor,orvaneExteriorArrival);actor.currentPosition={...orvaneExteriorArrival};
-    }else if(isInsideWaysideGraves(actor.x,actor.y)||insideKeepBounds(actor.x,actor.y,keepRect(LAST_DAWN_KEEP.court))||insideVeyreignSurface(actor.x,actor.y)){
+    }else if(isInsideWaysideGraves(actor.x,actor.y)||insideKeepBounds(actor.x,actor.y,keepRect(LAST_DAWN_KEEP.court))||insideVeyreignSurface(actor.x,actor.y)||insideBellwade(actor.x,actor.y)){
       const radius=actor.radius||actor.r||12;
       if(!isActorPositionPassable(freshWorld,actor.x,actor.y,radius)){
-        const search=insideVeyreignSurface(actor.x,actor.y)?12:4;
+        const search=insideVeyreignSurface(actor.x,actor.y)||insideBellwade(actor.x,actor.y)?12:4;
         const landing=findNearestActorPassablePoint(freshWorld,actor.x,actor.y,radius,search);
         if(landing){Object.assign(actor,landing);actor.currentPosition={...landing};actor.moveTarget=null;}
       }
@@ -1458,6 +1462,15 @@ export function applySaveToGame(game, saveState) {
   });
 
   Object.assign(game.world,migrated.worldEncounterLayout||{});
+  if(isBellwadeMill(game.world)&&game.onlineSession?.role!=='guest'){
+    const retry=game.world.dungeonState?.bellwadeBattle;
+    if(retry)game.world.dungeonState.bellwadeRetry=retry;
+    installBellwadeDungeon(game.world);
+    resetBellwadeBattle(game.world);
+    const arrival=game.world.bellwadeRetryPoint||game.world.spawn;
+    if(retry)for(const [i,actor]of [game.player,...(game.player.coop?.players||[])].entries())
+      Object.assign(actor,{x:arrival.x+(i%2)*32,y:arrival.y+Math.floor(i/2)*32});
+  }
   if(game.world.mode==='dungeon'&&game.world.dungeonId==='ashenOrchard'&&!game.world.dungeonState?.orchard&&!game.world.dungeonState?.cleared){installOrchardDungeon(game.world);Object.assign(game.player,game.world.spawn);}
   if(game.world.mode==='sideZone'&&game.world.sideZoneType==='hollowGrove'&&game.world.regionId==='hearthmereFrontier'&&!game.world.dungeonState?.grove){
     game.world=createProceduralSideZoneWorld({type:'hollowGrove',regionId:'hearthmereFrontier',seed:game.world.seed});Object.assign(game.player,game.world.spawn);
@@ -1479,6 +1492,7 @@ export function applySaveToGame(game, saveState) {
   game.capitalReturnWorld = null;
   game.world.continentRuntime?.activate?.([game.player],game.player);
   restoreContinentalState(game);
+  updateBellwade(game);
   installMalakarSanctum(game.world);
   installVeyreign(game.world);
   installIronMire(game.world);

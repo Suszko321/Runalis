@@ -24,6 +24,9 @@ import {migrateEchorynPosition} from './echorynLayout.js';
 import {createCapitalHubWorld} from './hubSystem.js';
 import {captureContinentalState,restoreContinentalState} from './continentPersistence.js';
 import {CONTINENT_VERSION,migrateContinentalPosition} from './continentDefinition.js';
+import {BELLWADE_MILL,isBellwadeMill} from './bellwadeQuestData.js';
+import {installBellwadeDungeon} from './bellwadeDungeon.js';
+import {bellwadeBlocksPartyTravel,markBellwadeEntered,updateBellwade} from './bellwadeQuest.js';
 // dungeonSystem.js
 // Runalis dungeon system.
 // New standalone module.
@@ -198,7 +201,7 @@ export function enterDungeon(game, entrance, options = {}) {
     x: actor?.x || hostGame.player.x,
     y: actor?.y || hostGame.player.y
   };
-  if(eastwatchBlocksEntry(hostGame,safeEntrance)||!canReachSurfaceRoom(hostGame.world,actor,safeEntrance))return false;
+  if(eastwatchBlocksEntry(hostGame,safeEntrance)||bellwadeBlocksPartyTravel(hostGame,safeEntrance)||!canReachSurfaceRoom(hostGame.world,actor,safeEntrance))return false;
 
   const admission=checkAct2Entrance(hostGame.player,safeEntrance.dungeonId||safeEntrance.poiId||safeEntrance.id);
   if(admission){hostGame.log?.(admission);addStatusText(actor,'Passage sealed',{color:'#e6c890'});return false;}
@@ -244,7 +247,7 @@ export function enterDungeon(game, entrance, options = {}) {
   });
 
   hostGame.world = dungeon;
-  const arrival=retryFloor===dungeon.floor?bossRetryArrival(dungeon):null;
+  const arrival=dungeon.bellwadeRetryPoint||(retryFloor===dungeon.floor?bossRetryArrival(dungeon):null);
   hostGame.world.effects.push({
     kind: 'enemyPulse',
     layer: 'front',
@@ -270,6 +273,7 @@ export function enterDungeon(game, entrance, options = {}) {
   hostGame.log?.(`Entered ${dungeon.name}.`);
   if(arrival)hostGame.log?.('The cleared route remains open. You return to the boss threshold; enter when the party is ready.');
   beginOrchardDungeon(hostGame);
+  if(isBellwadeMill(dungeon)){markBellwadeEntered(actor);updateBellwade(hostGame);}
   updateIronMire(hostGame);
   recordAct2Entrance(hostGame);
   markPartyDungeonEnteredObjective(actor || hostGame.player, dungeon.dungeonId || dungeon.poiId || dungeon.entranceId);
@@ -335,7 +339,7 @@ export function exitDungeon(game, exit = {}, options = {}) {
 
   const world = hostGame.world;
   syncDungeonCompletion(world);
-  const campaignExit = exit.act2SurfaceExit && world.objects?.includes(exit);
+  const campaignExit = (exit.act2SurfaceExit||exit.unsealedExit) && world.objects?.includes(exit);
   const needsVictory = isMalakarDungeon(world) || world.mode === 'dungeon' && !world.dungeonState?.cleared;
   if (!exit.force && (exit.locked || world.bossArena?.phase === 'active' ||
     (!campaignExit && needsVictory && !canUseBossReturnPortal(world,exit)))) {
@@ -1033,6 +1037,7 @@ export function restoreDungeonFromSaveState(saveState) {
   for(const e of world.enemies){if(!isActorPositionPassable(world,e.x,e.y,e.radius||12)){const p=findNearestActorPassablePoint(world,e.x,e.y,e.radius||12);e.x=p.x;e.y=p.y;}
    if(e.boss){e.boss.pendingSpecial=null;e.boss.recoveryUntil=0;e.boss.specialTimer=Math.max(2,e.boss.specialTimer||0);}e.bossTell=e.telegraph=null;e.eliteHealing=e.eliteGuardActive=false;e.eliteAttackPauseTimer=0;}
   for(const o of world.objects)if(o.pendingSpawnDelay!=null){o.pendingSpawnDelay=1.5;world.effects.push({kind:'bossTelegraph',x:o.x,y:o.y,radius:80,ttl:1.5,color:'#bd91d4'});}
+  if(isBellwadeMill(world))return installBellwadeDungeon(world);
   installMalakarSanctum(world);
   dressMalakarApproach(world);
   installOrchardDungeon(world);
@@ -1196,6 +1201,8 @@ export function createDungeonWorld(options = {}) {
   dungeonState.currentFloor = floor;
   dungeonState.totalFloors = totalFloors;
   dungeonState.classification = dungeonState.classification || classification.id;
+  if(dungeonId===BELLWADE_MILL)return installBellwadeDungeon({mode:'dungeon',dungeonId,entranceId:options.entranceId,
+    dungeonState,seed,depth,tier,tileSize:TILE,objects:[],enemies:[],effects:[],combatEffects:[],drops:[],activeFloorOnly:true});
   if(isAct2Instance(dungeonId)){
     dungeonState.coopPlayerCount=options.playerCount||dungeonState.coopPlayerCount||1;
     const world=buildAct2Instance({...options,dungeonId,depth,tier,seed},dungeonState,floor);

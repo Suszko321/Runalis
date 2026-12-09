@@ -39,7 +39,7 @@ export function refreshQuestNpcRefuges(world, players, dialogue) {
     if (!nearby.length) continue;
     // Registry links cover repeat visits. Contextual objectives and shared
     // quest ownership are resolved by the same rules as the quest markers.
-    if (!npc.guildContractVendor && !authoredQuestNpcIds().has(npc.npcId || npc.id) &&
+    if (!npc.questProtected && !npc.guildContractVendor && !authoredQuestNpcIds().has(npc.npcId || npc.id) &&
         !nearby.some(actor => npcHasQuestInteraction(actor, npc, world))) continue;
     const radius = Math.max(112, INTERACTION_RANGE + (npc.r || npc.radius || 0) + 32);
     refuges.push({npc, x:npc.x, y:npc.y, radius});

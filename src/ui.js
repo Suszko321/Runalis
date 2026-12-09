@@ -11,6 +11,7 @@ import {TRAINING_PRIORITIES, trainingPriority} from './trainingProfiles.js';
 import {tankTauntProfile} from './tankTaunt.js';
 import {retireRemovedQuestState} from './questRoster.js';
 import {getTrackedQuestId,toggleQuestTracking} from './questTracking.js';
+import {BELLWADE_QUEST} from './bellwadeQuestData.js';
 import {getQuest} from './worldContent.js';
 import {getStoryFlag} from './storyProgress.js';
 import {inventoryDisposalKey} from './gearServices.js';
@@ -2906,6 +2907,7 @@ function renderTrackedQuestHud(player,game) {
     return;
   }
 
+  if(game.onlineSession?.role==='guest')player=getQuestJournalPlayer(player,game);
   const activeQuests = player?.quests?.active || {};
   const completedQuests = player?.quests?.completed || {};
   const mercyId = 'mercy_in_orrakai';
@@ -4554,6 +4556,16 @@ function renderQuests(player, game) {
 }
 
 function getQuestJournalPlayer(player, game) {
+  const session=game?.onlineSession;
+  if(session?.role==='guest'&&session.bellwadeJournal){
+    const {active,completed}=session.bellwadeJournal;
+    const quests={...player.quests,active:{...player.quests?.active},completed:{...player.quests?.completed}};
+    delete quests.active[BELLWADE_QUEST];
+    delete quests.completed[BELLWADE_QUEST];
+    if(active)quests.active[BELLWADE_QUEST]=active;
+    if(completed)quests.completed[BELLWADE_QUEST]=completed;
+    return {...player,quests};
+  }
   const host = game?.hostGame?.player;
   if (!host || host === player) return player;
 

@@ -22,7 +22,7 @@ export function composeEchorynRegions(world){
   pilgrimBridge:{sableCartographer:[-15,-7],bridgeLampKeeper:[-13,-4],covenantConvoySurvivor:[-17,-6],
    'pilgrim-bridge-traveling-merchant':[-16,-8],'pilgrim-bridge-sign':[-11,-2],'pilgrim-crossroads-sign':[14,5],
    act1BridgeWreckedWagon:[-14,4],act1BridgeScatteredMedicine:[-13,6],act1BridgeBarricade:[13,3],act1BridgeBurnedRecords:[-13,11],act1BridgeRedSealEvidence:[-13,3],
-   'pilgrim-bridge-pillar-1':[1,-2],pilgrimBridgeWarden:[12,-1],lastDawnBridgeSaboteur:[17,8],
+   pilgrimBridgeWarden:[12,-1],lastDawnBridgeSaboteur:[17,8],
    'gravebound-gravebound-170-63-4':[19,-12],'gravebound-pilgrim-gravebound-176-73-0':[16,-6],'gravebound-pilgrim-gravebound-188-82-1':[21,6],
    'shieldKnight-pilgrim-shield-knight-181-78-0':[19,-3],'pilgrimRoadAmbush-road-ambusher-0':[26,1],'pilgrimRoadAmbush-road-ambusher-1':[23,9],'pilgrimRoadAmbush-road-ambusher-2':[28,6]}
  };
@@ -82,11 +82,8 @@ export function composeEchorynRegions(world){
  if(!world.objects.some(o=>o.id==='nav-hearthmereFrontier-castleVeyr'))world.objects.push({id:'nav-hearthmereFrontier-castleVeyr',kind:'navStone',name:'Castle Veyreign Nav Stone',navSafeRadius:800,region:world.name,x:(ACT1_LANDMARKS.castleVeyr[0]+.5)*TILE,y:(ACT1_LANDMARKS.castleVeyr[1]+16+.5)*TILE,r:18,forceLabel:true,labelPriority:12});
  const bridgeFire=world.objects.find(o=>o.id==='pilgrimBridgeCampfire');if(bridgeFire){bridgeFire.x=(ACT1_LANDMARKS.pilgrimBridge[0]-10+.5)*TILE;bridgeFire.y=(ACT1_LANDMARKS.pilgrimBridge[1]-5+.5)*TILE;}
  const carve=(x,y)=>{for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const t=world.tiles[y+dy]?.[x+dx];if(t)Object.assign(t,{biome:'path',passable:true});}};
- // Bank stair from the west bridge landing to the crypt embedded below its foundation.
- for(let y=100;y<=109;y++)carve(238,y);
- for(let x=238;x<=245;x++)carve(x,100);
- for(const o of world.objects.filter(o=>o.echorynEntrance))carve(Math.floor(o.x/TILE),Math.floor(o.y/TILE));
- world.terrainFeatures.localRoutes=[{id:'crypt-bank-stair',width:3*TILE,points:[[245.5*TILE,100.5*TILE],[238.5*TILE,100.5*TILE],[238.5*TILE,109.5*TILE]]}];
+ for(const o of world.objects.filter(o=>o.echorynEntrance&&o.id!=='pilgrimCryptEntrance'))carve(Math.floor(o.x/TILE),Math.floor(o.y/TILE));
+ world.terrainFeatures.localRoutes=[];
  // Saltwell's pier projects into the actual backwater, with a timber apron
  // on the dry bank. The walkable deck and its renderer share these cells.
  const saltwell=ACT1_LANDMARKS.saltwellCamp;

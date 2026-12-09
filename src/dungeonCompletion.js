@@ -3,6 +3,7 @@ import {TILE} from './data.js';
 import {findNearestActorPassablePoint} from './world.js';
 import {syncBossReturnPortals} from './bossReturnPortals.js';
 import {isMalakarDungeon,malakarReturnAllowed} from './malakarEncounter.js';
+import {isBellwadeMill} from './bellwadeQuestData.js';
 
 const PORTAL_ID='dungeonBossReturnPortal';
 const alive=enemy=>enemy&&!enemy.dead&&!enemy.remove&&enemy.alive!==false&&Number(enemy.hp)>0;
@@ -12,6 +13,7 @@ const finalFloor=world=>Number(world.floor||1)>=Number(world.totalFloors||world.
 // guardians and summoned bosses cannot complete the run or unlock final rewards.
 export function syncDungeonCompletion(world){
   if(world?.mode!=='dungeon')return;
+  if(isBellwadeMill(world))return;
   const state=world.dungeonState||(world.dungeonState={cleared:false});
   const encounterEnemies=finalFloor(world)?world.enemies||[]
     :state.floorStates?.[world.totalFloors||state.totalFloors]?.enemies||[];
@@ -63,6 +65,7 @@ export function syncDungeonCompletion(world){
 }
 
 export function completeDungeonAfterBoss(world,enemy){
+  if(isBellwadeMill(world))return false;
   if(world?.mode!=='dungeon'||!finalFloor(world)||!enemy?.isBoss||enemy.miniBoss||alive(enemy))return false;
   if(isMalakarDungeon(world)&&world.dungeonState?.malakar?.mode!=='victory')return false;
   if(enemy.veyreignLord&&!enemy.veyreignFeral)return false;

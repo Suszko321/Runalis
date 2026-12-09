@@ -76,7 +76,7 @@ export const FRONTIER_SCENES = [
  ['orchard-infirmary','Orchard Infirmary',121,98,'refuge','Beds face away from the diseased trees.'],
  ['west-caravan','Splintered Caravan',150,92,'caravan','Medicine survived; the draught animals did not.'],
  ['oath-rest','Pilgrims’ Vigil',223,62,'pilgrim','Each traveler left a candle before crossing.'],
- ['bridge-masons','Bridge Masons’ Yard',243,109,'quarry','Cut stone waits for a bridge that no one repairs.'],
+ null, // Bellwade replaces this site. Keep the neighboring dressing indices.
  ['chapel-offerings','Chapel Offering Yard',437,80,'pilgrim','New ribbons cover older military insignia.'],
  ['veyr-barracks','Veyr Muster Yard',552,112,'barracks','Supply crates point toward the fortress, abandoned in retreat.'],
  ['thornwood-cut','Thornwood Logging Halt',91,161,'logging','Roots have reached the axe block before the woodcutters returned.'],
@@ -155,7 +155,7 @@ export function dressWorld(world) {
   ]:[
     ['gate-rest','Gate Rest',15,24,'pilgrim','The old route markers survived the new order.'],['convoy','Abandoned Convoy',38,36,'caravan','Supplies left between the safe gate and the ruins.'],['wayyard','Road Workyard',60,22,'quarry','Road stone and ore share the same carts.'],['witness-yard','Witness Yard',82,37,world.regionId==='ascensionWastes'?'ritual':'ruin','Older foundations remain beneath the new monuments.'],['far-vigil','Far Vigil',103,26,'pilgrim','The last maintained candles before the wilderness.']
   ];
-  for(const [i,s] of scenes.entries())compose(world,...s,frontier?[3,8,9,18,19,22].includes(i):i===3);
+  for(const [i,s] of scenes.entries())if(s)compose(world,...s,frontier?[3,8,9,18,19,22].includes(i):i===3);
   const navs=frontier?[
     ['outpost','Outpost Crossroads',26,28],['ashenOrchard','Ashen Orchard Road',104,94],['pilgrimBridge','Pilgrim Crossing',253,103],['hunterCamp','Hunters’ Reach',392,165],['watcherRidge','Watcher Ridge',505,193],['mirrorGrove','Mirror Grove',109,274],['lanternMarsh','Lantern Marsh Road',241,329],['oldHollow','Old Blighted',380,344],['demonCultLair','Last Dawn Approach',549,378]
   ]:world.mode==='overworld'?[['west','Western Oath Stone',18,28],['east','Eastern Vigil',99,28]]:[];

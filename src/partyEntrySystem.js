@@ -148,7 +148,7 @@ export function renderPartyEntry(game) {
   const box = document.createElement('div');
   box.style.cssText = `width:min(900px,100%);max-height:88dvh;overflow:auto;background:#171c1b;border:2px solid #b3945e;padding:${compact ? 12 : 24}px;box-sizing:border-box;text-align:center;box-shadow:0 0 70px #000`;
   const title = document.createElement('h2'); title.id = 'partyEntryTitle'; title.textContent = `${r.kind === 'travel' ? 'Travel to' : 'Enter'} ${r.title}?`; title.style.cssText = `margin:0 0 8px;font-size:${compact ? 22 : 28}px;line-height:1.15`; box.append(title);
-  const text = document.createElement('p'); text.textContent = `${r.members[r.initiator]?.name || 'A party member'} requested this move. Everyone travels together when all voters accept.`; text.style.cssText = `margin:6px 0;font-size:${compact ? 14 : 18}px;line-height:1.25`; box.append(text);
+  const text = document.createElement('p'); text.textContent = `${r.members[r.initiator]?.name || 'A party member'} ${r.kind==='decision'?'proposed this choice. The decision requires everyone’s agreement.':'requested this move. Everyone travels together when all voters accept.'}`; text.style.cssText = `margin:6px 0;font-size:${compact ? 14 : 18}px;line-height:1.25`; box.append(text);
   const countdown = document.createElement('p'); countdown.setAttribute('role', 'status'); countdown.textContent = `${seconds}s remaining`; countdown.style.cssText = `font-size:${compact ? 20 : 26}px;line-height:1.2;color:#e3bf79;margin:8px`; box.append(countdown);
   const cards = document.createElement('div'); cards.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px';
   for (const [i, member] of r.members.entries()) {

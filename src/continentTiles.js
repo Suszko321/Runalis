@@ -63,7 +63,7 @@ export function createContinentalTiles(authored,{structures=[],clearings=[]}={})
    }
   }
   // The scene draws walls and grave markers over the underlying ground.
-  if(t.authoredBlocker)return t;
+  if(t.authoredBlocker||t.bellwadeAuthored)return t;
   // Only authored roads bridge a watercourse. Outside crossings the water is solid.
   for(const r of features.filter(r=>CONTINENT_ROADS.includes(r)))if(routeDistance(x+.5,y+.5,r)<r.width/2+.9){const wet=t.biome==='water';Object.assign(t,{biome:'path',passable:true,roadId:r.id,roadClass:r.roadClass,bridge:wet||t.bridge,connector:t.escarpment||null});}
   if(nearClear(x+.5,y+.5)&&!['water','cliff'].includes(t.biome)){t.passable=true;t.continentClearing=true;}

@@ -69,7 +69,7 @@ export function createContinentalWorld(options={}){
  // Preserve player-sized landing space around retained interactions. This is a
  // local bay, never a whole erased river, cliff or building.
  for(const o of objects.filter(critical))for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
-  const x=Math.floor(o.x/TILE)+dx,y=Math.floor(o.y/TILE)+dy,t=terrain.get(x,y);if(t?.passable===false&&!t.authoredBlocker)terrain.set(x,y,{...t,biome:t.biome==='water'?'path':'grass',passable:true,bridge:t.biome==='water',interactionLanding:o.id});
+  const x=Math.floor(o.x/TILE)+dx,y=Math.floor(o.y/TILE)+dy,t=terrain.get(x,y);if(t?.passable===false&&!t.authoredBlocker&&!t.bellwadeAuthored)terrain.set(x,y,{...t,biome:t.biome==='water'?'path':'grass',passable:true,bridge:t.biome==='water',interactionLanding:o.id});
  }
  // Some legacy gathering spots were authored in the middle of solid rivers or
  // ore outcrops. Preserve their saved identities and yields, but put unreachable

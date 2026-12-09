@@ -1,6 +1,8 @@
 // Reuses the existing gameplay update/render loops with bounded resident lists.
 // Chunk residency never owns rewards, deaths, discovery or resource timers.
 import {protectNavSanctuary,protectNavSanctuaries} from './navStoneSanctuary.js';
+import {insideBellwade} from './bellwadeLayout.js';
+import {projectBellwadeGate} from './bellwadeQuest.js';
 import {TILE} from './data.js';
 import {continentRegionAt,continentEcologyAt,continentRoadAt,CONTINENT_WIDTH,CONTINENT_HEIGHT} from './continentDefinition.js';
 import {captureContinentalState,restoreContinentalState,applyContinentalEntityState,continentalGeneratedEntities,continentalDrops} from './continentPersistence.js';
@@ -17,7 +19,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
  const treeBlocks=(o,x,y)=>['continentPine','continentWillow'].includes(o.propType)&&Math.hypot(x-o.x,y-o.y)<Math.max(7,Math.min(15,(o.artWidth||100)/10));
  const chunkAt=(x,y)=>{const key=keyOf(x,y);let chunk=chunks.get(key);if(!chunk){const [cx,cy]=key.split(',').map(Number);chunk={id:key,cx,cy,objects:[],enemies:[],drops:[],treeColliders:[]};chunks.set(key,chunk);}return chunk;};
  function register(entity,kind='objects'){
-  if(!entity?.id||entity.livingAdventurer||byId.has(entity.id))return;
+  if(!entity?.id||entity.livingAdventurer||byId.has(entity.id)||entity.dynamicEncounter&&insideBellwade(entity.x,entity.y))return;
   entity.sourceRegionId ||= continentRegionAt(entity.x/TILE,entity.y/TILE).id;
   entity.homeX ??=entity.x;entity.homeY ??=entity.y;
   if(playerRef)applyContinentalEntityState(entity,playerRef,kind==='enemies'?'enemy':'object');
@@ -101,6 +103,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
  }
  function activate(actors,player,force=false){
   world.eastwatchOpen=hasEastwatchPassage(player);
+  if(player)projectBellwadeGate(world,player);
   const centers=actors.filter(a=>a&&Number.isFinite(a.x)&&Number.isFinite(a.y)).map(a=>[Math.floor(a.x/ENTITY_CHUNK_SIZE),Math.floor(a.y/ENTITY_CHUNK_SIZE)]),next=centers.map(c=>c.join(',')).sort().join('|');
   if(!force&&next===signature&&player===playerRef)return false;
   signature=next;collectInjected();activeKeys.clear();

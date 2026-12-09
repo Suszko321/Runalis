@@ -1,4 +1,6 @@
 import {guildDialoguePage} from './adventurersGuildContracts.js';
+import {bellwadeDialogue} from './bellwadeDialogue.js';
+import {resolveBellwadeChoice} from './bellwadeQuest.js';
 // dialogueSystem.js
 // Runalis dialogue system.
 //
@@ -126,7 +128,7 @@ export function openDialogue(dialogueState, npcObject, player, world, guildPage=
 
   const commission = ['wardenMael','act2-examiner'].includes(npcObject.npcId)&&act2CommissionDialogue(player,world);
   const campaign = commission ? getDialogue(commission) : getCampaignConversation(npcObject,player,world);
-  const contextual = campaign;
+  const contextual = bellwadeDialogue(npcObject,player,world)||campaign;
   const dialogueId = contextual?.id ||
     npcObject.dialogueId ||
     npcDefinition?.dialogueId ||
@@ -159,6 +161,7 @@ export function openDialogue(dialogueState, npcObject, player, world, guildPage=
   dialogueState.dialogueId = dialogueId;
 
   if(contextual) dialogueState.transientNodes[dialogueId]=contextual;
+  for(const node of contextual?.bellwadeNodes||[])dialogueState.transientNodes[node.id]=node;
 
   if (!npcObject.deferTalkObjective && (!contextual || contextual.ambientCampaign)) markPartyNpcTalkObjective(player, dialogueState.npcId);
 
@@ -592,7 +595,7 @@ function getDialogueChoiceEventId(dialogueState, nodeId, option) {
 
 function choiceHasCommittedEffects(option) {
   return !!(
-    option.act2Action || option.orderAction || option.regulatorStep !== undefined || option.karma || option.relationships || option.learnRoute ||
+    option.bellwadeAction || option.act2Action || option.orderAction || option.regulatorStep !== undefined || option.karma || option.relationships || option.learnRoute ||
     option.startsQuest || option.completesQuest || option.confirmsBloodlineQuest || option.poiResolution ||
     option.flagsSet || option.flagsCleared || option.revealsPoi || option.hostile || option.hostileNpcObjectId || option.costItems || option.requiresItems ||
     option.rewardItems || option.rewardXp || option.completesTalkObjective || option.action || option.opensShop || option.opensInventory || option.opensUi
@@ -1181,6 +1184,7 @@ function conditionValues(value) {
 
 function applyDialogueOptionEffects(dialogueState, option, player, world, originNodeId = null) {
   if (!option) return;
+  if(option.bellwadeAction){resolveBellwadeChoice(option.bellwadeAction,player,world,dialogueState.npcId);return;}
   if (option.act2Action) {
     const result=resolveAct2Dialogue(option.act2Action,player,world,dialogueState.npcId);
     dialogueState.effectReplyText=result.text||'';
@@ -2022,7 +2026,7 @@ export function updatePoiDiscovery(player, world) {
   const discovered = [];
 
   for (const object of world.objects) {
-    if (!object?.poiId) continue;
+    if (!object?.poiId || object.skipPoiDiscovery) continue;
 
     const d = Math.hypot(object.x - player.x, object.y - player.y);
     const radius = object.r || 28;
