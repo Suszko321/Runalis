@@ -131,7 +131,7 @@ function groundChunk(world,bx,by){
  // Authored wet furrows connect the orchard rows to the sluice, not a global water scatter.
  // Bridge piers stand in the blocked river beneath the playable deck, so this
  // face adds visible height without introducing invisible ground collision.
- drawEchorynLandmark(c,4,250.5*TILE-ox,103*TILE+106-oy,19*TILE,110);
+ if(!world.tiles[100]?.[250]?.bellwadeAuthored)drawEchorynLandmark(c,4,250.5*TILE-ox,103*TILE+106-oy,19*TILE,110);
  if(ox<123*TILE&&ox+CHUNK>92*TILE&&oy<118*TILE&&oy+CHUNK>99*TILE){
   for(let y=100;y<=116;y+=4){box(c,'#36463b',94*TILE-ox,y*TILE-oy,24*TILE,7);box(c,'#62756a',94*TILE-ox,y*TILE-oy,24*TILE,2);}
  }

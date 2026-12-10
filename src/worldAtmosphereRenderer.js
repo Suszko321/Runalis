@@ -26,7 +26,7 @@ export function drawAuthoredObject(ctx,o,camera,player) {
   }
   if(o.kind==='worldSecret'){drawNarrativeProp(ctx,{propType:o.claimed?'ruinWall':'blockedAlcove',scale:.7},x,y);return true;}
   if(o.kind==='worldRelic'){drawNarrativeProp(ctx,{propType:'warningBell',scale:1.8,lit:!!player?.worldMemory?.inscriptions?.[o.id]},x,y);return true;}
-  if(o.propType==='townBuilding'){ctx.save();if(o.ruined)ctx.filter='saturate(.6) brightness(.78)';if(o.echorynStructure&&player&&Math.abs(player.x-o.x)<85&&player.y<o.y+12&&player.y>o.y-140)ctx.globalAlpha=.24;drawTownBuildingArt(ctx,o.buildingIndex,x,y,o.buildingHeight);ctx.restore();return true;}
+  if(o.propType==='townBuilding'){ctx.save();if(o.ruined)ctx.filter='saturate(.6) brightness(.78)';if(!o.house&&o.echorynStructure&&player&&Math.abs(player.x-o.x)<85&&player.y<o.y+12&&player.y>o.y-140)ctx.globalAlpha=.24;drawTownBuildingArt(ctx,o.buildingIndex,x,y,o.buildingHeight);ctx.restore();return true;}
   if(o.propType==='modular'){drawLandmarkArt(ctx,o.artIndex,x,y,o.artWidth,o.artHeight);return true;}
   if(o.propType==='statue'){drawLandmarkArt(ctx,8,x,y,48*o.scale,72*o.scale);return true;}
   if(['pine','willow'].includes(o.propType)){ctx.save();if(o.propType==='willow')ctx.filter='hue-rotate(18deg) saturate(.7)';drawPropSprite(ctx,o.propType==='pine'?9:8,x,y+12,.8*o.scale);ctx.restore();return true;}

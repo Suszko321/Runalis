@@ -16,6 +16,7 @@ import {drawLastDawnKeepGround,queueLastDawnKeepLayers,drawLastDawnKeepRoof} fro
 import {drawVeyreignSurfaceGround,queueVeyreignSurfaceLayers} from './veyreignSurfaceArt.js';
 import {queueEastwatchLayers} from './eastwatchArt.js';
 import {drawAuthoredGround} from './authoredLandscapes.js';
+import {drawHouseInteriors} from './houseArt.js';
 import {drawBellwadeGround,drawBellwadeMillGround,drawBellwadeBoss,drawBellwadeTells,drawBellwadeEndings} from './bellwadeArt.js';
 import {drawBellwadeHazards} from './bellwadeBossEffects.js';
 // render.js
@@ -131,11 +132,12 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawVeyreignGround(ctx,world,camera);
   drawIronMireGround(ctx,world,camera);
   drawAct2Ground(ctx,world,camera);
+  drawHouseInteriors(ctx,world,camera,viewActor);
   drawSceneArtBack(ctx, world, camera);
   drawEnvironmentAtmosphere(ctx, world, camera, 'back', viewport);
   drawPresentationBack(ctx, world, player, camera, options);
 
-  drawOrrakaiWalls(ctx, world, camera, player);
+  drawOrrakaiWalls(ctx, world, camera, viewActor);
   const depthActors = getDepthActors(world, player);
   const actorLayers = [];
   queueOrrakaiPerimeterLayers(ctx, world, camera, actorLayers);
@@ -190,7 +192,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawActionStateVisuals(ctx, player, camera);
 
   drawObjectDepthOverlays(ctx, world, camera, depthActors);
-  drawOrrakaiOverhead(ctx, world, player, camera, depthActors);
+  drawOrrakaiOverhead(ctx, world, viewActor, camera, depthActors);
   drawLastDawnKeepRoof(ctx,world,viewActor,camera,viewport);
 
   drawWorldEffects(ctx, world, camera, 'front');

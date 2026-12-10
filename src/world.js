@@ -4,6 +4,7 @@ import {bellwadeGateBlocks} from './bellwadeQuestData.js';
 import {reconstructEchoryn,nearbyEchorynTrees} from './echorynLayout.js';
 import {orrakaiWalkLevel} from './orrakaiLayout.js';
 import {applyAuthoredLandscapes} from './authoredLandscapes.js';
+import {closedHouseDoorAt} from './houseLayout.js';
 // world.js
 // Runalis world bridge.
 // This file should stay small.
@@ -131,7 +132,7 @@ export function isPassable(world, worldX, worldY) {
   const tileY = worldToTile(worldY);
   if(bellwadeGateBlocks(world,worldX,worldY)||pointInsideEncounterBarrier(world.encounterBarriers,worldX,worldY)||pointInsideEncounterBarrier(world.arenaBarriers,worldX,worldY))return false;
 
-  return isTilePassable(world, tileX, tileY)&&!nearbyEchorynTrees(world,worldX,worldY).some(t=>Math.hypot(worldX-t.x,worldY-t.y)<9*t.size)&&!world.continentRuntime?.blocksAt?.(worldX,worldY);
+  return isTilePassable(world, tileX, tileY,worldX,worldY)&&!nearbyEchorynTrees(world,worldX,worldY).some(t=>Math.hypot(worldX-t.x,worldY-t.y)<9*t.size)&&!world.continentRuntime?.blocksAt?.(worldX,worldY);
 }
 
 export function isActorPositionPassable(world, worldX, worldY, radius = 10) {
@@ -247,10 +248,11 @@ function moveActorCollisionStep(actor, world, deltaX, deltaY, safeRadius) {
 }
 
 function pointInsideEncounterBarrier(barriers,x,y){if(!barriers)return false;for(const b of barriers)if(x>=b.x&&y>=b.y&&x<=b.x+b.w&&y<=b.y+b.h)return true;return false;}
-export function isTilePassable(world, tileX, tileY) {
+export function isTilePassable(world, tileX, tileY, worldX=(tileX+.5)*TILE,worldY=(tileY+.5)*TILE) {
   const tile = getTile(world, tileX, tileY);
 
   if (!tile) return false;
+  if(closedHouseDoorAt(world,tile,worldX,worldY))return false;
 
   const biomeId = tile.biome;
   const biome = BIOMES?.[biomeId];

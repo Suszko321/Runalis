@@ -1,5 +1,6 @@
 // Authored town geometry, in hidden gameplay cells. Narrative identities stay in hubSystem.
 import {TILE} from './data.js';
+import {houseCell} from './houseLayout.js';
 
 export const ORRAKAI_REVISION = 6;
 export const ORRAKAI_SOUTH_WALL_ROW = 44;
@@ -70,12 +71,21 @@ export function reconstructOrrakai(world){
  for(const b of world.buildings){
    const [gapStart,gapEnd]=partitionGap(b);
    for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++){
-     const door=y===b.y+b.h-1&&(x===b.x+b.door||x===b.x+b.door+1);
      const partition=x===b.x+b.partition&&y>b.y&&y<b.y+b.h-1&&(y<b.y+gapStart||y>=b.y+gapEnd);
-     if(!door&&(x===b.x||x===b.x+b.w-1||y===b.y||y===b.y+b.h-1||partition))block(x,y);
+     if(houseCell(b,x,y)==='wall'||partition)block(x,y);
      else Object.assign(world.tiles[y][x],{biome:'ruin',passable:true,interiorId:b.id});
    }
  }
+ const home=world.buildings.find(b=>b.id==='home');
+ home.doorId='orrakai-home-front-door';
+ home.doorX=(home.x+home.door+1)*TILE;
+ // Keep the original partitions and furnishings. Only add a leaf to the
+ // existing opening in Corin's combined workshop and home.
+ for(let x=home.x+home.door;x<=home.x+home.door+1;x++){
+   world.tiles[home.y+home.h-1][x].houseDoorId=home.doorId;
+ }
+ const front=(home.y+home.h)*TILE;
+ world.objects.push({id:home.doorId,kind:'houseDoor',name:home.name,x:home.doorX,y:front+6,front,r:5,hideLabel:true});
  if (!world.objects.some(o=>o.id==='orrakaiTailor')) world.objects.push({
    id:'orrakaiTailor',npcId:'orrakaiTailor',kind:'npc',name:'Nessa Reed, Tailor',
    ...point(8,38),r:14,tailorService:true,stationary:true,disposition:'friendly',

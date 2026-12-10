@@ -1,10 +1,9 @@
 import {TILE} from './data.js';
 import {ECHORYN_RIVERS,ECHORYN_ROADS,routeDistance} from './echorynGeography.js';
 import {installBellwadeQuestSurface} from './bellwadeQuest.js';
-import {BELLWADE_LYSA_LOOK} from './bellwadeQuestData.js';
+import {BELLWADE,BELLWADE_LYSA_LOOK,BELLWADE_WATCH_POINT,PILGRIM_CROSSING} from './bellwadeQuestData.js';
 
-export const BELLWADE={id:'bellwade',name:'Bellwade',x:219,y:85,w:48,h:39};
-export const PILGRIM_CROSSING={x:241,y:98,w:19,h:5};
+export {BELLWADE,PILGRIM_CROSSING};
 export const insideBellwade=(x,y)=>x>=BELLWADE.x*TILE&&x<(BELLWADE.x+BELLWADE.w)*TILE&&
   y>=BELLWADE.y*TILE&&y<(BELLWADE.y+BELLWADE.h)*TILE;
 const rect=(x,y,w,h)=>({x,y,w,h});
@@ -18,18 +17,23 @@ const roads=ECHORYN_ROADS.filter(r=>['pilgrim-road','grave-road','hunter-road'].
 export const BELLWADE_RACE={width:1.75,points:[[246,104.2],[240.8,106.2],[237.7,108.4],[236.2,111.4],[235.5,113.8],[232.6,116.7],[231.2,119.8],[234.6,122.8],[237,123.5]]};
 export const BELLWADE_DRAIN={width:.75,points:[[241,93],[243,93],[245,94],[248,94.6]]};
 export const BELLWADE_BUILDINGS=[
+ {id:'dyers-cottage',name:'Dyer’s Cottage',body:rect(212,91,5,4),roof:'clay'},
+ {id:'ferrier-home',name:'Ferrier’s House',body:rect(212,105,4,4),roof:'reed'},
+ {id:'storehouse',name:'Market Storehouse',body:rect(217,104,4,4),roof:'moss'},
  {id:'reed-house',name:'Reed House',body:rect(220,93,4,4),roof:'reed'},
  {id:'weavers-home',name:'Weaver’s House',body:rect(221,104,5,3),roof:'clay'},
  {id:'chapel',name:'Pilgrim Chapel',body:rect(231,86,5,5),roof:'slate'},
  {id:'ward',name:'Maera Fen’s Ward',body:rect(224,87,6,5),roof:'moss',open:[2,3]},
- {id:'apothecary',name:'Sella Marr’s Apothecary',body:rect(237,94,5,4),roof:'clay',open:[2,3]},
+ {id:'apothecary',name:'Sella Marr’s Apothecary',body:rect(237,93,5,4),roof:'clay',open:[2,3]},
  {id:'mill',name:'Bellwade Old Mill',body:rect(231,108,5,5),roof:'mill'},
- {id:'toll',name:'Pilgrim Crossing Toll Shelter',body:rect(242,94,3,3),roof:'moss'}
+ {id:'toll',name:'Pilgrim Crossing Gatehouse',body:rect(242,94,3,3),roof:'slate'}
 ];
 const lanes=[
+ {width:2.5,points:[[212,101],[214,97],[219,97],[222,99]]},
+ {width:2.5,points:[[214,101],[215,104],[216,110],[222,109],[225,108]]},
  {width:3,points:[[222,99],[225,99],[225,97],[225,93],[227,93]]},
- {width:3,points:[[230,100],[233,96],[233,91]]},
- {width:2.5,points:[[233,93],[239,90],[242,90],[243,92],[243,98]]},
+ {width:3.5,points:[[229,99],[231,96],[233,94],[233,91]]},
+ {width:2.5,points:[[233,93],[239,90],[242,90]]},
  {width:2.8,points:[[240,101],[241,98]]},
  {width:2.8,points:[[231,102],[230,106],[229,110],[229,116],[231,118]]},
  {width:2.8,points:[[225,108],[226,106],[228,104],[231,103]]},
@@ -37,17 +41,17 @@ const lanes=[
  {width:2.0,points:[[237,92],[241,92],[245,92],[245,95]]}
 ];
 const terraces=[rect(222,95,3,1),rect(229,95,3,1),rect(235,95,2,1)];
-const market=rect(226,99,14,5);
-const workyard=rect(238,92,5,2);
+const market=rect(222,98,17,6);
+const workyards=[rect(237,91,4,3),rect(212,95,5,3),rect(213,109,7,3)];
 
 export const BELLWADE_RETIRED=new Set([
  'pilgrim-bridge-wall-1','pilgrim-bridge-wall-2','pilgrim-bridge-pillar-1','site-bridge-masons',
  'auth-bridge-masons-0','auth-bridge-masons-1','auth-bridge-masons-2','auth-bridge-masons-3','auth-bridge-masons-4'
 ]);
 const kept={
- 'pilgrim-bridge-sign':[245,97.45], 'pilgrim-crossroads-sign':[264,96],
+ 'pilgrim-bridge-sign':[236.3,98], 'pilgrim-crossroads-sign':[264,96],
  'pilgrimCryptEntrance':[223,114], pilgrimBridgeCampfire:[229,106],
- 'pilgrim-bridge-traveling-merchant':[227,103], sableCartographer:[225,100], bridgeLampKeeper:[236,97],
+ 'pilgrim-bridge-traveling-merchant':[227,103], sableCartographer:[225,100], bridgeLampKeeper:[232,95.6],
  'auth-bridge-masons-resource':[222,112], 'nav-hearthmereFrontier-pilgrimBridge':[228,97],
  'act1BridgeWreckedWagon':[270,110],act1BridgeScatteredMedicine:[271,111],act1BridgeBarricade:[273,109],
  act1BridgeBurnedRecords:[270,113],act1BridgeRedSealEvidence:[272,111],covenantConvoySurvivor:[269,111],
@@ -68,13 +72,17 @@ function replaceTerrain(world){
   else if(wet||race){ground=race?'race':'river';biome='water';passable=false;}
   else if(contains(market,x,y)){ground='square';biome='path';}
   else if(road||lane){ground=road?'street':'lane';biome='path';}
-  else if(contains(workyard,x,y)){ground='yard';biome='path';}
+  else if(workyards.some(yard=>contains(yard,x,y))){ground='yard';biome='path';}
   if(building&&!wet&&!race){
    const b=building.body,interior=building.open&&x>b.x&&x<b.x+b.w-1&&y>b.y&&
      (y<b.y+b.h-1||building.open.includes(x-b.x));
    passable=!!interior;ground=interior?'ward':'foundation';biome=passable?'path':'wall';
   }
   if(!wet&&!deck&&terraces.some(r=>contains(r,x,y))){ground='terrace';biome='wall';passable=false;}
+  if(ground==='meadow'){
+   world.tiles[y][x]={...tile,bellwadeAuthored:true,bellwadeGround:ground};
+   continue;
+  }
   const elevation=x<244&&y<95?1:y>108&&x<242?-1:0;
   world.tiles[y][x]={region:tile.region,variant:tile.variant,moisture:tile.moisture,
    bellwadeAuthored:true,bellwadeGround:ground,biome,passable,elevation,
@@ -104,7 +112,7 @@ export function composeBellwade(world){
   else if(insideBellwade(o.x,o.y)&&!o.npcId&&!o.questId&&!o.poiStateCondition&&
           !['navStone','dungeonEntrance','sideZoneEntrance','ore','herb','fish','bone','gravecap'].includes(o.kind))continue;
   else if(insideBellwade(o.x,o.y)&&['ore','herb','fish','bone','gravecap'].includes(o.kind))
-    Object.assign(o,point(216,Math.max(88,Math.min(115,Math.floor(o.y/TILE)))),{bellwadeRemapped:true});
+    Object.assign(o,point(207,Math.max(88,Math.min(115,Math.floor(o.y/TILE)))),{bellwadeRemapped:true});
   objects.push(o);
  }
  world.objects=objects;
@@ -122,8 +130,12 @@ export function composeBellwade(world){
   add(b.id,'building',x,y,{bellwadeBuilding:b});
  }
  for(const [id,art,x,y,extra] of [
-  ['name','sign',222,97,{name:'Bellwade'}],['market-baker','stall',229,98,{trade:'bread'}],
-  ['market-harvest','stall',232,98,{trade:'produce'}],['market-fish','stall',236,103,{trade:'fish'}],
+  ['name','sign',213,99,{name:'Bellwade'}],['market-baker','stall',224,97.4,{trade:'bread'}],
+  ['market-harvest','stall',230,97.5,{trade:'produce'}],['market-fish','stall',235,103.4,{trade:'fish'}],
+  ['market-bench','bench',227.3,102.6],['market-store-crates','produce',220.7,103.2],['dyers-linen','linen',213.3,95],
+  ['dyers-wash','trough',215.9,96],['dyers-table','workbench',214.6,95.5],['ferrier-garden','garden',213.7,110.5],
+  ['ferrier-seat','bench',215.5,109.9],['store-yard','garden',217.6,110.4],['ferrier-boots','bench',212.2,109.5],
+  ['gatehouse-standard','watchStandard',242,96.4],['winch','winch',240.45,97.35],
   ['spring','spring',241,88,{name:'Bellwade Freshwater Spring'}],
   ['mill-wheel','wheel',235.8,111.4],['mill-hoist','hoist',231.1,114.9],
   ['mill-outfall','headwall',232.5,121.8],['shop-drain','drain',245,93.6],
@@ -142,8 +154,10 @@ export function composeBellwade(world){
   ['bank-reeds','reeds',244.6,95.85],['ford-reeds','reeds',246,94.85],
   ['wheel-reeds','reeds',236.2,114.6],['outfall-reeds','reeds',231.3,120.8]
  ])add(id,art,x,y,extra);
- add('bridge-north','parapet',250,97.45,{drawRadius:340});
- add('bridge-south','parapet',250,102.55,{drawRadius:340});
+ const deckX=PILGRIM_CROSSING.x+(PILGRIM_CROSSING.w-1)/2;
+ const railRadius=PILGRIM_CROSSING.w*TILE/2+60;
+ add('bridge-north','parapet',deckX,PILGRIM_CROSSING.y-.45,{drawRadius:railRadius});
+ add('bridge-south','parapet',deckX,PILGRIM_CROSSING.y+PILGRIM_CROSSING.h-.45,{drawRadius:railRadius});
  for(const [id,art,x,y] of [['cart','harvestCart',225,103],['mill-wood','woodPile',230,112],['yard-barrels','barrels',237,92],
    ['market-light-west','lantern',226,99],['market-light-east','lantern',238,102],['spring-light','lantern',240,89],
    ['toll-light','lantern',243,97]])add(id,null,x,y,{propType:art,scale:1.08});
@@ -151,15 +165,23 @@ export function composeBellwade(world){
   ['maera','Maera Fen',226,90,'female','#bab2a1','#b8795b','#6d8271'],
   ['lysa','Lysa Venn',228.6,93.5,BELLWADE_LYSA_LOOK.bodyType,BELLWADE_LYSA_LOOK.hair,
    BELLWADE_LYSA_LOOK.skin,BELLWADE_LYSA_LOOK.shirt],
-  ['sella','Sella Marr',239,98.2,'female','#432e28','#cc9970','#526d74'],
+  ['sella','Sella Marr',238.9,97.7,'female','#432e28','#cc9970','#526d74'],
   ['ivo','Ivo Bell',230,109.1,'male','#9a7350','#c19069','#806949'],
-  ['bram','Bram Tolliver',243,97.4,'male','#70635c','#b18261','#756f55'],
-  ['baker','Bellwade Baker',229,98.7,'male','#352b26','#8f614a','#a67050'],
-  ['grower','Bellwade Grower',232,98.7,'female','#a36746','#e2b090','#657952']
+  ['bram','Bram Tolliver',...BELLWADE_WATCH_POINT,'male','#70635c','#b18261','#2b5960'],
+  ['baker','Bellwade Baker',224,98.5,'male','#352b26','#8f614a','#a67050'],
+  ['grower','Bellwade Grower',231,98.6,'female','#a36746','#e2b090','#657952'],
+  ['dyer','Tess Rill',215.5,96.9,'female','#513d31','#c98d68','#685977'],
+  ['ferrier','Oren Beck',216.5,110,'male','#5b5847','#ad785b','#536e72']
  ];
  for(const [id,name,x,y,bodyType,hair,skin,shirt]of residents)objects.push({id:'bellwade-resident-'+id,kind:'npc',name,...point(x,y),
   r:10,disposition:'friendly',stationary:true,interactable:false,bodyType,hair,skin,shirt,pants:'#423f38',hideLabel:true});
+ for(const [id,name,x,y,talk]of [
+  ['ward-lane','Chapel Rise',229,97,'The uphill lane bends toward the ward and Pilgrim Chapel.'],
+  ['river-lane','Mill Lane',230,105,'Follow the lower lane to the old mill. The millrace and outfall are farther downriver.']
+ ])add(id,'post',x,y,{kind:'signpost',name,talk,r:12,interactable:true,decorative:false});
  objects.push({id:'bellwade-discovery',kind:'poiMarker',poiId:'bellwade',name:'Bellwade',...point(225,101),r:126,
+  decorative:true,interactable:false,hideLabel:true});
+ objects.push({id:'bellwade-west-discovery',kind:'poiMarker',poiId:'bellwade',name:'Bellwade',...point(215,99),r:126,
   decorative:true,interactable:false,hideLabel:true});
  objects.push({id:'pilgrim-crossing-discovery',kind:'poiMarker',poiId:'pilgrimBridge',name:'Pilgrim Crossing',...point(250,100),
   r:102,decorative:true,interactable:false,hideLabel:true});

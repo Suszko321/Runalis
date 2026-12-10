@@ -1,4 +1,5 @@
 import {TILE} from './data.js';
+import {assignAtlasHouse,installHouse} from './houseLayout.js';
 import {ensureOrrakaiStoryNpcPositions} from './orrakaiLayout.js';
 import {makeEnemy,makeObject} from './overworldUtils.js';
 import {getStoryFlag,setStoryFlag} from './storyProgress.js';
@@ -161,6 +162,14 @@ function updateOrderWorld(game){
   const visibility={corvenDask:has('operation')&&!o.corvenLeft,derrenHale:has('doctrine')&&!['rejected','limited','covenant'].includes(o.shelterOutcome),lysaHale:has('doctrine')&&!['rejected','limited','covenant'].includes(o.shelterOutcome),greyhavenAttendant:has('intake')&&!has('shelter'),greyhavenMael:has('shelter')&&!has('recognized')};
   for(const [id,visible]of Object.entries(visibility)){const actor=objects.find(a=>a.id===id);if(actor){actor.depleted=!visible;actor.interactable=visible;actor.hideLabel=!visible;}}
   for(const id of ['greyhavenHall','greyhavenHomeA','greyhavenHomeB','greyhavenWorkshop','greyhavenStorehouse']){const b=objects.find(a=>a.id===id);if(b&&has('restored')){b.propType='continentHouse';b.ruined=false;}}
+  if(has('restored'))for(const [id,name] of [['greyhavenHomeA','Greyhaven West House'],['greyhavenHomeB','Greyhaven East House']]){
+    const home=objects.find(o=>o.id===id);
+    if(!home||home.house)continue;
+    assignAtlasHouse(home,name);
+    const fitted={tiles:w.tiles,objects:[]};
+    installHouse(fitted,home);
+    for(const door of fitted.objects)register(w,door);
+  }
   for(const id of ['greyhavenMedicine','greyhavenPatientCot','greyhavenWash']){const fixture=objects.find(a=>a.id===id);if(fixture)fixture.depleted=!o.facilities.medicine;}
   const food=objects.find(a=>a.id==='greyhavenFood');if(food)food.depleted=!(o.food>0);
   const tools=objects.find(a=>a.id==='greyhavenTools');if(tools)tools.depleted=!has('materials');

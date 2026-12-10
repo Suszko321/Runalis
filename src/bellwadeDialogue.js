@@ -21,26 +21,34 @@ export function bellwadeDialogue(npc,actor,world){
  if(role==='bram'){
   line=s.culled ? 'The grille is up. Nella Pike and the three who stood with her are dead. I’ll be the one to tell their families.' :
    s.bridgeOpen ? 'The deck is clear. Mind the cart ruts on the east road.' :
-   'I dropped the grille when the wagons went across. One frightened fool on either bank could start a brawl. If you want to know why our folk are defending the mill, ask Maera who was in her beds last winter.';
-  if(!s.heard)c.push(choice('bramAccount','Tell me what happened at the crossing.'));
+   'I let people through on foot. A cart could push those wagons into the river, so carts wait. My watch stays by the winch. If someone draws steel down there, the first person they cut will have neighbours on both banks.';
+  if(!s.heard)c.push(choice('bramAccount','I’ll hear what the people by the wagons have to say.'));
   if(!s.bridgeOpen&&!world?.bellwadeCull&&world?.bellwadeBeat?.type!=='force'){
    c.push(branch('askForce','What if the watch cleared the deck?',id+'-force'));
-   c.push(branch('proposeCull','Threaten to kill Nella Pike and her blockade delegates.',id+'-cull'));
-   extra.bellwadeNodes=[node(id+'-force',name,'I can bring the watch to the grille. Our shields will drive the crowd back, and nobody is to draw a blade. You’ll get your road. Nella won’t get clean water.',[
+   extra.bellwadeNodes=[node(id+'-force',name,'I can take the watch down to the wagons. Shields out, blades sheathed. It will get the carts across. I can’t promise Nella anything about her water.',[
     choice('forcePassage','Back the watch. Clear the crossing by force.'),leave('Keep the grille down.')
-   ]),node(id+'-cull',name,'Nella Pike and the three downstream delegates are here for their families. The watch will keep its blades sheathed. If you kill them, there is no taking it back.',[
-    choice('confirmCull','Kill Nella Pike and the three delegates. This choice is permanent.'),leave('Back down. Leave the delegation unharmed.')
    ])];
   }
   if(s.dumping&&!s.sellaReported)c.unshift(choice('reportSella','Report what Sella has been sending down her drain.'));
+ }else if(role==='watch'){
+  line=s.bridgeOpen?'Bram says keep the road clear. If you need him, he’s by the winch.':
+   'Captain Tolliver has us holding here. You can walk to the wagons. Orders on moving them come from Bram, and only from Bram.';
  }else if(role==='nella'){
   line=s.bridgeHow==='force'&&!s.dischargeStopped ? 'Bram can walk his watch across. My neighbours still can’t drink.' :
    s.verified ? 'We watched the outlet ourselves. The river will take time to mend, but the new discharge has stopped.' :
-   s.sellaReported&&!s.dischargeStopped ? 'Sella’s drain was filthy. It ran clear when her shop was closed, and we still took sick at the bell.' :
-   'I ferry the families downstream. Look at the jar. We were drawing water when the evening bell sounded. I wrote down every time it happened.';
-  if(!s.tally)c.push(choice('nellaAccount','Hear her out and take the incident tally.'));
+   s.sellaReported&&!s.dischargeStopped ? 'The stone in Sella’s drain will stop the wash. I’m putting a clean jar out at the bell tonight, same as I did last night.' :
+   'I ferry the families downstream. The night my boy took sick, I’d just filled this jar. The water looked clear until the bell rang. If we lift that chain, what reason will anyone have to come and look?';
+  if(!s.tally)c.push(choice('nellaAccount','Let me see what you wrote down.'));
+  if(s.tavin==='spared'&&!s.bridgeOpen&&!s.verified&&!s.cleanCasks)
+   c.push(choice('verifyAndCasks','Send for clean spring water and check the outfall at the bell.'));
   if(s.dischargeStopped&&!s.verified)c.unshift(choice('verify','Ask the ferriers to verify the mill outfall at the next bell.'));
   if(!s.cleanCasks)c.push(choice('casks','Arrange clean spring water for the downstream families.'));
+  if(!s.bridgeOpen&&!world?.bellwadeCull&&!world?.bellwadeBeat){
+   c.push(branch('proposeCull','Give the delegation an ultimatum. Demand they cut the chain.',id+'-ultimatum'));
+   extra.bellwadeNodes=[node(id+'-ultimatum',name,'The chain stays. There are children drinking from that river tonight. If you mean to kill me and the three who stood with me, say it to our faces.',[
+    choice('confirmCull','Kill Nella Pike and the three delegates. This choice is permanent.'),leave('Stand down. Leave the delegation unharmed.')
+   ])];
+  }
  }else if(role==='maera'){
   line=s.report ? (s.tavin==='spared'?'Tavin is here to hear what was in that dispatch. Afterward, he and I have rounds to make.':'The household tally is at the chapel now. Let people read the names before they decide what to remember.') :
    s.tavin==='killed' ? 'The beds are still empty. Tavin worked hard for that, before all of this. We’ll keep the ward open.' :
@@ -53,7 +61,7 @@ export function bellwadeDialogue(npc,actor,world){
  }else if(role==='sella'){
   line=s.restitution ? 'The casks and cloth on my account are for the river families. I’ve hired someone to cart the wash away.' :
    s.sellaReported ? 'Bram put a stone in my drain. I know what I was washing into it. I didn’t make your river rise at the bell.' :
-   'I work with alum, ash and bitter herbs. The wash stains the river stones. That doesn’t make it the brown surge Nella talks about.';
+   'I rinse cloth with alum and ash. Of course the stones are stained. It’s on the stone by morning, not just when the bell rings. If you want my books, they’re here on the counter.';
   if(!s.ledger)c.push(choice('ledger','Ask for the workshop operating ledger.'));
   if(s.dumping&&!s.restitution)c.push(choice('restitution','Ask Sella to supply clean casks and pay for the waste cart.'));
  }else if(role==='ivo'){
@@ -97,6 +105,9 @@ export function bellwadeDialogue(npc,actor,world){
   if(!s.dischargeStopped)c.push(choice('waitEvening','Wait for the evening bell.'));
   if(s.culled&&s.dischargeStopped&&!s.verified)c.push(choice('verify','Inspect the outfall at the next bell to verify that the discharge has stopped.'));
   if(actor.classId==='waverider'&&!s.currentRead&&!s.dischargeStopped)c.push(choice('readCurrent','Read the currents as a Waverider.'));
+ }else if(role==='dyer'||role==='ferrier'){
+  line=role==='dyer'?'Maera left broth on my sill for a week. Tavin came back with the draught every night until I could lift the kettle myself. I won’t tell Nella she imagined what she saw. I wish she’d come up and see the beds too.':
+   'I used to take the flour boats downriver. Nella taught me where to stay clear of the shoals. When my sister took fever, Tavin got her breathing again. Now I’m the one drawing water from the spring for both households.';
  }else if(role==='baker'||role==='grower'){
   line=s.report&&s.tavin==='killed'?(role==='baker'?'Maera put up the names. None of them will bring Nella’s neighbours back.':
    'Mine’s on the board. I won’t forget whose rounds brought me bread, or whose choice put others in those beds.'):

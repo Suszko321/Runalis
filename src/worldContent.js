@@ -447,7 +447,7 @@ export const WORLD_POIS = {
     radius: 30,
     recommendedLevel: 7,
     description:
-      'The stone bridge and toll shelter on the road east out of Bellwade.',
+      'An old stone span with a watch gatehouse at the west end. Downstream families have chained their wagons across the deck.',
     discoveredText: 'Pilgrim Crossing discovered.',
     mapIcon: 'bridge',
     theme: 'ruin',

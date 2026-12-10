@@ -1,5 +1,7 @@
 import {TILE} from './data.js';
-import {inBuilding,ORRAKAI_SOUTH_WALL_ROW,partitionGap} from './orrakaiLayout.js';
+import {ORRAKAI_SOUTH_WALL_ROW,partitionGap} from './orrakaiLayout.js';
+import {insideHouse,houseDoor} from './houseLayout.js';
+import {drawHouseLeaf} from './houseArt.js';
 import {drawTownDetailArt,drawEnvironmentProp} from './environmentArt.js';
 import {drawPropSprite,terrainPattern,asset} from './spriteArt.js';
 import {loadArtImage,watchArtLoad} from './worldArtLoading.js';
@@ -205,12 +207,11 @@ export function drawOrrakaiWalls(c,world,cam,player){
  for(const b of world.buildings){if(!visible(c,b,cam))continue;const x=b.x*TILE-cam.x,y=b.y*TILE-cam.y,w=b.w*TILE,h=b.h*TILE;
   wall(c,x,y-48,w,74,b.id!=='shrine',cam);side(c,x,y,h-14,cam);side(c,x+w-18,y,h-14,cam);
   if(b.id==='shrine')for(const dx of [56,144,280,384])civicSprite(c,5,x+dx,y-40,22,61);
-  const alpha=fades.get(world)?.get(player)?.values[b.id]??(inBuilding(b,player.x,player.y,8)?0:1);
-  c.save();c.globalAlpha=.16+.84*alpha;
-  for(const [sx,sy,sw] of frontSegments(b))wall(c,sx-cam.x,sy-cam.y-62,sw,68,true,cam);
-  c.restore();
+  const face=insideHouse(b,player)?16:62;
+  for(const [sx,sy,sw] of frontSegments(b))wall(c,sx-cam.x,sy-cam.y-face,sw,face+6,true,cam);
   const dx=(b.x+b.door)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
   civicSprite(c,4,dx-10,dy-64,84,72);
+  if(b.doorId)drawHouseLeaf(c,b.doorX-cam.x,dy-1,!!houseDoor(world,b.doorId)?.opened,53);
   c.save();c.font='11px Georgia';c.textAlign='center';c.fillStyle='#d9c294';c.fillText(b.workshopName||b.name,dx+TILE,dy+19);
   if(b.workshopName){c.font='9px Georgia';c.fillStyle='#b4aa91';c.fillText(b.name,dx+TILE,dy+31);}
   c.restore();
@@ -226,13 +227,12 @@ function outline(c,p,cam){const x=Math.round(p.x-cam.x),y=Math.round(p.y-cam.y);
 export function drawOrrakaiOverhead(c,world,player,cam,actors=[]){
  if(!world.orrakaiRevision)return;
  const depthActors=[...actors,...world.objects.filter(o=>o.kind==='npc')];
- let views=fades.get(world);if(!views){views=new WeakMap();fades.set(world,views);}let state=views.get(player);const now=performance.now();if(!state){state={time:now,values:{}};views.set(player,state);}const dt=Math.min(.05,(now-state.time)/1000);state.time=now;
+ let views=fades.get(world);if(!views){views=new WeakMap();fades.set(world,views);}let state=views.get(player);if(!state){state={values:{}};views.set(player,state);}
  let obstructed=false;
  for(const b of world.buildings){if(!visible(c,b,cam))continue;
   const x=b.x*TILE,y=b.y*TILE,w=b.w*TILE,h=b.h*TILE;
-  const inside=inBuilding(b,player.x,player.y,8),roofOverlap=overlap(player,x-8,y-58,w+16,h+6);
-  const target=inside||roofOverlap?0:1;
-  const prior=state.values[b.id]??target,alpha=prior+(target-prior)*(1-Math.exp(-dt*16));state.values[b.id]=alpha;
+  const roofOverlap=overlap(player,x-8,y-58,w+16,h+6);
+  const alpha=insideHouse(b,player)?0:1;state.values[b.id]=alpha;
   // Each front wall sorts at its own feet; do not redraw it over actors standing in front.
   for(const [sx,sy,sw] of frontSegments(b))if(depthActors.some(a=>a.y<sy&&overlap(a,sx,sy-62,sw,68))){
     c.save();c.globalAlpha=Math.min(.16+.84*alpha,overlap(player,sx,sy-62,sw,68)&&player.y<sy ? .13 : 1);wall(c,sx-cam.x,sy-cam.y-62,sw,68,true);c.restore();

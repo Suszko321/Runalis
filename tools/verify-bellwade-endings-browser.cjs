@@ -36,8 +36,10 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
    await bindSession(surface);
   };
   const reload=async()=>{
-   await page.evaluate(()=>bellGame().save(false));
-   await page.reload();await page.locator('[data-load="playerSmoke"]').click();await bindSession();
+   const profileId=await page.evaluate(()=>{
+    const g=bellGame();if(!g.save(false))throw Error('Bellwade host save failed');return g.profileId;
+   });
+   await page.reload();await page.locator(`[data-load="${profileId}"]`).click();await bindSession();
   };
   const place=async(x,y)=>page.evaluate(([x,y])=>atBellwade(x*32,y*32),[x,y]);
   const object=async id=>page.evaluate(id=>{const o=bellObject(id);atBellwade(o.x,o.y);},id);
@@ -118,7 +120,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   console.log('PASS desktop mercy verification, save/reload with only casks outstanding, rendered quest detail and peaceful opening');
 
   await start();
-  const cullPrompt=async()=>{await interact('bellwade-resident-bram');await keyChoice('proposeCull');};
+  const cullPrompt=async()=>{await interact('bellwade-nella');await keyChoice('proposeCull');};
   await cullPrompt();await keyChoice('leave');await page.waitForFunction(()=>!bellGame().dialogue.active);
   assert(await page.evaluate(()=>!bellGame().world.bellwadeCull&&!bellState().culled&&!!bellGame().world.bellwadeGate));
   await cullPrompt();await keyChoice('confirmCull');
@@ -130,7 +132,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await page.waitForFunction(()=>bellGame().world.enemies.filter(e=>e.bellwadeCullMember&&e.hp===e.maxHp).length===4);
   console.log('PASS desktop cull confirmation cancel, native death screen and fresh encounter on retry');
 
-  await place(243.25,100.6);
+  await place(249.25,100.6);
   await page.waitForFunction(()=>bellGame().world.enemies.some(e=>e.bellwadeCullMember&&
    ['preparing','recovering'].includes(e.enemyState)),null,{timeout:8000}).catch(async error=>{
    const combat=await page.evaluate(()=>{
@@ -160,12 +162,12 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await start(false);await createP2();await joinP2();
   await page.evaluate(async()=>{
    const g=bellGame(),{exitCapitalHub}=await import('/src/hubSystem.js');exitCapitalHub(g);
-   const o=bellObject('bellwade-resident-bram');
-   atBellwade(o.x,o.y+17);atBellwade(o.x+18,o.y+18,g.player.coop.players[0]);
+   const o=bellObject('bellwade-nella');
+   atBellwade(o.x,o.y+17);atBellwade(o.x-18,o.y+18,g.player.coop.players[0]);
   });
   // Both controls request interaction in the same frame. Only one conversation owns a decision.
   await page.evaluate(()=>{pad(0,0);pad(1,0);});
-  await page.waitForFunction(()=>bellGame().dialogue.npcObjectId==='bellwade-resident-bram');await page.evaluate(()=>{pad(0);pad(1);});
+  await page.waitForFunction(()=>bellGame().dialogue.npcObjectId==='bellwade-nella');await page.evaluate(()=>{pad(0);pad(1);});
   await choice('proposeCull');await choice('confirmCull');
   const vote=index=>page.locator('[data-entry-vote="'+index+':true"]').click();
   await page.locator('#partyEntryPanel').waitFor();
@@ -180,15 +182,16 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
     if(open)await page.waitForFunction(()=>[bellGame().player,...bellGame().player.coop.players].every(a=>a.x>252*32));
     else{
      await page.waitForTimeout(750);
-     const x=await page.evaluate(()=>[bellGame().player,...bellGame().player.coop.players].map(a=>a.x));
-     assert(x.every(x=>x>245*32&&x<246*32));
+     assert(await page.evaluate(()=>{
+      const g=bellGame();return [g.player,...g.player.coop.players].every(a=>a.x>249*32&&a.x<g.world.bellwadeGate.x);
+     }));
     }
    }finally{await page.evaluate(()=>{pad(0);pad(1);});}
   };
   await cross(false);
   const acceptSharedCull=async()=>{
-   await object('bellwade-resident-bram');await pressPad(0,0);
-   await page.waitForFunction(()=>bellGame().dialogue.npcObjectId==='bellwade-resident-bram');
+   await object('bellwade-nella');await pressPad(0,0);
+   await page.waitForFunction(()=>bellGame().dialogue.npcObjectId==='bellwade-nella');
    await choice('proposeCull');await choice('confirmCull');
    await vote(0);
    assert(await page.evaluate(()=>!bellGame().world.bellwadeCull&&!!bellGame().world.bellwadeGate));

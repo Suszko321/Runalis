@@ -12,6 +12,7 @@ import {enemyXPForLevel} from './enemyProgression.js';
 import {routeDistance} from './echorynGeography.js';
 import {spaceNavStoneNetwork} from './navStoneNetwork.js';
 import {composeGameplayDiscoveries} from './gameplayDiscoveries.js';
+import {identifySurfaceHouses,houseCell,installHouse} from './houseLayout.js';
 import {createEastwatchResidents,EASTWATCH_LANDMARK,EASTWATCH_ROADS} from './eastwatchBorder.js';
 import {CONTINENT_VERSION,CONTINENT_WIDTH,CONTINENT_HEIGHT,CONTINENT_REGIONS,CONTINENT_ROADS,CONTINENT_RIVERS,CONTINENT_LAKES,CONTINENT_ESCARPMENTS,CONTINENT_SPAWNS,migrateContinentalPosition,continentEcologyAt} from './continentDefinition.js';
 let blueprint=null;
@@ -54,11 +55,16 @@ function buildBlueprint(){
  spaceNavStoneNetwork(objects);
  const navStones=objects.filter(o=>o.kind==='navStone');
  const clearings=[...scene.clearings,...orrakai.clearings,...objects.filter(critical).map(o=>({x:o.x/TILE,y:o.y/TILE,r:o.kind?.endsWith('Entrance')?3:2}))];
- const structures=[...scene.structures,...orrakai.structures];
+ const allStructures=[...scene.structures,...orrakai.structures];
+ const houses=identifySurfaceHouses(objects,allStructures);
+ const houseIds=new Set(houses.map(o=>o.id));
+ const structures=allStructures.filter(s=>!houseIds.has(s.id));
  const packed=packAuthoredTiles(echoryn.tiles);
  const echorynRoadIds=['orrakai-south-approach',...EASTWATCH_ROADS];
  const newRoads=CONTINENT_ROADS.filter(r=>echorynRoadIds.includes(r.id));
- const trees=echoryn.echorynTrees.filter(t=>!newRoads.some(r=>routeDistance(t.x/TILE,t.y/TILE,r)<r.width/2+2)&&!navStones.some(s=>Math.hypot(t.x-s.x,t.y-s.y)<(['nav-hearthmereFrontier-ashenOrchard','nav-hearthmereFrontier-demonCultLair','nav-hearthmereFrontier-castleVeyr'].includes(s.id)?6:3)*TILE));
+ const trees=echoryn.echorynTrees.filter(t=>!newRoads.some(r=>routeDistance(t.x/TILE,t.y/TILE,r)<r.width/2+2)&&!navStones.some(s=>Math.hypot(t.x-s.x,t.y-s.y)<(['nav-hearthmereFrontier-ashenOrchard','nav-hearthmereFrontier-demonCultLair','nav-hearthmereFrontier-castleVeyr'].includes(s.id)?6:3)*TILE)&&
+  !houses.some(o=>houseCell(o.house,Math.floor(t.x/TILE),Math.floor(t.y/TILE))||
+   Math.abs(t.x-o.house.doorX)<TILE&&Math.abs(t.y-(o.house.y+o.house.h)*TILE)<TILE));
  const treeBuckets=new Map();for(const t of trees)for(let by=Math.floor((t.y-20)/512);by<=Math.floor((t.y+20)/512);by++)for(let bx=Math.floor((t.x-20)/512);bx<=Math.floor((t.x+20)/512);bx++){const key=`${bx},${by}`,bucket=treeBuckets.get(key)||[];bucket.push(t);treeBuckets.set(key,bucket);}
  return {objects,enemies,locations,navStones,clearings,structures,packed,echorynRoadIds,encounterAreas:scene.encounterAreas,echoryn:{terrainFeatures:echoryn.terrainFeatures,trees,treeBuckets,revision:echoryn.echorynRevision},landscapes:echoryn.landscapes||[]};
 }
@@ -95,6 +101,8 @@ export function createContinentalWorld(options={}){
  composeGameplayDiscoveries({...world,objects,enemies});
  for(const e of enemies)configureEncounterEnemy(e,geographicEncounterProfile(e.x/TILE,e.y/TILE),e.id);
  world.echorynPresentation={...world,terrainFeatures:{...blueprint.echoryn.terrainFeatures,roads:[...(blueprint.echoryn.terrainFeatures.roads||[]),...world.terrainFeatures.roads.filter(r=>blueprint.echorynRoadIds.includes(r.id))]}};
+ const houseWorld={tiles:world.tiles,objects};
+ for(const o of objects.filter(o=>o.house))installHouse(houseWorld,o);
  world.continentRuntime=createContinentalRuntime(world,{objects,enemies,terrain});
  world.continentRuntime.activate([{x:world.spawn.x,y:world.spawn.y}],options.player);
  return world;

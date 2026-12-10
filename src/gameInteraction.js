@@ -285,6 +285,11 @@ export function interact(game) {
   if (handleBellwadeInteraction(game,nearest)||handleAct2Station(game,nearest)||handleIronMireInteraction(game,nearest)||handleVeyreignInteraction(game,nearest)||handleOrchardInteraction(game,nearest)||handleGroveInteraction(game,nearest)||handleCampaignInteraction(game,nearest)) return;
 
   switch (nearest.kind) {
+    case 'houseDoor':
+      if(nearest.locked){game.log(nearest.lockMessage||'The door is locked.');return;}
+      nearest.opened=true;
+      game.log('Opened '+nearest.name+'.');
+      return;
     case 'worldRelic':
       soundWorldRelic(game,nearest);
       return;

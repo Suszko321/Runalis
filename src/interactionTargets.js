@@ -41,6 +41,11 @@ export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE)
     if (object.hiredAdventurer && (actor.isMoving||object.simulatedInCombat)) continue;
     if (!isQuestObjectVisible(object,actor)) continue;
     if (!canReachSurfaceRoom(world,actor,object,range)) continue;
+    if(object.kind==='houseDoor'){
+      const inside=actor.y<object.front-18;
+      const y=inside?object.front-20:object.y;
+      if(object.opened||!hasLineOfSight(world,actor.x,actor.y,object.x,y))continue;
+    }
 
     const d = Math.hypot(object.x - actor.x, object.y - actor.y);
     // Give a player standing directly on a stair landing the travel action.
@@ -48,7 +53,7 @@ export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE)
     const priority = getInteractionPriority(object);
 
     if (
-      (!world.orrakaiRevision || hasLineOfSight(world,actor.x,actor.y,object.x,object.y)) &&
+      (!world.orrakaiRevision || object.kind==='houseDoor' || hasLineOfSight(world,actor.x,actor.y,object.x,object.y)) &&
       (d < bestDistance - 1 || (Math.abs(d - bestDistance) <= 8 && priority > bestPriority))
     ) {
       best = object;

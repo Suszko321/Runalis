@@ -1,4 +1,5 @@
 import {TILE} from './data.js';
+import {assignHouse,installHouse} from './houseLayout.js';
 
 const point=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
 export const orvaneExteriorArrival=point(995,195);
@@ -20,6 +21,12 @@ export function createSaintOrvane(){
   }
   function house(id,type,x,y,w,h){
     art(id,type,x,y,w*TILE,(h+2)*TILE);
+    if(type==='House'){
+      const building=objects.at(-1);
+      assignHouse(building,{x:x-Math.floor(w/2),y:y-h+1,w,h},'Saint Orvane House');
+      installHouse({tiles,objects},building);
+      return;
+    }
     for(let j=y-h+1;j<=y;j++)for(let i=x-Math.floor(w/2);i<x-Math.floor(w/2)+w;i++)tiles[j][i]={biome:'stone',passable:false};
   }
   house('basilica','Abbey',61,14,17,9);

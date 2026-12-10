@@ -23,25 +23,33 @@ setStoryFlag(a,'bellwade.bridgeHow','force');
 installCampaignWorld(world);
 function open(x,y){const at=p(x,y);return isActorPositionPassable(world,at.x,at.y,12);}
 const exits=[[218,101],[267,100]];
-const points={entrance:[222,100],market:[233,100],chapel:[233,92],spring:[241,89],ward:[226,90],wardDoor:[226,91],
- shop:[239,95],yard:[240,92],ford:[245,95],mill:[230,112],outfall:[229,120],shelter:[242,97],crypt:[223,114],
+const points={entrance:[222,100],market:[233,100],dyersYard:[215,97],ferriersYard:[216,110],chapel:[233,92],spring:[241,89],ward:[226,90],wardDoor:[226.5,91],
+ shop:[239.5,95],yard:[240,92],ford:[245,95],mill:[230,112],outfall:[229,120],shelter:[242,97],crypt:[223,114],
  setup:[241,100],bridge:[250,100]};
 function reach(from,byBridge){
  const queue=[from],seen=new Set([from.join(',')]);
  for(let i=0;i<queue.length;i++){
   const [x,y]=queue[i];
-  for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){
+  // Half-tile steps include the centerline between the two doorway tiles.
+  for(const [dx,dy]of [[.5,0],[-.5,0],[0,.5],[0,-.5]]){
    const xx=x+dx,yy=y+dy,key=xx+','+yy;
-   if(xx<218||xx>267||yy<BELLWADE.y||yy>=BELLWADE.y+BELLWADE.h||seen.has(key))continue;
-   if(!byBridge&&world.tiles[yy][xx].bridge)continue;
+   if(xx<BELLWADE.x-1||xx>267||yy<BELLWADE.y||yy>=BELLWADE.y+BELLWADE.h||seen.has(key))continue;
+   if(!byBridge&&world.tiles[Math.floor(yy+.5)][Math.floor(xx+.5)].bridge)continue;
    if(open(xx,yy)){seen.add(key);queue.push([xx,yy]);}
   }
  }
  return seen;
 }
-for(const entrance of exits)for(const [id,target]of Object.entries(points))assert(reach(entrance,true).has(target.join(',')),`${entrance} → ${id}`);
+for(const entrance of exits){
+ const reachable=reach(entrance,true);
+ for(const [id,target]of Object.entries(points))assert(reachable.has(target.join(',')),`${entrance} → ${id}`);
+}
 assert(!reach(exits[0],false).has(exits[1].join(',')),'The former ford cannot bypass the bridge');
-for(let y=98;y<=102;y++)for(let x=241;x<260;x++)assert(open(x,y),`bridge ${x},${y}`);
+assert(PILGRIM_CROSSING.w>19&&PILGRIM_CROSSING.h>5);
+for(let y=PILGRIM_CROSSING.y;y<PILGRIM_CROSSING.y+PILGRIM_CROSSING.h;y++)
+ for(let x=PILGRIM_CROSSING.x;x<PILGRIM_CROSSING.x+PILGRIM_CROSSING.w;x++)assert(open(x,y),`bridge ${x},${y}`);
+assert.equal(world.tiles[91][218].bellwadeGround,'meadow');
+assert.equal(world.tiles[91][218].biome,world.tiles[91][209].biome,'the cottage meadow uses the regional ground biome');
 for(const path of [[[219,101],[264,101]],[[219,100],[264,100]],[[229,109],[229,116]],[[230,109],[230,116]]]){
  const [start,end]=path.map(([x,y])=>p(x,y));const actor={...start,radius:12};
  const dx=end.x-start.x,dy=end.y-start.y;
@@ -71,6 +79,10 @@ for(const id of ['pilgrimCryptEntrance','pilgrimBridgeWarden','covenantConvoySur
 assert(updateOldWellQuest(game));
 assert(world.objects.some(o=>o.id==='oldWellPatrolEvidence'&&!insideBellwade(o.x,o.y)));
 assert(runtime.allObjects.filter(o=>o.id.startsWith('bellwade-resident-')).every(o=>isActorPositionPassable(world,o.x,o.y,12)));
+const bram=runtime.findObject('bellwade-resident-bram'),nella=runtime.findObject('bellwade-nella'),winch=runtime.findObject('bellwade-winch');
+assert(Math.hypot(bram.x-winch.x,bram.y-winch.y)<TILE);
+assert.equal(bram.equipment.chest,'knightChest');
+assert(nella.x-bram.x>8*TILE,'neutral deck separates the watch and delegation');
 assert(runtime.findObject('act1BridgeSign').x>=260*TILE,'Campaign wayfinding stays clear of the deck');
 assert(!runtime.allObjects.some(o=>o.id.startsWith('bellwade-')&&o.kind.endsWith('Entrance')&&o.id!=='bellwade-mill-entrance'));
 assert.equal(getPoi('pilgrimBridge').name,'Pilgrim Crossing');

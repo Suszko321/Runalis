@@ -290,7 +290,8 @@ const launch = require('./browser-game-smoke.cjs');
       const {createWorld}=await import('/src/world.js'),{updateBellwade}=await import('/src/bellwadeQuest.js');
       const host=recoveryHost,a=host.player,b=a.coop.players[0];
       host.world=createWorld();
-      Object.assign(a,{x:243.5*32,y:98.1*32});Object.assign(b,{x:244.5*32,y:99.5*32});
+      const bram=host.world.continentRuntime.findObject('bellwade-resident-bram');
+      Object.assign(a,{x:bram.x,y:bram.y+18});Object.assign(b,{x:bram.x+28,y:bram.y+18});
       host.world.continentRuntime.refresh(host);updateBellwade(host);
     });
     await page.waitForFunction(()=>coopGame().world.bellwadeGate&&

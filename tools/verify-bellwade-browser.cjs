@@ -23,9 +23,6 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
    const {createPlayer,chooseClass}=await import('/src/player.js');
    const {createSaveState,readProfiles,writeProfiles}=await import('/src/gameSave.js');
    exitCapitalHub(g);
-   const {setStoryFlag}=await import('/src/storyProgress.js');
-   setStoryFlag(g.player,'bellwade.bridgeOpen');
-   setStoryFlag(g.player,'bellwade.bridgeHow','force');
    const p=createPlayer('Bellwade partner');chooseClass(p,'thornbinder');
    Object.assign(p,g.world.spawn,{profileId:'bellwadePartner',act1OpeningPending:false});
    p.story.flags.opening={introPlayed:true,maraConversationComplete:true};
@@ -44,17 +41,30 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await page.keyboard.down('d');
   await page.waitForFunction(()=>bellGame().player.x>221*32);
   await page.keyboard.up('d');
+  await visit(215,99,'west-yards');
   await visit(231,101,'market');
   await page.waitForFunction(()=>bellGame().player.discoveredPois?.bellwade);
   assert.equal(await page.evaluate(()=>bellGame().player.poiArrival),undefined,'discovering Bellwade does not show an arrival banner');
   await visit(226.5,90.5,'chapel-ward');
   await visit(230,114.5,'millrace');
+  await visit(241,98.5,'gatehouse');
   await visit(249,101,'crossing');
+  const scene=await page.evaluate(async()=>{
+   const {drawBellwadeGround}=await import('/src/bellwadeArt.js'),g=bellGame(),canvas=document.createElement('canvas');
+   const ctx=canvas.getContext('2d');
+   drawBellwadeGround(ctx,g.world,{x:218*32,y:91*32},{startX:218,endX:219,startY:91,endY:92});
+   return {meadowAlpha:ctx.getImageData(16,16,1,1).data[3],
+    wagons:g.world.objects.filter(o=>o.bellwadeArt==='roadWagon'&&!o.depleted).length,
+    closed:!!g.world.bellwadeGate};
+  });
+  assert.deepEqual(scene,{meadowAlpha:0,wagons:4,closed:true});
   assert.deepEqual(errors,[]);
 
   await page.evaluate(async()=>{
-   const {enterCapitalHub}=await import('/src/hubSystem.js');
-   enterCapitalHub(bellGame());
+   const {enterCapitalHub}=await import('/src/hubSystem.js'),{setStoryFlag}=await import('/src/storyProgress.js');
+   const g=bellGame();
+   setStoryFlag(g.player,'bellwade.bridgeOpen');setStoryFlag(g.player,'bellwade.bridgeHow','force');
+   enterCapitalHub(g);
    localStorage.setItem('runalis.coopCamera','forced');
    pad(0);pad(1);
   });
@@ -92,6 +102,6 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await visit(230,112,'split-compact');
   assert.equal(await page.evaluate(()=>bellGame().coopCameraShared),false);
   assert.deepEqual(errors,[]);
-  console.log('PASS live desktop Bellwade discovery without an arrival banner, and local split-screen crossing and opposing mill-lane travel');
+  console.log('PASS regional meadow, staged blockade, discovery without an arrival banner, and local split-screen crossing and opposing mill-lane travel');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

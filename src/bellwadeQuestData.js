@@ -8,12 +8,18 @@ export const BELLWADE_LYSA_LOOK=Object.freeze({
  bodyType:'female',hair:'#754931',skin:'#e3ab91',shirt:'#ba8a63',pants:'#423f38'
 });
 export const bellwadePoint=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
-export const BELLWADE_GATE={x:246*TILE,y:98*TILE,w:6*TILE,h:5*TILE};
+export const BELLWADE={id:'bellwade',name:'Bellwade',x:210,y:82,w:57,h:42};
+export const PILGRIM_CROSSING={x:239,y:97,w:25,h:7};
+export const BELLWADE_WATCH_POINT=[241.2,97.65];
+export const BELLWADE_NELLA_POINT=[249.9,100];
+export const BELLWADE_BLOCKADE_X=251;
+export const BELLWADE_GATE={x:BELLWADE_BLOCKADE_X*TILE,y:PILGRIM_CROSSING.y*TILE,w:TILE,h:PILGRIM_CROSSING.h*TILE};
 export const BELLWADE_DELEGATION=[
- ['bellwade-nella',243.1,100.5],['bellwade-delegation-0',244.4,99],
- ['bellwade-delegation-1',244.6,102],['bellwade-delegation-2',242.1,99.5]
+ ['bellwade-nella',249.5,100],['bellwade-delegation-0',249.85,98.25],
+ ['bellwade-delegation-1',249.95,102.1],['bellwade-delegation-2',248.2,101]
 ];
-export const insideBellwadeConfrontation=({x,y})=>x>=240*TILE&&x<=245.5*TILE&&y>=96*TILE&&y<=104*TILE;
+export const insideBellwadeConfrontation=({x,y},margin=0)=>x>=245*TILE+margin&&x<=BELLWADE_GATE.x-margin&&
+ y>=BELLWADE_GATE.y+margin&&y<=BELLWADE_GATE.y+BELLWADE_GATE.h-margin;
 export function bellwadeGateBlocks(world,x,y){
  const b=world?.bellwadeGate;
  return !!b&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;
@@ -31,12 +37,12 @@ const stage=(id,title,text,flag)=>({id,title,text,objectives:[{type:'storyFlag',
 export const BELLWADE_QUEST_DATA={
  id:BELLWADE_QUEST,title:'What the River Carries',type:'side',actId:'act1',
  summary:'Find out why Pilgrim Crossing is closed and negotiate passage through Bellwade.',
- description:'Downstream families have blocked Pilgrim Crossing. Bram Tolliver and Nella Pike are on the Bellwade approach.',
+ description:'Downstream families have chained wagons across Pilgrim Crossing. Bram holds the gatehouse and Nella speaks for the families at the wagons.',
  stages:[
-  stage('crossingClosed','Find out why Pilgrim Crossing is closed','Speak with Bram or Nella at the toll approach. The ward and riverbank are open to visitors.','heard'),
+  stage('crossingClosed','Find out why Pilgrim Crossing is closed','Speak with Bram at the gatehouse or cross the open deck to Nella at the wagons.','heard'),
   stage('traceDischarge','Trace the evening discharge','Follow the leads at the ward, apothecary service yard or lower riverbank.','millLead'),
   stage('oldMill','Investigate the old mill','Take the lane south from Bellwade’s market. The mill door is beside the waterwheel.','entered'),
   stage('endRite','Resolve the danger in the sluice','Follow the old service passage toward the tally of households.','dischargeStopped'),
-  stage('reopen','Reopen Pilgrim Crossing','Return to the toll approach to settle the remaining conditions for reopening the crossing.','bridgeOpen')
+  stage('reopen','Reopen Pilgrim Crossing','Return to the downstream delegation at the wagons to settle the remaining conditions for the crossing.','bridgeOpen')
  ]
 };

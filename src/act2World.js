@@ -1,4 +1,5 @@
 import {TILE} from './data.js';
+import {assignAtlasHouse,installHouse} from './houseLayout.js';
 import {SERAPH_TRIALS} from './seraphTrialData.js';
 import {makeEnemy} from './overworldUtils.js';
 import {ENCOUNTER_VERSION} from './encounterData.js';
@@ -324,6 +325,13 @@ export function buildAct2Instance(options, state, floor) {
   }
   if (!saved?.objects?.some(o=>o.id?.startsWith(`act2-${dungeonId}-`))) dressProps(world,domain?.id||(floor===1?'capital':'aqueduct'));
   repairSeraphWorld(world,true);
+  if(capital&&floor===1){
+    const house=world.objects.find(o=>o.propType==='continentHouse');
+    if(house){
+      assignAtlasHouse(house,'Zarynth Residence');
+      installHouse(world,house);
+    }
+  }
   const room=world.rooms.find(r=>r.role==='boss');
   if (room) world.bossRoomCenter=point(room.cx,room.cy);
   return world;

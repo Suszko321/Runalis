@@ -9,7 +9,7 @@ import {createSaveState,applySaveToGame} from '../src/gameSave.js';
 import {answerPartyEntry} from '../src/partyEntrySystem.js';
 import {hasPendingBossReward,claimBossFirstClear} from '../src/bossRewardSystem.js';
 import {handleBellwadeInteraction,updateBellwade} from '../src/bellwadeQuest.js';
-import {bellwadePoint as pt,bellwadeState,BELLWADE_QUEST,BELLWADE_DELEGATION,DROWNED_BLOOM,DAWNS_TITHE,insideBellwadeConfrontation} from '../src/bellwadeQuestData.js';
+import {bellwadePoint as pt,bellwadeState,BELLWADE,BELLWADE_QUEST,BELLWADE_DELEGATION,BELLWADE_GATE,DROWNED_BLOOM,DAWNS_TITHE,insideBellwadeConfrontation} from '../src/bellwadeQuestData.js';
 
 const player=(classId,subclass)=>{const p=createPlayer(classId);chooseClass(p,classId,undefined,{startingSubclass:subclass});return p;};
 function session(classId,subclass){
@@ -65,7 +65,7 @@ function crossesLocalRiver(w){
   if(x===265&&y===100)return true;
   for(const [dx,dy]of [[0,1],[0,-1],[1,0],[-1,0]]){
    const xx=x+dx,yy=y+dy,key=xx+','+yy;
-   if(xx<218||xx>267||yy<85||yy>123||visited.has(key))continue;
+   if(xx<BELLWADE.x-1||xx>BELLWADE.x+BELLWADE.w||yy<BELLWADE.y||yy>=BELLWADE.y+BELLWADE.h||visited.has(key))continue;
    visited.add(key);
    if(isActorPositionPassable(w,...Object.values(pt(xx,yy)),12))queue.push([xx,yy]);
   }
@@ -97,7 +97,7 @@ function spare(g){
  assert.equal(state(g).tavin,'spared');exit(g);
 }
 function proposeCull(g,actor=g.player){
- talk(g,'bellwade-resident-bram',actor);choose(g,'proposeCull');
+ assert(!talk(g,'bellwade-nella',actor).includes('confirmCull'));choose(g,'proposeCull');
  assert(g.dialogue.options.some(o=>o.id==='confirmCull'&&o.text.includes('permanent')));
 }
 const cullEnemies=g=>g.world.bellwadeCull?.enemies||[];
@@ -109,15 +109,21 @@ function defeatCullMembers(g,targets){
 {
  const g=session('gravecaller'),w=g.world;
  assert(g.player.quests.active[BELLWADE_QUEST]);
+ assert(!talk(g,'bellwade-nella').includes('confirmCull'));choose(g,'nellaAccount');
+ assert(state(g).heard&&state(g).tally,'Nella can introduce the standoff before Bram');
+ assert(!talk(g,'bellwade-resident-bram').includes('proposeCull'));leave(g);
+ talk(g,'bellwade-watch-0');assert.match(g.dialogue.text,/Captain Tolliver/);leave(g);
  for(const [start,delta]of [[pt(240,100),600],[pt(262,100),-600]]){
   const a={...start,r:12};moveActorWithCollision(a,w,delta,0,12);
-  assert(delta>0?a.x<246*32:a.x>252*32);
+  assert(delta>0?a.x>249*32&&a.x<BELLWADE_GATE.x:a.x>BELLWADE_GATE.x+BELLWADE_GATE.w);
  }
  assert(!hasLineOfSight(w,...Object.values(pt(245,100)),...Object.values(pt(253,100))));
  assert(!isActorPositionPassable(w,...Object.values(pt(247,95)),12));
  assert(!crossesLocalRiver(w),'closed crossing has no local water or bank bypass');
  Object.assign(g.player,pt(259,100));reload(g);assert(g.world.bellwadeGate);
  assert(g.player.x>=258*32&&!state(g).bridgeOpen,'previous east-side save remains on its own bank');
+ Object.assign(g.player,pt(252,100));reload(g);
+ assert(g.player.x>=BELLWADE_GATE.x+BELLWADE_GATE.w,'a save beside the former east edge remains on that side');
  enter(g);
  assert(!talk(g,'bellwade-tavin-sluice').includes('hearTavin'));leave(g);
  fight(g);assert(state(g).tavin===undefined);
@@ -176,19 +182,23 @@ for(const [classId,morph]of [['oathkeeper','sinful'],['thornbinder','fae']]){
  console.log('PASS '+classId+' '+morph+' unprepared retreat, consent withdrawal, casks, and spared return state');
 }
 
-for(const timing of ['after mercy','before the mill','Sella’s restitution']){
+for(const timing of ['after mercy','before the mill','Sella’s restitution','one handoff']){
  const g=session('oathkeeper');
  talk(g,'bellwade-resident-maera');assert.match(g.dialogue.text,/arrange spring-water casks with Nella first/);choose(g,'wardPlan');
  if(timing!=='before the mill')spare(g);
  if(timing==='Sella’s restitution'){
   inspect(g,'bellwade-wash-pay');talk(g,'bellwade-resident-sella');choose(g,'restitution');assert(state(g).restitution);
+ }else if(timing==='one handoff'){
+  talk(g,'bellwade-nella');choose(g,'verifyAndCasks');
  }else{
   talk(g,'bellwade-nella');choose(g,'casks');
  }
  assert(state(g).cleanCasks);assert(!state(g).verified&&!state(g).bridgeOpen);
  if(timing==='before the mill'){reload(g);assert(state(g).cleanCasks);spare(g);}
  assert.match(journal(g),/Ask Nella to verify/);assert.doesNotMatch(journal(g),/casks/);
- verifyWater(g);assert.equal(state(g).bridgeHow,'spared');assert(!quest(g));
+ if(timing==='one handoff')updateBellwade(g,2.7);
+ else verifyWater(g);
+ assert.equal(state(g).bridgeHow,'spared');assert(!quest(g));
  console.log('PASS mercy with casks '+timing+', followed by verification');
 }
 
@@ -218,7 +228,7 @@ for(const classId of ['gravecaller','oathkeeper']){
  assert(firstAttempt.every(e=>insideBellwadeConfrontation(e)&&isActorPositionPassable(g.world,e.x,e.y,e.r)));
  assert(!state(g).culled&&g.world.bellwadeGate);
  g.world.continentRuntime.refresh(g);assert(firstAttempt.every(e=>g.world.enemies.includes(e)));
- Object.assign(g.player,pt(243,100));
+ Object.assign(g.player,pt(249,100));
  Object.assign(g.camera,{x:g.player.x-480,y:g.player.y-270});
  let attacked=false;
  for(let i=0;i<40&&!attacked;i++){
@@ -226,6 +236,8 @@ for(const classId of ['gravecaller','oathkeeper']){
   attacked=firstAttempt.some(e=>getBasicEnemyAttack(e));
  }
  assert(attacked,'the delegation fights through normal enemy combat');
+ Object.assign(g.player,pt(245,101));updateBellwade(g);
+ assert(g.world.bellwadeCull.warned&&cullEnemies(g).length,'a retreat warning precedes the reset');
  Object.assign(g.player,pt(237,101));updateBellwade(g);
  assert(!cullEnemies(g).length&&!object(g,'bellwade-nella').depleted&&g.world.bellwadeGate);
  proposeCull(g);choose(g,'confirmCull');defeatCullMembers(g,cullEnemies(g).slice(0,1));

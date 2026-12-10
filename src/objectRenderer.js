@@ -52,6 +52,7 @@ import {worldObjectDepth} from './worldArtDirection.js';
 import {drawNarrativeProp,drawDungeonInteractable} from './propArt.js';
 import {drawArchitectureArt,drawEnvironmentProp,drawTownBuildingArt,drawLandmarkArt,drawTownDetailProp} from './environmentArt.js';
 import {drawBellwadeObject} from './bellwadeArt.js';
+import {drawHouseObject} from './houseArt.js';
 import { TILE } from './data.js';
 import {
   drawPixelGroundShadow,
@@ -121,6 +122,10 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
 
   for (const object of objects) {
     if (typeof object.drawActor === 'function') object.drawActor();
+    else if(object.kind==='houseDoor')continue;
+    else if(object.house)drawHouseObject(ctx,object,camera,world,viewActor,()=>{
+      if(!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
+    });
     else if(!drawBellwadeObject(ctx,object,camera,viewActor,world))drawObject(ctx, object, camera, questActor);
   }
 }
@@ -857,7 +862,9 @@ export function drawWorldInteractionIndicators(ctx, world, camera, actors) {
 
 function drawWorldInteractionIndicator(ctx, camera, target) {
   const p = screen(target, camera);
-  if (target.kind === 'npc') {
+  if(target.kind==='houseDoor'){
+    drawInteractionBadge(ctx,p.x,p.y-22,target.locked?'lock':'door');
+  }else if (target.kind === 'npc') {
     const offset = target.seraphSprite ? 112 : isDungeonNpc(target) ? (target.groveSkull ? 60 : 87) : 86;
     drawDialogueReadyIndicator(ctx, p.x, p.y - offset);
   } else if (isTravelInteraction(target)) {
@@ -896,6 +903,10 @@ function drawInteractionBadge(ctx,x,y,glyph){
     ctx.moveTo(0, sign * -3);
     ctx.lineTo(0, sign * 5);
     ctx.stroke();
+  } else if (glyph === 'door') {
+    ctx.strokeStyle=ctx.fillStyle;
+    ctx.strokeRect(-5,-6,10,12);
+    ctx.fillRect(1,0,2,2);
   } else if (glyph === 'lock') {
     ctx.strokeStyle = ctx.fillStyle;
     ctx.strokeRect(-2,-5,4,5);
