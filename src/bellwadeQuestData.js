@@ -4,6 +4,9 @@ export const BELLWADE_QUEST='whatTheRiverCarries';
 export const BELLWADE_MILL='bellwadeOldMill';
 export const DROWNED_BLOOM='bellwadeDrownedBloom';
 export const DAWNS_TITHE='bellwadeDawnsTithe';
+export const BELLWADE_LYSA_LOOK=Object.freeze({
+ bodyType:'female',hair:'#754931',skin:'#e3ab91',shirt:'#ba8a63',pants:'#423f38'
+});
 export const bellwadePoint=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
 export const BELLWADE_GATE={x:246*TILE,y:98*TILE,w:6*TILE,h:5*TILE};
 export const BELLWADE_DELEGATION=[

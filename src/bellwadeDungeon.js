@@ -1,4 +1,4 @@
-import {bellwadePoint as point,BELLWADE_ROOM,BELLWADE_STATIONS,BELLWADE_TALLY,isBellwadeMill} from './bellwadeQuestData.js';
+import {bellwadePoint as point,BELLWADE_ROOM,BELLWADE_STATIONS,BELLWADE_TALLY,BELLWADE_LYSA_LOOK,isBellwadeMill} from './bellwadeQuestData.js';
 
 const rooms=[
  {id:'receiving',x:22,y:28,w:16,h:10,cx:30,cy:33,role:'entry'},
@@ -41,7 +41,7 @@ export function installBellwadeDungeon(world){
   clue('collector-coils','Branch Channel',9,19,'collector','collector'),
   clue('order-dispatch','Dry Compartment',13,14,'dispatch','papers'),
   figure('tavin-sluice','The Drowned Bloom',30,7,'tavin','bloom'),
-  figure('lysa-collector','Lysa Venn',10,12,'collectorLysa'),
+  {...figure('lysa-collector','Lysa Venn',10,12,'collectorLysa'),...BELLWADE_LYSA_LOOK},
   clue('tally','Household Tally',29,5,'tally','papers'),
   clue('passage-waterboard','Sluice Work Notice',32,24,'safety','papers'),
   prop('flood-teaching','Raised grates',30,21,'grates'),

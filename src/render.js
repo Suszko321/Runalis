@@ -16,7 +16,8 @@ import {drawLastDawnKeepGround,queueLastDawnKeepLayers,drawLastDawnKeepRoof} fro
 import {drawVeyreignSurfaceGround,queueVeyreignSurfaceLayers} from './veyreignSurfaceArt.js';
 import {queueEastwatchLayers} from './eastwatchArt.js';
 import {drawAuthoredGround} from './authoredLandscapes.js';
-import {drawBellwadeGround,drawBellwadeMillGround,drawBellwadeBoss,drawBellwadeTells} from './bellwadeArt.js';
+import {drawBellwadeGround,drawBellwadeMillGround,drawBellwadeBoss,drawBellwadeTells,drawBellwadeEndings} from './bellwadeArt.js';
+import {drawBellwadeHazards} from './bellwadeBossEffects.js';
 // render.js
 // Runalis main renderer orchestration.
 //
@@ -146,7 +147,12 @@ export function draw(ctx, world, player, camera, options = {}) {
   // Ground dressing precedes ground effects and loot. Otherwise a courtyard
   // drawn in the depth queue could hide a danger zone or a dropped item.
   actorLayers.push({sortY:-Number.MAX_SAFE_INTEGER,
-    drawActor:()=>{drawWorldEffects(ctx, world, camera, 'behind');drawAct2Impacts(ctx,world,camera);}});
+    drawActor:()=>{
+      drawWorldEffects(ctx, world, camera, 'behind');
+      drawAct2Impacts(ctx,world,camera);
+      drawBellwadeHazards(ctx,world,camera,true);
+      drawBellwadeEndings(ctx,world,camera,player);
+    }});
   actorLayers.push({sortY:-Number.MAX_SAFE_INTEGER+1,
     drawActor:()=>drawWorldDrops(ctx, world, camera)});
   const nameplates = selectEnemyNameplates(ctx, world.enemies || [], camera);
@@ -154,7 +160,11 @@ export function draw(ctx, world, player, camera, options = {}) {
   for (const enemy of world.enemies || []) if (enemy && enemy.alive !== false && !enemy.remove) {
     const p = screen(enemy, camera);
     if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({y: enemy.y+WORLD_ART_STANDARD.actorFootOffset,
-      drawActor: () => drawBellwadeBoss(ctx,enemy,camera,()=>drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,()=>drawMalakarActor(ctx,enemy,world,()=>drawEnemy(ctx, enemy, camera, {hideNameplate: !nameplates.has(enemy)})))))))});
+      drawActor: () => drawBellwadeBoss(ctx,enemy,camera,
+        ()=>drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,
+          ()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,
+            ()=>drawMalakarActor(ctx,enemy,world,()=>drawEnemy(ctx,enemy,camera,{hideNameplate:!nameplates.has(enemy)})))))),
+        world)});
   }
   const allies=getActiveCoopPlayers(player);
   const summonViewport=options.woundedSummonBars ? viewport : null;

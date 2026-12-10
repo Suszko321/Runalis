@@ -195,12 +195,15 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
     :sampleArmoredArms(armActor,animationPose,facing,bob).support.hand);
   const drawArms=(layer,selection)=>drawMeleeArms(ctx,armActor,animationPose,facing,bob,layer,selection,armoredArms);
   const drawLegwearGloves=selection=>drawMeleeArms(ctx,armActor,animationPose,facing,bob,'hands',selection,true);
+  const drawWristAdornment=options.drawWristAdornment;
+  const adornedWrist=drawWristAdornment&&sampleArmoredArms(armActor,animationPose,facing,bob).primary.hand;
   const handParts={bodyType,hairStyle,skin,hair,shirt,pants,boots,facing,bob,animationPose,wearables:actor.equipment,gearDyes};
   // Facing the back, the shield covers the weapon. From the front or sides,
   // draw the shield first so the weapon remains between it and the torso.
   if(shieldStowed&&rearShield)drawShield();
   if(backSheathed&&facing!=='up')drawSheathedWeapon(ctx,actor,facing,bob);
   if(modularArms&&rearArm){drawArms('arms',rearArm);drawArms('hands',rearArm);}
+  if(adornedWrist&&rearWeapon)drawWristAdornment(ctx,adornedWrist,facing);
   if(replacementGloves&&!modularArms&&(rearWeapon||facing==='left'))drawLegwearGloves(rearWeapon?'primary':'support');
   if (rearEquipment&&!backSheathed) {
     drawEquippedWeaponLayer(ctx, actor, camera, {
@@ -417,6 +420,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   else if(replacementGloves)drawLegwearGloves(rearWeapon?'support':facing==='left'?'primary':'all');
   else if(useSprite&&!backSheathed&&!rearWeapon&&!hipFocus)drawRestingWeaponHand(ctx,handParts);
   drawHandTrinketArt(ctx,armActor,animationPose,facing,bob);
+  if(adornedWrist&&!rearWeapon)drawWristAdornment(ctx,adornedWrist,facing);
   if(thornFamily){
     const aim={x:facing==='left'?-1:facing==='right'?1:0,y:facing==='up'?-1:facing==='down'?1:0};
     const {primary,support}=sampleArmoredArms(armActor,animationPose,facing,bob);

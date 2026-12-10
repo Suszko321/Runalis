@@ -1312,6 +1312,8 @@ function drawClassMeleeReach(ctx, fx, camera) {
 }
 
 function drawEffect(ctx, fx, camera) {
+  // The Old Mill draws these in its own floor and warning layers.
+  if(fx.bellwadeHazard||fx.kind==='bellwadeVesselDrain'||fx.kind==='bellwadeEnding')return;
   if (fx.kind==='thornbinderForm') {
     drawThornbinderFormEffect(ctx,fx,camera);
     return;

@@ -216,6 +216,12 @@ export function handleBellwadeInteraction(view,object){
   case 'station':
    if(world.dungeonState?.bellwadeBattle==='collector'&&world.bossArena?.phase==='active'&&!object.activated){
     object.activated=true;object.interactable=false;
+    const boss=world.enemies.find(e=>e.bellwadeBoss==='collector'&&e.hp>0&&!e.dead);
+    const attack=boss?.bellwadeAttack;
+    const interrupted=attack?.key==='vessel'&&attack.station===object.bellwadeStation&&!attack.released;
+    if(interrupted)attack.vesselInterrupted=true;
+    world.effects.push({kind:'bellwadeVesselDrain',x:object.x,y:object.y,age:0,ttl:.58,duration:.58,
+     ...(interrupted?{sourceX:boss.x,sourceY:boss.y}:null)});
     note(world,'The vessel drains into its stone cradle. Lysa can no longer draw a burst from this station.');
    }
    break;
@@ -307,6 +313,8 @@ function applyDecision(game,{actor,action,npcId}){
   }else if(action==='confirmCull'){
    startCull(w);
   }else if(action==='confirmMercy'){
+   const tavin=w.objects.find(o=>o.npcId===npcId);
+   w.effects.push({kind:'bellwadeEnding',outcome:'mercy',x:tavin.x,y:tavin.y,age:0,ttl:1.35,duration:1.35});
    set(actor,'tavin','spared');set(actor,'dischargeStopped');
    note(w,'Tavin withdraws his consent. The roots fall slack. Maera will take him back to the ward.'+
     (bellwadeState(actor).culled?' You can inspect the outfall at the next bell.':''));w.bellwadeSaveNeeded=true;
@@ -333,6 +341,8 @@ export function recordBellwadeBossDefeat(world,actor,enemy){
  world.dungeonState.bellwadeRetry=null;
  world.bossArena=null;world.arenaBarriers=[];
  world.effects=(world.effects||[]).filter(e=>!e.bellwadeHazard);
+ world.effects.push({kind:'bellwadeEnding',outcome:enemy.bellwadeBoss==='sluice'?'collapse':'blackout',
+  x:enemy.x,y:enemy.y,dirX:enemy.dirX,age:0,ttl:1.05,duration:1.05});
  world.bellwadeSaveNeeded=true;
  updateBellwadeJournal(actor);
 }
@@ -343,7 +353,7 @@ export function resetBellwadeBattle(world){
  world.dungeonState.bellwadeBattle=null;
  world.enemies=world.enemies.filter(e=>!e.bellwadeBoss);
  world.bossArena=null;world.arenaBarriers=[];
- world.effects=(world.effects||[]).filter(e=>!e.bellwadeHazard);
+ world.effects=(world.effects||[]).filter(e=>!e.bellwadeHazard&&e.kind!=='bellwadeVesselDrain'&&e.kind!=='bellwadeEnding');
  for(const o of world.objects)if(o.bellwadeAction==='station'){o.interactable=true;o.activated=false;}
  return true;
 }

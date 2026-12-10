@@ -1,6 +1,7 @@
 import {TILE} from './data.js';
 import {ECHORYN_RIVERS,ECHORYN_ROADS,routeDistance} from './echorynGeography.js';
 import {installBellwadeQuestSurface} from './bellwadeQuest.js';
+import {BELLWADE_LYSA_LOOK} from './bellwadeQuestData.js';
 
 export const BELLWADE={id:'bellwade',name:'Bellwade',x:219,y:85,w:48,h:39};
 export const PILGRIM_CROSSING={x:241,y:98,w:19,h:5};
@@ -148,7 +149,8 @@ export function composeBellwade(world){
    ['toll-light','lantern',243,97]])add(id,null,x,y,{propType:art,scale:1.08});
  const residents=[
   ['maera','Maera Fen',226,90,'female','#bab2a1','#b8795b','#6d8271'],
-  ['lysa','Lysa Venn',228.6,93.5,'female','#754931','#e3ab91','#ba8a63'],
+  ['lysa','Lysa Venn',228.6,93.5,BELLWADE_LYSA_LOOK.bodyType,BELLWADE_LYSA_LOOK.hair,
+   BELLWADE_LYSA_LOOK.skin,BELLWADE_LYSA_LOOK.shirt],
   ['sella','Sella Marr',239,98.2,'female','#432e28','#cc9970','#526d74'],
   ['ivo','Ivo Bell',230,109.1,'male','#9a7350','#c19069','#806949'],
   ['bram','Bram Tolliver',243,97.4,'male','#70635c','#b18261','#756f55'],

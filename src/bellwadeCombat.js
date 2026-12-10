@@ -6,6 +6,7 @@ import {cancelEnemyAttackPresentation,beginEnemyAttackPresentation,releaseEnemyA
 import {moveActorWithCollision} from './world.js';
 import {playSfx} from './audioSystem.js';
 import {BELLWADE_TALLY,BELLWADE_STATIONS} from './bellwadeQuestData.js';
+import {bellwadeReducedMotion} from './bellwadeBossEffects.js';
 
 const lane=(x,y,angle,length,width)=>({type:'lane',x,y,angle,length,width});
 const effects={
@@ -16,11 +17,15 @@ const effects={
  vessel:{name:'Break the Vessel',tell:1.42,recover:.88,color:'#ec9669',power:1.22}
 };
 const steps=(enemy,dest,dt,speed,world)=>{
+ const {x,y}=enemy;
  const dx=dest.x-enemy.x,dy=dest.y-enemy.y,distance=Math.hypot(dx,dy);
  if(distance<2)return;
  const d=Math.min(distance,speed*dt);
  enemy.dirX=dx/distance;enemy.dirY=dy/distance;
  moveActorWithCollision(enemy,world,enemy.dirX*d,enemy.dirY*d,enemy.radius);
+ const moved=Math.hypot(enemy.x-x,enemy.y-y);
+ enemy.bellwadeMoving=moved>.01;
+ enemy.bellwadeStride=(enemy.bellwadeStride||0)+moved;
 };
 const maxLane=640;
 const practiceShapes=[
@@ -40,13 +45,13 @@ export function updateBellwadePassage(w,p,dt){
  if(!hazard.shown){
   hazard.shown=true;
   w.effects.push({kind:'bellwadePracticeTell',bellwadeHazard:true,layer:'ground',x:shape.x,y:shape.y,shapes:[shape],
-   color:effects[move].color,ttl:1.45,age:0});
+   color:effects[move].color,move,duration:1.45,ttl:1.45,age:0});
  }
  if(!hazard.released&&hazard.elapsed>=1.45){
   const source={x:shape.x,y:shape.y,damage:7,name:'Old Mill Sluice'};
   damageNearbyParty(source,p,w,400,7,t=>inPassage(t)&&malakarShapeHits(shape,t),effects[move].name);
   w.effects.push({kind:'bellwadeImpact',bellwadeHazard:true,layer:'ground',x:shape.x,y:shape.y,shapes:[shape],
-   color:effects[move].color,ttl:.28,age:0});
+   color:effects[move].color,move,duration:.28,ttl:.28,age:0});
   hazard.released=true;
  }
  if(hazard.elapsed>=5.6){hazard.turn++;hazard.elapsed=0;hazard.shown=hazard.released=false;}
@@ -81,6 +86,7 @@ export function updateBellwadeCombat(e,w,p,dt,now,game){
  if(!e.bellwadeBoss||e.dead||e.hp<=0)return false;
  if(w.bossArena?.phase!=='active')return true;
  const tavin=e.bellwadeBoss==='sluice';
+ e.bellwadeMoving=false;
  e.aggro=e.isInCombat=true;
  const round=e.bellwadeRound||0;
  if(e.bellwadeRest>0){
@@ -106,8 +112,9 @@ export function updateBellwadeCombat(e,w,p,dt,now,game){
   if(a.shapes.length&&!(vessel?.activated)){
    damageNearbyParty(e,p,w,1400,e.damage*a.power,t=>a.shapes.some(s=>malakarShapeHits(s,t)),a.name,now);
    w.effects.push({kind:'bellwadeImpact',bellwadeHazard:true,layer:'ground',x:e.x,y:e.y,shapes:a.shapes,
-    color:a.color,move:a.key,ttl:.34,age:0});
-   releaseEnemyAttackPresentation(e,now);playSfx(a.key==='surge'?'water':'bossSlam',{volume:.43});game?.shake?.(2,.09);
+    color:a.color,move:a.key,duration:.34,ttl:.34,age:0});
+   releaseEnemyAttackPresentation(e,now);playSfx(a.key==='surge'?'water':'bossSlam',{volume:.43});
+   if(!bellwadeReducedMotion())game?.shake?.(2,.09);
    if(vessel){vessel.activated=true;vessel.interactable=false;}
   }
  }
