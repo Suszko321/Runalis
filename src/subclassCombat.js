@@ -663,7 +663,7 @@ export function executeSubclassAbility(p,w,a,slot,h){
       const pos=a.hellSkill||a.hunterMorph||a.cryoSkill?hunterGroundPoint(p,w,aim,a.range):point(p,w,aim,Math.min(210,a.range));
       if(a.cryoSkill||a.gardenGraveMorph||a.hellSkill||a.hunterMorph){for(const f of s.fields)if(f.a.id===a.id)cancelField(f);s.fields=s.fields.filter(f=>f.a.id!==a.id);}
       addField(s,a,h,pos,{trap:mode==='trap',armAt:h.now+(a.faeTrap ? .27 : .55)/(a.hellSkill||a.hunterMorph?1+Math.max(0,h.bonuses?.()?.trapArmSpeedPct||0)/100:1),until:h.now+(a.cryoSkill||a.gardenGraveMorph||a.hellSkill||a.hunterMorph?a.duration:(mode==='trap'?8:4)*(1+Math.min(50,s.bonuses.subclassDurationPct||0)/100))});
-      emit(h,p,a,'field',{...pos,ttl:.5});
+      emit(h,p,a,'field',{...pos,ttl:.5,armed:a.hellSkill&&mode==='trap'?false:undefined});
     }
   }else if(a.hellDelay){
     const pos=hunterGroundPoint(p,w,aim,a.range);s.hellImpacts=s.hellImpacts||[];

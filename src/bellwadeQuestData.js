@@ -6,6 +6,11 @@ export const DROWNED_BLOOM='bellwadeDrownedBloom';
 export const DAWNS_TITHE='bellwadeDawnsTithe';
 export const bellwadePoint=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
 export const BELLWADE_GATE={x:246*TILE,y:98*TILE,w:6*TILE,h:5*TILE};
+export const BELLWADE_DELEGATION=[
+ ['bellwade-nella',243.1,100.5],['bellwade-delegation-0',244.4,99],
+ ['bellwade-delegation-1',244.6,102],['bellwade-delegation-2',242.1,99.5]
+];
+export const insideBellwadeConfrontation=({x,y})=>x>=240*TILE&&x<=245.5*TILE&&y>=96*TILE&&y<=104*TILE;
 export function bellwadeGateBlocks(world,x,y){
  const b=world?.bellwadeGate;
  return !!b&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h;
@@ -29,6 +34,6 @@ export const BELLWADE_QUEST_DATA={
   stage('traceDischarge','Trace the evening discharge','Follow the leads at the ward, apothecary service yard or lower riverbank.','millLead'),
   stage('oldMill','Investigate the old mill','Take the lane south from Bellwade’s market. The mill door is beside the waterwheel.','entered'),
   stage('endRite','Resolve the danger in the sluice','Follow the old service passage toward the tally of households.','dischargeStopped'),
-  stage('reopen','Show Nella that the discharge has stopped','Return to Nella at Pilgrim Crossing. The delegation can check the river without waiting a full day.','bridgeOpen')
+  stage('reopen','Reopen Pilgrim Crossing','Return to the toll approach to settle the remaining conditions for reopening the crossing.','bridgeOpen')
  ]
 };

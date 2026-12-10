@@ -45,6 +45,8 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await page.waitForFunction(()=>bellGame().player.x>221*32);
   await page.keyboard.up('d');
   await visit(231,101,'market');
+  await page.waitForFunction(()=>bellGame().player.discoveredPois?.bellwade);
+  assert.equal(await page.evaluate(()=>bellGame().player.poiArrival),undefined,'discovering Bellwade does not show an arrival banner');
   await visit(226.5,90.5,'chapel-ward');
   await visit(230,114.5,'millrace');
   await visit(249,101,'crossing');
@@ -90,6 +92,6 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await visit(230,112,'split-compact');
   assert.equal(await page.evaluate(()=>bellGame().coopCameraShared),false);
   assert.deepEqual(errors,[]);
-  console.log('PASS live desktop Bellwade render and local split-screen crossing, discovery, and opposing mill-lane travel');
+  console.log('PASS live desktop Bellwade discovery without an arrival banner, and local split-screen crossing and opposing mill-lane travel');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -18,7 +18,7 @@ import {insideVeyreignSurface} from './veyreignSurfaceLayout.js';
 import {insideBellwade} from './bellwadeLayout.js';
 import {isBellwadeMill} from './bellwadeQuestData.js';
 import {installBellwadeDungeon} from './bellwadeDungeon.js';
-import {resetBellwadeBattle,updateBellwade} from './bellwadeQuest.js';
+import {resetBellwadeBattle,updateBellwade,updateBellwadeJournal} from './bellwadeQuest.js';
 import {installVeyreign} from './veyreignDungeon.js';
 import {syncDungeonCompletion} from './dungeonCompletion.js';
 import {migrateEchorynPosition} from './echorynLayout.js';
@@ -1493,6 +1493,8 @@ export function applySaveToGame(game, saveState) {
   game.world.continentRuntime?.activate?.([game.player],game.player);
   restoreContinentalState(game);
   updateBellwade(game);
+  // Restored journals also need current objective copy when the save is outside Bellwade.
+  if(game.onlineSession?.role!=='guest')updateBellwadeJournal(game.player);
   installMalakarSanctum(game.world);
   installVeyreign(game.world);
   installIronMire(game.world);

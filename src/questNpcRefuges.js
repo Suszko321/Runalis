@@ -3,6 +3,7 @@ import {getQuest} from './worldContent.js';
 import {PLAYABLE_QUEST_IDS} from './questRoster.js';
 import {INTERACTION_RANGE} from './interactionRange.js';
 import {isQuestObjectVisible} from './questInteractables.js';
+import {insideBellwadeConfrontation} from './bellwadeQuestData.js';
 
 const refugesByWorld = new WeakMap();
 const dialogueRefuges = new WeakMap();
@@ -67,4 +68,11 @@ export function questNpcRefugeAt(world, point, margin = 0) {
     minDistance = distance;
   }
   return closest;
+}
+
+export function questNpcRefugeBlocksEnemy(world, enemy, target) {
+  // Bram’s normal dialogue refuge overlaps the toll approach. Only the
+  // deliberately engaged delegation can fight through it, within that approach.
+  if (enemy?.bellwadeCullMember) return !insideBellwadeConfrontation(target);
+  return !!questNpcRefugeAt(world, target);
 }

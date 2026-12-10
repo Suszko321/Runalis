@@ -83,7 +83,7 @@ export function captureContinentalState(game) {
   for (const [id, snapshot] of Object.entries(memory.generated)) if (Number(snapshot.expiresAt) <= now) delete memory.generated[id];
   for (const [id, state] of Object.entries(memory.entities)) if (state.retireAt != null && Number(state.retireAt) <= now&&!activePopulationMember(memory,id)) delete memory.entities[id];
   for (const entity of entitiesIn(world, 'enemies')) {
-    if (!safeId(entity.id)) continue;
+    if (!safeId(entity.id)||entity.bellwadeCullMember) continue;
     const state = {kind: 'enemy'};
     const dead = entity.dead || entity.remove || entity.alive === false || Number(entity.hp) <= 0;
     if (dead) { state.dead = true; state.remove = true; state.hp = 0; state.alive = false; }
@@ -103,6 +103,10 @@ export function captureContinentalState(game) {
     if (!dead||!entity.deathHandled) captureGenerated(entity, memory, now, 'enemy',party);
   }
   for (const entity of entitiesIn(world, 'objects')) {
+    if (entity.bellwadeShow==='nella'||entity.bellwadeShow==='delegation') {
+      delete memory.entities[entity.id];
+      continue;
+    }
     captureGenerated(entity, memory, now, 'object',party);
     if (!meaningfulObject(entity)) continue;
     const initial = baseline(entity), state = {kind: 'object'};

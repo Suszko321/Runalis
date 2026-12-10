@@ -14,7 +14,7 @@ import {applyLightbringerShieldAbsorb,grantOathkeeperConviction,cancelActiveHeav
 
 import { addFloatingText, addStatusText } from './floatingText.js';
 import { findNearestPassablePoint, hasLineOfSight, isActorPositionPassable, isPassable, moveActorWithCollision } from './world.js';
-import {questNpcRefugeAt} from './questNpcRefuges.js';
+import {questNpcRefugeAt,questNpcRefugeBlocksEnemy} from './questNpcRefuges.js';
 import { applyEnemyStrengthScaling } from './enemyScaling.js';
 import { getEnemyAttackProfile } from './animationProfiles.js';
 import {enemyAttackIdentity,beginBasicEnemyAttack,updateBasicEnemyAttack,getBasicEnemyAttack,beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation,beginEnemyCharge,getEnemyCharge,syncEnemyCharge,finishEnemyCharge} from './enemyAttackPresentation.js';
@@ -112,7 +112,7 @@ function disengageEnemy(enemy) {
 const refugeRetreats = new WeakMap();
 
 export function updateQuestNpcRetreat(enemy, world, dt, protectedTargets) {
-  if (enemy.friendly || enemy.hostile === false || enemy.trainingDummy || enemy.nonCombatant ||
+  if (enemy.bellwadeCullMember || enemy.friendly || enemy.hostile === false || enemy.trainingDummy || enemy.nonCombatant ||
       enemy.arenaDormant || enemy.isDungeonMainBoss && world.bossArena?.phase === 'active') return false;
 
   let retreat = refugeRetreats.get(enemy);
@@ -755,7 +755,7 @@ function isSourceCenteredTelegraph(kind) {
 
 function chooseEnemyTarget(enemy, player, world=null) {
   const challenged=getTauntTarget(enemy,world);
-  if(challenged&&!questNpcRefugeAt(world,challenged)){
+  if(challenged&&!questNpcRefugeBlocksEnemy(world,enemy,challenged)){
     const kind=challenged.kindTag==='summon'?'summon':'player';
     enemy.combatTargetId=getEnemyTargetId(challenged);enemy.combatTargetKind=kind;
     return {target:challenged,kind,distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};
@@ -777,7 +777,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
     }
   }
 
-  const exposed = candidates.filter(info => !questNpcRefugeAt(world, info.target));
+  const exposed = candidates.filter(info => !questNpcRefugeBlocksEnemy(world,enemy,info.target));
   exposed.sort((a, b) => a.score - b.score);
   // Preserve threat ordering among targets still in pursuit range. One player
   // escaping must not make an enemy ignore another nearby party member.
@@ -1042,7 +1042,7 @@ function applyChargeImpact(enemy,target,world,log,telegraph,dirX,dirY){
 }
 
 export function applyTargetDamage(enemy, target, damage, world, log, options = {}) {
-  if (questNpcRefugeAt(world, target)) return {hpDamage:0, protected:true};
+  if (questNpcRefugeBlocksEnemy(world,enemy,target)) return {hpDamage:0, protected:true};
   if(!enemyWithinTargetView(enemy,target,world)&&!(options.arenaImpact&&world?.bossArena?.phase==='active'))return {hpDamage:0};
   const rawDamage = Math.max(1, Math.ceil(Number(damage || 1)));
   const targetIsSummon = target?.kindTag === 'summon' || target?.displayName && target?.alive !== undefined && !target?.classId;

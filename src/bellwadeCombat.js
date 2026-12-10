@@ -102,6 +102,7 @@ export function updateBellwadeCombat(e,w,p,dt,now,game){
  if(!a.released&&a.elapsed>=a.tell){
   a.released=true;
   const vessel=w.objects.find(o=>o.bellwadeStation===a.station&&a.key==='vessel');
+  if(vessel?.activated)a.vesselInterrupted=true;
   if(a.shapes.length&&!(vessel?.activated)){
    damageNearbyParty(e,p,w,1400,e.damage*a.power,t=>a.shapes.some(s=>malakarShapeHits(s,t)),a.name,now);
    w.effects.push({kind:'bellwadeImpact',bellwadeHazard:true,layer:'ground',x:e.x,y:e.y,shapes:a.shapes,

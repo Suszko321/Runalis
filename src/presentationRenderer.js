@@ -57,29 +57,42 @@ function drawPoiArrival(ctx, player, view) {
   if (elapsed < 0 || elapsed > duration) return;
 
   const fade = Math.min(1, elapsed / 320, (duration - elapsed) / 620);
-  const width = Math.min(520, Math.max(300, view.width * 0.42));
+  const width = Math.min(520, Math.max(300, Math.round(view.width * 0.42)), Math.max(1, view.width - 24));
   const x = Math.round((view.width - width) / 2);
-  const y = Math.max(68, Math.round(view.height * 0.12));
+  const y = Math.max(view.height < 320 ? 34 : 68, Math.round(view.height * 0.12));
+  const textWidth = Math.max(1, width - 36);
 
   ctx.save();
+  ctx.font = '11px sans-serif';
+  const subtitleLines = [];
+  let subtitleLine = '';
+  for (const word of String(card.subtitle || '').split(/\s+/).filter(Boolean)) {
+    const candidate = subtitleLine ? subtitleLine + ' ' + word : word;
+    if (subtitleLine && ctx.measureText(candidate).width > textWidth) {
+      subtitleLines.push(subtitleLine);
+      subtitleLine = word;
+    } else subtitleLine = candidate;
+  }
+  if (subtitleLine) subtitleLines.push(subtitleLine);
+  const height = 92 + Math.max(0, subtitleLines.length - 1) * 14;
   ctx.globalAlpha = Math.max(0, fade);
   ctx.fillStyle = 'rgba(5, 7, 9, 0.74)';
-  drawLexiconFrame(ctx, x, y, width, 92, true);
+  drawLexiconFrame(ctx, x, y, width, height, true);
   ctx.strokeStyle = '#9f7a38';
   ctx.lineWidth = 1;
   line(ctx, x + 18, y + 8, x + width - 18, y + 8);
-  line(ctx, x + 18, y + 83, x + width - 18, y + 83);
+  line(ctx, x + 18, y + height - 9, x + width - 18, y + height - 9);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f3e2aa';
   ctx.font = '600 20px RunalisDisplay, Georgia';
-  ctx.fillText(card.name || 'Unknown Location', view.width / 2, y + 32);
+  ctx.fillText(card.name || 'Unknown Location', view.width / 2, y + 32, textWidth);
   ctx.fillStyle = '#d6d9de';
   ctx.font = 'bold 11px sans-serif';
-  ctx.fillText(`${card.type || 'Location'}  |  ${card.danger || 'Uncharted'}`, view.width / 2, y + 51);
+  ctx.fillText(`${card.type || 'Location'}  |  ${card.danger || 'Uncharted'}`, view.width / 2, y + 51, textWidth);
   ctx.fillStyle = '#aeb6c4';
   ctx.font = '11px sans-serif';
-  ctx.fillText(card.subtitle || '', view.width / 2, y + 70);
+  subtitleLines.forEach((line, i) => ctx.fillText(line, view.width / 2, y + 70 + i * 14, textWidth));
   ctx.restore();
 }
 

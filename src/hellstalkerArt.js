@@ -12,6 +12,48 @@ function orb(c,x,y,time=0,size=1){
  for(let i=0;i<8;i++){const a=i*TAU/8+time*3;P(c,x+Math.cos(a)*7*size,y+Math.sin(a)*7*size,i%2?red:orange,2*size);}
  P(c,x-4*size,y-4*size,ink,8*size);P(c,x-2*size,y-2*size,red,4*size);P(c,x,y-2*size,light,2*size);
 }
+function rim(c,x,y,r,color,width){
+ c.beginPath();c.arc(x,y,r,0,TAU);
+ c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+function shard(c,x,y,points,color,width=2){
+ c.beginPath();
+ points.forEach(([dx,dy],i)=>{
+  if(i)c.lineTo(Math.round(x+dx),Math.round(y+dy));
+  else c.moveTo(Math.round(x+dx),Math.round(y+dy));
+ });
+ c.lineJoin='bevel';c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+function trapSeal(c,x,y,r,time,armed){
+ rim(c,x,y,r,ink,4);
+ c.setLineDash([5,5]);rim(c,x,y,r,armed?orange:iron,2);c.setLineDash([]);
+ sigil(c,x,y,Math.min(24,r*.34),time);
+}
+function ruptureWarning(c,x,y,r,t){
+ rim(c,x,y,r,ink,5);
+ rim(c,x,y,r,t>.68?orange:red,2);
+ const distance=r*(.87-.58*t), size=Math.min(9,r*.16);
+ for(let i=0;i<4;i++){
+  const a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a);
+  const cx=x+dx*distance,cy=y+dy*distance;
+  const points=[[-dy*size,dx*size],[-dx*size,-dy*size],[dy*size,-dx*size]];
+  shard(c,cx,cy,points,ink,5);
+  shard(c,cx,cy,points,t>.68?light:orange);
+ }
+}
+function ruptureImpact(c,x,y,r,t){
+ const stretch=Math.min(1,t*4),fade=1-t;
+ const crack=[[-.72,.08],[-.39,-.09],[-.2,.03],[0,-.04],[.16,.03],[.47,-.13],[.69,-.09]]
+  .map(([dx,dy])=>[dx*r*stretch,dy*r*stretch]);
+ shard(c,x,y,crack,ink,3+8*fade);
+ shard(c,x,y,crack,t<.32?light:red,1+3*fade);
+ if(t<.48)rim(c,x,y,r*(.55+.45*Math.min(1,t/.26)),t<.2?orange:red,2);
+ for(let i=0;i<7;i++){
+  const dx=(i-3)*r*.16*stretch;
+  const lift=Math.round((9+i%3*6)*Math.sin(Math.PI*t)*(i===3?2:1));
+  P(c,x+dx,y-lift,i%2?orange:red,i===3?3:2);
+ }
+}
 const fields=new Map();
 function ground(r,id){const radius=Math.round(r),key=radius+':'+id;if(fields.has(key))return fields.get(key);const a=document.createElement('canvas');a.width=a.height=radius*2+24;const c=a.getContext('2d'),o=radius+12;
  for(let i=0;i<80;i++){const angle=i*TAU/80;P(c,o+Math.cos(angle)*radius,o+Math.sin(angle)*radius,coal,2);if(i%4===0)P(c,o+Math.cos(angle)*radius,o+Math.sin(angle)*radius,orange,2);}
@@ -20,10 +62,12 @@ function ground(r,id){const radius=Math.round(r),key=radius+':'+id;if(fields.has
  if(fields.size>=20)fields.delete(fields.keys().next().value);fields.set(key,a);return a;}
 export function drawHellstalkerEffect(c,fx,camera){
  if(fx.subclassId!=='hellstalker')return false;const x=Math.round(fx.x-camera.x),y=Math.round(fx.y-camera.y),r=fx.radius||35,t=Math.min(1,(fx.age||0)/(fx.ttl||.35)),time=fx.phaseTime??t,g=fx.geometry;
- if(x< -650||y< -650||x>c.canvas.width+650||y>c.canvas.height+650)return true;c.save();c.imageSmoothingEnabled=false;c.globalAlpha*=1-t*.75;
- if(g==='hellWarning'){c.globalAlpha=.7;sigil(c,x,y,r,time);}
+ if(x< -650||y< -650||x>c.canvas.width+650||y>c.canvas.height+650)return true;c.save();c.imageSmoothingEnabled=false;
+ if(g!=='hellWarning')c.globalAlpha*=1-t*.75;
+ if(g==='hellWarning'){ruptureWarning(c,x,y,r,t);}
+ else if(g==='hellRupture'){ruptureImpact(c,x,y,r,t);}
  else if(g==='field'){
-  if(/BearTrap|Deadfall/.test(fx.abilityId||'')){sigil(c,x,y,Math.min(r,55),time);if(/Deadfall/.test(fx.abilityId)){orb(c,x,y-44-Math.sin(time*3)*3,time,2);line(c,x,y-30,x,y,coal,2);}else if(fx.armed!==false)flame(c,x,y-1,time,3);}
+  if(/BearTrap|Deadfall/.test(fx.abilityId||'')){trapSeal(c,x,y,r,time,fx.armed!==false);if(/Deadfall/.test(fx.abilityId)){orb(c,x,y-44-Math.sin(time*3)*3,time,2);line(c,x,y-30,x,y,coal,2);}else if(fx.armed!==false)flame(c,x,y-1,time,3);}
   else{c.globalAlpha=.78;const a=ground(r,fx.abilityId);c.drawImage(a,x-r-12,y-r-12);for(let i=0;i<10;i++){const angle=i*2.39996,d=r*(.18+(i%4)*.18);flame(c,x+Math.cos(angle)*d,y+Math.sin(angle)*d,time+i*.21,fx.abilityId==='fellhunterKillZone'?2:1);}}
  }else if(g==='dash'||g==='chain'){
   const ex=(fx.endX??fx.x)-camera.x,ey=(fx.endY??fx.y)-camera.y,dx=ex-x,dy=ey-y;
@@ -36,7 +80,7 @@ export function drawHellstalkerEffect(c,fx,camera){
   const angle=Math.atan2(fx.dirY||0,fx.dirX??1),radius=Math.min(100,fx.range||70);for(let i=0;i<28;i++){const a=angle-1+i/27*2;P(c,x+Math.cos(a)*radius,y+Math.sin(a)*radius,coal,4);P(c,x+Math.cos(a)*(radius-2),y+Math.sin(a)*(radius-2),orange,2);if(i%6===0)flame(c,x+Math.cos(a)*radius,y+Math.sin(a)*radius,t,1);}
  }else if(g==='cast'||g==='kindling'||g==='mark'){sigil(c,x,y,24,time);flame(c,x,y-8,time,g==='cast'?2:3);for(let i=0;i<5;i++)P(c,x-10+i*5,y-5-(i%2)*9-t*10,i%2?red:light,2);}
  else if(g==='impact'){flame(c,x,y,time,2);for(let i=0;i<6;i++){const a=i*TAU/6;P(c,x+Math.cos(a)*(5+t*16),y+Math.sin(a)*(5+t*16),i%2?orange:coal,2);}}
- else{const flash=g==='flashover'||g==='hellRupture',radius=flash?r:r*.7;if(g==='hellRupture'||fx.abilityId==='fellhunterDeadfall'){sigil(c,x,y,r*.7,time);orb(c,x,y-70*(1-Math.min(1,t*4)),time,3);}for(let i=0;i<(flash?14:10);i++){const a=i*TAU/(flash?14:10),d=radius*(.2+t*.8);flame(c,x+Math.cos(a)*d,y+Math.sin(a)*d,t+i*.13,flash?2:1);P(c,x+Math.cos(a)*d,y+Math.sin(a)*d,light,2);}flame(c,x,y,t,3);}
+ else{const flash=g==='flashover',radius=flash?r:r*.7;if(fx.abilityId==='fellhunterDeadfall'){sigil(c,x,y,r*.7,time);orb(c,x,y-70*(1-Math.min(1,t*4)),time,3);}for(let i=0;i<(flash?14:10);i++){const a=i*TAU/(flash?14:10),d=radius*(.2+t*.8);flame(c,x+Math.cos(a)*d,y+Math.sin(a)*d,t+i*.13,flash?2:1);P(c,x+Math.cos(a)*d,y+Math.sin(a)*d,light,2);}flame(c,x,y,t,3);}
  c.restore();return true;
 }
 export function drawHellProjectile(c,s,camera){if(!s.a.hellSkill)return false;c.save();c.globalAlpha=1;c.imageSmoothingEnabled=false;const x=s.x-camera.x,y=s.y-camera.y,dx=s.aim.x,dy=s.aim.y;

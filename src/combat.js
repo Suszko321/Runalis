@@ -41,7 +41,7 @@ import {updateBellwadeCombat} from './bellwadeCombat.js';
 import {recordBellwadeBossDefeat} from './bellwadeQuest.js';
 import {partyEntryPending} from './partyEntrySystem.js';
 import {applyTargetDamage,updateQuestNpcRetreat} from './enemyBehaviors.js';
-import {questNpcRefugeAt,refreshQuestNpcRefuges} from './questNpcRefuges.js';
+import {questNpcRefugeAt,questNpcRefugeBlocksEnemy,refreshQuestNpcRefuges} from './questNpcRefuges.js';
 import {getTierStatBonus} from './equipmentProgressionSystem.js';
 import {applyMythicalAbilityModifiers,applyMythicalWolf,getMythicalSetCounts} from './mythicalEquipmentSystem.js';
 import {synchronizeEquipmentBoundSkills} from './equipmentBoundSkills.js';
@@ -5299,7 +5299,7 @@ function updateEnemyTimers(enemy, dt) {
 function updateEnemyBehavior(enemy, player, world, dt, now, log) {
   if (enemy.trainingDummy) return;
   if(updateBasicEnemyAttack(enemy,world,dt,now,target=>{
-    if(questNpcRefugeAt(world,target)||!hasLineOfSight(world,enemy.x,enemy.y,target.x,target.y)||!enemyWithinTargetView(enemy,target,world))return;
+    if(questNpcRefugeBlocksEnemy(world,enemy,target)||!hasLineOfSight(world,enemy.x,enemy.y,target.x,target.y)||!enemyWithinTargetView(enemy,target,world))return;
     if(target.kindTag==='summon'||target.alive!==undefined&&!target.classId)enemyAttackSummon(enemy,target,player,log,world);
     else enemyAttackPlayer(enemy,target,world,log);
   }))return;
@@ -5393,7 +5393,7 @@ function updateEnemyBehavior(enemy, player, world, dt, now, log) {
 
 function chooseEnemyTarget(enemy, player, world=null) {
   const challenged=getTauntTarget(enemy,world);
-  if(challenged&&!questNpcRefugeAt(world,challenged)){
+  if(challenged&&!questNpcRefugeBlocksEnemy(world,enemy,challenged)){
     const info={target:challenged,kind:challenged.kindTag==='summon'?'summon':'player',distance:Math.hypot(enemy.x-challenged.x,enemy.y-challenged.y)};
     rememberEnemyCombatTarget(enemy,info);return info;
   }
@@ -5402,7 +5402,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
   const candidates = [];
 
   for (const member of getEnemyTargetablePlayers(player)) {
-    if (questNpcRefugeAt(world, member)) continue;
+    if (questNpcRefugeBlocksEnemy(world,enemy,member)) continue;
     candidates.push({
       target: member,
       kind: 'player',
@@ -5411,7 +5411,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
   }
 
   for (const summon of player.summons || []) {
-    if (!summon || questNpcRefugeAt(world, summon)) continue;
+    if (!summon || questNpcRefugeBlocksEnemy(world,enemy,summon)) continue;
     if (summon.alive === false) continue;
     if ((summon.hp || 0) <= 0) continue;
 
@@ -5427,7 +5427,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
     if (!ally || ally.active === false) continue;
 
     for (const summon of ally.summons || []) {
-      if (!summon || questNpcRefugeAt(world, summon)) continue;
+      if (!summon || questNpcRefugeBlocksEnemy(world,enemy,summon)) continue;
       if (summon.alive === false) continue;
       if ((summon.hp || 0) <= 0) continue;
 

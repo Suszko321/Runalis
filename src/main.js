@@ -148,7 +148,6 @@ import {
 import { drawDialogueUI, getDialoguePointerTarget } from './dialogueUi.js';
 import {objectInInteractionRange} from './interactionRange.js';
 import { getPoi } from './worldContent.js';
-import { showPoiArrival } from './poiPresentationSystem.js';
 import { applyPoiEncounterState } from './poiEncounterSystem.js';
 import { applyPoiWorldState } from './poiStateSystem.js';
 import { updateOverworldEncounters } from './overworldEncounterSystem.js';
@@ -272,7 +271,7 @@ import {
 import { updateOldWellQuest } from './oldWellSystem.js';
 import { updateAct2Campaign } from './act2CampaignRuntime.js';
 import { updateAct1Campaign } from './act1CampaignRuntime.js';
-import {updateBellwade} from './bellwadeQuest.js';
+import {resetBellwadeCull,updateBellwade} from './bellwadeQuest.js';
 
 import {
   createAudioSystem,
@@ -1729,7 +1728,6 @@ class RunalisGame {
 
       if (poi) {
         this.log(poi.discoveredText || `${poi.name} discovered.`);
-        showPoiArrival(this.player, poi);
 
         addStatusText(this.player, poi.name || 'Location Discovered', {
           color: '#d9ad4f'
@@ -2301,6 +2299,7 @@ class RunalisGame {
     if (this.world.mode === 'act1Opening') { fallAtCaravan(this); return; }
     endVampireForm(this.player,performance.now()/1000);this.player.vampireFrenzyUntil=0;
     if(this.deathScreen?.active)return;
+    resetBellwadeCull(this.world);
     cancelPartyEntry(this,'',false);
     closeDialogue(this.dialogue,{immediate:true});
     cancelActiveAbilityCharge(this.player);

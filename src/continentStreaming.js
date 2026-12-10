@@ -84,7 +84,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   decoration.set(chunk.id,out);if(decoration.size>MAX_DECORATION_CHUNKS)decoration.delete(decoration.keys().next().value);return out;
  }
  function collectInjected(){
-  for(const e of world.enemies||[])if(!byId.has(e.id)){register(e,'enemies');if(!e.dynamicEncounter)allEnemies.push(e);}
+  for(const e of world.enemies||[])if(!e.bellwadeCullMember&&!byId.has(e.id)){register(e,'enemies');if(!e.dynamicEncounter)allEnemies.push(e);}
   for(const o of world.objects||[])if(!o.livingAdventurer&&!o.id?.startsWith('terrain-detail-')&&!byId.has(o.id)){register(o);if(!o.dynamicEncounter)allObjects.push(o);}
   for(const d of world.drops||[])if(d?.id){const c=chunkAt(d.x,d.y);if(!c.drops.some(o=>o.id===d.id))c.drops.push(d);}
  }
@@ -121,6 +121,8 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   }
   // An engaged enemy may pursue across a chunk boundary; never pop out in combat.
   for(const e of world.enemies||[])if(((e.dead||e.hp<=0)&&!e.deathHandled||e.hp>0&&!e.dead&&!e.remove&&(e.aggro||e.inCombat||e.alerted||e.combatTargetId))&&!residentEnemies.includes(e))residentEnemies.push(e);
+  // The blockade encounter owns this transient roster for the duration of the fight.
+  for(const e of world.bellwadeCull?.enemies||[])if(!e.remove)residentEnemies.push(e);
   // The hire roster owns companion projections and their removal. Streaming
   // retains active projections without registering them as world residents.
   const companions=(world.objects||[]).filter(o=>o.livingAdventurer&&!o.remove&&!o.depleted);

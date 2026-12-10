@@ -4,6 +4,7 @@ import {isBellwadeMill,BELLWADE_ROOM} from './bellwadeQuestData.js';
 import {drawHumanActor} from './humanRenderer.js';
 import {getHumanoidEnemyActor} from './humanoidEnemies.js';
 
+let reducedMotion;
 const box=(c,color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h));};
 function poly(c,color,points){
  c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(Math.round(x),Math.round(y)):c.moveTo(Math.round(x),Math.round(y)));c.closePath();c.fill();
@@ -254,7 +255,16 @@ function props(c,o){
   case 'wheel':{
    const radius=34;
    box(c,'#58685a',-45,1,85,7);
-   for(let i=0;i<12;i++){const a=i*Math.PI/6;c.save();c.rotate(a);box(c,'#584638',-2,0,5,radius);box(c,'#9b8363',1,5,1,radius-6);box(c,'#81664e',-8,radius-5,16,7);c.restore();}
+   reducedMotion??=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+   const step=reducedMotion?.matches?0:Math.floor(performance.now()/125)%8;
+   c.save();c.rotate(step*Math.PI/48);
+   for(let i=0;i<12;i++){
+    box(c,'#584638',-2,0,5,radius);
+    box(c,'#9b8363',1,5,1,radius-6);
+    box(c,'#81664e',-8,radius-5,16,7);
+    c.rotate(Math.PI/6);
+   }
+   c.restore();
    c.strokeStyle='#413631';c.lineWidth=7;c.beginPath();c.arc(0,0,radius-5,0,Math.PI*2);c.stroke();
    c.strokeStyle='#917858';c.lineWidth=2;c.beginPath();c.arc(0,0,radius-6,0,Math.PI*2);c.stroke();
    box(c,'#a09b7d',-5,-5,10,10);for(let i=0;i<6;i++)box(c,'#aac0ae',-22+i*8,29+i%2*5,4,2);break;
@@ -327,7 +337,12 @@ function props(c,o){
   case 'collector':case 'vessel':{
    const active=!o.activated;
    shadow(40);stone(c,-17,-6,34,16);box(c,'#293934',-12,-24,25,24);box(c,'#536e62',-10,-22,21,19);
-   box(c,active?'#d7a367':'#697767',-7,-17,15,13);box(c,active?'#f1d58e':'#92967c',-5,-16,3,10);
+   if(active){
+    box(c,'#d7a367',-7,-17,15,13);box(c,'#f1d58e',-5,-16,3,10);
+   }else{
+    box(c,'#172422',-7,-17,15,13);box(c,'#354a43',-5,-15,10,8);
+    box(c,'#8b7960',-8,-6,17,3);box(c,'#554636',1,-13,3,8);
+   }
    for(const x of [-14,11])box(c,'#745743',x,-9,4,16);
    if(o.bellwadeArt==='collector'){plank(-24,8,48);box(c,'#866649',-4,-30,8,8);}
    break;
@@ -461,7 +476,15 @@ function drawBellwadeZone(c,s,camera,color,progress,impact){
 export function drawBellwadeTells(c,w,camera){
  if(!isBellwadeMill(w))return;
  for(const e of w.enemies||[]){
-  const a=e.bellwadeAttack;if(!a||a.released||e.dead)continue;
+  const a=e.bellwadeAttack;if(!a||e.dead)continue;
+  if(a.key==='vessel'&&(a.vesselInterrupted||!a.released)){
+   const vessel=w.objects.find(o=>o.bellwadeStation===a.station);
+   if(vessel?.activated){
+    drawVesselInterrupt(c,vessel,camera,a);
+    continue;
+   }
+  }
+  if(a.released)continue;
   for(const shape of a.shapes)drawBellwadeZone(c,shape,camera,a.color,a.elapsed/a.tell,false);
   c.save();c.textAlign='center';c.font='bold 12px Georgia';c.strokeStyle='#161a18';c.lineWidth=3;
   const x=e.x-camera.x,y=e.y-camera.y-101,label=e.bellwadeWords||a.name;
@@ -472,6 +495,18 @@ export function drawBellwadeTells(c,w,camera){
   if(effect.kind==='bellwadePracticeTell')for(const s of effect.shapes)
    drawBellwadeZone(c,s,camera,effect.color,Math.min(1,(effect.age||0)/1.45),false);
  }
+}
+
+function drawVesselInterrupt(c,vessel,camera,attack){
+ const x=Math.round(vessel.x-camera.x),y=Math.round(vessel.y-camera.y)-30;
+ const fade=1-Math.max(0,attack.elapsed-attack.tell)/.55;
+ if(fade<=0)return;
+ c.save();c.globalAlpha*=fade;
+ // A small broken conduit marks the disabled source after its danger area clears.
+ box(c,'#172422',x-16,y-9,32,13);
+ box(c,'#b4bdab',x-13,y-4,9,2);box(c,'#b4bdab',x+5,y-4,9,2);
+ poly(c,'#ddc393',[[x-4,y+2],[x+2,y-8],[x+5,y-8],[x-1,y+2]]);
+ c.restore();
 }
 
 export function drawBellwadeMillGround(c,w,camera){

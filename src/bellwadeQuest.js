@@ -10,12 +10,12 @@ import {playSfx} from './audioSystem.js';
 import {eligibleBellwadeMercy,hasBellwadeProof,workshopMismatch,cleanWaterPlan} from './bellwadeDialogue.js';
 import {updateBellwadePassage} from './bellwadeCombat.js';
 import {bellwadePoint as point,bellwadeState,BELLWADE_GATE,BELLWADE_QUEST,BELLWADE_MILL,BELLWADE_ROOM,
-  DROWNED_BLOOM,DAWNS_TITHE,isBellwadeMill,bellwadeGateBlocks} from './bellwadeQuestData.js';
+  DROWNED_BLOOM,DAWNS_TITHE,isBellwadeMill,bellwadeGateBlocks,BELLWADE_DELEGATION,insideBellwadeConfrontation} from './bellwadeQuestData.js';
 
 const owner=actor=>actor?.questOwner||actor;
 const note=(world,text)=>{world.bellwadeNotice=text;};
 const set=(actor,key,value=true)=>setStoryFlag(owner(actor),'bellwade.'+key,value);
-const confirmActions=new Set(['forcePassage','fightTavin','confirmMercy','fightLysa']);
+const confirmActions=new Set(['forcePassage','confirmCull','fightTavin','confirmMercy','fightLysa']);
 const near=(actor,x,y,r)=>Math.hypot(actor.x-x*TILE,actor.y-y*TILE)<r;
 const localSurface=world=>world?.mode==='overworld'&&!!world.tiles?.[100]?.[250]?.bellwadeAuthored;
 const flag=(s,key)=>!!s[key];
@@ -52,7 +52,7 @@ export function installBellwadeQuestSurface(objects){
  const inspect=(id,name,x,y,action,art)=>obj(id,name,x,y,{bellwadeAction:action,bellwadeArt:art,interactable:true});
  const npc=(id,name,x,y,role,shirt,hair,bodyType='male',show)=>obj(id,name,x,y,{kind:'npc',npcId:'bellwade-'+id,bellwadeNpc:role,
   stationary:true,disposition:'friendly',questProtected:true,bodyType,shirt,hair,skin:'#bb8f68',interactable:true,bellwadeShow:show});
- npc('nella','Nella Pike',244,100,'nella','#536e72','#594639','female');
+ npc('nella','Nella Pike',244,100,'nella','#536e72','#594639','female','nella');
  npc('tavin-ward','Tavin Reed',228,90,'tavinWard','#6e7156','#684830','male','spared');
  obj('mill-entrance','Bellwade Old Mill',233,113,{kind:'dungeonEntrance',dungeonId:BELLWADE_MILL,seed:BELLWADE_MILL,bellwadeArt:'entranceMat',
   bellwadeMillEntrance:true,dungeonName:'Bellwade Old Mill',theme:'mine',depth:1,tier:2,recommendedLevel:8,forceLabel:true});
@@ -68,13 +68,13 @@ export function installBellwadeQuestSurface(objects){
  prop('tally-memorial','The Household Tally',235.3,91.4,'papers','memorial');
  for(const [i,x,y,shirt]of [[0,249,99,'#7e775a'],[1,249.8,102,'#626a75'],[2,252.6,99,'#766555']])
   obj('delegation-'+i,'Downstream Resident',x,y,{kind:'npc',stationary:true,shirt,disposition:'friendly',
-   hideLabel:true,interactable:false,bellwadeShow:'closed'});
+   hideLabel:true,interactable:false,bellwadeShow:'delegation'});
  for(const [i,x,y]of [[0,243.9,99.3],[1,243.4,101.6]])
   obj('watch-'+i,'Bellwade Watch',x,y,{kind:'npc',stationary:true,disposition:'friendly',shirt:'#787f65',
     equipment:{weapon:null,helm:'crackedIronCap',chest:'leatherVest'},hideLabel:true,interactable:false,bellwadeShow:'force'});
 }
 
-function updateJournal(actor){
+export function updateBellwadeJournal(actor){
  const p=owner(actor),s=bellwadeState(p);
  if(!p||(!s.started&&!s.bridgeOpen))return;
  if(!p.quests?.active?.[BELLWADE_QUEST]&&!p.quests?.completed?.[BELLWADE_QUEST])startQuest(p,BELLWADE_QUEST);
@@ -85,22 +85,40 @@ function updateJournal(actor){
   quest.outcomeSummary={
    killed:'Nella’s delegation verified that the nightly discharge stopped after Tavin’s death. The wagons are gone and Bram has raised the grille.',
    spared:'Tavin withdrew from the rite. The delegation verified clear discharge and received clean spring water. Bram reopened the deck.',
-   force:'Bram’s watch dispersed the blockade. Pilgrim Crossing is open. The downstream discharge was not resolved by the watch.'
+   force:'Bram’s watch dispersed the blockade. Pilgrim Crossing is open. The downstream discharge was not resolved by the watch.',
+   cull:'Nella Pike and the three downstream delegates were killed at the blockade. The wagons were removed and the grille raised. The cull did nothing to stop the mill discharge.'
   }[s.bridgeHow];
  }
  for(let i=0;i<5&&(quest=p.quests.active[BELLWADE_QUEST]);i++){
   for(const objective of quest.objectives)
-   if(s.bridgeOpen&&s.bridgeHow==='force'||flag(s,objective.flag?.split('.')[1]))objective.current=objective.required||1;
+   if(s.bridgeOpen||flag(s,objective.flag?.split('.')[1]))objective.current=objective.required||1;
   if(!updateQuestStageCompletion(p,BELLWADE_QUEST))break;
  }
+ quest=p.quests.active[BELLWADE_QUEST];
+ if(quest?.currentStageId!=='reopen')return;
+ const casks=s.tavin==='spared'&&!s.cleanCasks;
+ if(s.verified&&casks){
+  quest.currentStageTitle='Arrange clean spring-water casks';
+  quest.currentStageText='Arrange clean spring-water casks for the downstream families with Nella or through Sella’s restitution.';
+ }else if(casks){
+  quest.currentStageTitle='Verify the discharge and arrange clean water';
+  quest.currentStageText='Ask Nella to verify that the mill discharge has stopped. Arrange clean spring-water casks for the downstream families with Nella or through Sella’s restitution.';
+ }else{
+  quest.currentStageTitle='Ask Nella to verify that the discharge has stopped';
+  quest.currentStageText='Return to Nella at Pilgrim Crossing. The delegation can check the mill outfall at the next bell.';
+ }
+ quest.objectives[0].label=quest.currentStageTitle;
 }
 
 function openBridge(actor,world,how){
  if(bellwadeState(actor).bridgeOpen)return false;
+ resetBellwadeCull(world);
  set(actor,'bridgeOpen');set(actor,'bridgeHow',how);projectBellwadeGate(world,actor);
  world.bellwadeSaveNeeded=true;
- note(world,how==='force'?'The watch advances behind shields. Nella signals her people back and the wagons roll clear. Bram raises the grille. The nightly discharge continues.':
-  'Nella’s ferriers pull the wagons aside. Bram cranks the grille up. Pilgrim Crossing is open.');
+ note(world,{
+  force:'The watch advances behind shields. Nella signals her people back and the wagons roll clear. Bram raises the grille. The nightly discharge continues.',
+  cull:'Nella and the three delegates are dead. The watch removes the wagons and Bram raises the grille.'
+ }[how]||'Nella’s ferriers pull the wagons aside. Bram cranks the grille up. Pilgrim Crossing is open.');
  return true;
 }
 
@@ -130,14 +148,18 @@ export function resolveBellwadeChoice(action,actor,world,npcId){
    set(actor,'ledger');note(world,'Sella’s operating ledger records a full day shut for repairs. The workshop couldn’t have made a discharge that evening.');break;
   case 'reportSella':
    if(s.dumping){set(actor,'sellaReported');set(actor,'heard');
-    note(world,'Bram sends a worker to cap Sella’s drain. Nella will still watch for the next mill discharge.');}break;
+    note(world,'Bram sends a worker to cap Sella’s drain. '+(s.culled?
+     'You can check the mill outfall directly.':'Nella will still watch for the next mill discharge.'));}break;
   case 'restitution':
-   if(s.dumping){set(actor,'restitution');set(actor,'cleanCasks');
+   if(s.dumping){set(actor,'restitution');set(actor,'cleanCasks');world.bellwadeSaveNeeded=true;
     note(world,'Sella agrees to fund a wash cart and sends clean casks and linens to the downstream families.');}break;
   case 'sketch':set(actor,'sketch');set(actor,'heard');set(actor,'millLead');note(world,'Ivo’s sketch shows one sluice and one outlet. No branch is marked.');break;
-  case 'casks':set(actor,'cleanCasks');note(world,'Nella reserves a wagon for casks drawn from Bellwade’s uphill spring.');break;
+  case 'casks':
+   if(!s.culled){set(actor,'cleanCasks');world.bellwadeSaveNeeded=true;
+    note(world,'Nella reserves a wagon for casks drawn from Bellwade’s uphill spring.');}break;
   case 'verify':
-   if(s.dischargeStopped&&!world.bellwadeBeat)world.bellwadeBeat={type:'verify',left:2.6};
+   if(s.dischargeStopped&&!s.verified&&!world.bellwadeBeat&&npcId===(s.culled?'bellwade-outfall-watch':'bellwade-nella'))
+    world.bellwadeBeat={type:'verify',left:2.6};
    break;
   case 'waitEvening':
    if(!s.dischargeStopped&&!world.bellwadeBeat){
@@ -166,7 +188,7 @@ export function resolveBellwadeChoice(action,actor,world,npcId){
   set(actor,'millLead');set(actor,'heard');note(world,'The ledger and tally match: people fell ill at the bell on a day Sella’s shop was shut. Check the mill outfall.');
  }
  if(canReopen(after))openBridge(actor,world,after.tavin);
- updateJournal(actor);
+ updateBellwadeJournal(actor);
 }
 
 export function handleBellwadeInteraction(view,object){
@@ -204,7 +226,7 @@ export function handleBellwadeInteraction(view,object){
 
 export function markBellwadeEntered(actor){
  for(const key of ['started','heard','millLead','entered'])set(actor,key);
- updateJournal(actor);
+ updateBellwadeJournal(actor);
 }
 
 function startBattle(game,roomId){
@@ -222,9 +244,50 @@ function startBattle(game,roomId){
  note(w,tavin?'Tavin grips the board. The roots reach for the sluice walls.':'Lysa breaks the first seal. The collector chambers answer in turn.');
 }
 
+function startCull(world){
+ const objects=world.continentRuntime?.allObjects||world.objects;
+ const roster=BELLWADE_DELEGATION.map(([id,x,y])=>({npc:objects.find(o=>o.id===id),x,y}));
+ if(roster.some(({npc})=>!npc))return;
+ const enemies=roster.map(({npc,x,y})=>makeEnemy('human',npc.id+'-cull',npc.name,x,y,{
+  humanoid:true,bodyType:npc.bodyType,skin:npc.skin,shirt:npc.shirt,hair:npc.hair,
+  hp:48,damage:7,speed:68,r:12,level:6,combatLevel:6,eliteInitialized:true,
+  rewardSuppressed:true,noRespawn:true,bellwadeCullMember:true
+ }));
+ for(const e of enemies){e.homeX=e.x;e.homeY=e.y;}
+ world.bellwadeCull={enemies};
+ world.enemies.push(...enemies);
+ note(world,'Nella and the three delegates draw their weapons. The watch holds back.');
+}
+
+export function resetBellwadeCull(world){
+ if(!world?.bellwadeCull)return false;
+ delete world.bellwadeCull;
+ world.enemies=world.enemies.filter(e=>!e.bellwadeCullMember);
+ return true;
+}
+
+function updateCull(game){
+ const w=game.world,p=game.player,encounter=w.bellwadeCull;
+ if(!encounter)return;
+ const present=entryParty(p).some(a=>a.hp>0&&!a.dead&&!a.remove&&!a.networkDisconnected&&!a.controllerDisconnected&&
+  !['downed','beingRevived','dead','respawning'].includes(a.lifeState)&&insideBellwadeConfrontation(a));
+ if(game.coopPartyWipe||!present){
+  resetBellwadeCull(w);
+  note(w,'The confrontation ends and the delegates regroup. The crossing is still closed.');
+ }else if(encounter.enemies.every(e=>e.deathHandled)){
+  set(p,'culled');set(p,'started');set(p,'heard');
+  openBridge(p,w,'cull');
+ }else{
+  for(const e of encounter.enemies)if(!e.deathHandled&&!insideBellwadeConfrontation(e)){
+   e.x=e.homeX;e.y=e.homeY;
+  }
+ }
+}
+
 function decisionAllowed(action,actor,w,s,source){
  if(!source||!objectInInteractionRange(actor,source)||!hasLineOfSight(w,actor.x,actor.y,source.x,source.y))return false;
- if(action==='forcePassage')return source.bellwadeNpc==='bram'&&localSurface(w)&&!s.bridgeOpen&&!w.bellwadeBeat;
+ if(action==='forcePassage'||action==='confirmCull')return source.bellwadeNpc==='bram'&&localSurface(w)&&!s.bridgeOpen&&
+  !w.bellwadeBeat&&!w.bellwadeCull&&(action!=='confirmCull'||insideBellwadeConfrontation(actor));
  if(!isBellwadeMill(w)||w.bossArena?.phase==='active')return false;
  if(action==='fightLysa')return source.bellwadeNpc==='collectorLysa'&&s.hatchOpen&&hasBellwadeProof(s)&&!s.lysaDefeated;
  return source.bellwadeNpc==='tavin'&&!s.tavin&&
@@ -241,15 +304,18 @@ function applyDecision(game,{actor,action,npcId}){
   if(action==='forcePassage'){
    set(actor,'started');set(actor,'heard');w.bellwadeBeat={type:'force',left:2.6};
    note(w,'Bram calls the watch forward. Nella tells her neighbours to let go of the chains and step back.');
+  }else if(action==='confirmCull'){
+   startCull(w);
   }else if(action==='confirmMercy'){
    set(actor,'tavin','spared');set(actor,'dischargeStopped');
-   note(w,'Tavin withdraws his consent. The roots fall slack. Maera will take him back to the ward.');game.save?.(false);
+   note(w,'Tavin withdraws his consent. The roots fall slack. Maera will take him back to the ward.'+
+    (bellwadeState(actor).culled?' You can inspect the outfall at the next bell.':''));w.bellwadeSaveNeeded=true;
   }else{
    if(action==='fightLysa')set(actor,'lysaConfronted');
    startBattle(game,action==='fightLysa'?'collector':'sluice');
   }
  };
- const title={forcePassage:'Back the watch and disperse the barricade',confirmMercy:'Let Tavin withdraw from the rite',
+ const title={forcePassage:'Back the watch and disperse the barricade',confirmCull:'a permanent confrontation to kill Nella Pike and the three downstream delegates',confirmMercy:'Let Tavin withdraw from the rite',
   fightTavin:'Confront the Drowned Bloom',fightLysa:'Confront Lysa in the collector'}[action];
  if(requestPartyEntry(game,{key:'bellwade:'+action,title,kind:'decision',initiator:actor,commit}))commit();
 }
@@ -258,7 +324,8 @@ export function recordBellwadeBossDefeat(world,actor,enemy){
  if(!enemy.bellwadeBoss)return;
  if(enemy.bellwadeBoss==='sluice'&&!bellwadeState(actor).tavin){
   set(actor,'tavin','killed');set(actor,'dischargeStopped');
-  note(world,'Tavin falls. The surge ebbs out of the sluice. Ask Nella to witness the clear outlet.');
+  note(world,'Tavin falls. The surge ebbs out of the sluice. '+(bellwadeState(actor).culled?
+   'You can inspect the outfall at the next bell.':'Ask Nella to witness the clear outlet.'));
  }else if(enemy.bellwadeBoss==='collector'&&!bellwadeState(actor).lysaDefeated){
   set(actor,'lysaDefeated');note(world,'The last vessel goes dark. You can take the dispatch to Maera when you’re ready.');
  }
@@ -267,7 +334,7 @@ export function recordBellwadeBossDefeat(world,actor,enemy){
  world.bossArena=null;world.arenaBarriers=[];
  world.effects=(world.effects||[]).filter(e=>!e.bellwadeHazard);
  world.bellwadeSaveNeeded=true;
- updateJournal(actor);
+ updateBellwadeJournal(actor);
 }
 
 export function resetBellwadeBattle(world){
@@ -306,15 +373,16 @@ function updateBeat(game,dt){
   openBridge(p,w,'force');
  }else if(t.type==='verify'&&bellwadeState(p).dischargeStopped){
   set(p,'verified');
-  note(w,'At the evening bell, Nella’s ferriers confirm the mill runs clear. '+(bellwadeState(p).tavin==='spared'&&!bellwadeState(p).cleanCasks?
-   'Nella asks for spring-water casks before moving the wagons.':'The delegation agrees to clear the road.'));
-  if(canReopen(bellwadeState(p)))openBridge(p,w,bellwadeState(p).tavin);
+  const s=bellwadeState(p);
+  note(w,s.culled?'At the evening bell the outfall runs clear. The mill is no longer sending its discharge downriver.':
+   'At the evening bell, Nella’s ferriers confirm the mill runs clear. '+(s.bridgeOpen?'':s.tavin==='spared'&&!s.cleanCasks?
+    'Nella asks for spring-water casks before moving the wagons.':'The delegation agrees to clear the road.'));
  }else if(t.type==='pulse'&&!bellwadeState(p).dischargeStopped){
   set(p,'witnessed');set(p,'heard');set(p,'millLead');set(p,'hatchLead');
   note(w,'At the bell a brown pulse pushes out of the millrace. '+(bellwadeState(p).sellaReported?
    'Sella’s capped drain is still dry.':'It is a separate current from the workshop wash.'));
  }
- game.save?.(false);
+ w.bellwadeSaveNeeded=true;
 }
 
 const show=(o,visible)=>{o.depleted=!visible;};
@@ -325,6 +393,7 @@ export function updateBellwade(game,dt=0){
  const mill=isBellwadeMill(w);
  if(!surface&&!mill)return;
  if(surface){
+  updateCull(game);
   projectBellwadeGate(w,p);
   for(const actor of entryParty(p)){
    if(bellwadeGateBlocks(w,actor.x,actor.y)){
@@ -351,13 +420,15 @@ export function updateBellwade(game,dt=0){
  }
  updateBeat(game,dt);
  const s=bellwadeState(p);
+ if(!s.bridgeOpen&&canReopen(s))openBridge(p,w,s.tavin);
  const objects=surface?(w.continentRuntime?.allObjects||w.objects):w.objects;
- const signature=JSON.stringify([s,w.bellwadeBeat?.type,w.dungeonState?.bellwadeBattle]);
+ const signature=JSON.stringify([s,w.bellwadeBeat?.type,w.dungeonState?.bellwadeBattle,!!w.bellwadeCull]);
  if(w.bellwadePresentation!==signature){
   w.bellwadePresentation=signature;
   if(surface)w.bellwadeDrainClosed=!!(s.sellaReported||s.restitution);
   for(const o of objects){
    if(o.bellwadeShow)show(o,({closed:!s.bridgeOpen,casks:s.cleanCasks,spared:s.tavin==='spared',
+    nella:!s.culled&&!w.bellwadeCull,delegation:!s.bridgeOpen&&!w.bellwadeCull,
     memorial:s.report&&s.tavin==='killed',force:w.bellwadeBeat?.type==='force'})[o.bellwadeShow]);
    if(o.bellwadeNpc==='lysa')show(o,!s.lysaAtCollector&&!s.lysaDefeated);
    if(o.id==='bellwade-shop-drain')o.bellwadeCapped=!!(s.sellaReported||s.restitution);
@@ -373,8 +444,8 @@ export function updateBellwade(game,dt=0){
   }
   if(mill){
    for(let y=17;y<20;y++)w.tiles[y][17].passable=!!s.hatchOpen;
-   updateJournal(p);
-  }else updateJournal(p);
+  }
+  updateBellwadeJournal(p);
  }
  if(w.bellwadeNotice){game.log?.(w.bellwadeNotice);delete w.bellwadeNotice;}
  if(w.bellwadeSaveNeeded){delete w.bellwadeSaveNeeded;game.save?.(false);}

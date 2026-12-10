@@ -19,13 +19,17 @@ export function bellwadeDialogue(npc,actor,world){
  let line;
  const extra={};
  if(role==='bram'){
-  line=s.bridgeOpen ? 'The deck is clear. Mind the cart ruts on the east road.' :
+  line=s.culled ? 'The grille is up. Nella Pike and the three who stood with her are dead. I’ll be the one to tell their families.' :
+   s.bridgeOpen ? 'The deck is clear. Mind the cart ruts on the east road.' :
    'I dropped the grille when the wagons went across. One frightened fool on either bank could start a brawl. If you want to know why our folk are defending the mill, ask Maera who was in her beds last winter.';
   if(!s.heard)c.push(choice('bramAccount','Tell me what happened at the crossing.'));
-  if(!s.bridgeOpen){
+  if(!s.bridgeOpen&&!world?.bellwadeCull&&world?.bellwadeBeat?.type!=='force'){
    c.push(branch('askForce','What if the watch cleared the deck?',id+'-force'));
+   c.push(branch('proposeCull','Threaten to kill Nella Pike and her blockade delegates.',id+'-cull'));
    extra.bellwadeNodes=[node(id+'-force',name,'I can bring the watch to the grille. Our shields will drive the crowd back, and nobody is to draw a blade. You’ll get your road. Nella won’t get clean water.',[
     choice('forcePassage','Back the watch. Clear the crossing by force.'),leave('Keep the grille down.')
+   ]),node(id+'-cull',name,'Nella Pike and the three downstream delegates are here for their families. The watch will keep its blades sheathed. If you kill them, there is no taking it back.',[
+    choice('confirmCull','Kill Nella Pike and the three delegates. This choice is permanent.'),leave('Back down. Leave the delegation unharmed.')
    ])];
   }
   if(s.dumping&&!s.sellaReported)c.unshift(choice('reportSella','Report what Sella has been sending down her drain.'));
@@ -42,6 +46,8 @@ export function bellwadeDialogue(npc,actor,world){
    s.tavin==='killed' ? 'The beds are still empty. Tavin worked hard for that, before all of this. We’ll keep the ward open.' :
    s.tavin==='spared' ? 'He’ll answer to the families. For now I’ve put him to work at the wash basin. Nobody here is being turned away.' :
    'Ivo came in unable to lift a cup. Yesterday he reset our spring pump. My fever draught helped, and Tavin carried it to homes I couldn’t reach. We’ve kept the cots made in case someone needs one.';
+  if(s.culled&&!s.report)line+=' The families downstream have lost the people who spoke for them. We still owe them care.';
+  if(!s.wardPlan&&!s.cleanCasks&&!s.culled&&!s.tavin)line+=' If you’re heading to the mill, you can arrange spring-water casks with Nella first.';
   if(!s.wardPlan)c.push(choice('wardPlan','Make a conventional care plan with Maera.'));
   if(s.lysaDefeated&&!s.report)c.unshift(choice('reportLysa','Give Maera the sealed dispatch and tell her what happened.'));
  }else if(role==='sella'){
@@ -89,6 +95,7 @@ export function bellwadeDialogue(npc,actor,world){
   line=s.dischargeStopped?'The race is running clear. Older stains remain in the stones below the wheel.':
    'The wheel turns above deeper water. The workshop drain joins the river well upstream of this outlet.';
   if(!s.dischargeStopped)c.push(choice('waitEvening','Wait for the evening bell.'));
+  if(s.culled&&s.dischargeStopped&&!s.verified)c.push(choice('verify','Inspect the outfall at the next bell to verify that the discharge has stopped.'));
   if(actor.classId==='waverider'&&!s.currentRead&&!s.dischargeStopped)c.push(choice('readCurrent','Read the currents as a Waverider.'));
  }else if(role==='baker'||role==='grower'){
   line=s.report&&s.tavin==='killed'?(role==='baker'?'Maera put up the names. None of them will bring Nella’s neighbours back.':
@@ -98,7 +105,8 @@ export function bellwadeDialogue(npc,actor,world){
    s.tavin==='killed'?'The mill’s quiet now. I keep thinking about how many steps Tavin took to get to my door.':
    role==='baker'?'Try the oat bread. We finally had enough flour to bake a second batch.':'We filled every basket. I haven’t been able to say that for two seasons.';
  }else if(role==='tavinWard'){
-  line=s.report?'She had vessels waiting for her. I didn’t know. I did know people downriver were getting sick, and that part is mine. Give me Nella’s route when she’ll have me on it.':
+  line=s.report?'She had vessels waiting for her. I didn’t know. I did know people downriver were getting sick, and that part is mine. '+
+   (s.culled?'I’ll ask Maera where the families still need help.':'Give me Nella’s route when she’ll have me on it.'):
    'I can still make Maera’s draughts. I can still carry them. I don’t expect that to make us even.';
  }
  return line?node(id,name,line,[...c,leave()],extra):null;

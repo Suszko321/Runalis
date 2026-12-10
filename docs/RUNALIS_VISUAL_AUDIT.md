@@ -127,3 +127,44 @@ evidence, relevant checks and residual limits. Update the Bible only for a
 deliberate reusable convention. Preserve the original player's identity and ask
 for direction before major boss/faction/story design changes. Do not silently
 change baselines to make validation green.
+
+## Opening-route and combat readability · December 10, 2026
+
+This review started on the root game at `ee2ee45`. Native-scale references were
+the compact players in `assets/art/sprites/human-male.png` and
+`assets/art/sprites/human-female.png`, the Bellwade market and mill approach in
+`src/bellwadeArt.js`, and the atlases documented in [Fae spirit art](FAE_SPIRIT_ART.md).
+The player uses 64 × 80 cells and a ground-depth anchor at actor Y + 18. Bellwade
+uses 32-unit tiles, visible facades, dark contact shadows and upper-left
+material highlights. The Fae's held stepping poses and uninterrupted Fairy
+wing loop are the movement references. Keep that registration, the one-pixel
+dark contours and nearest-sampled sprites. Give combat effects more local
+contrast than the floor and distinguish danger from allied casts with shape
+and timing.
+
+| Location and symptom | Source and correction |
+| --- | --- |
+| Fellhunter Hellstalker. Infernal Seal and Falling Hellstar drew the same small ring despite different trigger radii. Brimstone Rupture reused its sigil through impact. | `src/hellstalkerArt.js` draws the configured trap radii and retains Falling Hellstar's suspended ember. Brimstone Rupture uses inward warning chevrons, a short ground fracture and quick ember decay. Flashover keeps its target-local cue. `src/subclassCombat.js` marks the initial trap visual as unarmed. Enemy-size contact padding remains a combat rule. |
+| Bellwade Old Mill collector. A drained vessel looked faintly lit and its locked danger area remained visible. | `src/bellwadeArt.js` darkens the cradle, clears that station's tell immediately and shows the broken conduit at its source. `src/bellwadeCombat.js` carries the interruption into visual recovery, distinct from a normal discharge. |
+| Bellwade market. The arrival description overflowed the frame. | `src/presentationRenderer.js` wraps the description, sizes the frame to the actual lines and bounds the card to each viewport. |
+| Bellwade millrace. The working waterwheel's paddles were static. | `src/bellwadeArt.js` advances the paddles in held steps around the fixed axle. The waterline and rim stay fixed, and reduced motion holds the original pose. |
+
+Captures in `tmp/art-pass-before/` and `tmp/art-pass-after/` cover creation,
+Bellwade surface travel, equipment changes, Bloodhound marks and Hellstalker
+casts, the Fae party, and both mill bosses. The focused collector fixture
+uses two players, three Fae summons and the production split cameras. Fort
+Lastwatch and Lastwatch Crypts had no live source entry in this checkout.
+Physical-device and live-peer artwork verification remain open.
+
+The combat lab also showed distinct silhouettes for Holyknight's descending
+gold strike and Sinful's repeated short blades, and for Sunken's broad dark
+spiral and Cryomancer's pale frost support cue. A seeded legacy Lightbringer
+showed a compact Sunscorched bolt and Dawnblade's wide cutting arc. The Petal
+Knight fixture reached its atlas checks and stopped while trying to summon both
+live groups. The Gravecaller contact sheet passed 360 renders after a temporary
+copy of the fixture used a bounded atlas-readiness check. It shows different
+staff, shield, armour and cloth silhouettes across the friendly lines.
+
+The next visual priority is boss and summon label overlap at compact split-screen
+widths. The Old Mill fixture shows the combat name, summon feedback and NPC or
+party labels competing near the same actor silhouettes.
