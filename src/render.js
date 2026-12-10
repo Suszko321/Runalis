@@ -19,6 +19,7 @@ import {drawAuthoredGround} from './authoredLandscapes.js';
 import {drawHouseInteriors} from './houseArt.js';
 import {drawBellwadeGround,drawBellwadeMillGround,drawBellwadeBoss,drawBellwadeTells,drawBellwadeEndings} from './bellwadeArt.js';
 import {drawBellwadeHazards} from './bellwadeBossEffects.js';
+import {drawLastwatchEnemy,drawLastwatchGround} from './lastwatchArt.js';
 // render.js
 // Runalis main renderer orchestration.
 //
@@ -124,6 +125,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawAuthoredGround(ctx, world, camera);
   drawBellwadeGround(ctx,world,camera,bounds);
   drawBellwadeMillGround(ctx,world,camera);
+  drawLastwatchGround(ctx,world,camera,bounds);
   drawLastDawnKeepGround(ctx,world,camera,viewport);
   drawVeyreignSurfaceGround(ctx,world,camera);
   drawMalakarGround(ctx,world,camera);
@@ -430,8 +432,9 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
     ctx.globalAlpha = reaction.alpha ?? 1;
   }
 
-  const rasterEnemy = !enemy.batBeast && !humanoid && (bossType ? drawBossSprite(ctx, enemy, p.x, p.y, bossType) : drawEnemySprite(ctx, enemy, p.x, p.y));
-  if (drawVeyreignBat(ctx,enemy,p.x,p.y)) {
+  const lastwatchArt=drawLastwatchEnemy(ctx,enemy,camera);
+  const rasterEnemy = lastwatchArt||!enemy.batBeast && !humanoid && (bossType ? drawBossSprite(ctx, enemy, p.x, p.y, bossType) : drawEnemySprite(ctx, enemy, p.x, p.y));
+  if (lastwatchArt||drawVeyreignBat(ctx,enemy,p.x,p.y)) {
     // Native 60x80 Bat Beast atlas shares normal health/status layers below.
   } else if (humanoid) {
     drawHumanActor(ctx, getHumanoidEnemyActor(enemy), camera, {scale:1});
@@ -481,7 +484,7 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
   drawEnemyStatus(ctx, enemy, p.x, p.y);
   drawFloatingTexts(ctx,enemy,camera);
 
-  if (!enemy.dead && enemy.hp > 0 && !enemy.veyreignFeral) {
+  if (!enemy.dead && enemy.hp > 0 && !enemy.veyreignFeral&&!enemy.lastwatchLantern) {
     const hpOffset = getEnemyHpOffset(enemy,ctx.canvas.height,ctx.canvas.width);
     drawEnemyNameplate(ctx,enemy,p.x,p.y-hpOffset,{hideLabel:!!enemy.hideEnemyNameplate||!!options.hideNameplate});
   }
@@ -1919,6 +1922,8 @@ function drawSoakedEnemyStatus(ctx, enemy, x, y, now, soakedUntil) {
 
 function getEnemyHpOffset(enemy,canvasHeight=800,canvasWidth=Infinity) {
   if(enemy.veyreignFeral)return 68*royalBeastScale(canvasHeight,canvasWidth);
+  if(enemy.lastwatchBoss)return 83;
+  if(enemy.lastwatchCastellan)return 77;
   const profile=getEnemyVisualProfile(enemy);
   if(profile.hpOffset)return profile.hpOffset;
   if (isHumanoidEnemy(enemy)) return 58;

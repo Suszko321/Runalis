@@ -9,6 +9,7 @@ import {tuneDungeonBoss} from './dungeonBossDifficulty.js';
 import {requestPartyEntry,partyEntryPending} from './partyEntrySystem.js';
 import {isBellwadeMill} from './bellwadeQuestData.js';
 import {resetBellwadeBattle} from './bellwadeQuest.js';
+import {resetLastwatchLich} from './lastwatchCombat.js';
 const entryLatches = new WeakSet();
 
 const living=e=>e&&!e.dead&&!e.remove&&(e.hp>0||e.veyreignTransform!=null);
@@ -25,7 +26,7 @@ export function bossRetryArrival(world){
 export function initializeDungeonArena(world){
  if(isBellwadeMill(world))return world.bossArena||null;
  if(!['dungeon'].includes(world?.mode)&&!(world?.mode==='sideZone'&&world.dungeonState?.grove))return null;
- const bosses=(world.enemies||[]).filter(e=>e.isDungeonMainBoss||e.isBoss&&!e.miniBoss&&!e.summonedBy&&!e.summonedByBoss);
+ const bosses=(world.enemies||[]).filter(e=>!e.lastwatchBoss&&(e.isDungeonMainBoss||e.isBoss&&!e.miniBoss&&!e.summonedBy&&!e.summonedByBoss));
  if(isAct2Instance(world.dungeonId)&&!bosses.length&&!world.dungeonState?.cleared)return null;
  const room=(world.rooms||[]).find(r=>r.role==='boss')|| (bosses.length?(world.rooms||[]).find(r=>contains({x:r.x*TILE,y:r.y*TILE,w:r.w*TILE,h:r.h*TILE},bosses[0])):null);
  if(!room)return null;
@@ -79,7 +80,7 @@ export function updateDungeonArena(world,player,game=null){
  const a=world.bossArena||initializeDungeonArena(world);if(!a)return;
  for(const e of world.enemies||[])prepareVeyreignTransformation(world,e);
  const state=world.dungeonState,bosses=(world.enemies||[]).filter(e=>a.bossIds.includes(e.id));
- if(state.cleared||a.bossIds.length&&bosses.every(e=>!living(e))){
+ if(a.id!=='lastwatch-vault'&&(state.cleared||a.bossIds.length&&bosses.every(e=>!living(e)))){
   if(a.phase!=='defeated'){clearEliteEncounters(world);world.effects=(world.effects||[]).filter(f=>!f.bossHazard&&!f.arenaId&&f.kind!=='bossTelegraph');}
   a.phase='defeated';world.arenaBarriers=[];return;
  }
@@ -105,6 +106,10 @@ export function updateDungeonArena(world,player,game=null){
 }
 export function resetFailedDungeonArena(world){
  if(resetBellwadeBattle(world))return;
+ if(world?.lastwatchBattle?.kind==='lich'){
+  world.dungeonState.lastwatchRetry=true;resetLastwatchLich(world);return;
+ }
+ if(world?.lastwatchGallery)resetLastwatchLich(world);
  entryLatches.delete(world);
  resetMalakar(world);
  const a=world?.bossArena;if(!a||a.phase==='defeated'||world.dungeonState?.cleared)return;

@@ -237,11 +237,6 @@ function addHandPlacedDecor(objects) {
   objects.push(makeDecorObject('deadRoot', 'necro-root-1', 'Dead Root', 5, 45, { scale: 0.85 }));
   objects.push(makeDecorObject('graveMarker', 'necro-grave-1', 'Grave Marker', 9, 44, { scale: 0.8 }));
 
-  // Thornroot dungeon dressing.
-  objects.push(makeDecorObject('treeCluster', 'thornroot-tree-1', 'Tree Cluster', 52, 119, { scale: 1.1 }));
-  objects.push(makeDecorObject('treeCluster', 'thornroot-tree-2', 'Tree Cluster', 65, 126, { scale: 1.0 }));
-  objects.push(makeDecorObject('deadRoot', 'thornroot-root-1', 'Dead Root', 58, 129, { scale: 1.0 }));
-  objects.push(makeDecorObject('shrub', 'thornroot-shrub-1', 'Shrub', 62, 116, { scale: 1.0 }));
 
   // Hungry shrine / gravefield dressing.
   objects.push(makeDecorObject('graveMarker', 'hungry-grave-1', 'Grave Marker', 146, 39, { scale: 0.9 }));
@@ -955,13 +950,13 @@ function addDungeonObjects(objects) {
     tier: 1
   }));
 
-  objects.push(makeObject('dungeonEntrance', 'thornrootDungeonEntrance', 'Thornroot Crypt', 58, 124, {
+  objects.push(makeObject('dungeonEntrance', 'thornrootDungeonEntrance', 'Lastwatch Crypts', 58, 124, {
     r: 24,
     poiId: 'thornrootHollow',
     seed: 'thornroot-hollow-01',
     theme: 'thorn',
-    structureArchetype: 'hollow',
-    structureVariant: 'forest',
+    structureArchetype: 'crypt',
+    structureVariant: 'haunted',
     structureImportance: 'named',
     depth: 1,
     tier: 1

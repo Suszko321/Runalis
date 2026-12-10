@@ -40,7 +40,7 @@ export function rollBossFirstClear(enemy,world,actor,id,rng=Math.random) {
   const roll=rng();
   const endgame=roll>=.995?endgameLootPool('primordial',level,enemy):[];
   if(!endgame.length&&roll>=.96)endgame.push(...endgameLootPool('mythic',level,enemy));
-  const name=enemy.bossName||enemy.name||'Boss';
+  const name=enemy.lastwatchDisplayName||enemy.bossName||enemy.name||'Boss';
   if(endgame.length){
     const item=endgame[Math.min(endgame.length-1,Math.floor(rng()*endgame.length))];
     return {state:'pending',itemId:item.id,gearRarity:item.rarity,itemLevel:level,name};

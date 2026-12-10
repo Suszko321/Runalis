@@ -217,6 +217,7 @@ export function updateEliteEncounters(world,player,dt,now,hurt,log){
     if(e.eliteModifiers.includes('molten')&&party.some(p=>distance(p,e)<650&&enemyWithinTargetView(e,p,world)))addHazard(world,e,'moltenDeath',e.x,e.y,tier>=3?130:84,1.45,.38,{surviveDeath:true,multiplier:tier>=3?4.5:1.5,danger:tier>=3?'critical':'major'});
    }continue;
   }
+  if(e.lastwatchCastellan&&!e.lastwatchWithdrawn)continue;
   if(s.healEnd){
    if(r.clock>=s.healEnd){
     for(const ally of [e,...(world.enemies||[]).filter(a=>a!==e&&alive(a)&&distance(a,e)<180)]){const heal=Math.min(s.healRemaining,ally.maxHp*(ally===e?.12:.04),ally.maxHp-ally.hp);if(heal>0){ally.hp+=heal;s.healRemaining-=heal;}}

@@ -17,6 +17,7 @@ export function normalizePlayerFacingWorldName(value, fallback = ACT1_OVERWORLD_
 
   if (!text) return fallback;
   if (isLegacyAct1WorldName(text)) return fallback;
+  if (/^(?:deep )?thornroot (?:hollow|crypt)(?: \d+)?$/i.test(text)) return 'Lastwatch Crypts';
 
   return text;
 }

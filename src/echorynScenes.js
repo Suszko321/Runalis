@@ -5,7 +5,6 @@ import {ACT1_LANDMARKS} from './overworldUtils.js';
 export const ECHORYN_ENTRANCES={
  ashenOrchardCellarEntrance:{anchor:'ashenOrchard',offset:[0,0],type:'cellar'},
  orchardSluiceShortcut:{anchor:'ashenOrchard',offset:[9,9],type:'sluice'},
- thornrootDungeonEntrance:{anchor:'thornrootHollow',offset:[0,0],type:'root'},
  mirrorGroveUnderrootEntrance:{anchor:'mirrorGrove',offset:[0,0],type:'root'},
  pilgrimCryptEntrance:{anchor:'pilgrimBridge',offset:[-12,9],type:'crypt'},
  watcherRidgeVaultEntrance:{anchor:'watcherRidge',offset:[0,2],type:'vault'},
@@ -38,7 +37,7 @@ export function composeEchorynRegions(world){
  };
  const kit=(anchor,id,index,x,y,w,h)=>prop(anchor,id,'forestKit',x,y,1,{kitIndex:index,artWidth:w,artHeight:h});
  // Root architecture and natural boss clearings have uneven edges and open centers.
- for(const name of ['thornrootHollow','mirrorGrove']){
+ for(const name of ['mirrorGrove']){
   for(const [i,[x,y]] of [[-7,-4],[-10,3],[7,-5],[10,5]].entries())kit(name,'buried-stone-'+i,12,x,y,90,80);
   kit(name,'fallen-trunk',11,-7,6,185,92);kit(name,'thorn-bank',13,8,0,135,80);
   prop(name,'old-pillar','column',-5,-1,1.3);prop(name,'swallowed-wall','ruinWall',5,-2,1.15);

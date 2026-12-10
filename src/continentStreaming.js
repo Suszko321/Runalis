@@ -2,6 +2,7 @@
 // Chunk residency never owns rewards, deaths, discovery or resource timers.
 import {protectNavSanctuary,protectNavSanctuaries} from './navStoneSanctuary.js';
 import {insideBellwade} from './bellwadeLayout.js';
+import {lastwatchConstruction} from './lastwatchLayout.js';
 import {projectBellwadeGate} from './bellwadeQuest.js';
 import {TILE} from './data.js';
 import {continentRegionAt,continentEcologyAt,continentRoadAt,CONTINENT_WIDTH,CONTINENT_HEIGHT} from './continentDefinition.js';
@@ -19,7 +20,8 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
  const treeBlocks=(o,x,y)=>['continentPine','continentWillow'].includes(o.propType)&&Math.hypot(x-o.x,y-o.y)<Math.max(7,Math.min(15,(o.artWidth||100)/10));
  const chunkAt=(x,y)=>{const key=keyOf(x,y);let chunk=chunks.get(key);if(!chunk){const [cx,cy]=key.split(',').map(Number);chunk={id:key,cx,cy,objects:[],enemies:[],drops:[],treeColliders:[]};chunks.set(key,chunk);}return chunk;};
  function register(entity,kind='objects'){
-  if(!entity?.id||entity.livingAdventurer||byId.has(entity.id)||entity.dynamicEncounter&&insideBellwade(entity.x,entity.y))return;
+  if(!entity?.id||entity.livingAdventurer||byId.has(entity.id)||
+   entity.dynamicEncounter&&(insideBellwade(entity.x,entity.y)||lastwatchConstruction(entity.x,entity.y)))return;
   entity.sourceRegionId ||= continentRegionAt(entity.x/TILE,entity.y/TILE).id;
   entity.homeX ??=entity.x;entity.homeY ??=entity.y;
   if(playerRef)applyContinentalEntityState(entity,playerRef,kind==='enemies'?'enemy':'object');
@@ -84,7 +86,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   decoration.set(chunk.id,out);if(decoration.size>MAX_DECORATION_CHUNKS)decoration.delete(decoration.keys().next().value);return out;
  }
  function collectInjected(){
-  for(const e of world.enemies||[])if(!e.bellwadeCullMember&&!byId.has(e.id)){register(e,'enemies');if(!e.dynamicEncounter)allEnemies.push(e);}
+  for(const e of world.enemies||[])if(!e.bellwadeCullMember&&!e.lastwatchTransient&&!byId.has(e.id)){register(e,'enemies');if(!e.dynamicEncounter)allEnemies.push(e);}
   for(const o of world.objects||[])if(!o.livingAdventurer&&!o.id?.startsWith('terrain-detail-')&&!byId.has(o.id)){register(o);if(!o.dynamicEncounter)allObjects.push(o);}
   for(const d of world.drops||[])if(d?.id){const c=chunkAt(d.x,d.y);if(!c.drops.some(o=>o.id===d.id))c.drops.push(d);}
  }
@@ -123,6 +125,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   for(const e of world.enemies||[])if(((e.dead||e.hp<=0)&&!e.deathHandled||e.hp>0&&!e.dead&&!e.remove&&(e.aggro||e.inCombat||e.alerted||e.combatTargetId))&&!residentEnemies.includes(e))residentEnemies.push(e);
   // The blockade encounter owns this transient roster for the duration of the fight.
   for(const e of world.bellwadeCull?.enemies||[])if(!e.remove)residentEnemies.push(e);
+  for(const e of world.lastwatchBattle?.enemies||[])if(!e.remove)residentEnemies.push(e);
   // The hire roster owns companion projections and their removal. Streaming
   // retains active projections without registering them as world residents.
   const companions=(world.objects||[]).filter(o=>o.livingAdventurer&&!o.remove&&!o.depleted);

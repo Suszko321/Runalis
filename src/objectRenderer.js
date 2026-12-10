@@ -52,6 +52,8 @@ import {worldObjectDepth} from './worldArtDirection.js';
 import {drawNarrativeProp,drawDungeonInteractable} from './propArt.js';
 import {drawArchitectureArt,drawEnvironmentProp,drawTownBuildingArt,drawLandmarkArt,drawTownDetailProp} from './environmentArt.js';
 import {drawBellwadeObject} from './bellwadeArt.js';
+import {drawLastwatchObject} from './lastwatchArt.js';
+import {drawGarrisonDead,drawLastwatchCrewDetails,lastwatchCrewPalette} from './lastwatchFigures.js';
 import {drawHouseObject} from './houseArt.js';
 import { TILE } from './data.js';
 import {
@@ -126,7 +128,7 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
     else if(object.house)drawHouseObject(ctx,object,camera,world,viewActor,()=>{
       if(!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
     });
-    else if(!drawBellwadeObject(ctx,object,camera,viewActor,world))drawObject(ctx, object, camera, questActor);
+    else if(!drawLastwatchObject(ctx,object,camera,viewActor,world)&&!drawBellwadeObject(ctx,object,camera,viewActor,world))drawObject(ctx, object, camera, questActor);
   }
 }
 
@@ -821,12 +823,14 @@ function drawNpc(ctx, npc, camera, questActor = null) {
   // humanRenderer.js can draw actor names when provided.
   // We draw exactly one NPC label below to prevent duplicated labels.
   const equipmentStance=npc.simulatedPlayer||npc.isSimulatedPlayer?sampleEquipmentStance(npc):null;
-  if (!drawSeraphActor(ctx,npc,camera,{guardianOnly:true,showLabel:false})) drawHumanActor(ctx, npcActor, camera, {
+  const watch=lastwatchCrewPalette(npc);
+  if(npc.lastwatchNpc==='undead')drawGarrisonDead(ctx,npc,Math.round(p.x),Math.round(p.y),{friendly:true});
+  else if (!drawSeraphActor(ctx,npc,camera,{guardianOnly:true,showLabel:false})) drawHumanActor(ctx, npcActor, camera, {
     ...equipmentStance,
     scale: npcStyle.scale,
-    skin: npcStyle.skin,
-    hair: npcStyle.hair,
-    shirt: npcStyle.shirt,
+    skin: watch?.skin||npcStyle.skin,
+    hair: watch?.hair||npcStyle.hair,
+    shirt: watch?.cloth||npcStyle.shirt,
     pants: npcStyle.pants,
     boots: npcStyle.boots,
     classId: npc.classId || null,
@@ -835,6 +839,7 @@ function drawNpc(ctx, npc, camera, questActor = null) {
     professionId,
     role: npc.role
   });
+  if(watch)drawLastwatchCrewDetails(ctx,npc,p.x,p.y);
   drawWorkshopWorker(ctx,npc,camera);
   if(npc.simulatedPlayer){drawActionStateVisuals(ctx,npc,camera);drawCombatProjectiles(ctx,npc,camera);}
 
@@ -842,9 +847,9 @@ function drawNpc(ctx, npc, camera, questActor = null) {
 
   if (npc.simulatedPlayer && questActor && Math.hypot(npc.x-questActor.x,npc.y-questActor.y)>240) return;
   if (!npc.hideLabel && (!npc.orrakaiResident || !questActor || Math.hypot(npc.x-questActor.x,npc.y-questActor.y)<190)) {
-    label(ctx, displayName, p.x, p.y - (npc.seraphSprite ? 84 : 48), {
+    label(ctx, displayName, p.x, p.y - (npc.seraphSprite ? 84 : npc.lastwatchNpc==='undead'?62:48), {
       priority: npc.labelPriority || 4,
-      color: getNpcLabelColor(npc)
+      color: npc.lastwatchNpc==='undead'?'#c0d9cc':getNpcLabelColor(npc)
     });
   }
 

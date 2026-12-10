@@ -272,21 +272,26 @@ export const WORLD_POIS = {
 
   thornrootHollow: {
     id: 'thornrootHollow',
-    name: 'Thornroot Crypt',
+    name: 'Lastwatch Crypts',
     kind: 'dungeonEntrance',
     factionId: 'thornbound',
-    tileX: 58,
-    tileY: 124,
+    tileX: 87,
+    tileY: 165,
     radius: 30,
     recommendedLevel: 4,
-    description: 'A root-choked hollow where the forest seems to breathe.',
-    discoveredText: 'Thornroot Crypt discovered.',
+    description: 'A garrison burial stair descends from the parade yard of Fort Lastwatch.',
+    discoveredText: 'Lastwatch Crypts discovered.',
     mapIcon: 'dungeon',
-    theme: 'thorn',
-    arrivalType: 'Root-Choked Descent',
+    theme: 'grave',
+    arrivalType: 'Garrison Burial Vault',
     arrivalDanger: 'Danger: Moderate',
-    arrivalSubtitle: 'The forest remembers every wound.',
-    tags: ['dungeon', 'nature', 'thornbinder']
+    arrivalSubtitle: 'The regiment sleeps beneath the parade stones.',
+    tags: ['dungeon', 'military', 'burial']
+  },
+  fortLastwatch: {
+    id:'fortLastwatch',name:'Fort Lastwatch',kind:'settlement',tileX:79,tileY:161,
+    radius:12,recommendedLevel:4,description:'A disused fortified post astride South Fen Road.',
+    discoveredText:'Fort Lastwatch discovered.',mapIcon:'camp',theme:'frontier',tags:['military']
   },
 
   brokenChapel: {

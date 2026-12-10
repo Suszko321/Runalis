@@ -15,6 +15,7 @@ import {getSinMeter,getSubclassCombatState} from './subclassCombat.js';
 import {enemyTelegraphGeometry,drawAttackGeometry} from './enemyTelegraphGeometry.js';
 import {drawSubclassEffect,drawSubclassEntities} from './subclassArt.js';
 import {drawLichSummonEffect} from './lichSummonArt.js';
+import {drawLastwatchDemonstration,drawLastwatchWarning} from './lastwatchArt.js';
 import {drawSunkenSkill,drawSunkenWard,drawMaelstromPixels} from './sunkenArt.js';
 import {SUBCLASSES} from './subclassData.js';
 import {getPlayerSubclass} from './subclassSystem.js';
@@ -382,9 +383,11 @@ export function drawWorldEffects(ctx, world, camera, layer) {
     if (!fx) continue;
 
     const fxLayer = GROUND_EFFECT_ROWS[fx.kind]!==undefined||fx.layer==='ground'?'behind':fx.layer||'front';
-    if (fxLayer !== layer) continue;
+    if(fxLayer!==layer)continue;
 
-    drawEffect(ctx, fx, camera);
+    if(fx.kind==='lastwatchWarning')drawLastwatchWarning(ctx,fx,camera);
+    else if(fx.kind==='lastwatchDemonstration')drawLastwatchDemonstration(ctx,fx,camera);
+    else drawEffect(ctx, fx, camera);
   }
 
   for (const fx of world.combatEffects || []) {
@@ -395,7 +398,10 @@ export function drawWorldEffects(ctx, world, camera, layer) {
 
     drawEffect(ctx, fx, camera);
   }
-  if(layer==='front'){drawEncounterEffects(ctx,world,camera,layer);drawWarnings();}
+  if(layer==='front'){
+    drawEncounterEffects(ctx,world,camera,layer);drawWarnings();
+    for(const fx of world.effects||[])if(fx?.kind==='lastwatchWarning')drawLastwatchWarning(ctx,fx,camera,true);
+  }
 }
 
 // -----------------------------------------------------------------------------

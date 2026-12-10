@@ -79,7 +79,7 @@ export const FRONTIER_SCENES = [
  null, // Bellwade replaces this site. Keep the neighboring dressing indices.
  ['chapel-offerings','Chapel Offering Yard',437,80,'pilgrim','New ribbons cover older military insignia.'],
  ['veyr-barracks','Veyr Muster Yard',552,112,'barracks','Supply crates point toward the fortress, abandoned in retreat.'],
- ['thornwood-cut','Thornwood Logging Halt',91,161,'logging','Roots have reached the axe block before the woodcutters returned.'],
+ ['thornwood-cut','Thornwood Logging Halt',85,183,'logging','Roots have reached the axe block before the woodcutters returned.'],
  ['river-rest','Riverbend Hearth',77,209,'fishing','A warm hearth and reeds mark the old fishing landing.'],
  ['mirror-shrine','Mirror Grove Vigil',118,276,'ritual','Offerings face the water; the altar faces away.'],
  ['salt-garden','Saltwell Kitchen Garden',111,359,'garden','Herbs grow in washed stone beds above the salt.'],

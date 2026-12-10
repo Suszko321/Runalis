@@ -1,6 +1,8 @@
 import {guildDialoguePage} from './adventurersGuildContracts.js';
 import {bellwadeDialogue} from './bellwadeDialogue.js';
 import {resolveBellwadeChoice} from './bellwadeQuest.js';
+import {queueLastwatchChoice} from './lastwatchQuest.js';
+import {lastwatchDialogue} from './lastwatchDialogue.js';
 // dialogueSystem.js
 // Runalis dialogue system.
 //
@@ -128,7 +130,7 @@ export function openDialogue(dialogueState, npcObject, player, world, guildPage=
 
   const commission = ['wardenMael','act2-examiner'].includes(npcObject.npcId)&&act2CommissionDialogue(player,world);
   const campaign = commission ? getDialogue(commission) : getCampaignConversation(npcObject,player,world);
-  const contextual = bellwadeDialogue(npcObject,player,world)||campaign;
+  const contextual = bellwadeDialogue(npcObject,player,world)||lastwatchDialogue(npcObject,player,world)||campaign;
   const dialogueId = contextual?.id ||
     npcObject.dialogueId ||
     npcDefinition?.dialogueId ||
@@ -162,6 +164,7 @@ export function openDialogue(dialogueState, npcObject, player, world, guildPage=
 
   if(contextual) dialogueState.transientNodes[dialogueId]=contextual;
   for(const node of contextual?.bellwadeNodes||[])dialogueState.transientNodes[node.id]=node;
+  for(const node of contextual?.contextNodes||[])dialogueState.transientNodes[node.id]=node;
 
   if (!npcObject.deferTalkObjective && (!contextual || contextual.ambientCampaign)) markPartyNpcTalkObjective(player, dialogueState.npcId);
 
@@ -595,7 +598,7 @@ function getDialogueChoiceEventId(dialogueState, nodeId, option) {
 
 function choiceHasCommittedEffects(option) {
   return !!(
-    option.bellwadeAction || option.act2Action || option.orderAction || option.regulatorStep !== undefined || option.karma || option.relationships || option.learnRoute ||
+    option.bellwadeAction || option.lastwatchAction || option.act2Action || option.orderAction || option.regulatorStep !== undefined || option.karma || option.relationships || option.learnRoute ||
     option.startsQuest || option.completesQuest || option.confirmsBloodlineQuest || option.poiResolution ||
     option.flagsSet || option.flagsCleared || option.revealsPoi || option.hostile || option.hostileNpcObjectId || option.costItems || option.requiresItems ||
     option.rewardItems || option.rewardXp || option.completesTalkObjective || option.action || option.opensShop || option.opensInventory || option.opensUi
@@ -1185,6 +1188,7 @@ function conditionValues(value) {
 function applyDialogueOptionEffects(dialogueState, option, player, world, originNodeId = null) {
   if (!option) return;
   if(option.bellwadeAction){resolveBellwadeChoice(option.bellwadeAction,player,world,dialogueState.npcId);return;}
+  if(option.lastwatchAction){queueLastwatchChoice(option.lastwatchAction,player,world,dialogueState.npcId);return;}
   if (option.act2Action) {
     const result=resolveAct2Dialogue(option.act2Action,player,world,dialogueState.npcId);
     dialogueState.effectReplyText=result.text||'';

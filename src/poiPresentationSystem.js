@@ -5,7 +5,8 @@ const ARRIVAL_PROFILES = Object.freeze({
   demonCultLair: ['Fortified Seal Bastion', 'Danger: High', 'Order survives behind iron.'],
   brokenChapel: ['Ruined Covenant Site', 'Danger: Moderate', 'Mercy failed here.'],
   pilgrimRoadGate: ['Act II Expedition Route', 'Travel Preparation', 'Beyond this road, Orrakai ends.'],
-  thornrootHollow: ['Root-Choked Descent', 'Danger: Moderate', 'The forest remembers every wound.'],
+  thornrootHollow: ['Garrison Burial Vault', 'Danger: Moderate', 'The regiment sleeps beneath the parade stones.'],
+  fortLastwatch: ['Fortified Road Post', 'South Fen Road', 'Two gatehouses enclose the old garrison’s parade yard.'],
   oldHollowDungeon: ['Ancient Grave Descent', 'Danger: High', 'The oldest dead wait below.'],
 });
 

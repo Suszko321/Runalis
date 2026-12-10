@@ -57,6 +57,7 @@ export function canonicalBossRewardId(enemy,world) {
 
 const authoredAreas={
   bellwadeDrownedBloom:[6,11],bellwadeDawnsTithe:[8,13],
+  lastwatchSepulchralLich:[7,12],
   motherOfBriars:[7,13],alderVerranCustodian:[3,8],drownedIronForeman:[12,20],
   alistairVeyreign:[20,30],malakar:[24,34],theVeyrWarden:[20,30],
   seraphelTheUncrowned:[35,48],zephyrLight:[52,65],

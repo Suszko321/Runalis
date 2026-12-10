@@ -5,6 +5,7 @@ import {scaleEnemyStats} from './overworldUtils.js';
 import {restoreVeyreignGuardPosition} from './veyreignSurfaceLayout.js';
 import {ORRAKAI_SURFACE_GATE_ID} from './orrakaiExterior.js';
 import {insideBellwade} from './bellwadeLayout.js';
+import {lastwatchConstruction} from './lastwatchLayout.js';
 const objectBaselines = new WeakMap();
 const OBJECT_FLAGS = ['depleted', 'claimed', 'remove', 'removed', 'locked', 'opened', 'activated', 'completed', 'looted', 'triggered', 'eventTriggered', 'rewardClaimed'];
 const ENEMY_FLAGS = ['dead', 'remove', 'enemyWorldLootGenerated', 'enemyEquipmentLootRolled', 'deathHandled', 'bossRewardClaimed', 'defeatRewardClaimed'];
@@ -83,7 +84,7 @@ export function captureContinentalState(game) {
   for (const [id, snapshot] of Object.entries(memory.generated)) if (Number(snapshot.expiresAt) <= now) delete memory.generated[id];
   for (const [id, state] of Object.entries(memory.entities)) if (state.retireAt != null && Number(state.retireAt) <= now&&!activePopulationMember(memory,id)) delete memory.entities[id];
   for (const entity of entitiesIn(world, 'enemies')) {
-    if (!safeId(entity.id)||entity.bellwadeCullMember) continue;
+    if (!safeId(entity.id)||entity.bellwadeCullMember||entity.lastwatchTransient) continue;
     const state = {kind: 'enemy'};
     const dead = entity.dead || entity.remove || entity.alive === false || Number(entity.hp) <= 0;
     if (dead) { state.dead = true; state.remove = true; state.hp = 0; state.alive = false; }
@@ -212,6 +213,7 @@ export function applyContinentalEntityState(entity, player, kind = 'object') {
   const isEnemy = kind === 'enemy' || kind === 'enemies' || state.kind === 'enemy';
   for (const key of isEnemy ? [...ENEMY_FLAGS, 'alive', 'hp', 'x', 'y','eliteHealRemaining'] : OBJECT_FLAGS) {
     if (entity.bellwadeRemapped&&(key==='x'||key==='y')&&insideBellwade(state.x,state.y))continue;
+    if (entity.lastwatchRemapped&&(key==='x'||key==='y')&&lastwatchConstruction(state.x,state.y))continue;
     if (Object.prototype.hasOwnProperty.call(state, key)) entity[key] = state[key];
   }
   if (isEnemy && state.dead) { entity.hp = 0; entity.dead = true; entity.remove = true; entity.alive = false; }

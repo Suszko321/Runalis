@@ -32,8 +32,10 @@ function choose(g,id,actor=g.dialogue.actor){
  const i=g.dialogue.options.findIndex(o=>o.id===id);
  assert(i>=0,id+': '+g.dialogue.options.map(o=>o.id).join(','));
  assert(chooseDialogueOption(g.dialogue,actor,g.world,i),id);
- if(g.dialogue.phase==='CLOSING')closeDialogue(g.dialogue,{immediate:true});
+ const reply=g.dialogue.currentNodeId?.startsWith('__reply:')?g.dialogue.text:null;
+ if(reply||g.dialogue.phase==='CLOSING')closeDialogue(g.dialogue,{immediate:true});
  updateBellwade(g);
+ return reply;
 }
 const leave=g=>closeDialogue(g.dialogue,{immediate:true});
 function inspect(g,id,actor=g.player){
@@ -41,7 +43,13 @@ function inspect(g,id,actor=g.player){
  assert(handleBellwadeInteraction({...g,player:actor},o));
  updateBellwade(g);
 }
+function unlockMill(g,actor=g.player){
+ if(state(g).millKey||state(g).entered)return;
+ talk(g,'bellwade-outfall-watch',actor);choose(g,'waitEvening');updateBellwade(g,2.7);
+ talk(g,'bellwade-resident-ivo',actor);choose(g,'millKey');
+}
 function enter(g,commit=false){
+ unlockMill(g);
  const o=object(g,'bellwade-mill-entrance');assert(o);actorNear(g.player,o);
  assert.equal(enterDungeon(g,o,{partyEntryCommitted:commit}),true);
  assert.equal(g.world.dungeonId,'bellwadeOldMill');
@@ -107,6 +115,64 @@ function defeatCullMembers(g,targets){
 }
 
 {
+ const g=session('oathkeeper');
+ const door=object(g,'bellwade-mill-entrance');
+ const tryDoor=()=>{actorNear(g.player,door);return enterDungeon(g,door);};
+ assert(!tryDoor()&&!g.partyEntryReady&&!state(g).entered&&!state(g).heard);
+ talk(g,'bellwade-resident-lysa');assert.match(choose(g,'lysaLead'),/Ivo.*key/);
+ talk(g,'bellwade-resident-ivo');assert.match(choose(g,'sketch'),/one outlet/);
+ assert(!talk(g,'bellwade-resident-ivo').includes('millKey'));leave(g);
+ assert(!tryDoor()&&!state(g).millLead);
+ talk(g,'bellwade-resident-bram');choose(g,'accuseSella');
+ assert.match(g.dialogue.text,/dumps her wash.*caused the surge/);
+ assert.match(choose(g,'askSellaEvidence'),/wash barrels.*drain/);
+ assert(!state(g).sellaReported);
+ inspect(g,'bellwade-wash-pay');
+ talk(g,'bellwade-resident-bram');choose(g,'accuseSella');
+ assert.match(choose(g,'reportSella'),/drain capped.*evening bell/);
+ assert(state(g).sellaReported&&!tryDoor());
+ unlockMill(g);
+ assert(state(g).witnessed&&state(g).millKey&&!state(g).dischargeStopped);
+ assert(quest(g).bellwadeNotes.some(note=>note.includes('drain was dry')));
+ reload(g);assert(quest(g).bellwadeNotes.some(note=>note.includes('drain was dry')));
+ assert(tryDoor());
+ console.log('PASS locked mill, misleading leads, early accusation, capped drain, outfall deduction and saved key');
+}
+for(const first of ['tally','ledger']){
+ const g=session('oathkeeper');
+ const tally=()=>{talk(g,'bellwade-nella');return choose(g,'nellaAccount');};
+ const ledger=()=>{talk(g,'bellwade-resident-sella');return choose(g,'ledger');};
+ if(first==='tally'){
+  assert.match(tally(),/twelfth.*Sella/);
+  assert.match(ledger(),/twelfth.*Ivo/);
+ }else{
+  assert.match(ledger(),/twelfth.*Nella/);
+  assert.match(tally(),/twelfth.*Ivo/);
+ }
+ assert.match(journal(g),/Take your deduction to Ivo Bell/);
+ assert(!state(g).millKey);
+ talk(g,'bellwade-resident-ivo');assert.match(choose(g,'millKey'),/sluice braces.*Take my key/);
+ assert(!state(g).witnessed&&state(g).millKey);
+ enter(g);
+}
+{
+ const g=session('oathkeeper'),guest=player('waverider');
+ Object.assign(guest,{questOwner:g.player,slot:2,active:true,joined:true,dialogueSettings:{showPlayerResponses:false}});
+ g.player.coop={players:[guest]};
+ talk(g,'bellwade-outfall-watch',guest);choose(g,'readCurrent');
+ talk(g,'bellwade-resident-ivo',guest);choose(g,'millKey');
+ assert(state(g).currentRead&&state(g).millKey&&!state(g).witnessed);
+ assert(!guest.story.flags.bellwade?.millKey);
+}
+{
+ const g=session('oathkeeper');
+ Object.assign(state(g),{started:true,heard:true,millLead:true,entered:true});
+ reload(g);enter(g);
+ assert(!state(g).millKey,'a legacy visit grants continued access without fabricating a key award');
+}
+console.log('PASS both records orders, a guest Waverider deduction shared with the host, and legacy access');
+
+{
  const g=session('gravecaller'),w=g.world;
  assert(g.player.quests.active[BELLWADE_QUEST]);
  assert(!talk(g,'bellwade-nella').includes('confirmCull'));choose(g,'nellaAccount');
@@ -142,8 +208,12 @@ function defeatCullMembers(g,targets){
  inspect(g,'bellwade-fresh-sluice');inspect(g,'bellwade-collector-hatch');
  inspect(g,'bellwade-order-dispatch');inspect(g,'bellwade-collector-coils');
  exit(g);assert(!talk(g,'bellwade-resident-lysa').includes('presentProof'));leave(g);
+ const completed=()=>g.player.quests.completed[BELLWADE_QUEST];
+ assert.doesNotMatch(completed().bellwadeLead,/Lysa/);
  enter(g);inspect(g,'bellwade-ritual-notes');
+ assert.match(completed().bellwadeLead,/Show Lysa/);
  exit(g);talk(g,'bellwade-resident-lysa');choose(g,'presentProof');choose(g,'moveLysa');
+ assert.match(completed().bellwadeLead,/Find Lysa in the collector/);
  enter(g);talk(g,'bellwade-lysa-collector');choose(g,'presentProof');choose(g,'fightLysa');
  inspect(g,'bellwade-vessel-0');assert(object(g,'bellwade-vessel-0').activated);
  assert(returnDungeonToNavStone(g));enter(g);
@@ -151,6 +221,7 @@ function defeatCullMembers(g,targets){
  talk(g,'bellwade-lysa-collector');choose(g,'presentProof');choose(g,'fightLysa');defeat(g,DAWNS_TITHE);
  exit(g);talk(g,'bellwade-resident-maera');choose(g,'reportLysa');
  assert(state(g).report);assert.equal(state(g).bridgeHow,'killed');reload(g);assert(state(g).lysaDefeated);
+ assert.match(completed().bellwadeLead,/Maera has the dispatch/);
  console.log('PASS closed gate, non-eligible clear and retry, killed bridge resolution, out-of-order evidence, collector fight and return to Maera');
 }
 
@@ -204,7 +275,7 @@ for(const timing of ['after mercy','before the mill','Sella’s restitution','on
 
 {
  const g=session('waverider');
- inspect(g,'bellwade-wash-pay');talk(g,'bellwade-resident-bram');choose(g,'reportSella');
+ inspect(g,'bellwade-wash-pay');talk(g,'bellwade-resident-bram');choose(g,'accuseSella');choose(g,'reportSella');
  assert(object(g,'bellwade-shop-drain').bellwadeCapped);assert(!state(g).dischargeStopped);
  talk(g,'bellwade-outfall-watch');choose(g,'readCurrent');assert(state(g).currentRead&&state(g).hatchLead&&!state(g).collector);
  talk(g,'bellwade-outfall-watch');choose(g,'waitEvening');updateBellwade(g,2.7);assert(state(g).witnessed);
@@ -278,6 +349,7 @@ for(const classId of ['gravecaller','oathkeeper']){
  const g=session('gravecaller'),earner=player('thornbinder','petalknight');
  Object.assign(earner,{questOwner:g.player,slot:2,playerNumber:2,active:true,joined:true});
  g.player.coop={players:[earner]};earner.dialogueSettings={showPlayerResponses:false};
+ unlockMill(g,earner);
  Object.assign(earner,pt(256,100));
  const millDoor=object(g,'bellwade-mill-entrance');
  actorNear(g.player,millDoor);

@@ -19,7 +19,7 @@ export function syncDungeonCompletion(world){
     :state.floorStates?.[world.totalFloors||state.totalFloors]?.enemies||[];
   {
     const boss=encounterEnemies.find(e=>e.isDungeonMainBoss)
-      ||encounterEnemies.find(e=>e.isBoss&&!e.miniBoss&&(!state.mainBossEnemyId||e.id===state.mainBossEnemyId));
+      ||encounterEnemies.find(e=>e.isBoss&&!e.lastwatchBoss&&!e.miniBoss&&(!state.mainBossEnemyId||e.id===state.mainBossEnemyId));
     if(boss){
       state.mainBossEnemyId=boss.id;
       const required=encounterEnemies.filter(e=>e.isDungeonMainBoss&&!e.summonedBy&&!e.summonedByBoss);
@@ -36,7 +36,7 @@ export function syncDungeonCompletion(world){
   }
   for(const object of world.objects||[]){
     if(object.kind==='dungeonExit'){
-      if(object.act2SurfaceExit){object.locked=world.bossArena?.phase==='active';continue;}
+      if(object.act2SurfaceExit||object.unsealedExit){object.locked=world.bossArena?.phase==='active';continue;}
       if(world.dungeonState?.ironMire&&object.id==='ironMireSurface'){object.locked=false;continue;}
       if(object.bossVictoryPortal)continue;
       object.locked=!state.cleared;
@@ -65,7 +65,7 @@ export function syncDungeonCompletion(world){
 }
 
 export function completeDungeonAfterBoss(world,enemy){
-  if(isBellwadeMill(world))return false;
+  if(isBellwadeMill(world)||enemy?.lastwatchBoss)return false;
   if(world?.mode!=='dungeon'||!finalFloor(world)||!enemy?.isBoss||enemy.miniBoss||alive(enemy))return false;
   if(isMalakarDungeon(world)&&world.dungeonState?.malakar?.mode!=='victory')return false;
   if(enemy.veyreignLord&&!enemy.veyreignFeral)return false;

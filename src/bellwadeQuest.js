@@ -8,11 +8,12 @@ import {findNearestActorPassablePoint,hasLineOfSight} from './world.js';
 import {objectInInteractionRange} from './interactionRange.js';
 import {playSfx} from './audioSystem.js';
 import {addStatusText} from './floatingText.js';
-import {eligibleBellwadeMercy,hasBellwadeProof,workshopMismatch,cleanWaterPlan} from './bellwadeDialogue.js';
+import {eligibleBellwadeMercy,cleanWaterPlan} from './bellwadeDialogue.js';
 import {updateBellwadePassage} from './bellwadeCombat.js';
 import {bellwadePoint as point,bellwadeState,BELLWADE_GATE,BELLWADE_QUEST,BELLWADE_MILL,BELLWADE_ROOM,
   DROWNED_BLOOM,DAWNS_TITHE,isBellwadeMill,bellwadeGateBlocks,BELLWADE_DELEGATION,insideBellwadeConfrontation,
-  BELLWADE,BELLWADE_NELLA_POINT,BELLWADE_BLOCKADE_X,PILGRIM_CROSSING} from './bellwadeQuestData.js';
+  BELLWADE,BELLWADE_NELLA_POINT,BELLWADE_BLOCKADE_X,PILGRIM_CROSSING,
+  bellwadeMillDeduction,hasBellwadeMillKey,hasBellwadeProof} from './bellwadeQuestData.js';
 
 const owner=actor=>actor?.questOwner||actor;
 const note=(world,text)=>{world.bellwadeNotice=text;};
@@ -86,8 +87,7 @@ export function updateBellwadeJournal(actor){
  if(!p||(!s.started&&!s.bridgeOpen))return;
  if(!p.quests?.active?.[BELLWADE_QUEST]&&!p.quests?.completed?.[BELLWADE_QUEST])startQuest(p,BELLWADE_QUEST);
  let quest=p.quests?.active?.[BELLWADE_QUEST];
- if(!quest)return;
- if(s.bridgeOpen){
+ if(quest&&s.bridgeOpen){
   quest.resolutionId=s.bridgeHow;
   quest.outcomeSummary={
    killed:'Nella’s delegation verified that the nightly discharge stopped after Tavin’s death. The wagons are gone and Bram has raised the grille.',
@@ -96,12 +96,44 @@ export function updateBellwadeJournal(actor){
    cull:'Nella Pike and the three downstream delegates were killed at the blockade. The wagons were removed and the grille raised. The cull did nothing to stop the mill discharge.'
   }[s.bridgeHow];
  }
+ const deduction=bellwadeMillDeduction(s),millKey=hasBellwadeMillKey(s);
+ const investigationText=s.tally&&!s.ledger?'Compare Nella’s tally with Sella’s ledger, or watch the outfall at the evening bell.':
+  s.ledger&&!s.tally&&!s.culled?'Ask Nella for the dates in her tally, or watch the outfall at the evening bell.':
+  s.culled?'Watch the mill outfall at the evening bell and tell Ivo where the pulse comes from.':
+  'Compare Nella’s tally with Sella’s ledger, or watch the mill outfall at the evening bell.';
  for(let i=0;i<5&&(quest=p.quests.active[BELLWADE_QUEST]);i++){
-  for(const objective of quest.objectives)
-   if(s.bridgeOpen||flag(s,objective.flag?.split('.')[1]))objective.current=objective.required||1;
+  for(const objective of quest.objectives){
+   if(objective.flag==='bellwade.millLead')objective.current=s.bridgeOpen||deduction||millKey?objective.required||1:0;
+   else if(s.bridgeOpen||flag(s,objective.flag?.split('.')[1]))objective.current=objective.required||1;
+  }
   if(!updateQuestStageCompletion(p,BELLWADE_QUEST))break;
  }
  quest=p.quests.active[BELLWADE_QUEST];
+ const journal=quest||p.quests.completed[BELLWADE_QUEST];
+ if(!journal)return;
+ journal.bellwadeNotes=[
+  s.tally&&'Nella marked surges on the tenth and twelfth, both at the evening bell.',
+  s.ledger&&'Sella’s ledger records no rinse on the twelfth. The shop was shut for repairs.',
+  s.dumping&&'Sella’s workshop sent stained wash down its service drain.',
+  (s.sellaReported||s.restitution)&&'The workshop drain is capped.',
+  s.tally&&s.ledger&&'A surge on the twelfth rules out the shop rinse as its source.',
+  s.witnessed&&(s.sellaReported||s.restitution?'The pulse came from the millrace while the shop drain was dry.':'The evening pulse came from the mill outfall.'),
+  s.currentRead&&'The Waverider reading found a deeper pulse down the millrace, separate from the workshop wash.',
+  s.lysaLead&&'Tavin took the river lane after his rounds.',
+  millKey&&'Ivo’s key opens the mill door beside the waterwheel.'
+ ].filter(Boolean);
+ journal.bellwadeLead=s.report?'Maera has the dispatch and knows what happened at the collector.':
+  s.lysaDefeated?'Optional: Bring the sealed dispatch to Maera at the ward.':
+  hasBellwadeProof(s)?(s.lysaAtCollector?'Optional: Find Lysa in the collector behind the mill’s service hatch.':
+   'Optional: Show Lysa the notes, second channel and dispatch. Look for her in town or at the collector.'):
+  !quest&&!s.entered&&!s.tavin?(millKey?'Optional: Use Ivo’s key at the mill door beside the waterwheel.':deduction?
+   'Optional: Take your deduction to Ivo Bell for the Old Mill key.':'Optional: '+investigationText+' Ivo Bell has the mill key.'):'';
+ if(quest?.currentStageId==='traceDischarge'||quest?.currentStageId==='oldMill'){
+  quest.currentStageTitle=millKey?'Enter the Old Mill':deduction?'Take your deduction to Ivo Bell':'Trace the evening discharge';
+  quest.currentStageText=millKey?'Follow the river lane from the market and use Ivo’s key at the door beside the waterwheel.':
+   deduction?'Find Ivo on the lane beside the mill and show him what separates the surge from Sella’s wash.':investigationText+' Ivo Bell has the mill key.';
+  quest.objectives[0].label=quest.currentStageTitle;
+ }
  if(quest?.currentStageId!=='reopen')return;
  const casks=s.tavin==='spared'&&!s.cleanCasks;
  if(s.verified&&casks){
@@ -115,6 +147,15 @@ export function updateBellwadeJournal(actor){
   quest.currentStageText='Return to Nella by the wagons. The delegation can check the mill outfall at the next bell.';
  }
  quest.objectives[0].label=quest.currentStageTitle;
+}
+
+export function bellwadeAllowsMillEntry(game,actor){
+ const p=game.player;
+ if(hasBellwadeMillKey(bellwadeState(p)))return true;
+ set(p,'started');updateBellwadeJournal(p);
+ game.log?.('The Old Mill is locked. Ivo Bell has the key. Ask him on the river lane.');
+ addStatusText(actor,'Old Mill locked · Ask Ivo Bell',{color:'#f4d598'});
+ return false;
 }
 
 function openBridge(actor,world,how){
@@ -141,26 +182,28 @@ export function resolveBellwadeChoice(action,actor,world,npcId){
  }
  set(actor,'started');
  switch(action){
-  case 'bramAccount':set(actor,'heard');break;
+  case 'bramAccount':case 'askSellaEvidence':case 'askMillKey':set(actor,'heard');break;
   case 'nellaAccount':
    set(actor,'heard');set(actor,'tally');
-   note(world,'Incident tally: one surge at the evening bell, then another two nights later. Nella has marked the dates.');
    break;
   case 'wardPlan':
    set(actor,'heard');set(actor,'wardPlan');set(actor,'treatment');
    note(world,'Maera sets a rota for rounds and agrees to keep the ward open. Tavin never had to carry the town alone.');
    break;
-  case 'lysaLead':set(actor,'lysaLead');set(actor,'heard');set(actor,'millLead');break;
+  case 'lysaLead':set(actor,'lysaLead');set(actor,'heard');break;
   case 'ledger':
-   set(actor,'ledger');note(world,'A page of wash weights and batch marks. One entry reads: “Shut all day for repairs. No rinse.”');break;
+   set(actor,'ledger');set(actor,'heard');set(actor,'dumping');break;
+  case 'millKey':
+   if(npcId==='bellwade-resident-ivo'&&bellwadeMillDeduction(s)&&!hasBellwadeMillKey(s)){
+    set(actor,'millKey');set(actor,'heard');world.bellwadeSaveNeeded=true;
+   }
+   break;
   case 'reportSella':
-   if(s.dumping){set(actor,'sellaReported');set(actor,'heard');
-    note(world,'Bram sends a worker to cap Sella’s drain. '+(s.culled?
-     'You can check the mill outfall directly.':'Nella will still watch for the next mill discharge.'));}break;
+   if(s.dumping){set(actor,'sellaReported');set(actor,'heard');world.bellwadeSaveNeeded=true;}break;
   case 'restitution':
    if(s.dumping){set(actor,'restitution');set(actor,'cleanCasks');world.bellwadeSaveNeeded=true;
     note(world,'Sella agrees to fund a wash cart and sends clean casks and linens to the downstream families.');}break;
-  case 'sketch':set(actor,'sketch');set(actor,'heard');set(actor,'millLead');note(world,'Ivo’s sketch shows one sluice and one outlet. No branch is marked.');break;
+  case 'sketch':set(actor,'sketch');set(actor,'heard');break;
   case 'casks':
    if(!s.culled){set(actor,'cleanCasks');world.bellwadeSaveNeeded=true;
     note(world,'Nella reserves a wagon for casks drawn from Bellwade’s uphill spring.');}break;
@@ -182,8 +225,7 @@ export function resolveBellwadeChoice(action,actor,world,npcId){
    break;
   case 'readCurrent':
    if(actor.classId==='waverider'&&!s.dischargeStopped){
-    set(actor,'currentRead');set(actor,'millLead');set(actor,'heard');set(actor,'hatchLead');
-    note(world,'You read the currents: a shallow wash from the shop, a deeper pulse from the mill, and a third tug upstream of the waste outlet. Look for a second channel in the mill’s service passage.');
+    set(actor,'currentRead');set(actor,'heard');set(actor,'hatchLead');
    }
    break;
   case 'deny':note(world,'Lysa says she taught Tavin a rite. She asks what, exactly, you think that proves.');break;
@@ -197,9 +239,7 @@ export function resolveBellwadeChoice(action,actor,world,npcId){
    break;
  }
  const after=bellwadeState(actor);
- if(workshopMismatch(after)&&!after.millLead){
-  set(actor,'millLead');set(actor,'heard');note(world,'The ledger and tally match: people fell ill at the bell on a day Sella’s shop was shut. Check the mill outfall.');
- }
+ if(bellwadeMillDeduction(after)&&!after.millLead)set(actor,'millLead');
  if(canReopen(after))openBridge(actor,world,after.tavin);
  updateBellwadeJournal(actor);
 }
@@ -240,11 +280,12 @@ export function handleBellwadeInteraction(view,object){
    break;
  }
  if(hasBellwadeProof(bellwadeState(actor))&&!s.proofNoted){set(actor,'proofNoted');note(world,'The notes, the second channel, and the dates on the dispatch agree. Lysa has more to answer for.');}
+ updateBellwadeJournal(actor);
  return true;
 }
 
 export function markBellwadeEntered(actor){
- for(const key of ['started','heard','millLead','entered'])set(actor,key);
+ set(actor,'started');set(actor,'entered');
  updateBellwadeJournal(actor);
 }
 
@@ -410,7 +451,7 @@ function updateBeat(game,dt){
  }else if(t.type==='pulse'&&!bellwadeState(p).dischargeStopped){
   set(p,'witnessed');set(p,'heard');set(p,'millLead');set(p,'hatchLead');
   note(w,'At the bell a brown pulse pushes out of the millrace. '+(bellwadeState(p).sellaReported?
-   'Sella’s capped drain is still dry.':'It is a separate current from the workshop wash.'));
+   'Sella’s capped drain is still dry.':'It is a separate current from the workshop wash.')+' Tell Ivo what you saw.');
  }
  w.bellwadeSaveNeeded=true;
 }

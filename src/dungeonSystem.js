@@ -26,7 +26,10 @@ import {captureContinentalState,restoreContinentalState} from './continentPersis
 import {CONTINENT_VERSION,migrateContinentalPosition} from './continentDefinition.js';
 import {BELLWADE_MILL,isBellwadeMill} from './bellwadeQuestData.js';
 import {installBellwadeDungeon} from './bellwadeDungeon.js';
-import {bellwadeBlocksPartyTravel,markBellwadeEntered,updateBellwade} from './bellwadeQuest.js';
+import {LASTWATCH_CRYPTS_ID,LASTWATCH_CRYPTS_NAME,LASTWATCH_ENTRANCE_ID} from './lastwatchLayout.js';
+import {installLastwatchCrypts,isLastwatchCrypts} from './lastwatchCrypts.js';
+import {lastwatchAllowsCryptEntry} from './lastwatchQuest.js';
+import {bellwadeAllowsMillEntry,bellwadeBlocksPartyTravel,markBellwadeEntered,updateBellwade} from './bellwadeQuest.js';
 // dungeonSystem.js
 // Runalis dungeon system.
 // New standalone module.
@@ -202,6 +205,9 @@ export function enterDungeon(game, entrance, options = {}) {
     y: actor?.y || hostGame.player.y
   };
   if(eastwatchBlocksEntry(hostGame,safeEntrance)||bellwadeBlocksPartyTravel(hostGame,safeEntrance)||!canReachSurfaceRoom(hostGame.world,actor,safeEntrance))return false;
+  if ((safeEntrance.dungeonId || safeEntrance.poiId || safeEntrance.id) === BELLWADE_MILL && !bellwadeAllowsMillEntry(hostGame,actor)) return false;
+  if ((safeEntrance.dungeonId || safeEntrance.poiId || safeEntrance.id) === LASTWATCH_CRYPTS_ID &&
+    !lastwatchAllowsCryptEntry(hostGame,actor,safeEntrance)) return false;
 
   const admission=checkAct2Entrance(hostGame.player,safeEntrance.dungeonId||safeEntrance.poiId||safeEntrance.id);
   if(admission){hostGame.log?.(admission);addStatusText(actor,'Passage sealed',{color:'#e6c890'});return false;}
@@ -247,7 +253,8 @@ export function enterDungeon(game, entrance, options = {}) {
   });
 
   hostGame.world = dungeon;
-  const arrival=dungeon.bellwadeRetryPoint||(retryFloor===dungeon.floor?bossRetryArrival(dungeon):null);
+  const arrival=dungeon.bellwadeRetryPoint||(dungeonState.lastwatchRetry&&dungeon.lastwatchVault?.anchor)||
+    (retryFloor===dungeon.floor?bossRetryArrival(dungeon):null);
   hostGame.world.effects.push({
     kind: 'enemyPulse',
     layer: 'front',
@@ -315,13 +322,13 @@ export function returnDungeonToNavStone(game){
  return true;
 }
 
-// Called only on actual profile login/logout, never by save rehydration or
-// online scene snapshots. Character quests, rewards and bloodlines persist.
+// Profile login/logout ends repeatable expeditions. Lastwatch preserves its
+// active floor and run state so profiles can resume the descent in place.
 export function resetDungeonSession(game){
  const host=getWorldTransitionGame(game);if(!host?.player||host.onlineSession?.role==='guest')return false;
- const returned=returnDungeonToNavStone(host);
+ const returned=!isLastwatchCrypts(host.world)&&returnDungeonToNavStone(host);
  if(host.player.worldMemory)host.player.worldMemory.dungeonRuns=Object.fromEntries(
-   Object.entries(host.player.worldMemory.dungeonRuns||{}).filter(([id])=>isAct2Instance(id))
+   Object.entries(host.player.worldMemory.dungeonRuns||{}).filter(([id])=>isAct2Instance(id)||id===LASTWATCH_CRYPTS_ID)
  );
  if(returned){
   host.player.currentPosition={x:host.player.x,y:host.player.y};
@@ -376,7 +383,7 @@ export function exitDungeon(game, exit = {}, options = {}) {
   if(overworldState.continentId==='runalis'&&isVeyreign(hostGame.world))overworldState.entranceId=VEYREIGN_ENTRANCE_ID;
   hostGame.world = restoreOverworldFromState(overworldState);
   const keepReturn=overworldState.entranceId===KEEP_ENTRANCE_ID;
-  const roomReturn=keepReturn||overworldState.entranceId===VEYREIGN_ENTRANCE_ID;
+  const roomReturn=keepReturn||overworldState.entranceId===VEYREIGN_ENTRANCE_ID||overworldState.entranceId===LASTWATCH_ENTRANCE_ID;
   const requestedReturn = overworldState.returnPoint || hostGame.world.spawn || {x: 11 * TILE, y: 27 * TILE};
   hostGame.world.continentRuntime?.activate?.([requestedReturn],hostGame.player);
   restoreContinentalState(hostGame);
@@ -708,7 +715,7 @@ export function triggerDungeonEvent(game, eventObject = {}, release=false) {
   }
   const beforeIds=new Set((world.enemies||[]).map(e=>e.id));
   const playerCount = getCoopEnemyScalingPlayerCount(hostGame.player);
-  const enemyKinds = getThemeEnemyKinds(world.theme, world);
+  const enemyKinds = getThemeEnemyKinds(world.dungeonId===LASTWATCH_CRYPTS_ID?'thorn':world.theme, world);
   const spawnCount = getDungeonScaledEnemyCount(Number(eventObject.spawnCount || 3), playerCount, {
     cap: eventObject.eventType === 'trap' ? 8 : 10,
     min: eventObject.eventType === 'trap' ? 2 : 3
@@ -990,7 +997,7 @@ export function sanitizeDungeonSaveState(world) {
     tiles: sanitizeForSave(world.tiles || []),
     rooms: sanitizeForSave(world.rooms || []),
     halls: sanitizeForSave(world.halls || []),
-    objects: sanitizeForSave(world.objects || []),
+    objects: sanitizeForSave((world.objects || []).filter(o=>!o.lastwatchTransient)),
     enemies: sanitizeForSave(world.enemies || []),
     drops: sanitizeForSave(world.drops || []),
     spawn: sanitizeForSave(world.spawn || null),
@@ -1038,6 +1045,7 @@ export function restoreDungeonFromSaveState(saveState) {
    if(e.boss){e.boss.pendingSpecial=null;e.boss.recoveryUntil=0;e.boss.specialTimer=Math.max(2,e.boss.specialTimer||0);}e.bossTell=e.telegraph=null;e.eliteHealing=e.eliteGuardActive=false;e.eliteAttackPauseTimer=0;}
   for(const o of world.objects)if(o.pendingSpawnDelay!=null){o.pendingSpawnDelay=1.5;world.effects.push({kind:'bossTelegraph',x:o.x,y:o.y,radius:80,ttl:1.5,color:'#bd91d4'});}
   if(isBellwadeMill(world))return installBellwadeDungeon(world);
+  installLastwatchCrypts(world);
   installMalakarSanctum(world);
   dressMalakarApproach(world);
   installOrchardDungeon(world);
@@ -1139,9 +1147,9 @@ function saveActiveDungeonFloorState(world) {
   const previousFloorState = state.floorStates[floor] || state.floorStates[String(floor)] || {};
   state.floorStates[floor] = {
     ...previousFloorState,
-    objects: sanitizeForSave(world.objects || []),
+    objects: sanitizeForSave((world.objects || []).filter(o=>!o.lastwatchTransient)),
     enemies: sanitizeForSave((world.enemies || []).filter(enemy => {
-      return enemy && !enemy.remove && !enemy.dead && enemy.alive !== false && Number(enemy.hp || 0) > 0;
+      return enemy && !enemy.lastwatchTransient && !enemy.remove && !enemy.dead && enemy.alive !== false && Number(enemy.hp || 0) > 0;
     })),
     drops: sanitizeForSave(world.drops || []),
     mapState: sanitizeForSave(previousFloorState.mapState || null)
@@ -1167,10 +1175,13 @@ function findDungeonArrivalPoint(world, arrivalRole = 'fromUpstairs') {
 }
 
 export function createDungeonWorld(options = {}) {
-  const theme = options.theme || 'grave';
+  const lastwatch=(options.dungeonId||options.poiId)===LASTWATCH_CRYPTS_ID||options.entranceId===LASTWATCH_ENTRANCE_ID;
+  // Generate the existing expedition with its original inputs. The crypt
+  // installer applies the new environment after its saved entities load.
+  const theme = lastwatch ? 'thorn' : options.theme || 'grave';
   const depth = Math.max(1, Math.floor(options.depth || 1));
   const tier = Math.max(1, Math.floor(options.tier || depth || 1));
-  const name = options.name || getDungeonName(theme, depth);
+  const name = lastwatch ? LASTWATCH_CRYPTS_NAME : options.name || getDungeonName(theme, depth);
   const seed = String(options.seed || `${name}-${Date.now()}`);
   const dungeonId = options.dungeonId || options.poiId || options.entranceId || slugify(name);
   const classification = getDungeonClassification({
@@ -1304,6 +1315,7 @@ export function createDungeonWorld(options = {}) {
   installOrchardDungeon(world);
   installIronMire(world);
   installVeyreign(world);
+  installLastwatchCrypts(world);
   initializeDungeonArena(world);
   syncDungeonCompletion(world);
   return world;
@@ -3690,7 +3702,7 @@ function inferDungeonTheme(entrance) {
 }
 
 function getDungeonName(theme, depth) {
-  if (theme === 'thorn') return depth > 1 ? `Deep Thornroot Crypt ${depth}` : 'Thornroot Crypt';
+  if (theme === 'thorn') return depth > 1 ? `Deep Underroot ${depth}` : 'Underroot Crypt';
   if (theme === 'mine') return depth > 1 ? `Lower Iron Blighted ${depth}` : 'Abandoned Iron Vault';
   if (theme === 'ruin') return depth > 1 ? `Buried Ruin ${depth}` : 'Buried Ruin';
   if (theme === 'demon') return depth > 1 ? `Lower Last Dawn ${depth}` : 'The Last Dawn Reliquary';

@@ -110,7 +110,7 @@ export function applyBossDefeatRewards(enemy, player, world, log, firstClear=nul
     log?.(`${firstKill ? 'First kill reward' : 'Boss reward'}: ${label}${qty > 1 ? ` x${qty}` : ''}.`);
   }
 
-  addQuestText(player, `${enemy.bossName || enemy.name || 'Boss'} Defeated`, {
+  addQuestText(player, `${enemy.lastwatchDisplayName || enemy.bossName || enemy.name || 'Boss'} Defeated`, {
     color: '#ffcc66',
     ttl: 1.6,
     size: 16
@@ -176,7 +176,7 @@ function maybeTriggerBossIntro(enemy, world, player, now, log) {
     age: 0
   });
 
-  addQuestText(player, enemy.bossName || enemy.name || enemy.boss.name || 'Dungeon Boss', {
+  addQuestText(player, enemy.lastwatchDisplayName || enemy.bossName || enemy.name || enemy.boss.name || 'Dungeon Boss', {
     color: '#ffcc66',
     ttl: 1.7,
     size: 18
@@ -185,7 +185,7 @@ function maybeTriggerBossIntro(enemy, world, player, now, log) {
     color: '#ffcc66',
     ttl: 1.05
   });
-  log?.(`${enemy.bossName || enemy.name || 'The dungeon boss'} enters the arena.`);
+  log?.(`${enemy.lastwatchDisplayName || enemy.bossName || enemy.name || 'The dungeon boss'} enters the arena.`);
   playSfx('boss', { volume: 0.92, throttle: 0.2 });
   return true;
 }

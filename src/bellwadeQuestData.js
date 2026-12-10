@@ -32,6 +32,14 @@ export const BELLWADE_TALLY=bellwadePoint(30,5);
 export const BELLWADE_STATIONS=[bellwadePoint(6,10),bellwadePoint(14,10),bellwadePoint(10,18)];
 export const bellwadeState=actor=>(actor?.questOwner||actor)?.story?.flags?.bellwade||{};
 export const isBellwadeMill=world=>world?.mode==='dungeon'&&world.dungeonId===BELLWADE_MILL;
+export const hasBellwadeMillKey=s=>!!(s.millKey||s.entered||s.tavin);
+export const hasBellwadeProof=s=>!!(s.notes&&s.collector&&s.dispatch&&s.tavin);
+export function bellwadeMillDeduction(s){
+ if(s.witnessed)return 'pulse';
+ if(s.currentRead)return 'current';
+ if(s.tally&&s.ledger)return 'records';
+ return null;
+}
 
 const stage=(id,title,text,flag)=>({id,title,text,objectives:[{type:'storyFlag',flag:'bellwade.'+flag,required:1,label:title}]});
 export const BELLWADE_QUEST_DATA={
@@ -40,7 +48,7 @@ export const BELLWADE_QUEST_DATA={
  description:'Downstream families have chained wagons across Pilgrim Crossing. Bram holds the gatehouse and Nella speaks for the families at the wagons.',
  stages:[
   stage('crossingClosed','Find out why Pilgrim Crossing is closed','Speak with Bram at the gatehouse or cross the open deck to Nella at the wagons.','heard'),
-  stage('traceDischarge','Trace the evening discharge','Follow the leads at the ward, apothecary service yard or lower riverbank.','millLead'),
+  stage('traceDischarge','Trace the evening discharge','Compare Nella’s tally with Sella’s ledger or watch the mill outfall at the evening bell. Ivo Bell has the mill key.','millLead'),
   stage('oldMill','Investigate the old mill','Take the lane south from Bellwade’s market. The mill door is beside the waterwheel.','entered'),
   stage('endRite','Resolve the danger in the sluice','Follow the old service passage toward the tally of households.','dischargeStopped'),
   stage('reopen','Reopen Pilgrim Crossing','Return to the downstream delegation at the wagons to settle the remaining conditions for the crossing.','bridgeOpen')

@@ -272,6 +272,7 @@ import { updateOldWellQuest } from './oldWellSystem.js';
 import { updateAct2Campaign } from './act2CampaignRuntime.js';
 import { updateAct1Campaign } from './act1CampaignRuntime.js';
 import {resetBellwadeCull,updateBellwade} from './bellwadeQuest.js';
+import {resetLastwatchOnWipe,updateLastwatch} from './lastwatchQuest.js';
 
 import {
   createAudioSystem,
@@ -1662,6 +1663,7 @@ class RunalisGame {
       updateOldWellQuest(this, dt, now);
       updateAct1Campaign(this, dt);
       updateBellwade(this,dt);
+      updateLastwatch(this,dt);
       updateAct2Campaign(this, dt);
       this.applyPendingQuestRewards();
     }
@@ -2300,6 +2302,7 @@ class RunalisGame {
     endVampireForm(this.player,performance.now()/1000);this.player.vampireFrenzyUntil=0;
     if(this.deathScreen?.active)return;
     resetBellwadeCull(this.world);
+    resetLastwatchOnWipe(this);
     cancelPartyEntry(this,'',false);
     closeDialogue(this.dialogue,{immediate:true});
     cancelActiveAbilityCharge(this.player);

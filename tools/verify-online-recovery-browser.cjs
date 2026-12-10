@@ -180,7 +180,7 @@ const launch = require('./browser-game-smoke.cjs');
       unlockActiveAbility(guest,'thornbinderBriarstride');
     });
     await page.waitForFunction(()=>coopGame().player.knownAbilities.includes('thornbinderBriarstride'));
-    await page.waitForFunction(()=>coopGame().player.coop.players.some(p=>p.name==='Recovery host'));
+    await page.waitForFunction(()=>coopGame().player.coop.players.some(p=>p.name==='Recovery host'&&p.startingSubclass==='holyknight'));
     const forms=()=>page.evaluate(async()=>{
       const {getSelectedAbilityMorph}=await import('/src/abilityMorphSystem.js');
       const guest=coopGame().player,remoteHost=guest.coop.players.find(p=>p.name==='Recovery host');
@@ -213,6 +213,7 @@ const launch = require('./browser-game-smoke.cjs');
     });
     assert.deepEqual(before,{reserved:1,hostRole:'host',tradeActive:false,hostGold:500,guestGold:321,hostCount:1});
     await page.waitForFunction(()=>coopGame().onlineSession.status==='Reconnected to the host’s world.');
+    await page.waitForFunction(()=>coopGame().player.coop.players.some(p=>p.name==='Recovery host'&&p.startingSubclass==='holyknight'));
     assert.deepEqual(await forms(),expectedForms);
     assert.deepEqual(await page.evaluate(()=>{
       const host=recoveryHost, a=host.player, b=a.coop.players[0], remote=coopGame().player;
@@ -311,6 +312,50 @@ const launch = require('./browser-game-smoke.cjs');
       coopGame().onlineSession.bellwadeJournal?.completed?.resolutionId==='force');
     assert.equal(await page.evaluate(()=>coopGame().player.story.flags.bellwade?.bridgeOpen),undefined);
     console.log('Online Bellwade gate, wagon clearance and journal follow the host without rewriting the guest’s solo history');
+    await page.evaluate(async()=>{
+      const {createWorld}=await import('/src/world.js'),{updateLastwatch}=await import('/src/lastwatchQuest.js');
+      const host=recoveryHost,a=host.player,b=a.coop.players[0];
+      host.world=createWorld();
+      const renn=host.world.continentRuntime.findObject('lastwatch-crew-renn');
+      Object.assign(a,{x:renn.x-28,y:renn.y+19});Object.assign(b,{x:renn.x,y:renn.y+17});
+      host.world.continentRuntime.refresh(host);updateLastwatch(host);
+    });
+    await page.waitForFunction(()=>coopGame().onlineSession.lastwatchJournal?.active?.currentStageId==='lookout'&&
+      coopGame().world.lastwatchGates?.north===false&&coopGame().world.lastwatchGates?.south===false);
+    await page.evaluate(async()=>{
+      const {applyLastwatchChoice}=await import('/src/lastwatchQuest.js'),{answerPartyEntry}=await import('/src/partyEntrySystem.js');
+      const host=recoveryHost,a=host.player,b=a.coop.players[0];
+      window.lastwatchRemoteActor=b;
+      applyLastwatchChoice(host,{action:'admit',actor:b,id:'lastwatch-crew-renn'});
+      if(!host.partyEntryReady||answerPartyEntry(host,a,true))throw Error('Lastwatch admission did not wait for the guest');
+    });
+    await page.waitForFunction(()=>coopGame().partyEntryRemote?.initiator===1);
+    await page.evaluate(()=>coopGame().onlineSession.sendPartyEntryAnswer(coopGame().partyEntryRemote.id,true));
+    await page.waitForFunction(()=>coopGame().world.lastwatchGates?.north===true);
+    await page.evaluate(async()=>{
+      const {updateLastwatch}=await import('/src/lastwatchQuest.js');
+      coopGame().onlineSession.connection.close();updateLastwatch(recoveryHost,.1);
+    });
+    await page.waitForFunction(()=>coopGame().onlineSession.ready&&coopGame().world.lastwatchGates?.north===false&&
+      coopGame().onlineSession.lastwatchJournal?.active?.currentStageId==='courtyard');
+    assert(await page.evaluate(()=>recoveryHost.player.coop.players[0]===lastwatchRemoteActor&&lastwatchRemoteActor.y<145*32&&
+      !coopGame().player.story.flags.lastwatch?.admitted));
+    await page.evaluate(async()=>{
+      const {applyLastwatchChoice,updateLastwatch}=await import('/src/lastwatchQuest.js');
+      const h=recoveryHost;
+      Object.assign(h.player.story.flags.lastwatch,{courtyardCleared:true,briefed:true,lichDefeated:true});
+      updateLastwatch(h);
+      const alda=h.world.continentRuntime.findObject('lastwatch-crew-alda');
+      Object.assign(h.player,{x:alda.x,y:alda.y+17});
+      Object.assign(h.player.coop.players[0],{x:alda.x+24,y:alda.y+18});
+      h.world.continentRuntime.refresh(h);
+      if(!applyLastwatchChoice(h,{action:'report',actor:h.player,id:alda.id}))throw Error('Alda rejected the host report');
+      updateLastwatch(h);
+    });
+    await page.waitForFunction(()=>coopGame().world.lastwatchGates?.north===true&&coopGame().world.lastwatchGates?.south===true&&
+      coopGame().onlineSession.lastwatchJournal?.completed?.resolutionId==='guild');
+    assert(!await page.evaluate(()=>coopGame().player.story.flags.lastwatch?.southOpen));
+    console.log('Simulated online Lastwatch guest vote, disconnect at the winch, same-side rejoin, host gates and journal, and separate solo history');
     await page.evaluate(()=>recoveryHost.onlineSession.disconnect());
     await page.waitForFunction(()=>!coopGame().onlineSession.role);
     assert.match(await page.evaluate(()=>coopGame().onlineSession.status),/^The host closed the world.*saved/);

@@ -11,6 +11,7 @@ const sites = [
   [/namelessVault/i, 194, 'star', 'pool'],
   [/worldroot/i, 126, 'spore', 'fissure'],
   [/orchard/i, 28, 'ash', 'pool'],
+  [/thornrootHollow|lastwatch crypts/i, 199, 'ash', 'shaft'],
   [/hollowRoot|grove|thorn/i, 104, 'spore', 'pool'],
   [/iron|mine/i, 32, 'spark', 'shaft'],
   [/veyr|castle/i, 340, 'cinder', 'window'],

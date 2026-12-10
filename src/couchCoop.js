@@ -2,6 +2,7 @@ import {decodeProfileCollection,encodeProfileCollection} from './profileStorage.
 import {getControllerGuardHeld} from './abilityBindings.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
 import {partyEntryPending} from './partyEntrySystem.js';
+import {lastwatchJoinPoint} from './lastwatchQuest.js';
 import {moveActorWithCollision as moveWorldActor} from './world.js';
 import { handleMenuSheetInput, menuSheetItemVisible } from './menuSheets.js';
 // couchCoop.js
@@ -898,7 +899,7 @@ function completeCouchCoopJoin(game, selected, safeSlot, controllerSlotIndex) {
   ally.slot = finalSlot;
   ally.playerNumber = finalSlot;
   ally.active = true;
-  const spawn = findSafeCoopSpawn(game, finalSlot);
+  const spawn = lastwatchJoinPoint(game,findSafeCoopSpawn(game, finalSlot));
   ally.x = spawn.x;
   ally.y = spawn.y;
   ally.dirX = game.player.dirX || 1;

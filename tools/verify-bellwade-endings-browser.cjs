@@ -74,6 +74,18 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
    assert.equal(await page.evaluate(()=>{const d=bellGame().dialogue;return d.options[d.selectedIndex].id;}),id);
    await page.keyboard.press('Enter');
   };
+  const finishReply=async()=>{
+   await page.waitForFunction(()=>{
+    const d=bellGame().dialogue;
+    return d.phase==='AWAITING_CONTINUE'&&d.currentNodeId?.startsWith('__reply:')&&d.transitionLock<=0;
+   });
+   await page.keyboard.press('Enter');await page.waitForFunction(()=>!bellGame().dialogue.active);
+  };
+  const unlockMill=async()=>{
+   await interact('bellwade-outfall-watch');await keyChoice('waitEvening');await finishReply();
+   await page.waitForFunction(()=>bellState().witnessed);
+   await interact('bellwade-resident-ivo');await keyChoice('millKey');await finishReply();
+  };
   const pressPad=async(i,button)=>{
    await page.evaluate(([i,b])=>pad(i,b),[i,button]);await page.waitForTimeout(100);await page.evaluate(i=>pad(i),i);
   };
@@ -102,20 +114,22 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
    for(const e of enemies.slice(0,limit))applyEnemyHealthDamage(e,e.hp+1);
   },[id,limit]);
   await start(true,'oathkeeper');
-  await interact('bellwade-resident-maera');await keyChoice('wardPlan');await page.waitForFunction(()=>!bellGame().dialogue.active);
+  await interact('bellwade-resident-maera');await keyChoice('wardPlan');await finishReply();
+  await unlockMill();
   await interact('bellwade-mill-entrance');await page.waitForFunction(()=>bellGame().world.dungeonId==='bellwadeOldMill');
   await interact('bellwade-tavin-sluice');await keyChoice('hearTavin');await keyChoice('offerCare');await keyChoice('confirmMercy');
   await page.waitForFunction(()=>bellState().tavin==='spared');
   await interact('bellwade-mill-surface');await page.waitForFunction(()=>bellGame().world.mode==='overworld');
-  await interact('bellwade-nella');await keyChoice('verify');
+  await interact('bellwade-nella');await keyChoice('verify');await finishReply();
   await page.waitForFunction(()=>bellState().verified);
   await reload();
   await page.evaluate(async()=>{const {openGameMenuTab}=await import('/src/ui.js');openGameMenuTab(bellGame(),'quests');});
   await page.locator('[data-select-quest-id="active:whatTheRiverCarries"]').click();
   assert.match(await page.locator('[data-quest-detail]').innerText(),/Arrange clean spring-water casks/);
+  assert.match(await page.locator('[data-quest-detail]').innerText(),/Investigation notes.*mill outfall/is);
   assert.doesNotMatch(await page.locator('[data-quest-detail]').innerText(),/verify.*discharge/i);
   await page.keyboard.press('Escape');
-  await interact('bellwade-nella');await keyChoice('casks');
+  await interact('bellwade-nella');await keyChoice('casks');await finishReply();
   await page.waitForFunction(()=>bellState().bridgeHow==='spared'&&bellObject('bellwade-grille').activated);
   console.log('PASS desktop mercy verification, save/reload with only casks outstanding, rendered quest detail and peaceful opening');
 
@@ -143,6 +157,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   });
   await finishEnemies('cull',4);
   await page.waitForFunction(()=>bellState().culled&&!bellGame().world.bellwadeGate);
+  await unlockMill();
   await interact('bellwade-mill-entrance');await page.waitForFunction(()=>bellGame().world.dungeonId==='bellwadeOldMill');
   await interact('bellwade-tavin-sluice');await keyChoice('fightTavin');
   await page.waitForFunction(()=>bellGame().world.enemies.some(e=>e.id==='bellwadeDrownedBloom'&&e.bellwadeAttack?.shapes?.length));
@@ -154,8 +169,8 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await page.waitForFunction(()=>bellGame().world.enemies.some(e=>e.id==='bellwadeDawnsTithe'&&e.bellwadeAttack?.shapes?.length));
   await finishEnemies('bellwadeDawnsTithe',1);await page.waitForFunction(()=>bellState().lysaDefeated);
   await interact('bellwade-mill-surface');await page.waitForFunction(()=>bellGame().world.mode==='overworld');
-  await interact('bellwade-outfall-watch');await keyChoice('verify');await page.waitForFunction(()=>bellState().verified);
-  await interact('bellwade-resident-maera');await keyChoice('reportLysa');await page.waitForFunction(()=>bellState().report);
+  await interact('bellwade-outfall-watch');await keyChoice('verify');await finishReply();await page.waitForFunction(()=>bellState().verified);
+  await interact('bellwade-resident-maera');await keyChoice('reportLysa');await finishReply();await page.waitForFunction(()=>bellState().report);
   assert(await page.evaluate(()=>bellState().bridgeHow==='cull'&&!bellGame().world.bellwadeGate&&bellObject('bellwade-nella').depleted));
   console.log('PASS desktop cull combat, both live mill encounters with fixture finishing damage, direct outfall verification and preserved opening reason');
 

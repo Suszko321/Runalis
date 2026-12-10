@@ -228,18 +228,23 @@ export const ACT1_WORLD_MAP = {
       description: 'High ridge ruins with stronger enemies and late Act I danger.'
     },
     {
+      id:'fortLastwatch',sourcePoiId:'fortLastwatch',name:'Fort Lastwatch',type:'town',category:'Fort',
+      x:79,y:158,icon:'FL',major:true,recommendedLevel:4,tags:['military'],
+      description:'The north and south gatehouses span South Fen Road.'
+    },
+    {
       id: 'thornrootHollow',
       sourcePoiId: 'thornrootHollow',
-      name: 'Thornroot Crypt',
+      name: 'Lastwatch Crypts',
       type: 'dungeon',
       category: 'Dungeon Entrance',
-      x: L.thornrootHollow[0],
-      y: L.thornrootHollow[1],
-      icon: 'TH',
+      x: 87,
+      y: 165,
+      icon: 'LC',
       major: true,
       recommendedLevel: 4,
-      tags: ['thornbinder', 'dungeon'],
-      description: 'A root-choked hollow and early dungeon entrance for forest corruption content.'
+      tags: ['military', 'dungeon'],
+      description: 'The garrison burial stair in the east side of Fort Lastwatch’s parade yard.'
     },
     {
       id: 'mirrorGrove',

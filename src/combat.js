@@ -22,6 +22,8 @@ import {prepareVeyreignTransformation} from './veyreignTransformation.js';
 import {updateVeyreignCombat} from './veyreignCombat.js';
 import {veyreignVictory} from './veyreignDungeon.js';
 import {recordBossFirstClear,repeatBossXp} from './bossRewardSystem.js';
+import {recordLastwatchCastellanDefeat,recordLastwatchLichDefeat} from './lastwatchQuest.js';
+import {moveLastwatchCastellan,updateLastwatchBoss} from './lastwatchCombat.js';
 import {updateMalakarCombat} from './malakarCombat.js';
 import {updateGroveCombat} from './blightedGroveCombat.js';
 import {updateOrchardCombat} from './ashenOrchardCombat.js';
@@ -1158,6 +1160,11 @@ export function updateEnemies(dt, player, world, log, now = performance.now() / 
       handleEnemyDeath(enemy, player, world, log);
       continue;
     }
+    if(enemy.lastwatchLantern)continue;
+    if(enemy.lastwatchBoss){
+      updateEnemyTimers(enemy,dt);updateLastwatchBoss(enemy,world,player,dt,now);continue;
+    }
+    if(moveLastwatchCastellan(enemy,world,dt)){updateEnemyTimers(enemy,dt);continue;}
 
     if (shouldSkipFarEnemyUpdate(enemy, player)) {
       enemy.dormant = true;
@@ -5779,6 +5786,8 @@ function handleEnemyDeath(enemy, player, world, log) {
     ttl: enemy.isBoss ? 0.72 : 0.38
   });
 
+  if(enemy.lastwatchBoss&&!recordLastwatchLichDefeat(world,worldQuestOwner,enemy))return;
+  if(enemy.lastwatchCastellan)recordLastwatchCastellanDefeat(world,worldQuestOwner,enemy);
   if(enemy.rewardSuppressed||enemy.summonedBy||enemy.summonedByBoss)return;
   const hunters=new Set(qualifyingKillContributors(enemy).map(entry=>entry.actor));
   if(!player.livingAdventurer)hunters.add(player);
@@ -5797,7 +5806,7 @@ function handleEnemyDeath(enemy, player, world, log) {
   recordPoiEnemyDefeat(questPlayer, enemy, world);
   markKillObjective(player, enemy);
 
-  if (enemy.isBoss && !enemy.miniBoss) {
+  if (enemy.isBoss && !enemy.miniBoss && !enemy.lastwatchBoss) {
     if(enemy.veyreignLord)veyreignVictory(world,questPlayer);
     if (completeDungeonAfterBoss(world,enemy)) {
       markPartyDungeonClearedObjective(player, world.dungeonId || world.poiId || world.entranceId || world.name);
@@ -5817,7 +5826,7 @@ function handleEnemyDeath(enemy, player, world, log) {
     }
   }
 
-  recordBossReturnVictory(world,enemy);
+  if(!enemy.lastwatchBoss)recordBossReturnVictory(world,enemy);
   const xp = enemy.rewardSuppressed||enemy.summonedBy||enemy.summonedByBoss ? 0 : enemy.xp ?? defaultEnemyXp(enemy);
   const bossXp=firstClear ? (actor,amount)=>firstClear.first.has(actor)?amount:repeatBossXp(firstClear,amount) : null;
   gainXp(player, 'renown', bossXp?bossXp(player,xp):xp, log);

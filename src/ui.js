@@ -12,6 +12,7 @@ import {tankTauntProfile} from './tankTaunt.js';
 import {retireRemovedQuestState} from './questRoster.js';
 import {getTrackedQuestId,toggleQuestTracking} from './questTracking.js';
 import {BELLWADE_QUEST} from './bellwadeQuestData.js';
+import {LASTWATCH_QUEST} from './lastwatchQuestData.js';
 import {getQuest} from './worldContent.js';
 import {getStoryFlag} from './storyProgress.js';
 import {inventoryDisposalKey} from './gearServices.js';
@@ -4557,13 +4558,14 @@ function renderQuests(player, game) {
 
 function getQuestJournalPlayer(player, game) {
   const session=game?.onlineSession;
-  if(session?.role==='guest'&&session.bellwadeJournal){
-    const {active,completed}=session.bellwadeJournal;
+  if(session?.role==='guest'&&(session.bellwadeJournal||session.lastwatchJournal)){
     const quests={...player.quests,active:{...player.quests?.active},completed:{...player.quests?.completed}};
-    delete quests.active[BELLWADE_QUEST];
-    delete quests.completed[BELLWADE_QUEST];
-    if(active)quests.active[BELLWADE_QUEST]=active;
-    if(completed)quests.completed[BELLWADE_QUEST]=completed;
+    for(const [id,entry] of [[BELLWADE_QUEST,session.bellwadeJournal],[LASTWATCH_QUEST,session.lastwatchJournal]]){
+      if(!entry)continue;
+      delete quests.active[id];delete quests.completed[id];
+      if(entry.active)quests.active[id]=entry.active;
+      if(entry.completed)quests.completed[id]=entry.completed;
+    }
     return {...player,quests};
   }
   const host = game?.hostGame?.player;
@@ -4682,6 +4684,7 @@ function renderQuestDetail(entry, trackedQuestId = null) {
   const objectives = Array.isArray(quest.objectives) ? quest.objectives : [];
   const completed = entry.completed || quest.status === 'completed';
   const stageLabel = quest.currentStageTitle || `Stage ${Number(quest.stageIndex || 0) + 1}`;
+  const investigationNotes = quest.id === BELLWADE_QUEST && Array.isArray(quest.bellwadeNotes) ? quest.bellwadeNotes : [];
 
   return `
     <div class="quest-detail-head">
@@ -4693,6 +4696,8 @@ function renderQuestDetail(entry, trackedQuestId = null) {
       ? `<button type="button" data-toggle-quest-tracking="${escapeHtml(quest.id)}">${trackedQuestId === quest.id ? 'Untrack Quest' : 'Track Quest'}</button>`
       : ''}
     <p class="tag quest-detail-copy">${escapeHtml(!completed&&quest.currentStageText || quest.description || quest.summary || 'No description recorded yet.')}</p>
+    ${investigationNotes.length ? `<h4>Investigation notes</h4><ul class="tag">${investigationNotes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul>` : ''}
+    ${quest.id === BELLWADE_QUEST && quest.bellwadeLead ? `<p class="tag"><strong>${escapeHtml(quest.bellwadeLead)}</strong></p>` : ''}
     <div class="quest-objectives compact">
       ${completed
         ? '<div class="quest-objective complete"><span class="quest-check">✓</span><span>Completed</span><b>Done</b></div>'

@@ -17,7 +17,7 @@ const GEAR = {
 };
 
 export function renameLastDawn(text) {
-  return String(text || '').replace(/Thornroot Hollow/gi,'Thornroot Crypt').replace(/Abandoned Iron Hollow/gi,'Abandoned Iron Vault').replace(/Red Seal/g,'Last Dawn').replace(/red seal keep/gi,'Last Dawn Keep')
+  return String(text || '').replace(/\b(?:Deep )?Thornroot (?:Hollow|Crypt)\b/gi,'Lastwatch Crypts').replace(/Abandoned Iron Hollow/gi,'Abandoned Iron Vault').replace(/Red Seal/g,'Last Dawn').replace(/red seal keep/gi,'Last Dawn Keep')
     .replace(/hollowlings/gi,'Blighted Corpses').replace(/hollowling/gi,'Blighted Corpse')
     .replace(/hollowed/gi,'Blighted').replace(/\bHollow\b/gi,'Blighted');
 }
@@ -103,7 +103,7 @@ export function getHumanoidEnemyActor(enemy, now=performance.now()/1000) {
 }
 
 export function getEnemyNameplate(enemy) {
-  const name=renameLastDawn(enemy.bossName || enemy.name || String(enemy.kind || 'Enemy').replace(/([a-z])([A-Z])/g,'$1 $2'));
+  const name=renameLastDawn(enemy.lastwatchDisplayName || enemy.bossName || enemy.name || String(enemy.kind || 'Enemy').replace(/([a-z])([A-Z])/g,'$1 $2'));
   const boss=!!(enemy.isBoss || enemy.worldBoss || enemy.bossType);
   const elite=!!(enemy.elite || enemy.eliteModifier || enemy.namedExteriorElite || enemy.isElite || enemy.eliteModifiers?.length || ['elite','rare','champion'].includes(enemy.encounterTier));
   const raw=Number(enemy.combatLevel || enemy.level || enemy.tier || 1);

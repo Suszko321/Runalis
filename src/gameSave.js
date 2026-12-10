@@ -18,6 +18,10 @@ import {insideVeyreignSurface} from './veyreignSurfaceLayout.js';
 import {insideBellwade} from './bellwadeLayout.js';
 import {isBellwadeMill} from './bellwadeQuestData.js';
 import {installBellwadeDungeon} from './bellwadeDungeon.js';
+import {lastwatchConstruction,LASTWATCH_CRYPTS_ID,LASTWATCH_CRYPTS_NAME,LASTWATCH_ENTRANCE_ID} from './lastwatchLayout.js';
+import {installLastwatchCrypts,isLastwatchCrypts,recoverLastwatchCryptPosition} from './lastwatchCrypts.js';
+import {updateLastwatch,updateLastwatchJournal} from './lastwatchQuest.js';
+import {resetLastwatchLich} from './lastwatchCombat.js';
 import {resetBellwadeBattle,updateBellwade,updateBellwadeJournal} from './bellwadeQuest.js';
 import {installVeyreign} from './veyreignDungeon.js';
 import {syncDungeonCompletion} from './dungeonCompletion.js';
@@ -305,8 +309,8 @@ export function createSaveState(game) {
     // Do not save overworld tiles/features/objects/enemies.
     worldTiles: isInstancedWorld ? sanitizeForSave(game.world.tiles || []) : null,
     worldTerrainFeatures: null,
-    worldObjects: isInstancedWorld ? sanitizeForSave((game.world.objects || []).filter(object=>!object.livingAdventurer)) : null,
-    enemies: isInstancedWorld ? sanitizeForSave(game.world.enemies || []) : null,
+    worldObjects: isInstancedWorld ? sanitizeForSave((game.world.objects || []).filter(object=>!object.livingAdventurer&&!object.lastwatchTransient)) : null,
+    enemies: isInstancedWorld ? sanitizeForSave((game.world.enemies || []).filter(enemy=>!enemy.lastwatchTransient)) : null,
     worldDrops: isInstancedWorld ? sanitizeForSave(game.world.drops || []) : [],
 
     overworldState: game.overworldState ? slimOverworldState(game.overworldState) : null,
@@ -747,10 +751,10 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
       }
     }else if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
       Object.assign(actor,orvaneExteriorArrival);actor.currentPosition={...orvaneExteriorArrival};
-    }else if(isInsideWaysideGraves(actor.x,actor.y)||insideKeepBounds(actor.x,actor.y,keepRect(LAST_DAWN_KEEP.court))||insideVeyreignSurface(actor.x,actor.y)||insideBellwade(actor.x,actor.y)){
+    }else if(isInsideWaysideGraves(actor.x,actor.y)||insideKeepBounds(actor.x,actor.y,keepRect(LAST_DAWN_KEEP.court))||insideVeyreignSurface(actor.x,actor.y)||insideBellwade(actor.x,actor.y)||lastwatchConstruction(actor.x,actor.y)){
       const radius=actor.radius||actor.r||12;
       if(!isActorPositionPassable(freshWorld,actor.x,actor.y,radius)){
-        const search=insideVeyreignSurface(actor.x,actor.y)||insideBellwade(actor.x,actor.y)?12:4;
+        const search=insideVeyreignSurface(actor.x,actor.y)||insideBellwade(actor.x,actor.y)||lastwatchConstruction(actor.x,actor.y)?12:4;
         const landing=findNearestActorPassablePoint(freshWorld,actor.x,actor.y,radius,search);
         if(landing){Object.assign(actor,landing);actor.currentPosition={...landing};actor.moveTarget=null;}
       }
@@ -1462,6 +1466,19 @@ export function applySaveToGame(game, saveState) {
   });
 
   Object.assign(game.world,migrated.worldEncounterLayout||{});
+  if(game.onlineSession?.role!=='guest'){
+    const discovery=game.player.discoveredLocations?.[LASTWATCH_CRYPTS_ID];
+    if(discovery&&typeof discovery==='object')discovery.name=LASTWATCH_CRYPTS_NAME;
+    if(isLastwatchCrypts(game.world)){
+      installLastwatchCrypts(game.world);
+      resetLastwatchLich(game.world);
+      for(const actor of [game.player,...(game.player.coop?.players||[])]){
+        recoverLastwatchCryptPosition(game.world,actor);
+        actor.currentZone=game.world.name;
+      }
+      if(migrated.overworldState)migrated.overworldState.entranceId=LASTWATCH_ENTRANCE_ID;
+    }
+  }
   if(isBellwadeMill(game.world)&&game.onlineSession?.role!=='guest'){
     const retry=game.world.dungeonState?.bellwadeBattle;
     if(retry)game.world.dungeonState.bellwadeRetry=retry;
@@ -1493,6 +1510,8 @@ export function applySaveToGame(game, saveState) {
   game.world.continentRuntime?.activate?.([game.player],game.player);
   restoreContinentalState(game);
   updateBellwade(game);
+  updateLastwatch(game,0,{restoring:true});
+  if(game.onlineSession?.role!=='guest')updateLastwatchJournal(game.player);
   // Restored journals also need current objective copy when the save is outside Bellwade.
   if(game.onlineSession?.role!=='guest')updateBellwadeJournal(game.player);
   installMalakarSanctum(game.world);

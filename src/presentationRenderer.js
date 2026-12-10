@@ -40,7 +40,9 @@ export function drawPresentationFront(ctx, world, player, camera, options = {}) 
   }
 
   if (threat.boss) {
-    drawBossBanner(ctx, threat.boss, view);
+    const lastwatchSplit=options.viewport&&(threat.boss.lastwatchBoss||threat.boss.lastwatchDisplayName);
+    // The in-world nameplate serves each Lastwatch camera without covering its HUD or the vault.
+    if(!lastwatchSplit)drawBossBanner(ctx,threat.boss,view);
   }
 
   drawPoiArrival(ctx, player, view);
@@ -200,7 +202,7 @@ function drawBossBanner(ctx, boss, view) {
   const x = Math.round((view.width - width) / 2);
   const y = 18;
   const hpPct = Math.max(0, Math.min(1, (boss.hp || 0) / Math.max(1, boss.maxHp || 1)));
-  const name = boss.bossName || boss.name || 'Runalis Warden';
+  const name = boss.lastwatchDisplayName || boss.bossName || boss.name || 'Runalis Warden';
   const danger = getEffectVisualPalette('hostile');
 
   ctx.save();
