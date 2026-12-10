@@ -26,6 +26,18 @@ async function smoke(browser, url, label) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { requests.push(r.url()); if (r.status() >= 400) failures.push(`${r.status()} ${r.url()}`); });
   page.on('requestfailed', r => failures.push(`${r.failure()?.errorText} ${r.url()}`));
+  await page.addInitScript(() => {
+    const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+    window.__pagesSpriteDraws = new Set();
+    CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+      const result = drawImage.call(this, source, ...args);
+      if (source instanceof HTMLImageElement && source.naturalWidth > 0) {
+        const path = new URL(source.currentSrc || source.src).pathname;
+        if (path.includes('/assets/art/sprites/')) window.__pagesSpriteDraws.add(path);
+      }
+      return result;
+    };
+  });
   await page.goto(url);
   await page.locator('#createProfileBtn').click();
   await page.locator('[data-creator-field="class"]').first().waitFor({ timeout: 30000 });
@@ -34,24 +46,21 @@ async function smoke(browser, url, label) {
   await chooseCreatorClass(page, 'oathkeeper');
   await page.locator('[data-creator-start]').click();
   await page.waitForFunction(() => !document.querySelector('#characterCreatorOverlay').classList.contains('active'));
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(out, `${label}-started.png`) });
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(1600);
-  // Mara's existing opening conversation may temporarily own input.
-  for (let i = 0; i < 16 && await page.evaluate(() => __pagesGame.dialogue.active); i++) {
-    await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  for (const scene of ['journey', 'ambush']) {
+    await page.locator(`#caravanCinematic[data-scene="${scene}"] [data-caravan-continue]`).click();
   }
+  await page.locator('#caravanCinematic').waitFor({ state:'detached' });
+  await page.waitForSelector('#trackedQuestHud.caravan-objective');
+  await page.screenshot({ path: path.join(out, `${label}-started.png`) });
   const before = await page.evaluate(() => ({ x: __pagesGame.player.x, y: __pagesGame.player.y }));
   await page.keyboard.down('d'); await page.waitForTimeout(600); await page.keyboard.up('d');
   const after = await page.evaluate(() => ({ x: __pagesGame.player.x, y: __pagesGame.player.y }));
   assert(before.x !== after.x || before.y !== after.y, 'Player did not move');
   await page.keyboard.press('Space');
   await page.waitForTimeout(250);
-  // Use the existing sprite status API, resolved relative to the hosted path.
-  const sprites = await page.evaluate(async () => (await import(new URL('src/spriteArt.js', location.href))).spriteArtStatus());
-  assert(sprites.some(s => s.ready), 'No sprite atlas rendered');
-  assert.deepEqual(sprites.filter(s => s.failed), [], 'Failed sprite atlas');
+  // Observe atlas draws from the running bundle, including tinted canvas preparation.
+  await page.waitForFunction(() => window.__pagesSpriteDraws.size > 0);
+  const readySprites = await page.evaluate(() => window.__pagesSpriteDraws.size);
   const details = await page.evaluate(() => ({ classId:__pagesGame.player.classId, world:__pagesGame.world.name, audioState:__pagesGame.audio?.ctx?.state }));
   if (await page.evaluate(() => __pagesGame.dialogue.active)) await page.keyboard.press('Escape');
   await page.screenshot({ path: path.join(out, `${label}-gameplay.png`) });
@@ -79,7 +88,7 @@ async function smoke(browser, url, label) {
   const nextFocus = await page.locator('#mainMenu .controller-focus').getAttribute('id');
   assert.notEqual(firstFocus,nextFocus,'Controller menu navigation did not move');
   assert.deepEqual(errors, [], 'Browser exceptions'); assert.deepEqual(failures, [], 'Failed requests');
-  const result = { label, url, renderer:game.renderer, details, movement:{before,after}, readySprites:sprites.filter(s=>s.ready).length, requests:requests.length, errors, failures, savedAndReturned:true, simulatedController:true };
+  const result = { label, url, renderer:game.renderer, details, movement:{before,after}, readySprites, requests:requests.length, errors, failures, savedAndReturned:true, simulatedController:true };
   await page.close(); return result;
 }
 
