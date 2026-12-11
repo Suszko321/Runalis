@@ -1,6 +1,7 @@
 import {guildDialoguePage} from './adventurersGuildContracts.js';
 import {bellwadeDialogue} from './bellwadeDialogue.js';
 import {resolveBellwadeChoice} from './bellwadeQuest.js';
+import {steamhallDialogue,steamhallSharedChoices,applySteamhallDialogue} from './steamhallSystem.js';
 import {queueLastwatchChoice} from './lastwatchQuest.js';
 import {lastwatchDialogue} from './lastwatchDialogue.js';
 // dialogueSystem.js
@@ -130,7 +131,7 @@ export function openDialogue(dialogueState, npcObject, player, world, guildPage=
 
   const commission = ['wardenMael','act2-examiner'].includes(npcObject.npcId)&&act2CommissionDialogue(player,world);
   const campaign = commission ? getDialogue(commission) : getCampaignConversation(npcObject,player,world);
-  const contextual = bellwadeDialogue(npcObject,player,world)||lastwatchDialogue(npcObject,player,world)||campaign;
+  const contextual = bellwadeDialogue(npcObject,player,world)||lastwatchDialogue(npcObject,player,world)||steamhallDialogue(npcObject,player,world)||campaign;
   const dialogueId = contextual?.id ||
     npcObject.dialogueId ||
     npcDefinition?.dialogueId ||
@@ -428,6 +429,23 @@ function returnToDialogueNode(dialogueState, nodeId, player) {
   return true;
 }
 
+function steamhallDialogueNpc(state,world=state.world){
+  return world?.continentRuntime?.findObject(state.npcObjectId)||world?.objects?.find(npc=>npc.id===state.npcObjectId);
+}
+
+function appendSteamhallChoices(state,nodeId,choices,player){
+  if(nodeId!==state.dialogueId)return;
+  const npc=steamhallDialogueNpc(state),shared=steamhallSharedChoices(npc,player);
+  if(!shared.length)return;
+  if(npc.tailorService)shared.unshift({id:'open-tailor',text:'Browse the tailor’s patterns.',action:'tailor'});
+  if(npc.skillMerchant)shared.unshift({id:'open-pacts',text:'Browse the pact scrolls.',action:'shop'});
+  for(const choice of shared){
+    if(choices.some(existing=>existing.id===choice.id))continue;
+    const leave=choices.findIndex(existing=>existing.id==='leave');
+    choices.splice(leave<0?choices.length:leave,0,choice);
+  }
+}
+
 function refreshConditionalDialogueChoices(dialogueState, player) {
   const contextNodeId = dialogueState.currentNode?.choiceContextNodeId || dialogueState.currentNodeId;
   const contextNode = resolveDialogueNode(dialogueState, contextNodeId);
@@ -438,6 +456,7 @@ function refreshConditionalDialogueChoices(dialogueState, player) {
     : buildDialogueOptions(dialogueState, contextNode.choices || contextNode.options || [], player, {
         appendNpcQuests: contextNode.appendNpcQuestOptions !== false && contextNodeId === dialogueState.dialogueId && !(contextNode.nextNodeId || contextNode.next)
       });
+  appendSteamhallChoices(dialogueState,contextNodeId,nextOptions,player);
   const previousId = dialogueState.options?.[dialogueState.selectedIndex]?.id || null;
   dialogueState.options = nextOptions;
   const retainedIndex = previousId ? nextOptions.findIndex(option => option.id === previousId && !option.disabled) : -1;
@@ -598,7 +617,7 @@ function getDialogueChoiceEventId(dialogueState, nodeId, option) {
 
 function choiceHasCommittedEffects(option) {
   return !!(
-    option.bellwadeAction || option.lastwatchAction || option.act2Action || option.orderAction || option.regulatorStep !== undefined || option.karma || option.relationships || option.learnRoute ||
+    option.steamhallAction || option.bellwadeAction || option.lastwatchAction || option.act2Action || option.orderAction || option.regulatorStep !== undefined || option.karma || option.relationships || option.learnRoute ||
     option.startsQuest || option.completesQuest || option.confirmsBloodlineQuest || option.poiResolution ||
     option.flagsSet || option.flagsCleared || option.revealsPoi || option.hostile || option.hostileNpcObjectId || option.costItems || option.requiresItems ||
     option.rewardItems || option.rewardXp || option.completesTalkObjective || option.action || option.opensShop || option.opensInventory || option.opensUi
@@ -797,6 +816,7 @@ function applyDialogueNode(dialogueState, dialogueNode, player = null, nodeId = 
     : rawChoices.length
       ? buildDialogueOptions(dialogueState, rawChoices, player, { appendNpcQuests })
       : [];
+  if(!(dialogueNode.nextNodeId||dialogueNode.next))appendSteamhallChoices(dialogueState,resolvedNodeId,choices,player);
   const normalizedNode = {
     id: resolvedNodeId,
     speakerId,
@@ -1188,6 +1208,7 @@ function conditionValues(value) {
 function applyDialogueOptionEffects(dialogueState, option, player, world, originNodeId = null) {
   if (!option) return;
   if(option.bellwadeAction){resolveBellwadeChoice(option.bellwadeAction,player,world,dialogueState.npcId);return;}
+  if(option.steamhallAction){applySteamhallDialogue(option.steamhallAction,player,world,steamhallDialogueNpc(dialogueState,world));return;}
   if(option.lastwatchAction){queueLastwatchChoice(option.lastwatchAction,player,world,dialogueState.npcId);return;}
   if (option.act2Action) {
     const result=resolveAct2Dialogue(option.act2Action,player,world,dialogueState.npcId);
@@ -2407,7 +2428,7 @@ function openFallbackDialogue(dialogueState, npcObject, player = null, guildPage
     speakerName: guild?.title || npcObject.name || 'Unknown',
     guildTarget:guild?.target,
     text: guild?guild.text:npcObject.livingAdventurer ? (npcObject.hiredAdventurer?'I’ll keep pace.':'I’m available when you need me.') : npcObject.talk || `${npcObject.name || 'Someone'} has nothing else to say.`,
-    closeAfterCurrent: !serviceChoices.length,
+    closeAfterCurrent: !serviceChoices.length&&!steamhallSharedChoices(npcObject,player).length,
     runtimeChoices: serviceChoices
   };
   registerTransientNode(dialogueState, node);

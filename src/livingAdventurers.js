@@ -86,6 +86,15 @@ export function hireGuildAdventurer(game,vendor,actor,random=Math.random) {
   return true;
 }
 
+export function setGuildCompanionDuty(game,id,active){
+  const records=roster(game.player),record=records.find(entry=>entry.id===id);
+  if(!record||record.dead||record.hired===active)return false;
+  if(active)for(const other of records)other.hired=false;
+  record.hired=active;
+  rememberAdventurer(ensureAdventurerMind(record),'event',active?'Took a field assignment for the Steamhall Order.':'Returned to the Guild after a Steamhall assignment.');
+  return true;
+}
+
 export function getHiredAdventurer(world) {
   return world?.objects?.find(actor=>actor.hiredAdventurer&&!actor.depleted);
 }

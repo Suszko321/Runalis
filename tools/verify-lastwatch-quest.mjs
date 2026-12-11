@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createWorld,isActorPositionPassable} from '../src/world.js';
+import {createWorld,isActorPositionPassable,moveActorWithCollision} from '../src/world.js';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
 import {createDialogueState,openDialogue,chooseDialogueOption,closeDialogue} from '../src/dialogueSystem.js';
 import {createSaveState,applySaveToGame} from '../src/gameSave.js';
@@ -82,11 +82,35 @@ function reload(g){
 
 {
  const g=game();
+ const pressGrille=(gate,x,y,direction,edge)=>{
+  place(g,point(x,y));
+  for(let step=0;step<100;step++){
+   updateLastwatch(g,1/60);
+   assert.equal(g.world.lastwatchGates[gate],false,'pressing against '+gate+' must not raise it');
+   moveActorWithCollision(g.player,g.world,0,direction*2.5,12);
+  }
+  assert((edge-g.player.y)*direction>=12);
+ };
+ pressGrille('north',73,143,1,145*32);
+ assert(!s(g).admitted);
+ Object.assign(g.player.story.flags.lastwatch,{admitted:true,courtyardCleared:true,briefed:true});
+ pressGrille('south',78,172,1,175*32);
+ g.player.story.flags.lastwatch.lichDefeated=true;
+ pressGrille('south',78,172,1,175*32);
+ pressGrille('south',78,180,-1,178*32);
+ assert(!s(g).southOpen);
+}
+console.log('PASS walking into the north grille before admission and both faces of the south grille before Alda’s report');
+
+{
+ const g=game();
  assert(!g.world.lastwatchGates.north&&!g.world.lastwatchGates.south);
  assert(g.player.quests.active[LASTWATCH_QUEST]);
  assert(!enterDungeon(g,obj(g,'thornrootDungeonEntrance')));
  talk(g,'lastwatch-crew-renn');choose(g,'leave');finishLine(g);assert(!s(g).admitted);
  action(g,'lastwatch-crew-renn','admit');assert(g.world.lastwatchGates.north&&!g.world.lastwatchGates.south);
+ place(g,point(73,147.75));updateLastwatch(g);
+ assert(g.world.lastwatchGates.north,'the open north grille stays raised until the player clears its edge');
  cross(g);assert(!g.world.lastwatchGates.north&&g.world.lastwatchBattle);
  action(g,'lastwatch-inside-release','retreat');place(g,LASTWATCH_ANCHORS.lookout);updateLastwatch(g);
  assert(s(g).admitted&&!g.world.lastwatchBattle&&!g.world.lastwatchGates.north);

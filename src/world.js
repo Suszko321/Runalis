@@ -5,6 +5,7 @@ import {reconstructEchoryn,nearbyEchorynTrees} from './echorynLayout.js';
 import {orrakaiWalkLevel} from './orrakaiLayout.js';
 import {applyAuthoredLandscapes} from './authoredLandscapes.js';
 import {closedHouseDoorAt} from './houseLayout.js';
+import {steamhallGateBlocks} from './steamhallSite.js';
 // world.js
 // Runalis world bridge.
 // This file should stay small.
@@ -252,6 +253,7 @@ export function isTilePassable(world, tileX, tileY, worldX=(tileX+.5)*TILE,world
   const tile = getTile(world, tileX, tileY);
 
   if (!tile) return false;
+  if(steamhallGateBlocks(world,worldX,worldY))return false;
   if(closedHouseDoorAt(world,tile,worldX,worldY))return false;
 
   const biomeId = tile.biome;

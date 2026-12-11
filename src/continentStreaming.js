@@ -1,6 +1,7 @@
 // Reuses the existing gameplay update/render loops with bounded resident lists.
 // Chunk residency never owns rewards, deaths, discovery or resource timers.
 import {protectNavSanctuary,protectNavSanctuaries} from './navStoneSanctuary.js';
+import {inSteamhall,inSteamhallLanding} from './steamhallSite.js';
 import {insideBellwade} from './bellwadeLayout.js';
 import {lastwatchConstruction} from './lastwatchLayout.js';
 import {projectBellwadeGate} from './bellwadeQuest.js';
@@ -21,7 +22,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
  const chunkAt=(x,y)=>{const key=keyOf(x,y);let chunk=chunks.get(key);if(!chunk){const [cx,cy]=key.split(',').map(Number);chunk={id:key,cx,cy,objects:[],enemies:[],drops:[],treeColliders:[]};chunks.set(key,chunk);}return chunk;};
  function register(entity,kind='objects'){
   if(!entity?.id||entity.livingAdventurer||byId.has(entity.id)||
-   entity.dynamicEncounter&&(insideBellwade(entity.x,entity.y)||lastwatchConstruction(entity.x,entity.y)))return;
+   entity.dynamicEncounter&&(inSteamhall(entity.x,entity.y)||inSteamhallLanding(entity.x,entity.y)||insideBellwade(entity.x,entity.y)||lastwatchConstruction(entity.x,entity.y)))return;
   entity.sourceRegionId ||= continentRegionAt(entity.x/TILE,entity.y/TILE).id;
   entity.homeX ??=entity.x;entity.homeY ??=entity.y;
   if(playerRef)applyContinentalEntityState(entity,playerRef,kind==='enemies'?'enemy':'object');

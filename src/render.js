@@ -19,6 +19,7 @@ import {drawAuthoredGround} from './authoredLandscapes.js';
 import {drawHouseInteriors} from './houseArt.js';
 import {drawBellwadeGround,drawBellwadeMillGround,drawBellwadeBoss,drawBellwadeTells,drawBellwadeEndings} from './bellwadeArt.js';
 import {drawBellwadeHazards} from './bellwadeBossEffects.js';
+import {drawSteamhallGround} from './steamhallArt.js';
 import {drawLastwatchEnemy,drawLastwatchGround} from './lastwatchArt.js';
 // render.js
 // Runalis main renderer orchestration.
@@ -126,6 +127,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawBellwadeGround(ctx,world,camera,bounds);
   drawBellwadeMillGround(ctx,world,camera);
   drawLastwatchGround(ctx,world,camera,bounds);
+  drawSteamhallGround(ctx,world,camera,bounds);
   drawLastDawnKeepGround(ctx,world,camera,viewport);
   drawVeyreignSurfaceGround(ctx,world,camera);
   drawMalakarGround(ctx,world,camera);

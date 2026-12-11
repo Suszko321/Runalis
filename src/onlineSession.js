@@ -20,6 +20,7 @@ import {cancelActiveAbilityCharge,cancelActiveHeavyAttackCharge} from './combat.
 import {isActorDeadForCoop,isActorAliveForCoop,sanitizeActorReviveStateForSave} from './coopReviveSystem.js';
 import {answerPartyEntry,partyEntrySnapshot,receivePartyEntry,partyEntryPending,cancelPartyEntry} from './partyEntrySystem.js';
 import {BELLWADE_QUEST} from './bellwadeQuestData.js';
+import {STEAMHALL_QUESTS} from './steamhallData.js';
 import {LASTWATCH_QUEST} from './lastwatchQuestData.js';
 import {projectLastwatchGates} from './lastwatchQuest.js';
 
@@ -420,7 +421,10 @@ class OnlineSession {
    completed:g.player.quests?.completed?.[BELLWADE_QUEST]||null}):undefined;
   const lastwatchJournal=full?wireClone({active:g.player.quests?.active?.[LASTWATCH_QUEST]||null,
    completed:g.player.quests?.completed?.[LASTWATCH_QUEST]||null}):undefined;
-  return {type:'state',trade:g.trading?.snapshot(p)||null,clock:performance.now(),groups,party,sounds,eliteEncounters:eliteEncounterPresentation(g.world,refs),self:p.networkId,profile:full?wireClone(p,refs):null,bellwadeJournal:journal,lastwatchJournal,lastwatchGates:g.world.lastwatchGates,entryReady:partyEntrySnapshot(g,p),partyWipe:!!g.coopPartyWipe,paused:!!g.paused||partyEntryPending(g),meta:wireClone(pick(g.world,['mode','name','theme','floor','depth','tier','regionId','actId','safeZone','cleared','dungeonState','bossRoomCenter','floorType','bossArena','arenaBarriers','eastwatchOpen','bellwadeGate','bellwadeDrainClosed','dungeonId'])),dialogue:g.dialogue?.active&&g.dialogue.actor===p?wireClone({...g.dialogue,actor:undefined,world:undefined}):null,fishing:g.fishingMiniGame?.active&&g.fishingMiniGame.player===p?wireClone({...g.fishingMiniGame,object:undefined,player:undefined,objectId:g.fishingMiniGame.object?.id}):null};
+  const steamhallJournal=full?wireClone(Object.fromEntries(Object.keys(STEAMHALL_QUESTS).map(id=>[id,{
+   active:g.player.quests?.active?.[id]||null,completed:g.player.quests?.completed?.[id]||null
+  }]))):null;
+  return {type:'state',steamhallJournal,trade:g.trading?.snapshot(p)||null,clock:performance.now(),groups,party,sounds,eliteEncounters:eliteEncounterPresentation(g.world,refs),self:p.networkId,profile:full?wireClone(p,refs):null,bellwadeJournal:journal,lastwatchJournal,lastwatchGates:g.world.lastwatchGates,entryReady:partyEntrySnapshot(g,p),partyWipe:!!g.coopPartyWipe,paused:!!g.paused||partyEntryPending(g),meta:wireClone(pick(g.world,['mode','name','theme','floor','depth','tier','regionId','actId','safeZone','cleared','dungeonState','bossRoomCenter','floorType','bossArena','arenaBarriers','eastwatchOpen','bellwadeGate','bellwadeDrainClosed','steamhallView','dungeonId'])),dialogue:g.dialogue?.active&&g.dialogue.actor===p?wireClone({...g.dialogue,actor:undefined,world:undefined}):null,fishing:g.fishingMiniGame?.active&&g.fishingMiniGame.player===p?wireClone({...g.fishingMiniGame,object:undefined,player:undefined,objectId:g.fishingMiniGame.object?.id}):null};
  }
  receiveState(packet){
   if(isRetiredTowerMode(packet.meta?.mode)){this.disconnect({message:'This host uses a retired game mode. Update the host before reconnecting.'});return;}
@@ -435,6 +439,7 @@ class OnlineSession {
   const liveIds=new Set(others.map(a=>a.networkId));for(const [id,actor]of this.partyActors)if(!liveIds.has(id)){this.smoothing.delete(actor);this.partyActors.delete(id);}
   Object.assign(g.world,packet.meta||{},{networkGuest:true});
   if(packet.bellwadeJournal)this.bellwadeJournal=packet.bellwadeJournal;
+  if(packet.steamhallJournal)this.steamhallJournal=packet.steamhallJournal;
   if(packet.lastwatchJournal)this.lastwatchJournal=packet.lastwatchJournal;
   if(packet.lastwatchGates)projectLastwatchGates(g.world,packet.lastwatchGates.north===true,packet.lastwatchGates.south===true);
   this.game.trading?.receive(packet.trade);
@@ -639,7 +644,7 @@ class OnlineSession {
   if((wasHost||sentDeparture)&&peer)setTimeout(()=>peer.destroy(),500);else peer?.destroy();
   if(this.nativeNow){if(this.performanceDescriptor)Object.defineProperty(performance,'now',this.performanceDescriptor);else delete performance.now;this.nativeNow=null;}
   if(wasGuest&&restore&&state&&!this.game.destroyed){closeWorkshopService(this.game);closeCharacterCreator();closeMarketShop(this.game,{announce:false});document.querySelector('.panel')?.classList.remove('open');this.game.uiState.activeMainTab=null;this.game.applySave(state);this.game.setUiOwner(this.game.player);this.game.blur();}
-  this.backup=null;this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.wasMenuBusy=false;this.hostPaused=false;this.hostPartyWipe=false;this.pendingInput=null;this.menuCommitPending=false;this.lastAudioId=0;this.audioQueue=[];this.audioTimes.clear();this.bellwadeJournal=null;this.lastwatchJournal=null;
+  this.backup=null;this.receivedGroups={};this.smoothing.clear();this.partyActors.clear();this.wasMenuBusy=false;this.hostPaused=false;this.hostPartyWipe=false;this.pendingInput=null;this.menuCommitPending=false;this.lastAudioId=0;this.audioQueue=[];this.audioTimes.clear();this.bellwadeJournal=null;this.lastwatchJournal=null;this.steamhallJournal=null;
   if(wasGuest&&state){
    const saved=this.lastSaveSucceeded===true;
    message+=saved

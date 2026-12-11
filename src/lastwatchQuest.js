@@ -275,8 +275,9 @@ function updateSurface(game,dt){
  if(w.lastwatchDemonstration){
   w.lastwatchDemonstration-=dt;if(w.lastwatchDemonstration<=0)delete w.lastwatchDemonstration;
  }
- projectLastwatchGates(w,!!(s.southOpen||w.lastwatchPassage||s.betrayalBegun||party.some(a=>passageBlocker(a,LASTWATCH_GATES.north))),
-  !!(s.southOpen||party.some(a=>passageBlocker(a,LASTWATCH_GATES.south))));
+ // A crossing party can delay the north grille's descent, never raise it.
+ const northOccupied=w.lastwatchGates?.north&&party.some(a=>passageBlocker(a,LASTWATCH_GATES.north));
+ projectLastwatchGates(w,!!(s.southOpen||w.lastwatchPassage||s.betrayalBegun||northOccupied),!!s.southOpen);
  const signature=JSON.stringify([s,w.lastwatchBattle?.kind,w.lastwatchBattle?.miraAlive,!!w.lastwatchDemonstration]);
  if(w.lastwatchPresentation!==signature){w.lastwatchPresentation=signature;projectActors(w,s);}
  if(s.ending==='lich'&&party.some(a=>insideLastwatch(a.x,a.y))){

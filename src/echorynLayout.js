@@ -7,6 +7,7 @@ import {WAYSIDE_GRAVES,isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 import {LAST_DAWN_KEEP,keepRect,insideKeepBounds} from './lastDawnKeepLayout.js';
 import {composeVeyreignSurface,insideVeyreignSurface} from './veyreignSurfaceLayout.js';
 import {composeBellwade,insideBellwade} from './bellwadeLayout.js';
+import {composeSteamhall,inSteamhall,inSteamhallLanding} from './steamhallSite.js';
 import {composeLastwatch,lastwatchConstruction} from './lastwatchLayout.js';
 import {installLastwatchResidents} from './lastwatchQuest.js';
 import {ECHORYN_REVISION,ECHORYN_ROADS,ECHORYN_RIVERS,ECHORYN_LAKES,ECHORYN_REGIONS,ECHORYN_ESCARPMENTS,echorynRegionAt,alongRoute,routeDistance} from './echorynGeography.js';
@@ -128,6 +129,7 @@ export function reconstructEchoryn(world){
  }
  composeBellwade(world);
  composeLastwatch(world);
+ composeSteamhall(world);
  installLastwatchResidents(world.objects);
  // Existing fishing IDs move to the closest bank when the watershed changes.
  for(const o of world.objects.filter(o=>o.kind==='fish')){
@@ -170,6 +172,7 @@ export function reconstructEchoryn(world){
   if(insideKeepBounds((x+.5)*TILE,(y+.5)*TILE,keepCourt))return;
   if(insideVeyreignSurface((x+.5)*TILE,(y+.5)*TILE))return;
   if(insideBellwade((x+.5)*TILE,(y+.5)*TILE))return;
+  if(inSteamhall(x*TILE,y*TILE)||inSteamhallLanding(x*TILE,y*TILE)||world.tiles[Math.floor(y)]?.[Math.floor(x)]?.steamhallSurface)return;
   if(lastwatchConstruction((x+.5)*TILE,(y+.5)*TILE))return;
   if(Object.values(ACT1_LANDMARKS).some(p=>Math.hypot(x-p[0],y-p[1])<10))return;
   if(x>90&&x<133&&y>78&&y<122)return;

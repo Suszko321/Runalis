@@ -247,7 +247,7 @@ import {
   handleMarketShopControllerInput,
   openMarketShop,updateGuildMarketShop
 } from './shopSystem.js';
-import {closeTailor,isTailorBusy,handleTailorController} from './tailorService.js';
+import {openTailor,closeTailor,isTailorBusy,handleTailorController} from './tailorService.js';
 import {openWorkshopService,closeWorkshopService,handleWorkshopControllerInput,updateWorkshopService} from './workshopService.js';
 
 import {
@@ -272,6 +272,7 @@ import { updateOldWellQuest } from './oldWellSystem.js';
 import { updateAct2Campaign } from './act2CampaignRuntime.js';
 import { updateAct1Campaign } from './act1CampaignRuntime.js';
 import {resetBellwadeCull,updateBellwade} from './bellwadeQuest.js';
+import {updateSteamhall} from './steamhallSystem.js';
 import {resetLastwatchOnWipe,updateLastwatch} from './lastwatchQuest.js';
 
 import {
@@ -350,7 +351,8 @@ function isBlockingDomOverlayActive() {
     'adventurerChatOverlay',
     'pvpArenaOverlay',
     'deathScreenOverlay',
-    'onlineMultiplayerOverlay'
+    'onlineMultiplayerOverlay',
+    'yourOrderLedger'
   ].some(id => document.getElementById(id)?.classList.contains('active'));
 }
 
@@ -1664,6 +1666,7 @@ class RunalisGame {
       updateAct1Campaign(this, dt);
       updateBellwade(this,dt);
       updateLastwatch(this,dt);
+      updateSteamhall(this);
       updateAct2Campaign(this, dt);
       this.applyPendingQuestRewards();
     }
@@ -1967,6 +1970,7 @@ class RunalisGame {
 
     if(action.type==='foundOrder'||action.type==='orderLedger') return false;
 
+    if(action.type==='tailor')return openTailor(this.setUiOwner(actor),serviceNpc);
     if (action.type === 'shop') {
       openMarketShop(this.setUiOwner(actor),serviceNpc);
       return true;

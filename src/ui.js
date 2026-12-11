@@ -4560,7 +4560,7 @@ function getQuestJournalPlayer(player, game) {
   const session=game?.onlineSession;
   if(session?.role==='guest'&&(session.bellwadeJournal||session.lastwatchJournal)){
     const quests={...player.quests,active:{...player.quests?.active},completed:{...player.quests?.completed}};
-    for(const [id,entry] of [[BELLWADE_QUEST,session.bellwadeJournal],[LASTWATCH_QUEST,session.lastwatchJournal]]){
+    for(const [id,entry] of [[BELLWADE_QUEST,session.bellwadeJournal],[LASTWATCH_QUEST,session.lastwatchJournal],...Object.entries(session.steamhallJournal||{})]){
       if(!entry)continue;
       delete quests.active[id];delete quests.completed[id];
       if(entry.active)quests.active[id]=entry.active;

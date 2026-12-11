@@ -77,6 +77,16 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
    try{await page.waitForFunction(([key,y])=>key==='s'?watchGame().player.y>=y:watchGame().player.y<=y,[key,y],{timeout:8500});}
    finally{await page.keyboard.up(key);}
   };
+  const pressClosedGrille=async(gate,x,y,key,edge)=>{
+   await place(x,y);
+   await page.keyboard.down(key);
+   try{await page.waitForTimeout(1350);}
+   finally{await page.keyboard.up(key);}
+   assert(await page.evaluate(([gate,key,edge])=>{
+    const {player,world}=watchGame();
+    return world.lastwatchGates?.[gate]===false&&(key==='s'?player.y<edge:player.y>edge);
+   },[gate,key,edge]),'walking into the '+gate+' grille must leave it closed');
+  };
   const entry=async()=>{
    await interact('lastwatch-crew-renn');await choice('admit');
    await wait(()=>watchGame().world.lastwatchGates?.north);
@@ -89,6 +99,8 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
    assert(!await page.evaluate(()=>!!watchFlags().courtyardCleared||watchGame().world.lastwatchGates.south));
    await defeat('all');
    await wait(()=>watchFlags().courtyardCleared&&!watchGame().world.lastwatchDemonstration);
+   await interact('thornrootDungeonEntrance');
+   await wait(()=>watchGame().world.mode==='overworld'&&watchGame().logLines.some(line=>String(line).includes('secured the burial stair')));
    await interact('lastwatch-crew-alda');await choice('brief');
    await wait(()=>watchFlags().briefed);
   };
@@ -113,6 +125,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await place(53,67);await wait(()=>watchGame().world.objects.some(o=>o.poiId==='oldWellRitualSite'));
   await place(110,90);await wait(()=>!!watchObject('ashenOrchardCellarEntrance'));
   await place(73,143);await wait(()=>watchGame().world.lastwatchGates&&!watchGame().world.lastwatchGates.north);
+  await pressClosedGrille('north',73,143,'s',145*32);
   await entry();await clearYard('supplies','stairs');await descend();
   await interact('lastwatch-rite');await wait(()=>watchGame().world.lastwatchBattle?.kind==='lich');
   await wait(()=>watchGame().world.lastwatchBattle?.attack?.kind==='raising');
@@ -127,7 +140,10 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
   await defeat('lich');await wait(()=>watchFlags().lichDefeated&&watchGame().world.objects.some(o=>o.firstClearBossId==='lastwatchSepulchralLich'));
   await reload();
   assert(await page.evaluate(()=>watchFlags().lichDefeated&&!watchFlags().southOpen&&!watchGame().world.lastwatchBattle));
-  await surface();await interact('lastwatch-crew-alda');await choice('report');
+  await surface();
+  await pressClosedGrille('south',78,173.3,'s',175*32);
+  await pressClosedGrille('south',78,178.9,'w',178*32);
+  await interact('lastwatch-crew-alda');await choice('report');
   await wait(()=>watchGame().world.lastwatchGates.south);
   await place(78,173.3);await walk('s',180*32);await walk('w',173.5*32);
   console.log('PASS live Guild route, attack tell, lantern interrupt, death-screen retry, first-clear chest, vault reload, Alda handoff and both directions through south gate');

@@ -161,6 +161,10 @@ export const ACT1_WORLD_MAP = {
     {id:'bellwade',sourcePoiId:'bellwade',name:'Bellwade',type:'town',category:'Settlement',
       x:231,y:101,icon:'BW',major:true,recommendedLevel:7,
       description:'Bellwade’s harvest market, pilgrim chapel and mill occupy the western bank of the Lantern River.'},
+    {id:'steamhall',sourcePoiId:'steamhall',name:'Steamhall',type:'town',category:'Fortress',
+      x:281,y:26,icon:'SH',description:'An old fellowship hall and steamship wharf north of Pilgrim Crossing.'},
+    {id:'steamhallLanternBank',sourcePoiId:'steamhallLanternBank',name:'Lantern Bank',type:'town',category:'Landing',
+      x:313,y:15,icon:'LB',description:'A sheltered landing on the northern coast.'},
     {
       id: 'lanternSpan',
       sourcePoiId: 'pilgrimBridge',

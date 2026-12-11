@@ -9,6 +9,7 @@ import {GROVE_QUEST,GROVE_QUEST_DATA} from './blightedGroveData.js';
 import {ORCHARD_QUEST,ORCHARD_QUEST_DATA} from './ashenOrchardData.js';
 import {IRON_MIRE_QUEST,IRON_MIRE_QUEST_DATA} from './ironMireData.js';
 import {BELLWADE_QUEST,BELLWADE_QUEST_DATA} from './bellwadeQuestData.js';
+import {STEAMHALL_QUESTS} from './steamhallData.js';
 import {LASTWATCH_QUEST,LASTWATCH_QUEST_DATA} from './lastwatchQuestData.js';
 
 export const STORY_QUESTS = {
@@ -354,7 +355,8 @@ export const ALL_RUNALIS_QUESTS = {
   [ORCHARD_QUEST]: ORCHARD_QUEST_DATA,
   [IRON_MIRE_QUEST]: IRON_MIRE_QUEST_DATA,
   [BELLWADE_QUEST]: BELLWADE_QUEST_DATA,
-  [LASTWATCH_QUEST]: LASTWATCH_QUEST_DATA
+  [LASTWATCH_QUEST]: LASTWATCH_QUEST_DATA,
+  ...STEAMHALL_QUESTS
 };
 
 export function getRunalisQuest(id) {

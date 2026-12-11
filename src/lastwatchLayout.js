@@ -127,8 +127,7 @@ export function composeLastwatch(world){
  return world;
 }
 
-// Open by default. Quest or QA may move either grille without rewriting the
-// road, touching the other gate, or changing the static curtain.
+// The authored grilles start closed. Move either threshold independently.
 export function setLastwatchGateOpen(world,gate,open){
  const rect=LASTWATCH_GATES[gate];
  if(!rect||world.mode!=='overworld'||world.tiles[rect.y]?.[rect.x]?.lastwatchSurface!=='threshold')return false;

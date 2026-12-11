@@ -1,6 +1,7 @@
 import {createSaintOrvane,orvaneExteriorArrival} from './saintOrvane.js';
 import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 import {createWorld} from './world.js';
+import {handleSteamhallInteraction,steamhallSharedChoices} from './steamhallSystem.js';
 import {handleBellwadeInteraction} from './bellwadeQuest.js';
 import {handleLastwatchInteraction} from './lastwatchQuest.js';
 import {clearPartyTravelCombatState,placePartyNearHost} from './hubSystem.js';
@@ -283,7 +284,7 @@ export function interact(game) {
     return;
   }
 
-  if (handleBellwadeInteraction(game,nearest)||handleLastwatchInteraction(game,nearest)||handleAct2Station(game,nearest)||handleIronMireInteraction(game,nearest)||handleVeyreignInteraction(game,nearest)||handleOrchardInteraction(game,nearest)||handleGroveInteraction(game,nearest)||handleCampaignInteraction(game,nearest)) return;
+  if (handleSteamhallInteraction(game,nearest)||handleBellwadeInteraction(game,nearest)||handleLastwatchInteraction(game,nearest)||handleAct2Station(game,nearest)||handleIronMireInteraction(game,nearest)||handleVeyreignInteraction(game,nearest)||handleOrchardInteraction(game,nearest)||handleGroveInteraction(game,nearest)||handleCampaignInteraction(game,nearest)) return;
 
   switch (nearest.kind) {
     case 'houseDoor':
@@ -305,6 +306,9 @@ export function interact(game) {
       investigateSecret(game, nearest);
       return;
     case 'npc':
+      if (steamhallSharedChoices(nearest,game.player).length&&(nearest.tailorService||nearest.skillMerchant)){
+        talk(game,nearest);return;
+      }
       if (nearest.tailorService) { openTailor(game,nearest); return; }
       if (nearest.skillMerchant) { openMarketShop(game,nearest); return; }
       talk(game, nearest);
@@ -566,7 +570,7 @@ export function talk(game, npc) {
     return;
   }
 
-  if (npc.guildContractVendor || npc.livingAdventurer || npc.dialogueId || npc.npcId) {
+  if (npc.guildContractVendor || npc.livingAdventurer || npc.dialogueId || npc.npcId || steamhallSharedChoices(npc,actor).length) {
     const opened = openDialogue(game.dialogue, npc, actor, game.world);
 
     if (opened) {

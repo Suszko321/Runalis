@@ -51,6 +51,8 @@ import { drawPropSprite, drawTownPropSprite } from './spriteArt.js';
 import {worldObjectDepth} from './worldArtDirection.js';
 import {drawNarrativeProp,drawDungeonInteractable} from './propArt.js';
 import {drawArchitectureArt,drawEnvironmentProp,drawTownBuildingArt,drawLandmarkArt,drawTownDetailProp} from './environmentArt.js';
+import {drawSteamhallObject} from './steamhallArt.js';
+import {insideSteamhallHall} from './steamhallSite.js';
 import {drawBellwadeObject} from './bellwadeArt.js';
 import {drawLastwatchObject} from './lastwatchArt.js';
 import {drawGarrisonDead,drawLastwatchCrewDetails,lastwatchCrewPalette} from './lastwatchFigures.js';
@@ -91,6 +93,7 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
 
   const objects = (world.objects || []).filter(object => {
     if (!object || object.depleted || object.presentationRetired || !isQuestObjectVisible(object,questActor)) return false;
+    if(object.steamhallInterior&&!insideSteamhallHall(viewActor))return false;
     const p = screen(object, camera);
     return isOnScreen(ctx, p.x, p.y, Math.max(280, Number(object.drawRadius || 0)));
   });
@@ -126,9 +129,9 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
     if (typeof object.drawActor === 'function') object.drawActor();
     else if(object.kind==='houseDoor')continue;
     else if(object.house)drawHouseObject(ctx,object,camera,world,viewActor,()=>{
-      if(!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
+      if(!drawSteamhallObject(ctx,object,camera,null,world)&&!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
     });
-    else if(!drawLastwatchObject(ctx,object,camera,viewActor,world)&&!drawBellwadeObject(ctx,object,camera,viewActor,world))drawObject(ctx, object, camera, questActor);
+    else if(!drawSteamhallObject(ctx,object,camera,viewActor,world)&&!drawLastwatchObject(ctx,object,camera,viewActor,world)&&!drawBellwadeObject(ctx,object,camera,viewActor,world))drawObject(ctx, object, camera, questActor);
   }
 }
 
