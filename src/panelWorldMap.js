@@ -151,11 +151,29 @@ function attemptMapTravel(game,id){
 
 function bindSurveyNavigation(el,known,bounds,world,player){
   const viewport=el.querySelector('.survey-viewport'),surface=el.querySelector('.survey-surface');
-  const key=surveyKey(world),continental=world.continentId==='runalis',maxZoom=continental?18:5;
+  const key=surveyKey(world),continental=world.continentId==='runalis',maxZoom=continental?Math.max(18,bounds.width/180):5;
   const remembered=el.surveyView?.key===key?el.surveyView:null;
-  let zoom=remembered?.zoom||(continental?4:2.5),x=0,y=0,drag=null,cursorController;
+  let zoom=remembered?.zoom||(continental?bounds.width/720:2.5),x=0,y=0,drag=null,cursorController;
   const fit=()=>{surface.style.width=`${Math.min(viewport.clientWidth,viewport.clientHeight*bounds.width/bounds.height)}px`;};
-  const apply=()=>{const maxX=zoom>1?zoom*surface.offsetWidth/2:0,maxY=zoom>1?zoom*surface.offsetHeight/2:0;x=clamp(x,-maxX,maxX);y=clamp(y,-maxY,maxY);surface.style.transform=`translate(${x}px,${y}px) scale(${zoom})`;surface.style.setProperty('--survey-inverse-zoom',1/zoom);el.surveyView={key,zoom,panX:x/(surface.offsetWidth||1),panY:y/(surface.offsetHeight||1)};cursorController?.refresh();};
+  const labels=[...surface.querySelectorAll('.survey-art text')];
+  function scaleLabels(){
+   const size=12*bounds.width/((surface.offsetWidth||1)*zoom);
+   surface.style.setProperty('--survey-label-size',size+'px');
+   surface.style.setProperty('--survey-label-stroke',size*.22+'px');
+   const placed=[];
+   for(const label of labels){
+    const width=label.textContent.length*size*.58;
+    const x=clamp(Number(label.getAttribute('x')),size,bounds.width-width);
+    const y=clamp(Number(label.getAttribute('y')),size*1.4,bounds.height-size);
+    const overlaps=placed.some(p=>Math.abs(p.y-y)<size*1.4&&x<p.end&&x+width>p.x);
+    label.style.display=overlaps?'none':'';
+    if(!overlaps){
+     label.setAttribute('transform',`translate(${x-Number(label.getAttribute('x'))} ${y-Number(label.getAttribute('y'))})`);
+     placed.push({x,y,end:x+width});
+    }
+   }
+  }
+  const apply=()=>{const maxX=zoom>1?zoom*surface.offsetWidth/2:0,maxY=zoom>1?zoom*surface.offsetHeight/2:0;x=clamp(x,-maxX,maxX);y=clamp(y,-maxY,maxY);surface.style.transform=`translate(${x}px,${y}px) scale(${zoom})`;surface.style.setProperty('--survey-inverse-zoom',1/zoom);if(continental)scaleLabels();el.surveyView={key,zoom,panX:x/(surface.offsetWidth||1),panY:y/(surface.offsetHeight||1)};cursorController?.refresh();};
   const zoomAt=(factor,anchor={x:viewport.clientWidth/2,y:viewport.clientHeight/2})=>{
     const before=zoom;zoom=clamp(zoom*factor,1,maxZoom);
     if(zoom===before)return;

@@ -2,6 +2,7 @@
 // Immutable authored cells are packed; texture noise never decides macro geography.
 import {CONTINENT_WIDTH,CONTINENT_HEIGHT,continentRegionAt,continentEcologyAt,CONTINENT_ROADS,CONTINENT_RIVERS,CONTINENT_LAKES,CONTINENT_ESCARPMENTS,ACT2_TERRACES} from './continentDefinition.js';
 import {routeDistance} from './echorynGeography.js';
+import {southCoast,easternTile} from './easternTerrain.js';
 import {eastwatchTile} from './eastwatchBorder.js';
 export const TERRAIN_CHUNK_TILES=24,MAX_COLLISION_CHUNKS=80;
 const integer=k=>typeof k==='string'&&/^\d+$/.test(k);
@@ -30,11 +31,12 @@ export function createContinentalTiles(authored,{structures=[],clearings=[]}={})
   const key=`${x},${y}`,entries=clearingIndex.get(key)||[];entries.push(c);clearingIndex.set(key,entries);
  }
  const nearClear=(x,y)=>(clearingIndex.get(`${Math.floor(x/bucket)},${Math.floor(y/bucket)}`)||[]).some(c=>Math.hypot(x-c.x,y-c.y)<c.r);
- const coastline=x=>795+Math.sin(x*.008)*27+Math.sin(x*.025)*10;
+
  function generate(x,y){
   const legacy=authored.get(x,y),ecology=continentEcologyAt(x+.5,y+.5),region=continentRegionAt(x+.5,y+.5);
   const t=legacy||{biome:['ascension','burial','redseal','marsh'].includes(ecology)?'dead':ecology==='aureate'?'grass':'grass',variant:((x*3+y*7)&3),elevation:ecology==='highland'?1:0,passable:true};
   t.sourceRegionId=region.id;t.ecology=ecology;
+  if(x>=2864)return easternTile(t,x+.5,y+.5,CONTINENT_WIDTH);
   const border=eastwatchTile(x,y);
   if(border==='wall')return {...t,biome:'wall',passable:false,authoredBlocker:true,structureId:'eastwatch-border'};
   if(border==='gate')return {...t,biome:'path',passable:true,roadId:'eastwatch-road',roadClass:'provincial'};
@@ -42,7 +44,7 @@ export function createContinentalTiles(authored,{structures=[],clearings=[]}={})
   if(legacy&&(x===0||y===0||x===authored.width-1||y===authored.height-1)){t.biome='grass';t.passable=true;}
   const features=index.get(`${Math.floor(x/bucket)},${Math.floor(y/bucket)}`)||[];
   if(!legacy){
-   if(y>coastline(x)||x>2850+Math.sin(y*.014)*10||x<2){t.biome='water';t.passable=false;t.coast=true;}
+   if(y>southCoast(x)||x<2){t.biome='water';t.passable=false;t.coast=true;}
    for(const r of features.filter(r=>CONTINENT_RIVERS.includes(r)))if(routeDistance(x+.5,y+.5,r)<r.width/2){t.biome='water';t.passable=false;t.riverId=r.id;}
    for(const l of CONTINENT_LAKES)if(((x+.5-l.x)/l.rx)**2+((y+.5-l.y)/l.ry)**2<1){t.biome='water';t.passable=false;t.lakeId=l.id;}
    for(const e of CONTINENT_ESCARPMENTS){if(x>=e.x&&x<e.x+e.w&&y>=e.y&&y<e.y+e.h){const gap=e.gaps.some(([a,b])=>x-e.x>=a&&x-e.x<=b);Object.assign(t,{biome:gap?'path':'cliff',passable:gap,elevation:e.level,escarpment:e.id,connector:gap?e.id:null});}else if(x>=e.x&&x<e.x+e.w&&y>=e.y-15&&y<e.y)t.elevation=e.level;}
@@ -66,6 +68,7 @@ export function createContinentalTiles(authored,{structures=[],clearings=[]}={})
   if(t.authoredBlocker||t.bellwadeAuthored)return t;
   // Only authored roads bridge a watercourse. Outside crossings the water is solid.
   for(const r of features.filter(r=>CONTINENT_ROADS.includes(r)))if(routeDistance(x+.5,y+.5,r)<r.width/2+.9){const wet=t.biome==='water';Object.assign(t,{biome:'path',passable:true,roadId:r.id,roadClass:r.roadClass,bridge:wet||t.bridge,connector:t.escarpment||null});}
+  if(t.roadId==='blackfen-crossing'&&y>=460&&y<=551)t.causeway=true;
   if(nearClear(x+.5,y+.5)&&!['water','cliff'].includes(t.biome)){t.passable=true;t.continentClearing=true;}
   for(const s of structures)if(x>=s.x&&x<s.x+s.w&&y>=s.y&&y<s.y+s.h&&!s.gaps?.some(g=>x>=g.x&&x<g.x+g.w&&y>=g.y&&y<g.y+g.h)){t.passable=false;t.biome='wall';t.structureId=s.id;}
   if(y<2&&!t.roadId){t.biome='cliff';t.passable=false;}

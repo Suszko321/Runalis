@@ -50,7 +50,7 @@ export function drawRoadSurface(ctx,world,originX,originY,size){
  if(!segments.length)return;
  for(let y=originY;y<endY;y+=TILE)for(let x=originX;x<endX;x+=TILE){
   const tile=world.tiles[y/TILE]?.[x/TILE];
-  if(!tile||tile.passable===false||tile.bridge||tile.connector||tile.structureId||tile.echorynInterior||tile.biome==='water')continue;
+  if(!tile||tile.passable===false||tile.bridge||tile.causeway||tile.connector||tile.structureId||tile.echorynInterior||tile.biome==='water')continue;
   const nearby=segments.filter(s=>intersects(s,x,y,x+TILE,y+TILE));
   if(!nearby.length)continue;
   for(let py=y;py<y+TILE;py+=PIXEL)for(let px=x;px<x+TILE;px+=PIXEL){

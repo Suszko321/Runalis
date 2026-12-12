@@ -80,7 +80,7 @@ export function createContinentalScenes(){
  wall(s,'watch-parapet',789,166,16,2,{style:'frontier',height:1});
  art(s,'watch-tower','Tower',791,164,{style:'pass',artWidth:150,artHeight:250,fadeBehind:true});
  art(s,'cairn-a','Cairn',804,172,{artWidth:64,artHeight:56});art(s,'cairn-b','Cairn',812,182,{artWidth:48,artHeight:42});
- sign(s,798,182,'Aureate Marches east. The ridge trail turns north. Leave the marked road only with supplies.');
+ sign(s,798,182,'Saint Orvane City and the Aureate Marches east. The ridge trail turns north. Leave the marked road only with supplies.');
  encounter(s,'bandit-cut',821,205,13,11,3,['roadlessBandit','archer']);
 
  s=site('northern-ridge','The North Ridge Refuge',815,105,'ridgePass','An abandoned survey station overlooks both watersheds. Two stone cairns identify the narrow ridge route.',12);
@@ -99,9 +99,13 @@ export function createContinentalScenes(){
  wall(s,'south-west',957,191,33,2,{style:'aureate',height:3});
  wall(s,'south-east',1001,191,32,2,{style:'aureate',height:3});
  art(s,'pilgrimage-paving','Court',995,191,{style:'aureate',artWidth:70*TILE,artHeight:36*TILE,sortY:-1});
- art(s,'arrival-apron','Court',991,204,{style:'aureate',artWidth:32*TILE,artHeight:10*TILE,sortY:-1,variant:1});
+ art(s,'arrival-apron','Court',995,199,{style:'aureate',artWidth:13*TILE,artHeight:6*TILE,sortY:-1,variant:1});
  for(const [id,x,y] of [['nw',958,155],['ne',1032,155],['sw',958,192],['se',1032,192]])art(s,`tower-${id}`,'Tower',x,y,{style:'aureate',artWidth:180,artHeight:280,fadeBehind:true});
- art(s,'arrival-arch','Gate',995,192,{style:'aureate',artWidth:288,artHeight:200,openWidth:180});
+ for(const x of [989,1001]){
+  art(s,'apron-flame-'+x,'Brazier',x,198,{style:'aureate',artWidth:62,artHeight:86});
+  art(s,'apron-tree-'+x,'Pollard',x,203,{style:'aureate',artWidth:136,artHeight:154});
+ }
+ art(s,'arrival-arch','Gate',995,192,{style:'aureate',artWidth:354,artHeight:200,openWidth:180});
  building(s,'abbey-wing',973,158,12,8,'aureate',{type:'Abbey'});
  building(s,'records-wing',1004,160,12,7,'aureate');
  art(s,'confession-wall','InscribedWall',1018,179,{style:'aureate',artWidth:160,artHeight:86});
@@ -111,7 +115,10 @@ export function createContinentalScenes(){
   art(s,`walk-basin-${i}`,'Fountain',x,177,{style:'aureate',artWidth:79,artHeight:54});
  }
  art(s,'scales','Scales',978,188,{artWidth:92,artHeight:96});
- sign(s,987,196,'Saint Orvane pilgrimage court. Enter through the South Gate for the exchange and Hall of Testimony. Confession is recorded.');
+ sign(s,987,196,'Saint Orvane City · South Gate east. Black Pine Pass west. Blackfen Landing south.');
+ sign({...s,id:s.id+'-fen'},998,205,'North to Saint Orvane City. South to Blackfen Landing. Take the eastern fork for the Imperial Highway.','South Gate approach');
+ sign({...s,id:s.id+'-east'},1005,197,'East to the Severed Causeway and Zarynth Highway. West to Saint Orvane City.','Aureate Marches');
+ for(const x of [992,999])art(s,'gate-standard-'+x,'SignalStandard',x,195,{style:'aureate',artWidth:70,artHeight:118});
  structures.push({id:'orvane-sealed-court',x:959,y:155,w:72,h:38});
  interactive(s,'south-gate','capitalGate','South Gate · Saint Orvane',995,193,{orvaneGate:'in',forceLabel:true});
 
@@ -185,7 +192,7 @@ export function createContinentalScenes(){
  art(s,'drying-rack','FishRack',745,553,{artWidth:100,artHeight:100});hearth(s,739,554);stone(s,738,555,'Blackfen Landing');
  resource(s,'reed','reed','riverReed',744,557,'Blackfen River Reeds');
  resource(s,'moss','forage','lanternMoss',735,559,'Blackfen Lantern Moss');
- sign(s,743,552,'Echoryn west. Fen road east toward the Marches. Water crossings are marked by paired posts.');
+ sign(s,743,552,'Echoryn west. Follow the causeway northeast to Saint Orvane City. Water crossings are marked by paired posts.');
  encounter(s,'fen-stalkers',746,559,14,11,4,['stalkerWolf','gravebound']);
 
  s=site('blackfen-sluice','The Old Fen Sluice',819,484,'blackfenBasin','A stone sluice splits the water into old drainage cuts. Willows grip the surviving banks beside an abandoned toll shelter.',15);

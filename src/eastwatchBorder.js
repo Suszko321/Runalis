@@ -55,7 +55,7 @@ export function createEastwatchResidents(){
   const signs=[
     ['keep',574,367.2,'Eastwatch Gate → Take the lamp-marked road east.'],
     ['fork',612,386,'Eastwatch Gate → Continue southeast along the stone road.'],
-    ['marches',649,395.5,'Black Pine Pass and the Aureate Marches lie north. Blackfen lies southeast.']
+    ['marches',649,395.5,'Saint Orvane City by either road. North through Black Pine Pass or southeast via Blackfen Landing.']
   ].map(([id,x,y,talk])=>({id:'eastwatch-sign-'+id,kind:'signpost',name:'Eastwatch Road',x:x*TILE,y:y*TILE,r:16,talk}));
   const lamps=[[575,371.9],[588,371.6],[603,385.9],[617,390],[628,401.7],[635,396.1],[635,402]].map(([x,y],i)=>({
     id:'eastwatch-road-lamp-'+i,kind:'worldDressing',propType:'continentBrazier',style:'frontier',

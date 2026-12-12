@@ -790,6 +790,13 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
       }
     }else if(freshWorld.tiles?.[Math.floor(actor.y/32)]?.[Math.floor(actor.x/32)]?.structureId==='orvane-sealed-court'){
       Object.assign(actor,orvaneExteriorArrival);actor.currentPosition={...orvaneExteriorArrival};
+    }else if(freshWorld.continentId==='runalis'&&actor.x>=650*32&&actor.x<1060*32&&actor.y<560*32){
+      // A former road over water or a new rock cut may now be obstructed.
+      const radius=actor.radius||actor.r||12;
+      if(!isActorPositionPassable(freshWorld,actor.x,actor.y,radius)){
+        const point=findNearestActorPassablePoint(freshWorld,actor.x,actor.y,radius,36);
+        if(point)Object.assign(actor,point,{currentPosition:point,moveTarget:null,vx:0,vy:0});
+      }
     }else if(isInsideWaysideGraves(actor.x,actor.y)||insideKeepBounds(actor.x,actor.y,keepRect(LAST_DAWN_KEEP.court))||insideVeyreignSurface(actor.x,actor.y)||insideBellwade(actor.x,actor.y)||lastwatchConstruction(actor.x,actor.y)){
       const radius=actor.radius||actor.r||12;
       if(!isActorPositionPassable(freshWorld,actor.x,actor.y,radius)){

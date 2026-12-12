@@ -1,3 +1,4 @@
+import {riftAxis,riftRadius,valleyRiver,riverRadius,fordAt,southCoast} from './easternTerrain.js';
 import {BIOMES} from './data.js';
 
 const roadCache=new WeakMap(),wallCache=new WeakMap(),CHUNK=16;
@@ -44,6 +45,45 @@ export function drawMinimapLineArt(ctx,world,{centerWorld,worldRadius,scale,r,is
  const inRange=s=>Math.max(s.x1,s.x2)>=centerWorld.x-worldRadius&&Math.min(s.x1,s.x2)<=centerWorld.x+worldRadius&&Math.max(s.y1,s.y2)>=centerWorld.y-worldRadius&&Math.min(s.y1,s.y2)<=centerWorld.y+worldRadius;
  const line=s=>{ctx.moveTo(r+(s.x1-centerWorld.x)*scale,r+(s.y1-centerWorld.y)*scale);ctx.lineTo(r+(s.x2-centerWorld.x)*scale,r+(s.y2-centerWorld.y)*scale);};
  ctx.save();ctx.lineWidth=1.25;ctx.lineCap='round';ctx.strokeStyle=MINIMAP_LINE_COLORS.road;ctx.beginPath();
+ if(world.continentId==='runalis'){
+  const unit=world.tileSize||32;
+  // Project the same river segments and basins beneath the road strokes.
+  const left=centerWorld.x-worldRadius,right=centerWorld.x+worldRadius;
+  const top=centerWorld.y-worldRadius,bottom=centerWorld.y+worldRadius;
+  ctx.save();ctx.strokeStyle=ctx.fillStyle='#355961';
+  for(const lake of world.terrainFeatures?.lakes||[]){
+   if(lake.x+lake.rx<left||lake.x-lake.rx>right||lake.y+lake.ry<top||lake.y-lake.ry>bottom)continue;
+   ctx.beginPath();ctx.ellipse(r+(lake.x-centerWorld.x)*scale,r+(lake.y-centerWorld.y)*scale,lake.rx*scale,lake.ry*scale,0,0,Math.PI*2);ctx.fill();
+  }
+  for(const river of world.terrainFeatures?.rivers||[]){
+   ctx.beginPath();ctx.lineWidth=river.width*scale;
+   for(let i=1;i<river.points.length;i++){
+    const [x1,y1]=river.points[i-1],[x2,y2]=river.points[i];
+    if(Math.min(x1,x2)>right+river.width||Math.max(x1,x2)<left-river.width||Math.min(y1,y2)>bottom+river.width||Math.max(y1,y2)<top-river.width)continue;
+    line({x1,y1,x2,y2});
+   }
+   ctx.stroke();
+  }
+  ctx.restore();ctx.beginPath();
+  if(bottom>740*unit){
+   ctx.fillStyle='#355961';
+   for(let x=Math.max(0,Math.floor(left/unit));x<Math.min(world.width,right/unit);x++){
+    const coast=southCoast(x)*unit;
+    if(coast<bottom)ctx.fillRect(r+(x*unit-centerWorld.x)*scale,r+(coast-centerWorld.y)*scale,unit*scale+.5,(bottom-coast)*scale);
+   }
+  }
+  const stripe=(y,x,width,color)=>{
+   if(!isTerrainVisible(Math.floor(x),y))return;
+   ctx.fillStyle=color;ctx.fillRect(r+((x-width)*unit-centerWorld.x)*scale,r+(y*unit-centerWorld.y)*scale,2*width*unit*scale,unit*scale+.5);
+  };
+  for(let y=Math.max(0,Math.floor((centerWorld.y-worldRadius)/unit));y<Math.min(world.height,(centerWorld.y+worldRadius)/unit);y++){
+   const x=centerWorld.x/unit;
+   if(Math.abs(x-riftAxis(y))<worldRadius/unit+15){
+    stripe(y,riftAxis(y),riftRadius(y),'#64382d');stripe(y,riftAxis(y),riftRadius(y)*.44,'#ff7427');
+   }
+   if(Math.abs(x-valleyRiver(y))<worldRadius/unit+60&&y<southCoast(valleyRiver(y)))stripe(y,valleyRiver(y),riverRadius(y),fordAt(y)?'#c9b583':'#426f79');
+  }
+ }
  for(const segment of roadSegments(world))if(inRange(segment)){line(segment);counts.roadSegments++;}
  ctx.stroke();
  if(INDOORS.has(world.mode)){

@@ -1,5 +1,6 @@
 // Pixel ground follows exactly the same cell geometry used by collision.
 // Cached surfaces are bounded and rebuilt after source art becomes ready.
+import {drawEasternCell} from './easternTerrainArt.js';
 import {TILE} from './data.js';
 import {terrainPattern,asset} from './spriteArt.js';
 import {drawEchorynGround} from './echorynRenderer.js';
@@ -76,6 +77,7 @@ function surface(world,cx,cy){
  for(let y=0;y<SIZE;y+=12)for(let x=0;x<SIZE;x+=12){const n=hash(ox+x,oy+y),eco=continentEcologyAt((ox+x)/TILE,(oy+y)/TILE);if(n>.72)box(c,eco==='ascension'?'#72707d':eco==='marsh'?'#56745f':eco==='aureate'?'#90946a':'#607064',x+n*6,y,4,2);else if(n<.1)box(c,'rgba(18,26,22,.16)',x,y,6,2);}
  for(let ty=cy*24;ty<(cy+1)*24;ty++)for(let tx=cx*24;tx<(cx+1)*24;tx++){
   const t=world.tiles[ty]?.[tx];if(!t)continue;const x=tx*TILE-ox,y=ty*TILE-oy,eco=t.ecology||continentEcologyAt(tx,ty),n=hash(tx,ty);
+  if(drawEasternCell(c,t,x,y,tx,ty,world,hash,box))continue;
   if((eco==='aureate'||eco==='ascension')&&t.passable!==false&&!t.roadId&&!t.terraceStyle&&!t.structureId&&!t.bridge&&t.biome!=='path'){
    drawEasternGround(c,x,y,tx,ty,eco==='ascension');
   }

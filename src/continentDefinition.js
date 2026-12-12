@@ -6,8 +6,9 @@ import {TILE} from './data.js';
 import {ORRAKAI_SOUTH_ROAD} from './orrakaiExterior.js';
 import {EASTWATCH_GATE_Y} from './eastwatchBorder.js';
 import {ECHORYN_ROADS,ECHORYN_RIVERS,ECHORYN_LAKES,routeDistance,echorynRegionAt,echorynGroundColor} from './echorynGeography.js';
+import {riftAxis,valleyColor} from './easternTerrain.js';
 export const CONTINENT_VERSION=1;
-export const CONTINENT_WIDTH=2880,CONTINENT_HEIGHT=960;
+export const CONTINENT_WIDTH=4680,CONTINENT_HEIGHT=960;
 export const CONTINENT_REGIONS=[
  {id:'hearthmereFrontier',name:'Echoryn Forest',x:290,y:235,rx:365,ry:285,ecology:'woodland',levels:[1,26],color:'#394b31',climate:'temperate',faction:'Covenant relief',description:'Relief roads, old-growth woods and the Lantern watershed surround Orrakai.'},
  {id:'blackPinePass',name:'Black Pine Pass',x:747,y:170,rx:175,ry:145,ecology:'highland',levels:[12,22],color:'#445047',climate:'wind and rain',faction:'contested',description:'Two roads cross the escarpment: a guarded pilgrim switchback and an exposed ridge trail.'},
@@ -23,9 +24,9 @@ export const CONTINENT_ROADS=[
  ...ECHORYN_ROADS.map(r=>({...r,roadClass:r.width>=4?'rural':'trail',sourceRegionId:'hearthmereFrontier'})),
  {id:'eastwatch-road',name:'Eastwatch Road',roadClass:'provincial',width:4.5,points:[[560.5,369.5],[574,369.5],[588,374],[603,383],[617,393],[631,EASTWATCH_GATE_Y],[648,EASTWATCH_GATE_Y]]},
  {id:'veyreign-eastwatch-road',name:'Veyreign Watch Road',roadClass:'rural',width:3.5,points:[[565,115],[603,131],[617,160],[611,202],[615,245],[609,291],[612,338],[608,367],[603,383]]},
- {id:'continental-pilgrim-road',name:'Pilgrim Road',roadClass:'provincial',width:5,points:[[648,EASTWATCH_GATE_Y],[658,373],[660,328],[668,288],[662,238],[665,193],[673,175],[715,209],[757,204],[793,179],[825,195],[848,225],[880,260],[920,240],[956,208],[992,196],[1016,215],[1056,235],[1100,260],[1140,249],[1190,275],[1244,276],[1280,304]]},
- {id:'black-pine-ridge',name:'Old Ridge Road',roadClass:'ancient',width:2.5,points:[[673,175],[656,174],[656,117],[660,107],[680,86],[721,98],[762,77],[805,89],[848,104],[899,95],[940,112],[931,140],[932,177],[956,208],[992,196]]},
- {id:'blackfen-crossing',name:'Drowned Trade Road',roadClass:'trail',width:2.5,points:[[648,EASTWATCH_GATE_Y],[655,415],[656,431],[689,475],[727,507],[773,527],[813,514],[852,477],[892,446],[936,423],[976,378],[1000,342],[1056,235]]},
+ {id:'continental-pilgrim-road',name:'Pilgrim Road',roadClass:'provincial',width:5,points:[[648,EASTWATCH_GATE_Y],[658,373],[660,328],[668,288],[662,238],[665,193],[673,175],[715,209],[757,204],[793,179],[825,195],[848,225],[880,260],[920,240],[956,208],[982,198],[995.5,196],[995.5,193.5],[995.5,196],[1007,201],[1016,215],[1056,235],[1100,260],[1140,249],[1190,275],[1244,276],[1280,304]]},
+ {id:'black-pine-ridge',name:'Old Ridge Road',roadClass:'ancient',width:2.5,points:[[673,175],[656,174],[656,117],[660,107],[680,86],[721,98],[762,77],[805,89],[848,104],[899,95],[940,112],[931,140],[932,177],[956,208],[982,198]]},
+ {id:'blackfen-crossing',name:'Drowned Trade Road',roadClass:'ancient',width:3,points:[[648,EASTWATCH_GATE_Y],[655,415],[656,431],[689,475],[727,507],[740,527],[744.5,550.5],[758,544],[773,527],[813,514],[852,477],[892,446],[936,423],[966,371],[957,322],[958,285],[980,251],[983,224],[995.5,207],[995.5,196]]},
  {id:'fen-river-loop',name:'Boatmen’s Causeway',roadClass:'ancient',width:2,points:[[689,475],[673,533],[713,584],[767,601],[814,574],[813,514]]},
  {id:'severed-causeway',name:'Severed Causeway',roadClass:'ancient',width:4,points:[[1244,276],[1280,242],[1330,212],[1387,170],[1425,181],[1470,222],[1510,206],[1555,223],[1600,260],[1656,251],[1690,220],[1740,196],[1790,210],[1835,233],[1890,205],[1964,192]]},
  {id:'causeway-maintenance',name:'Lower Choir Walk',roadClass:'trail',width:2,points:[[1330,212],[1352,260],[1410,282],[1464,275],[1510,253],[1555,223]]},
@@ -47,12 +48,16 @@ export const CONTINENT_RIVERS=[
  {id:'zarynth-estuary',name:'Zarynth Estuary',width:17,points:[[2510,173],[2484,244],[2502,297],[2521,365],[2510,425],[2535,465],[2570,491],[2608,540],[2610,600],[2640,662],[2690,722],[2750,788]]}
 ];
 export const CONTINENT_LAKES=[...ECHORYN_LAKES,
+ {id:'fen-reeds',x:705,y:492,rx:11,ry:8},
+ {id:'fen-cut',x:793,y:521,rx:14,ry:7},
  {id:'fen-mere',x:793,y:568,rx:49,ry:33},
  {id:'pilgrim-mirror',x:1001,y:319,rx:31,ry:24},
  {id:'name-eaten-lake',x:1830,y:335,rx:40,ry:32},
  {id:'longwater-lake',x:2080,y:680,rx:55,ry:36}
 ];
 export const CONTINENT_ESCARPMENTS=[
+ {id:'pine-saddle',x:765,y:190,w:48,h:4,level:2,gaps:[[8,12]]},
+ {id:'pine-descent',x:810,y:211,w:55,h:3,level:1,gaps:[[29,33]]},
  {id:'pine-lower',x:652,y:151,w:190,h:4,level:1,gaps:[[13,27],[93,114]]},
  {id:'pine-upper',x:665,y:99,w:222,h:4,level:2,gaps:[[28,48],[93,108],[172,189]]},
  {id:'fen-bank',x:630,y:493,w:230,h:3,level:-1,gaps:[[62,83],[138,155],[180,198]]},
@@ -72,7 +77,14 @@ export const ACT2_TERRACES=[
  {id:'parallax-shelf',x:2305,y:539,w:18,h:17,north:[2316,2319],south:[2311,2314],style:'glass'},
  {id:'estuary-spillway',x:2557,y:510,w:26,h:17,north:[2562,2565],south:[2574,2577],style:'silt'}
 ];
+const valley={id:'easternValley',name:'Act III',ecology:'woodland',levels:[35,60],color:'#7e864e'};
+const divide={...valley,id:'fieryRavine',name:'Fiery Ravine',ecology:'highland'};
 export function continentRegionAt(x,y){
+ if(x>=2864){
+  const d=x-riftAxis(y);
+  if(Math.abs(d)<26)return divide;
+  if(d>0)return valley;
+ }
  if(x<640&&y<480)return CONTINENT_REGIONS[0];
  let result=CONTINENT_REGIONS[1],best=Infinity;
  for(const r of CONTINENT_REGIONS.slice(1)){const d=((x-r.x)/r.rx)**2+((y-r.y)/r.ry)**2;if(d<best){best=d;result=r;}}
@@ -83,6 +95,7 @@ export function continentEcologyAt(x,y){
  return continentRegionAt(x,y).ecology;
 }
 export function continentGroundColor(x,y){
+ if(x>2879&&x>riftAxis(y))return valleyColor(x,y);
  if(x<640&&y<480)return echorynGroundColor(x,y);
  const list=CONTINENT_REGIONS.slice(1).map(r=>({r,d:((x-r.x)/r.rx)**2+((y-r.y)/r.ry)**2})).sort((a,b)=>a.d-b.d).slice(0,3),rgb=[0,0,0];let sum=0;
  for(const {r,d} of list){const weight=Math.exp((list[0].d-d)*7);sum+=weight;for(let i=0;i<3;i++)rgb[i]+=parseInt(r.color.slice(1+i*2,3+i*2),16)*weight;}

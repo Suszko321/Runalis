@@ -471,7 +471,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
   }
 
   if (object.kind === 'capitalGate') {
-    if(!drawTownBuildingArt(ctx,8,p.x,p.y+12,168))drawGothicCastle(ctx, object, p.x, p.y);
+    if(!object.orvaneGate&&!drawTownBuildingArt(ctx,8,p.x,p.y+12,168))drawGothicCastle(ctx, object, p.x, p.y);
     label(ctx, object.name || 'Capital Gate', p.x, p.y - 170, {
       priority: object.labelPriority || 7
     });

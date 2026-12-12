@@ -5,6 +5,7 @@ import {inSteamhall,inSteamhallLanding} from './steamhallSite.js';
 import {insideBellwade} from './bellwadeLayout.js';
 import {lastwatchConstruction} from './lastwatchLayout.js';
 import {projectBellwadeGate} from './bellwadeQuest.js';
+import {riftAxis,riftRadius} from './easternTerrain.js';
 import {TILE} from './data.js';
 import {continentRegionAt,continentEcologyAt,continentRoadAt,CONTINENT_WIDTH,CONTINENT_HEIGHT} from './continentDefinition.js';
 import {captureContinentalState,restoreContinentalState,applyContinentalEntityState,continentalGeneratedEntities,continentalDrops} from './continentPersistence.js';
@@ -47,13 +48,18 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   for(let y=chunk.cy*ENTITY_CHUNK_TILES+3;y<(chunk.cy+1)*ENTITY_CHUNK_TILES;y+=7)for(let x=chunk.cx*ENTITY_CHUNK_TILES+3;x<(chunk.cx+1)*ENTITY_CHUNK_TILES;x+=7){
    if(x<640&&y<480)continue;
    const seed=hash(x,y),px=x+(seed-.5)*3,py=y+(hash(y,x)-.5)*3,t=terrain.get(Math.floor(px),Math.floor(py));
-   if(!t||t.passable===false||t.houseId||t.continentClearing||t.roadId||t.bridge||t.terraceStyle||t.terraceApproach||world.continentClearings.some(c=>Math.hypot(px-c.x,py-c.y)<c.r+2))continue;
+   if(!t||t.rift||t.scorch!=null||t.ford||t.passable===false||t.houseId||t.continentClearing||t.roadId||t.bridge||t.terraceStyle||t.terraceApproach||world.continentClearings.some(c=>Math.hypot(px-c.x,py-c.y)<c.r+2))continue;
    const eco=continentEcologyAt(px,py),road=continentRoadAt(px,py);if(road)continue;
    let propType=eco==='highland'?'continentPine':eco==='marsh'?'continentReedBed':eco==='aureate'?'continentFarm':eco==='ascension'?'continentRuin':'continentPine';
    // Broad bands give each valley a recognizable plant community as the road crosses it.
    // Limit the kit to a handful of native sizes so adjacent views reuse the same art.
    const variant=Math.floor(seed*4);
    let kitSize=null;
+   if(t.sourceRegionId==='easternValley'){
+    if(t.bank<4){propType='continentReedBed';kitSize=[98,66];}
+    else if(!t.grove&&seed>(t.bank<16 ? .68 : .22))continue;
+    else kitSize=[126+variant*9,177+variant*14];
+   }
    if(eco==='aureate'||eco==='ascension'){
     const band=Math.sin(px*.038+Math.sin(py*.053)*2)+Math.cos(py*.082+px*.014);
     if(eco==='aureate'){
@@ -82,7 +88,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
    const region=continentRegionAt(px,py);
    // Fields surround the highway; bog plants follow the wet watershed; ruins
    // lean toward the broken network. Background variation is deterministic.
-   out.push({id:`terrain-detail-${x}-${y}`,kind:'worldDressing',propType,x:Math.round(px*TILE),y:Math.round(py*TILE),artWidth:kitSize?.[0]??(eco==='marsh'?95:100+seed*55),artHeight:kitSize?.[1]??(eco==='marsh'?74:130+seed*80),fadeBehind:!!kitSize,variant:Math.floor(seed*4),style:eco==='highland'?'pass':eco==='marsh'?'fen':eco==='ascension'?'cosmic':region.id==='imperialHeartlands'?'imperial':'aureate',decorative:true,interactable:false,hideLabel:true,drawRadius:280});
+   out.push({id:`terrain-detail-${x}-${y}`,kind:'worldDressing',propType,x:Math.round(px*TILE),y:Math.round(py*TILE),artWidth:kitSize?.[0]??(eco==='marsh'?95:100+seed*55),artHeight:kitSize?.[1]??(eco==='marsh'?74:130+seed*80),fadeBehind:!!kitSize,variant:Math.floor(seed*4),style:eco==='highland'||t.grove?'pass':eco==='marsh'?'fen':eco==='ascension'?'cosmic':region.id==='imperialHeartlands'?'imperial':'aureate',decorative:true,interactable:false,hideLabel:true,drawRadius:280});
   }
   decoration.set(chunk.id,out);if(decoration.size>MAX_DECORATION_CHUNKS)decoration.delete(decoration.keys().next().value);return out;
  }
@@ -142,7 +148,13 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   const p=game.player,party=[p,...(p.coop?.players||[]).filter(a=>a.active!==false&&a.joined!==false)];
   world.eastwatchOpen=hasEastwatchPassage(p);
   for(const actor of party){
-   const landing=eastwatchLanding(world,actor,world.eastwatchOpen);
+   let landing=eastwatchLanding(world,actor,world.eastwatchOpen);
+   // No valid campaign arrival is inside the divide. Recover an invalid
+   // return or join on the campaign bank, including beyond the shoreline.
+   if(!landing&&actor.x>2860*TILE&&world.tiles[Math.floor(actor.y/TILE)]?.[Math.floor(actor.x/TILE)]?.rift){
+    const y=Math.max(4,Math.min(740,actor.y/TILE));
+    landing={x:(Math.floor(riftAxis(y)-riftRadius(y))-3)*TILE,y:y*TILE};
+   }
    if(!landing)continue;
    Object.assign(actor,landing,{currentPosition:landing,vx:0,vy:0,moveTarget:null});
    if(actor===p&&!world.eastwatchOpen)game.log?.(EASTWATCH_NOTICE);
