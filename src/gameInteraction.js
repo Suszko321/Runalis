@@ -31,7 +31,7 @@ import {normalizeStartingSubclass} from './subclassData.js';
 import { openMarketShop } from './shopSystem.js';
 import {discoverStone,investigateSecret,regionalHarvest,rememberHarvest,localizeHarvestBonuses,soundWorldRelic} from './worldExploration.js';
 import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
-import {isCastleVeyrPoi,isTravelInteraction,selectInteractionTarget} from './interactionTargets.js';
+import {isCastleVeyrPoi,takesPriorityOverTrade,selectInteractionTarget} from './interactionTargets.js';
 // gameInteraction.js
 // Runalis interaction system.
 //
@@ -268,7 +268,7 @@ function crossOrvaneGate(view,gate){
 export function interact(game) {
   const nearest = nearestObject(game);
   const trading = (game.hostGame || game).trading;
-  if (trading?.isBusy(game.player) || (!isTravelInteraction(nearest) && trading?.interact(game.player))) return;
+  if (trading?.isBusy(game.player) || (!takesPriorityOverTrade(nearest) && trading?.interact(game.player))) return;
 
   if (!nearest) {
     game.log('Nothing close enough to interact with.');

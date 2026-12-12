@@ -7,7 +7,7 @@ import {getEnemyBossVisual} from './enemyVisualProfiles.js';
 import {getHumanoidEnemyActor,isHumanoidEnemy} from './humanoidEnemies.js';
 import {drawIronMireBoss} from './ironMireArt.js';
 import {drawAct2Enemy} from './act2Art.js';
-import {drawSylvester} from './steamhallArt.js';
+import {drawSylvesterPortrait} from './steamhallSprites.js';
 import {drawVeyreignBat} from './veyreignArt.js';
 
 export function drawGuildTargetPortrait(ctx,rect,target) {
@@ -73,19 +73,21 @@ export function drawDialoguePortrait(ctx, rect, actor, state) {
   ctx.rect(rect.x + 3, rect.y + 3, rect.w - 6, rect.h - 6);
   ctx.clip();
   ctx.imageSmoothingEnabled = false;
+  if(actor.steamhallNpc==='sylvester')drawSylvesterPortrait(ctx,rect,speech);
+  else{
   const zoom = rect.w / 38 * (state.portraitZoom || 1);
   ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
   ctx.rotate(speech === 2 ? -.018 : speech === 3 ? .012 : 0);
   ctx.scale(zoom, zoom);
-  ctx.translate(0, actor.steamhallNpc==='sylvester'?7:30+(speech===2?.45:0));
+  ctx.translate(0, 30+(speech===2?.45:0));
   // A neutral, front-facing copy keeps world movement/combat out of the portrait.
-  if(actor.steamhallNpc==='sylvester')drawSylvester(ctx,0,0,!!speech);
-  else if(['groveRootkeeper','orchardTamsin'].includes(actor.npcId))drawDungeonCharacter(ctx,actor.npcId==='groveRootkeeper'?'edda':'tamsin',actor,0,actor.npcId==='groveRootkeeper'?-5:22,{scale:1,talking:!!speech,portrait:true});
+  if(['groveRootkeeper','orchardTamsin'].includes(actor.npcId))drawDungeonCharacter(ctx,actor.npcId==='groveRootkeeper'?'edda':'tamsin',actor,0,actor.npcId==='groveRootkeeper'?-5:22,{scale:1,talking:!!speech,portrait:true});
   else drawHumanActor(ctx, { ...actor, x: 0, y: 0, scale: 1, dirX: 0, dirY: 1,
     isMoving: false, walkTime: 0, animTime: 0, moveTime: 0, hp: 1, dead: false,
     actionState: {}, combatState: {}, abilityCharge: null, visualAction: null,
     equipment: { ...actor.equipment, weapon: null, offhand: null },
     visualHitUntil: 0 }, { x: 0, y: 0 }, { scale: 1, animationTime: 0 });
+  }
   ctx.restore();
   ctx.strokeStyle = '#a58952';
   ctx.lineWidth = 2;

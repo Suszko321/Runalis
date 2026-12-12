@@ -19,7 +19,7 @@ export function renderWorldMap(player, game) {
   if(game.uiState?.activeMainTab!=='map')return;
 
   const memory=worldMemory((game.hostGame||game).player);
-  const continent=game.world.continentId==='runalis',frontier=continent||game.world.regionId==='hearthmereFrontier';
+  const continent=game.world.continentId==='runalis',frontier=game.world.mode!=='steamhall'&&(continent||game.world.regionId==='hearthmereFrontier');
   const bounds={width:game.world.width||120,height:game.world.height||64};
   const known=frontier?ACT1_WORLD_MAP.markers.filter(marker=>memory.locations['map:'+marker.id]||
     player.discoveredPois?.[marker.sourcePoiId||marker.id]||player.discoveredLocations?.[marker.id]||player.discoveredLocations?.[marker.sourcePoiId]):[];
@@ -32,6 +32,11 @@ export function renderWorldMap(player, game) {
     known.push({...place,id:identity,x:place.x/TILE,y:place.y/TILE,type:place.kind==='capitalGate'?'gate':'dungeon',icon:place.kind==='capitalGate'?'GT':'DG'});
   }
   const stones=(game.world.navStones||[]).filter(s=>memory.stones[s.id]);
+  if(game.world.mode==='steamhall')known.push(...[
+    ['estateGate','Gate to Pilgrim Road',37,51,'GT'],['estateHall','Main Hall',35,31,'SH'],
+    ['estateBarn','Old Barn Yard',15,39,'BY'],['estatePlots','Expansion Grounds',28,12,'EX'],
+    ['estatePort','Harbour and Drydock',54,25,'HB']
+  ].map(([id,name,x,y,icon])=>({id,name,x,y,icon,type:'town'})));
   known.push(...workshopMapMarkers(game.world));
   const survey=getSurvey(memory,game.world,[...known,...stones.map(s=>({x:s.x/TILE,y:s.y/TILE}))]);
   revealSurvey(memory,game.world,[player]);

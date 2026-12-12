@@ -1409,8 +1409,37 @@ memory, security or gameplay readiness claim follows solely from a green build.
 
 ### Steamhall Act I first playable release
 
+- Discovery art pass on `221b452` replaced the placeholder ship and Sylvester
+  art, reused Orrakai and Echoryn modules, and redressed the existing meadow
+  and working stations. The renderer projects a single hull across the fixed
+  berths from existing voyage state. The service door artwork follows the
+  physical gate tile and an empty rack stays after the lens is collected.
+  See [the art and capture notes](STEAMHALL_DISCOVERY_ART.md).
+
 - Starting revision `d2dda19`. Steamhall composes the north meadow and inlet on the generated continent, projects its local gate from Bellwade campaign clearance, and shares the existing house, dialogue, quest, bank, workshop and party travel paths. Independent progress is recorded for the harbour and home. The charter uses the existing organization save namespace and stable NPC IDs.
 - Independent review reproduced a service-vault walking bypass and legacy saves starting in the new walls or inlet. The new wall encloses the service vault and the first world projection recovers the explicit footprint collision and locked-access cases. The greeting also now uses Sylvester’s own portrait.
 - Passing coverage includes Steamhall automated geometry and simulated party votes, legacy-save collision recovery, character membership persistence, Edge staged-position play with keyboard door/boarding and dialogue, the Bellwade world and quest suites, the Lastwatch quest suite, engineering and the production build. Physical controller, separate-network and blind-route testing are unverified. See [the Steamhall implementation notes](STEAMHALL.md) for the state contract, captures and unfinished later phases.
 
 - The general workshop regression suite stopped at its Orrakai provider reachability assertion on both the patch and a clean detached `d2dda19`. The Steamhall browser workshop flow passed.
+
+### Steamhall standalone estate
+
+- Starting revision `221b452`. Existing uncommitted Steamhall concept-polish art, original atlas and native scenes were retained. The old continental hall and port were replaced by one toll gate and a deterministic estate scene. The Lantern Bank berth continues to use the continental map. Orrakai's South Gate was exercised in both directions in the source build before the changes.
+- The one-gold purchase saves campaign unlock and the paying local character's balance in one collection write. A simulated failed write restored both. Prior owners keep access. Coverage includes a migrated occupied footprint, unsupported positions, an intact quest and workshop path, the wider collision span, and a couch payer's independent profile.
+- The standalone fixture and captures are documented in [Steamhall](STEAMHALL.md). Browser testing uses staged positions and simulated couch controllers. External peer devices are outside this verification.
+
+### Steamhall home-base loop
+
+- In the standing checkout at `221b452`, the standalone estate was already in progress. The baseline browser run opened the hall door and moved north with the Oathkeeper. The art centre and the right offset entered, but six world units left of centre stopped against the edge of the old threshold tiles. The same two cells now share a centred 56-unit opening with the rendered jamb. The underlying house and independent roof cutaways are retained.
+- The reported solo chest failure did not reproduce from four tested approaches. A separate reproducible conflict placed two stationary players beside the restored chest. The interaction target selected Personal Chest, then a ready trade consumed Interact. Steamhall stations now win against a ready trade from the same interaction, and the prompt shares the station reach and line-of-sight decision. The locked chest gives the hearth instruction.
+- Repair feedback now names the adjacent valve, service door, lens and route chart. Stewardship names the fitting stores, the chest, Orrin and the Ledger. The Ledger explains founder permissions. It sells the workshop, Physic Garden and Infirmary, and shows the Archives, Expanded Quarters and Ceremony Room as planned for new purchases. Installed legacy facilities and assignments are retained. The fitting station still sells the three-scrap reinforced gangway.
+- Orrin can staff the workshop. Ida can work the garden or infirmary. Kit explains that he needs expanded quarters. Nella, Mara and existing Guild links use authored affiliation paths, with their canonical identities and original service locations. Non-founders can inspect the roster. Work reports retain the single pending-supply limit.
+
+- Final Edge verification covered the centred and offset door passages, the gear and gold round trip, P2 chest access while trade was ready, Orrin crafting, Ida's garden and infirmary assignments, Kit's condition, reload, shared travel decline and consent, and rejoin. The report loop also now rotates eligible workers so later assignments receive a turn without bypassing the single-stock limit. Material rollback and repeated purchase were exercised in the Steamhall model. Engineering passed 16/16 and the production build passed.
+
+### Steamhall river line and restoration
+
+- Starting revision `221b452` already had uncommitted gate, estate, art, storage and co-op work in the checkout. The previous Ledger marked quarters unavailable while Kit required them. The new construction path covers quarters, archives, ceremony room and barn. All six residents can be recruited and assigned. The new river and estate quest IDs use the existing journal registry.
+- Model checks cover a river-only character, blocked destinations, failed keel payment and XP rollback, a reload at Reed Cut, direct travel between river ports, wrong-port freight, failed unloading and exactly-once collection. The merchant test uses a fixture to verify affiliation by standing without replacing the merchant’s own dialogue.
+- Browser evidence comes from headless Chrome with source files served by Playwright interception, a staged Bellwade clearance, isolated profiles and simulated controllers. It includes the gate and greeting, walking the door and gangway, the two new river stops, returning the manifest, a freight run, chest separation, co-op decline and acceptance, rejoin, building all seven facilities, staffing the new posts, finishing the timber run, decorating and reloading. Screen captures and limitations are in [the Steamhall guide](STEAMHALL.md). No separate-device online session, hardware controller or full manual campaign run was performed.
+- The broad `verify-act1-access.mjs` sweep reports 15 entries. Every ID also appeared in the same sweep on a separate archive of `221b452`. It includes the initially depleted Steamhall parcel. The range predicate rejects depleted objects. Chrome collected the parcel after Edda activated it. The remaining Thornwood, Bellwade and Lastwatch findings are outside this change. The sweep remains failing and its assertions are unchanged.

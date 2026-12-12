@@ -272,7 +272,7 @@ import { updateOldWellQuest } from './oldWellSystem.js';
 import { updateAct2Campaign } from './act2CampaignRuntime.js';
 import { updateAct1Campaign } from './act1CampaignRuntime.js';
 import {resetBellwadeCull,updateBellwade} from './bellwadeQuest.js';
-import {updateSteamhall} from './steamhallSystem.js';
+import {handleSteamhallLedgerInput,updateSteamhall} from './steamhallSystem.js';
 import {resetLastwatchOnWipe,updateLastwatch} from './lastwatchQuest.js';
 
 import {
@@ -1212,6 +1212,7 @@ class RunalisGame {
     const controllerInputs = this.getAllControllerInputsForUi().filter(input=>!this.banking?.handleInput(input,this.getActorForControllerInput(input))&&!this.trading?.handleInput(input,this.getActorForControllerInput(input))&&!this.localMenus?.handleInput(input,this.getActorForControllerInput(input)));
 
     for (const input of controllerInputs) {
+      if(controllerHasMenuAction(input)&&this.inputOwnsOverlay(input,'yourOrderLedger')&&handleSteamhallLedgerInput(input))return true;
       if(this.onlineSession?.handleMenuInput(input))return true;
       if (controllerInputShouldWakeAudio(input)) {
         if(!input.mobile)noteControllerMenuInput();
@@ -1666,7 +1667,7 @@ class RunalisGame {
       updateAct1Campaign(this, dt);
       updateBellwade(this,dt);
       updateLastwatch(this,dt);
-      updateSteamhall(this);
+      updateSteamhall(this,dt);
       updateAct2Campaign(this, dt);
       this.applyPendingQuestRewards();
     }

@@ -3,6 +3,7 @@ import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js'
 import {isRetiredTowerObject} from './retiredTowers.js';
 import {isQuestObjectVisible} from './questInteractables.js';
 import {hasLineOfSight} from './world.js';
+import {insideSteamhallHall} from './steamhallSite.js';
 import {insideKeepBounds} from './lastDawnKeepLayout.js';
 
 const TILE_STAIR_APPROACH = 40;
@@ -17,7 +18,7 @@ const TRAVEL_KINDS = new Set([
 
 export function isTravelInteraction(object) {
   if (!object) return false;
-  return object.townStairs || TRAVEL_KINDS.has(object.kind) || object.campaignAction === 'maraHome' ||
+  return ['enter','exit'].includes(object.steamhallAction) || object.townStairs || TRAVEL_KINDS.has(object.kind) || object.campaignAction === 'maraHome' ||
     (object.kind === 'dungeonDoor' && (object.sideRoomTarget ||
       (Number.isFinite(Number(object.targetX)) && Number.isFinite(Number(object.targetY))))) ||
     (!!object.poiId && isCastleVeyrPoi(object));
@@ -27,6 +28,15 @@ export function canReachSurfaceRoom(world,actor,object,range=INTERACTION_RANGE){
   return !object.surfaceRoom || objectInInteractionRange(actor,object,range) &&
     insideKeepBounds(actor.x,actor.y,object.surfaceRoom) &&
     hasLineOfSight(world,actor.x,actor.y,object.x,object.y);
+}
+
+export function takesPriorityOverTrade(object) {
+ return isTravelInteraction(object)||object?.steamhallStation||object?.id==='steamhall-hall-front-door';
+}
+
+export function canReachSteamhallStation(world,actor,object){
+ return objectInInteractionRange(actor,object)&&(!object.steamhallInterior||insideSteamhallHall(actor))&&
+  hasLineOfSight(world,actor.x,actor.y,object.x,object.y);
 }
 
 export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE) {
@@ -41,6 +51,7 @@ export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE)
     if (object.hiredAdventurer && (actor.isMoving||object.simulatedInCombat)) continue;
     if (!isQuestObjectVisible(object,actor)) continue;
     if (!canReachSurfaceRoom(world,actor,object,range)) continue;
+    if(object.steamhallStation&&!canReachSteamhallStation(world,actor,object))continue;
     if(object.kind==='houseDoor'){
       const inside=actor.y<object.front-18;
       const y=inside?object.front-20:object.y;

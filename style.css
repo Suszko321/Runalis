@@ -1675,3 +1675,10 @@ body.caravan-cinematic-active #mobileControls { visibility: hidden; }
 .steamhall-ledger button:disabled {opacity:.55}
 .steamhall-ledger label {display:block}
 .steamhall-ledger p {margin:.45rem 0}
+.steamhall-ledger header {position:sticky;top:-1.5rem;background:#25241d;z-index:1;border-bottom:1px solid #796849;padding:.5rem 0}
+.steamhall-ledger .estate-skills,.steamhall-ledger .estate-decor {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.65rem;margin:.85rem 0}
+.steamhall-ledger .estate-skills div {background:#182c29;border:1px solid #657259;padding:.75rem;color:#efd9a4}
+.steamhall-ledger progress {display:block;width:100%;height:.65rem;margin:.5rem 0;accent-color:#dcad61}
+.steamhall-ledger .estate-decor select {display:block;margin:.35rem 0;width:100%}
+.steamhall-ledger .estate-row {border-left:3px solid #977651;padding:.35rem .85rem;background:#302f25;margin:.65rem 0}
+.steamhall-ledger button:enabled:hover,.steamhall-ledger :focus-visible {outline:2px solid #e9bd75;background:#454832}

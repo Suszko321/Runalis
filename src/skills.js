@@ -197,6 +197,14 @@ export const RUNALIS_SKILLS = {
     primaryVerb: 'Inscribe'
   },
 
+  stewardship: {
+    id:'stewardship', name:'Stewardship', shortName:'STW', type:'world', dormantName:'Tenant',
+    description:'Restore Steamhall and collect the work of its residents. Improves supply deliveries.', primaryVerb:'Manage'
+  },
+  seamanship: {
+    id:'seamanship', name:'Seamanship', shortName:'SEA', type:'world', dormantName:'Landlubber',
+    description:'Refit the SteamHull and survey river landings. Experienced crews can fit a condenser.', primaryVerb:'Sail'
+  },
   renown: {
     id: 'renown',
     name: 'Renown',

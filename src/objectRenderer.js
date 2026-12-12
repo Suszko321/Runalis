@@ -128,8 +128,9 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
   for (const object of objects) {
     if (typeof object.drawActor === 'function') object.drawActor();
     else if(object.kind==='houseDoor')continue;
+    else if(object.house&&object.steamhallArt==='hall')drawSteamhallObject(ctx,object,camera,viewActor,world);
     else if(object.house)drawHouseObject(ctx,object,camera,world,viewActor,()=>{
-      if(!drawSteamhallObject(ctx,object,camera,null,world)&&!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
+      if(!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
     });
     else if(!drawSteamhallObject(ctx,object,camera,viewActor,world)&&!drawLastwatchObject(ctx,object,camera,viewActor,world)&&!drawBellwadeObject(ctx,object,camera,viewActor,world))drawObject(ctx, object, camera, questActor);
   }
@@ -864,13 +865,17 @@ function drawNpc(ctx, npc, camera, questActor = null) {
 export function drawWorldInteractionIndicators(ctx, world, camera, actors) {
   const targets = new Set(actors.map(actor => selectInteractionTarget(world, actor)));
   for (const target of targets) {
-    if (target) drawWorldInteractionIndicator(ctx, camera, target);
+    if (target) drawWorldInteractionIndicator(ctx, world, camera, target);
   }
 }
 
-function drawWorldInteractionIndicator(ctx, camera, target) {
+function drawWorldInteractionIndicator(ctx, world, camera, target) {
   const p = screen(target, camera);
-  if(target.kind==='houseDoor'){
+  if(target.steamhallStation){
+    const locked=target.steamhallAction==='chest'&&!world.steamhallView?.home;
+    label(ctx,target.name,p.x,p.y-(target.steamhallArt==='cat'?53:40),{color:'#f1d995',minFont:12});
+    drawInteractionBadge(ctx,p.x,p.y-(target.steamhallArt==='cat'?33:22),locked?'lock':target.kind==='npc'?'talk':'door');
+  }else if(target.kind==='houseDoor'){
     drawInteractionBadge(ctx,p.x,p.y-22,target.locked?'lock':'door');
   }else if (target.kind === 'npc') {
     const offset = target.seraphSprite ? 112 : isDungeonNpc(target) ? (target.groveSkull ? 60 : 87) : 86;

@@ -4,6 +4,7 @@ import {PROFILE_KEY,readProfiles,writeProfiles,createSaveState} from './gameSave
 import {serializeCoopPlayerAsUnifiedProfile} from './couchCoop.js';
 import {ITEMS} from './data.js';
 import {GEAR_RARITIES,gearRarity} from './gearRarity.js';
+import {canReachSteamhallStation} from './interactionTargets.js';
 import {objectInInteractionRange} from './interactionRange.js';
 import {directionalMenuItem,menuDirection} from './menuNavigation.js';
 import {cancelActiveAbilityCharge,cancelActiveHeavyAttackCharge} from './combat.js';
@@ -17,6 +18,7 @@ export function createBanking(game){
  const personal=npc=>npc?.id==='steamhall-chest';
  const canUse=(npc,world)=>personal(npc)?world.steamhallView?.home===true:
   ['orrakaiBanker','orrakaiBank'].includes(npc?.id)&&world.safeZone===true;
+ const reaches=(actor,npc)=>personal(npc)?canReachSteamhallStation(game.world,actor,npc):objectInInteractionRange(actor,npc);
  const vaultFor=(actor,npc)=>personal(npc)?actor.storage?.steamhallChest||{items:[],gold:0,revision:0}:readBank();
  function profiles(){decodeProfileCollection(localStorage.getItem(PROFILE_KEY));return readProfiles();}
  function saveActor(collection,actor,economy){
@@ -41,7 +43,7 @@ export function createBanking(game){
   if(changed){bank.revision++;if(!writeProfiles(collection,bank))throw Error('Bank could not be saved. Free browser storage and try again.');for(const [actor,storage]of updates)actor.storage=storage;game.onlineSession?.commitCharacter();}
  }
  function close(actor){const s=sessions.get(actor);s?.panel.remove();sessions.delete(actor);game.canvas?.focus?.();}
- function valid(actor,s){return !destroyed&&game.started!==false&&locals().includes(actor)&&actor.hp>0&&!actor.dead&&!actor.controllerDisconnected&&s.world===game.world&&canUse(s.npc,game.world)&&game.world.objects.includes(s.npc)&&objectInInteractionRange(actor,s.npc)&&!game.partyEntryReady;}
+ function valid(actor,s){return !destroyed&&game.started!==false&&locals().includes(actor)&&actor.hp>0&&!actor.dead&&!actor.controllerDisconnected&&s.world===game.world&&canUse(s.npc,game.world)&&game.world.objects.includes(s.npc)&&reaches(actor,s.npc)&&!game.partyEntryReady;}
  async function transfer(actor,command){
   const s=sessions.get(actor);if(!s||s.pending||!s.ready)return;
   const revision=s.revision;
@@ -90,7 +92,7 @@ export function createBanking(game){
  }
  return {render,transfer,close,isBusy:actor=>sessions.has(actor),hasLocalOpen:()=>sessions.size>0,handleInput,
   open(actor,npc){
-   if(!locals().includes(actor)||game.trading?.isBusy(actor)||sessions.has(actor)||!npc||!canUse(npc,game.world)||!objectInInteractionRange(actor,npc))return false;
+   if(!locals().includes(actor)||game.trading?.isBusy(actor)||sessions.has(actor)||!npc||!canUse(npc,game.world)||!reaches(actor,npc))return false;
    const panel=document.createElement('section'),s={panel,npc,world:game.world,text:'',message:'',revision:-1};sessions.set(actor,s);
    panel.className='player-trade player-bank';panel.dataset.bankOwner=actor===game.player?1:actor.slot;panel.setAttribute('role','dialog');panel.setAttribute('aria-label',personal(npc)?'Personal Chest':'Shared Bank');document.body.append(panel);
    cancelActiveAbilityCharge(actor);cancelActiveHeavyAttackCharge(actor,game.world);game.keys?.clear();

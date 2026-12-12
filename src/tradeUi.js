@@ -1,3 +1,4 @@
+import {takesPriorityOverTrade,selectInteractionTarget} from './interactionTargets.js';
 import {createTradeSystem} from './tradeSystem.js';
 import {drawDialogueReadyIndicator} from './objectRenderer.js';
 import {readProfiles,writeProfiles,createSaveState} from './gameSave.js';
@@ -152,7 +153,7 @@ export function createTrading(game){
    const split=game.currentSplitLayout;
    const views=split?split.members.map((actor,i)=>({actors:[actor],camera:split.cameras[i],viewport:split.viewports[i],zoom:1})):[{actors:locals(),camera:game.renderCamera,viewport:{x:0,y:0,width:game.canvas.width,height:game.canvas.height},zoom:game.cameraMode==='sharedParty'?game.coopCameraZoom||1:1}];
    for(const view of views){const ctx=game.ctx,v=view.viewport;ctx.save();ctx.beginPath();ctx.rect(v.x,v.y,v.width,v.height);ctx.clip();const shown=new Set();
-    for(const actor of view.actors)for(const target of state(actor).nearby||[]){if(shown.has(target.id))continue;shown.add(target.id);
+    for(const actor of view.actors.filter(a=>!takesPriorityOverTrade(selectInteractionTarget(game.world,a))))for(const target of state(actor).nearby||[]){if(shown.has(target.id))continue;shown.add(target.id);
      const x=v.x+(target.x-view.camera.x)*view.zoom,y=v.y+(target.y-view.camera.y)*view.zoom-86;
      drawDialogueReadyIndicator(ctx,x,y);ctx.font='bold 10px Georgia';ctx.textAlign='center';ctx.fillStyle='#f7e6b8';ctx.strokeStyle='#111';ctx.lineWidth=3;ctx.strokeText('Trade',x,y-15);ctx.fillText('Trade',x,y-15);
     }ctx.restore();

@@ -71,6 +71,7 @@ export function installHouse(world,o){
  if(!world.objects.some(o=>o.id===b.doorId))world.objects.push({
   id:b.doorId,kind:'houseDoor',name:b.name,x:b.doorX,y:front+6,r:5,
   front,sourceRegionId:o.sourceRegionId,hideLabel:true,
+  ...(b.doorWidth?{doorWidth:b.doorWidth}:{}),
   opened:!!o.bellwadeBuilding?.open
  });
 }
@@ -87,5 +88,5 @@ export function closedHouseDoorAt(world,tile,x,y){
  const front=(Math.floor(y/TILE)+1)*TILE;
  if(y<front-18||y>=front-8)return false;
  const door=houseDoor(world,id);
- return !door?.opened||Math.abs(x-door.x)>=HOUSE_DOOR_WIDTH/2;
+ return !door?.opened||Math.abs(x-door.x)>=(door.doorWidth||HOUSE_DOOR_WIDTH)/2;
 }

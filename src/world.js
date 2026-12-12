@@ -254,6 +254,8 @@ export function isTilePassable(world, tileX, tileY, worldX=(tileX+.5)*TILE,world
 
   if (!tile) return false;
   if(steamhallGateBlocks(world,worldX,worldY))return false;
+  if(tile.steamhallSurface==='hullDeck')return true;
+  if(tile.steamhallSurface==='gangwayUpgrade')return world.steamhallView?.reinforced===true;
   if(closedHouseDoorAt(world,tile,worldX,worldY))return false;
 
   const biomeId = tile.biome;

@@ -1,3 +1,4 @@
+import {BERTHS} from './steamhallData.js';
 // worldContent.js
 // Runalis world content database.
 //
@@ -442,9 +443,13 @@ export const WORLD_POIS = {
     recommendedLevel:7,description:'A Lantern River village with a busy harvest market, a hilltop bell and a working millrace.',
     discoveredText:'Bellwade discovered.',mapIcon:'town',theme:'woodland',tags:['settlement','market']
   },
-  steamhall:{id:'steamhall',name:'Steamhall',kind:'settlement',tileX:281,tileY:26,radius:8,
+  steamhall:{id:'steamhall',name:'Steamhall',kind:'settlement',tileX:281,tileY:34,radius:8,
     description:'An abandoned frontier fortress with a sheltered steamship wharf.',
     discoveredText:'Steamhall discovered.',mapIcon:'town',theme:'ruin',tags:['settlement','sideQuest']},
+  ...Object.fromEntries(['reed','fen'].map(key=>{
+    const {name,point:[tileX,tileY],description}=BERTHS[key],id='steamhall-'+key;
+    return [id,{id,name,kind:'settlement',tileX,tileY,radius:4,description,discoveredText:name+' discovered.',mapIcon:'town',theme:'ruin'}];
+  })),
   steamhallLanternBank:{id:'steamhallLanternBank',name:'Lantern Bank',kind:'settlement',tileX:313,tileY:15,radius:4,
     description:'A northern landing across the Steamhall inlet.',discoveredText:'Lantern Bank discovered.',mapIcon:'town',theme:'ruin'},
   pilgrimBridge: {

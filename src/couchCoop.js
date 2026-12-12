@@ -1,3 +1,5 @@
+import {STEAMHALL_MODE} from './steamhallData.js';
+import {inSteamhall,inSteamhallLanding} from './steamhallSite.js';
 import {decodeProfileCollection,encodeProfileCollection} from './profileStorage.js';
 import {getControllerGuardHeld} from './abilityBindings.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
@@ -1256,6 +1258,16 @@ export function serializeCoopPlayerAsUnifiedProfile(game, ally, profiles = {}) {
     ? structuredCloneSafe(existingProfile.state)
     : {};
   const playerProfile = serializeCoopPlayerForProfile(ally);
+  // The estate belongs to the host's campaign. Keep a visitor's solo scene and
+  // coordinates together while saving their personal balance and inventory.
+  if(game?.world?.mode===STEAMHALL_MODE||game?.world?.mode==='overworld'&&
+    (inSteamhall(ally.x,ally.y-96)||inSteamhallLanding(ally.x,ally.y))){
+    const original=existingState.player;
+    if(Number.isFinite(original?.x)&&Number.isFinite(original?.y)){
+      Object.assign(playerProfile,{x:original.x,y:original.y,currentZone:original.currentZone,
+        currentPosition:{x:original.x,y:original.y}});
+    }
+  }
   const state = normalizeGameState({
     ...existingState,
     version: SAVE_SCHEMA_VERSION,

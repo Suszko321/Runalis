@@ -1,3 +1,6 @@
+import {STEAMHALL_MODE,STEAMHALL_SHIFT,STEAMHALL_SURFACE_ARRIVAL} from './steamhallData.js';
+import {createSteamhallWorld,inSteamhall,steamPoint} from './steamhallSite.js';
+import {steamhallPresentation,updateSteamhall} from './steamhallSystem.js';
 import {decodeProfileCollection,encodeProfileCollection} from './profileStorage.js';
 import {faeWingsEndStamp} from './faeTuning.js';
 import {WILDSHAPE} from './thornbinderFormProfiles.js';
@@ -100,7 +103,7 @@ import {
 
 import {
   clearCouchCoopRuntimeState,
-  saveAllCouchCoopProfiles
+  saveAllCouchCoopProfiles,serializeCoopPlayerAsUnifiedProfile
 } from './couchCoop.js';
 
 import {
@@ -272,6 +275,7 @@ export function createSaveState(game) {
   rememberRepeatableInstance(game);
   const isInstancedWorld = ['dungeon', 'sideZone'].includes(game.world?.mode);
   const hostPlayer = createHostPlayerSaveSnapshot(game.player);
+  hostPlayer.steamhallZoneLayout=1;
 
   return slimSaveState({
     version: SAVE_SCHEMA_VERSION,
@@ -336,6 +340,18 @@ export function createSaveState(game) {
 
     dialogueState: sanitizeForSave(serializeDialogueState(game.dialogue))
   });
+}
+
+// A couch purchase changes a personal balance and the host campaign in one collection write.
+export function commitPartyEconomySave(game,actor){
+ if(!game.profileId)return game.save?.(false)===true;
+ const profiles=readProfiles();
+ const host=profiles[game.profileId];
+ if(!host||actor!==game.player&&(!actor.profileId||!profiles[actor.profileId]||actor.profileId===game.profileId))return false;
+ const updated=Date.now();
+ profiles[game.profileId]={...host,updated,state:createSaveState(game)};
+ if(actor!==game.player)profiles[actor.profileId]=serializeCoopPlayerAsUnifiedProfile(game,actor,profiles);
+ return writeProfiles(profiles);
 }
 
 export function slimSaveState(saveState) {
@@ -636,7 +652,7 @@ export function sanitizeForSave(value) {
 // SAVE MIGRATION
 // -----------------------------------------------------------------------------
 
-export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer = null) {
+export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer = null, {guest=false}={}) {
   const normalizedState = normalizeGameState(saveState || {
     player: fallbackPlayer || createDefaultProfile()
   });
@@ -681,6 +697,29 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
     }
   }
   player.geographyVersion = CONTINENT_VERSION;
+  const oldEstate=!player.steamhallZoneLayout;
+  const sh=player.story?.flags?.steamhall;
+  const oldAccess=oldEstate&&player.story?.flags?.bellwade?.bridgeOpen&&
+   (sh?.greeted||sh?.inspected||sh?.home||sh?.voyage||player.yourOrder?.steamhall?.founded||player.discoveredLocations?.steamhall||player.discoveredPois?.steamhall||player.quests?.completed?.steamhall||
+    continentalSurface&&inSteamhall(player.x,player.y));
+  if(!guest&&oldAccess){
+    player.story.flags.steamhall??={};player.story.flags.steamhall.tollPaid=true;
+  }
+  const movedEstate=!guest&&oldEstate&&continentalSurface&&inSteamhall(player.x,player.y);
+  if(movedEstate){
+    if(oldAccess){
+      worldMode=STEAMHALL_MODE;worldName='Steamhall';continentalSurface=false;
+      for(const actor of [player,...(player.coop?.players||[])]){
+        actor.x+=STEAMHALL_SHIFT.x*32;actor.y+=STEAMHALL_SHIFT.y*32;
+      }
+    }else Object.assign(player,steamPoint(...STEAMHALL_SURFACE_ARRIVAL));
+  }
+  const invalidEstate=!guest&&worldMode===STEAMHALL_MODE&&!player.story?.flags?.steamhall?.tollPaid;
+  if(invalidEstate){
+    worldMode='overworld';worldName='Runalis';continentalSurface=true;
+    Object.assign(player,steamPoint(...STEAMHALL_SURFACE_ARRIVAL));
+  }
+  player.steamhallZoneLayout=1;
   const returnState=normalizedState?.overworldState;
   const returnPoint=returnState?.returnPoint;
   const returnPosition=returnPoint&&Number(returnState.geographyVersion||0)<CONTINENT_VERSION
@@ -699,7 +738,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
   const hasSavedInstance = ['dungeon', 'sideZone'].includes(worldMode) &&
     Array.isArray(normalizedState?.worldTiles) &&
     normalizedState.worldTiles.length > 0;
-  let freshWorld = worldMode === 'saintOrvane' ? createSaintOrvane() : worldMode === 'capital'
+  let freshWorld = worldMode === STEAMHALL_MODE ? createSteamhallWorld() : worldMode === 'saintOrvane' ? createSaintOrvane() : worldMode === 'capital'
     ? createCapitalHubWorld()
     : worldMode === 'act1Opening'
     ? createCaravanOpeningWorld(player)
@@ -760,9 +799,10 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
       }
     }
   }
-  if(['maraHouse','adventurersLounge','saintOrvane'].includes(worldMode))for(const actor of [player,...(player.coop?.players||[])]){
+  if(worldMode===STEAMHALL_MODE)freshWorld.steamhallView=steamhallPresentation(player,freshWorld);
+  if(['maraHouse','adventurersLounge','saintOrvane',STEAMHALL_MODE].includes(worldMode))for(const actor of [player,...(player.coop?.players||[])]){
     if(!isActorPositionPassable(freshWorld,actor.x,actor.y,actor.radius||actor.r||12))Object.assign(actor,freshWorld.spawn);
-    actor.currentZone=freshWorld.name;
+    actor.currentZone=freshWorld.name;actor.currentPosition={x:actor.x,y:actor.y};
   }
   if (worldMode === 'overworld' && worldRegionId === 'hearthmereFrontier') migrateEchorynPosition(freshWorld, player);
 
@@ -804,6 +844,10 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
       if (overworldState.returnPoint) overworldState.returnPoint = migrateContinentalPosition(overworldState.regionId, overworldState.returnPoint.x, overworldState.returnPoint.y);
       if (overworldState.camera) overworldState.camera = migrateContinentalPosition(overworldState.regionId, overworldState.camera.x, overworldState.camera.y);
     }
+    if(oldEstate&&overworldState.returnPoint&&inSteamhall(overworldState.returnPoint.x,overworldState.returnPoint.y)){
+      overworldState.returnPoint=steamPoint(...STEAMHALL_SURFACE_ARRIVAL);
+      overworldState.camera=null;
+    }
     overworldState.continentId = 'runalis';
     overworldState.geographyVersion = CONTINENT_VERSION;
   }
@@ -834,7 +878,7 @@ export function migrateSaveState(saveState, fallbackWorld = null, fallbackPlayer
         y: player.y - 270
       };
   if (legacyGeography && continentalSurface) Object.assign(camera, migrateContinentalPosition(worldRegionId, camera.x, camera.y));
-  if(eastwatchRelocated)Object.assign(camera,{x:player.x-480,y:player.y-270});
+  if(eastwatchRelocated||movedEstate||invalidEstate)Object.assign(camera,{x:player.x-480,y:player.y-270});
 
   player.cooldowns = cleanCooldownMap(player.cooldowns);
   player.abilityUseCharges = {};
@@ -898,7 +942,7 @@ export function cleanCooldownMap(map) {
 function isOrrakaiHubSave(worldMode, worldName, player) {
   if (worldMode === 'pvpArena') return true;
   if (worldMode === 'capital' || worldMode === 'hub' || worldMode === 'town') return true;
-  if (['overworld','travelRoute','dungeon','sideZone','act1Opening','saintOrvane','maraHouse','adventurersLounge'].includes(worldMode)) {
+  if (['overworld','travelRoute','dungeon','sideZone','act1Opening','saintOrvane','maraHouse','adventurersLounge',STEAMHALL_MODE].includes(worldMode)) {
     // A previous safe haven is not the player's current saved world. Only the
     // old surface save explicitly named Orrakai represents a legacy town save.
     return worldMode==='overworld' && ['orrakai','capital gate district'].includes(String(worldName||'').trim().toLowerCase());
@@ -1429,7 +1473,7 @@ export function applySaveToGame(game, saveState) {
   endWorkshopSession((game.hostGame||game).workshopService?.actor);
   if(typeof document!=='undefined')document.getElementById('workshopServiceOverlay')?.remove();
 
-  const migrated = migrateSaveState(saveState, game.world, game.player);
+  const migrated = migrateSaveState(saveState, game.world, game.player,{guest:game.onlineSession?.role==='guest'});
 
   game.player = migrated.player;
   const retiredParty=migrated.retiredTowerRelocated?game.player.coop:null;
@@ -1507,9 +1551,11 @@ export function applySaveToGame(game, saveState) {
   }
   game.overworldState = migrated.overworldState;
   game.capitalReturnWorld = null;
+  game.steamhallSurfaceWorld = null;
   game.world.continentRuntime?.activate?.([game.player],game.player);
   restoreContinentalState(game);
   updateBellwade(game);
+  updateSteamhall(game);
   updateLastwatch(game,0,{restoring:true});
   if(game.onlineSession?.role!=='guest')updateLastwatchJournal(game.player);
   // Restored journals also need current objective copy when the save is outside Bellwade.

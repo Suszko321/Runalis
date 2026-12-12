@@ -1,3 +1,4 @@
+import {createSteamhallWorld} from '../src/steamhallSite.js';
 import assert from 'node:assert/strict';
 import {createWorld,isActorPositionPassable,moveActorWithCollision} from '../src/world.js';
 import {createCapitalHubWorld} from '../src/hubSystem.js';
@@ -60,6 +61,11 @@ function checkHouse(w,b,id){
 
 const homes=world.continentRuntime.allObjects.filter(o=>o.house);
 assert.equal(homes.length,13);
+assert(!homes.some(o=>o.id==='steamhall-hall'),'The estate hall is no longer on the continent');
+const estate=createSteamhallWorld();
+const hall=estate.objects.find(o=>o.id==='steamhall-hall');
+assert(hall?.house,'Steamhall uses the shared physical house');
+checkHouse(estate,hall.house,hall.id);
 for(const home of homes)checkHouse(world,home.house,home.id);
 assert(world.continentRuntime.findObject('echoryn-orchard-farmhouse')?.house===undefined);
 assert(world.continentRuntime.findObject('continent-northern-ridge-survey-house').ruined);
@@ -90,4 +96,4 @@ for(const id of ['greyhavenHomeA','greyhavenHomeB']){
  assert(o.house,id+' after restoration');
  checkHouse(world,o.house,id);
 }
-console.log('PASS 25 doors across the continent, Orrakai, Saint Orvane, Zarynth City and restored Greyhaven. Bellwade barrier remains solid.');
+console.log('PASS 26 doors across the continent, including Steamhall, Orrakai, Saint Orvane, Zarynth City and restored Greyhaven. Bellwade barrier remains solid.');
