@@ -12,7 +12,8 @@ export function readSave(raw) {
   if (raw === null) return fresh();
   const s = JSON.parse(raw);
   const list = (a, test) => Array.isArray(a) && a.length <= 120 && new Set(a).size === a.length && a.every(test);
-  if (s?.version !== 1 || s.questId !== quest.id || s.classId !== classId || s.level !== 3 ||
+  if (s?.version !== 1 || s.questId !== quest.id || !Object.hasOwn(content.classes,s.classId) || s.level !== 3 ||
+      (s.subclassId!=null && !content.classes[s.classId].paths.includes(s.subclassId)) ||
       !['upstairs','shop','town','road','arena'].includes(s.zone) ||
       !(s.stage === 'complete' || quest.stages.some(t => t.id === s.stage)) ||
       !list(s.flags, v => typeof v === 'string' && v.length < 100) ||
@@ -123,6 +124,9 @@ export function loadout(s) {
   const {items} = content;
   const weapon = items[s.equipment === gear[0] ? gear[0] : 'oathkeepersMace'];
   const shield = items[s.equipment === gear[1] ? gear[1] : 'crackedVowShield'];
-  return {damage:10 + weapon.baseDamage + weapon.power, stamina:100 + (shield.stamina || 0),
+  const traits=content.paths[s.subclassId]?.traits || {};
+  return {damage:Math.round((10 + weapon.baseDamage + weapon.power)*(traits.damage||1)),
+    stamina:100 + (shield.stamina || 0), speed:1+(traits.moveSpeedPct||0)/100, armour:traits.armour||0,
+    maxSpirit:40+(traits.maxSpirit||0), thorns:traits.thornsPct||0, blockCost:10-(traits.blockCostReductionPct||0)/10,
     iron:shield.id === gear[1], steel:weapon.id === gear[0]};
 }

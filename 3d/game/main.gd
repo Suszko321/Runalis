@@ -1,11 +1,13 @@
 extends Node3D
 
 const World = preload("res://world.gd")
+const Expedition = preload("res://expedition.gd")
 const Player = preload("res://player.gd")
 const Enemy = preload("res://enemy.gd")
 const Figure = preload("res://figure.gd")
 const UP = Vector3.UP
 const POINTS = {
+	"trailhead":Vector3(3.4,-3,35),
 	"bend":Vector3(6.5,-3,47), "wellTrack":Vector3(14,-3,55), "east":Vector3(16,-3,61), "square":Vector3(2,0,8),
 	"market":Vector3(-1,1.2,-11), "shopLane":Vector3(10,0,8),
 	"maraVell":Vector3(60,0,-1.5), "down":Vector3(64,0,3.8),
@@ -39,6 +41,7 @@ var targets
 var stage
 var config
 var dead = false
+var sector
 
 func _ready():
 	chapter = JavaScriptBridge.get_interface("chapter")
@@ -110,10 +113,16 @@ func feedback(message,type):
 	chapter.feedback(message,type)
 
 func guide():
+	if sector: return "objective"
 	var p = player.position
 	var first = targets[0] if targets.size() else "maraVell"
 	if zone=="upstairs": return "down" if first!="maraVell" else first
 	if zone=="shop": return "up" if first=="maraVell" else "shopDoor"
+	if first=="trailhead":
+		if p.z<11 and absf(p.x)>6: return "square"
+		if p.z<12: return "orrakaiSouthGate"
+		return first
+	if stage=="complete" and p.z>16: return "orrakaiSouthGate"
 	if first=="maraVell":
 		# Cross the square first, then follow the lane south of Mael's desk.
 		if p.z<6.95 and p.x<2: return "square"
@@ -133,6 +142,35 @@ func guide():
 	if p.z>3 and points[first].z<0 and absf(p.x)>9: return "square"
 	return first
 
+func stream(m):
+	if sector and (!m or m.area.id!=sector.area.id):
+		sector.queue_free()
+		sector = null
+		if !m: travel("road")
+	if !m: return
+	if !sector:
+		sector = Expedition.new()
+		add_child(sector)
+		sector.position = Vector3(0,0,400)
+		sector.open(m.area)
+		player.position = sector.position + UP*.15
+		player.hp = 100
+		player.spirit = 40
+		player.pitch = -.23
+	if sector.objective==m.id: return
+	if "objective" in actors:
+		actors.objective.queue_free()
+		actors.erase("objective")
+	points.objective = sector.position+Vector3(m.x,0,-m.d)
+	sector.show_object(m,points.objective)
+	if m.foe:
+		var enemy = Enemy.new()
+		add_child(enemy)
+		enemy.start(m.foe,points.objective,m.role)
+		enemies.append(enemy)
+	elif m.role not in ["note","gate"]: npc("objective",m.role,"28796c" if m.role=="villager" else "264b74")
+	player.look_at_goal(points.objective)
+
 func _physics_process(dt):
 	if !chapter: return
 	if dead:
@@ -144,13 +182,14 @@ func _physics_process(dt):
 	stage = input.stage
 	targets = input.targets
 	player.stats = input.stats
+	stream(input.get("field"))
 	var target = guide()
 	if input.focus: player.look_at_goal(points[target])
 	var p = player.position
 	var can_leave = stage in ["investigateOldWell","returnOldWellEvidence","witnessHealingRite","confrontEvidence","returnToMara","complete"]
 	if can_leave and !world.opened and p.distance_to(points.orrakaiSouthGate)<6: world.open_gate()
 	if p.z>30 and zone=="town": zone = "road"; chapter.checkpoint(zone)
-	if p.z>45 and zone=="road": zone = "arena"; chapter.checkpoint(zone)
+	if !sector and p.z>45 and zone=="road": zone = "arena"; chapter.checkpoint(zone)
 	if p.z<12 and zone in ["road","arena"]: zone = "town"; chapter.checkpoint(zone)
 	if input.use:
 		var nearby = interaction(target)
@@ -175,8 +214,8 @@ func _physics_process(dt):
 			enemies.erase(enemy)
 			enemy.queue_free()
 			continue
-		if stage=="investigateOldWell": enemy.update(dt,player,enemies)
-		points[id] = enemy.position
+		if stage=="investigateOldWell" or sector: enemy.update(dt,player,enemies)
+		points["objective" if sector else id] = enemy.position
 	if player.hp<=0:
 		dead = true
 		chapter.death()
@@ -205,11 +244,13 @@ func _physics_process(dt):
 
 func interaction(target):
 	var p = player.position
+	if sector:
+		return "objective" if enemies.is_empty() and p.distance_to(points.objective)<2.55 else ""
 	for id in [target]+targets:
 		if id in ["cart","square","bend","east","market","wellTrack","shopLane"]: continue
 		if id=="orrakaiSouthGate" and world.opened: continue
 		if p.distance_to(points[id])>2.55: continue
-		if id in actors or id in clues or id in ["up","down","retort","shopDoor","orrakaiSouthGate"]:
+		if id in actors or id in clues or id in ["up","down","retort","shopDoor","orrakaiSouthGate","trailhead"]:
 			return id
 	if !world.opened and p.distance_to(points.orrakaiSouthGate)<2.7: return "orrakaiSouthGate"
 	return ""
@@ -235,6 +276,7 @@ func hud(target):
 	elif p.z>10: place = "South Gate"
 	elif p.z< -16: place = "Covenant Sanctuary"
 	elif p.z< -4: place = "Market Steps"
+	if sector: place = sector.area.name
 	chapter.frame(JSON.stringify({"target":target,"angle":angle,"x":at.x,"y":at.y,"distance":v.length(),
 		"near":interaction(target),"place":place,"foe":foe,"hp":player.hp,"spirit":player.spirit,
 		"stamina":player.stamina,"guard":player.guard,"leap":player.leap_cd,"strike":player.strike_cd}))

@@ -8,6 +8,8 @@ var danger
 var engaged = false
 var duration
 var preferred_side = 1
+var rooted = false
+var enraged = false
 
 func start(definition,point,role):
 	data = definition
@@ -15,6 +17,19 @@ func start(definition,point,role):
 	hp = data.hp
 	reach = 2.36 if model.heavy else 1.87
 	duration = .98 if model.heavy else .68
+	rooted = role=="heart"
+	if rooted:
+		reach = 4.35
+		duration = 1.25
+		model.torso.visible = false
+		model.part(model,"gem",Vector3.UP*1.2,Vector3(1.3,2.3,1.3),"!e73859")
+		for i in 9:
+			var v = Vector3(sin(i*.698),0,cos(i*.698))
+			model.beam(model,v*1.2,v*.41+Vector3.UP*1.78,.48,"692438","taper")
+	if data.hp>=140:
+		for i in 7:
+			var v = Vector3(sin(i*.898),0,cos(i*.898))
+			model.part(model.torso,"cone",v*.36+Vector3.UP*.99,Vector3(.18,.65,.18),"e39d44")
 	danger = model.part(model,"ring",Vector3.UP*.14,Vector3.ONE*.2,"!ff4423")
 	danger.visible = false
 	face(Vector3.FORWARD)
@@ -25,6 +40,12 @@ func recover(seconds):
 	danger.visible = false
 
 func update(dt,player,others):
+	if !enraged and data.hp>=140 and hp<data.hp*.5:
+		enraged = true
+		pulse("!ff5629",3.2)
+		duration *= .8
+		data.attackRate *= .74
+		reach += .55
 	var diff = player.position-position
 	var dist = diff.length()
 	if dist<9.4 and player.position.z>31 and clear_line(player.position): engaged = true
@@ -54,6 +75,7 @@ func update(dt,player,others):
 		face(home-position)
 		move = facing*3
 		if !clear_line(home): move = facing.rotated(Vector3.UP,preferred_side*1.04)*3
+	if rooted: move = Vector3.ZERO
 	walk(move,dt)
 	if is_on_wall() and move.length()>1:
 		move = get_wall_normal().cross(Vector3.UP)*preferred_side*3.5

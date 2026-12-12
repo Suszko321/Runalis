@@ -18,9 +18,29 @@ var stats
 var skills
 var feedback
 var regen_wait = 0.0
+var vocation
+var tint
+var minion
+var bound_time = 0.0
+var bound_cast = 0.0
+const COLOURS = {"oathkeeper":"194f80","gravecaller":"7d529d","fellhunter":"a94341",
+	"waverider":"2296bb","thornbinder":"4a8447","lightbringer":"cc8f28"}
 
 func start(point, data, report):
-	spawn(point,"hero","194f80")
+	vocation = data.classId
+	tint = data.get("hue",COLOURS[vocation])
+	spawn(point,"hero",tint)
+	if vocation!="oathkeeper":
+		model.shield.visible = false
+		model.mace.visible = false
+		for hand in model.arms:
+			model.part(hand,"gem",Vector3(0,-.7,-.16),Vector3(.24,.37,.24),"!"+tint)
+		if vocation=="gravecaller":
+			minion = Figure.new()
+			add_child(minion)
+			minion.build("priest","73558e")
+			minion.scale = Vector3.ONE*.79
+			minion.visible = false
 	skills = data.skills
 	feedback = report
 	add_child(pivot)
@@ -49,6 +69,9 @@ func camera_step(dt,inputs):
 
 func update(dt,inputs,enemies):
 	camera_step(dt,inputs)
+	if inputs.has("ration"):
+		hp = minf(100,hp+inputs.ration.heal)
+		stamina = minf(stats.stamina,stamina+inputs.ration.stamina)
 	var axes = Basis(Vector3.UP,yaw)
 	var forward = -axes.z
 	var movement = (forward*inputs.forward+axes.x*inputs.right).limit_length()
@@ -56,7 +79,8 @@ func update(dt,inputs,enemies):
 	cooldown = maxf(0,cooldown-dt)
 	strike_cd = maxf(0,strike_cd-dt)
 	leap_cd = maxf(0,leap_cd-dt)
-	spirit = minf(40,spirit+dt*1.55)
+	spirit = minf(stats.maxSpirit,spirit+dt*1.55)
+	if bound_time>0: bound_dead(dt,enemies)
 	guard = inputs.guard and stamina>1 and cooldown<.19 and dodge<=0 and leap<=0
 	if guard:
 		stamina = maxf(0,stamina-7*dt)
@@ -77,48 +101,90 @@ func update(dt,inputs,enemies):
 				dash_dir = forward
 				face(forward)
 				leap_cd = skills[1].cd
-				leap = .51
 				spirit -= skills[1].cost
-				feedback.call("Divine Leap","holy")
+				feedback.call(skills[1].name,"holy")
+				if vocation=="gravecaller":
+					attack(enemies,2)
+				else:
+					leap = .51 if vocation=="oathkeeper" else .36
+					if vocation=="fellhunter":
+						for enemy in enemies:
+							var offset = enemy.position-position
+							if offset.length()<12 and facing.dot(offset.normalized())>.72 and clear_line(enemy.position):
+								dash_dir = offset.normalized()
+								link(enemy)
+								break
 			elif inputs.strike and spirit>=skills[0].cost and strike_cd<=0:
 				face(forward)
 				strike_cd = skills[0].cd
 				spirit -= skills[0].cost
-				attack(enemies,1)
+				if vocation=="gravecaller":
+					bound_time = 10
+					minion.visible = true
+					feedback.call(skills[0].name,"holy")
+				else: attack(enemies,1)
 			elif inputs.attack:
 				face(forward)
 				attack(enemies,0)
-	var speed = movement*(2.5 if guard or swing>.12 else 6.3)
+	var speed = movement*(2.5 if guard or swing>.12 else 6.3*stats.speed)
 	if dodge>0:
 		speed = dash_dir*10
 		dodge = maxf(0,dodge-dt)
 	elif leap>0:
-		speed = dash_dir*10.6
+		speed = dash_dir*(10.6 if vocation=="oathkeeper" else 17.5)
 		leap = maxf(0,leap-dt)
 		if leap<=0: attack(enemies,2)
 	walk(speed,dt)
-	model.animate(dt,speed.length(),sin(swing*PI/.33),guard,dodge/.34,leap/.51)
+	model.animate(dt,speed.length(),sin(swing*PI/.33),guard,dodge/.34,leap/.51 if vocation=="oathkeeper" else 0.0)
 	model.mace.scale = Vector3.ONE*(1.28 if stats.steel else 1)
 	model.shield.scale = Vector3.ONE*(1.24 if stats.iron else 1)
+
+func link(enemy,origin=Vector3.ZERO):
+	var ray = model.beam(self,origin+Vector3.UP,enemy.position-position+Vector3.UP,.115,"!"+tint)
+	var t = create_tween()
+	t.tween_property(ray,"scale:x",.001,.16)
+	t.tween_callback(ray.queue_free)
+
+func bound_dead(dt,enemies):
+	bound_time -= dt
+	bound_cast -= dt
+	minion.visible = bound_time>0
+	minion.position = Vector3(-1.15,.32+sin(bound_time*3)*.12,.35).rotated(Vector3.UP,yaw)
+	minion.rotation.y = yaw
+	minion.animate(dt,0)
+	if bound_cast>0: return
+	for enemy in enemies:
+		if enemy.hp<=0 or position.distance_to(enemy.position)>9 or !clear_line(enemy.position): continue
+		link(enemy,minion.position)
+		enemy.hp -= 12
+		enemy.flash()
+		bound_cast = 1.3
+		break
 
 func attack(enemies,kind):
 	cooldown = .43 if kind==0 else .55
 	swing = .33
 	var range_m = [2.82,3.18,3.85][kind]
+	var ranged = (kind==1 and vocation in ["thornbinder","fellhunter","waverider"]) or (kind==2 and vocation=="gravecaller")
+	if ranged: range_m = 10.5 if vocation in ["fellhunter","gravecaller"] else 7.8
 	var damage = stats.damage
 	if kind>0:
 		damage += skills[kind-1].damage
-		pulse("!ffda62",range_m)
+		if !ranged: pulse("!ffda62" if vocation=="oathkeeper" else "!"+tint,range_m)
 	var hits = 0
 	for enemy in enemies:
 		var offset = enemy.position-position
 		if enemy.hp<=0 or offset.length()>range_m or not clear_line(enemy.position): continue
 		if kind!=2 and facing.dot(offset.normalized())<.12 and offset.length()>.8: continue
-		if kind==2: enemy.recover(.98)
+		if ranged:
+			if facing.dot(offset.normalized())<.77: continue
+			link(enemy)
+			if vocation=="thornbinder": enemy.recover(.74)
+		elif kind==2: enemy.recover(.98)
 		enemy.hp -= damage
 		enemy.flash()
 		hits += 1
-	if hits and kind==0: spirit = minf(40,spirit+5)
+	if hits and kind==0: spirit = minf(stats.maxSpirit,spirit+5)
 	feedback.call(("−%d" % damage) if hits else "Miss", "hit" if hits else "miss")
 
 func receive(enemy):
@@ -126,9 +192,10 @@ func receive(enemy):
 	if dodge>0 or leap>0 or to_enemy.length()>enemy.reach+.54 or not clear_line(enemy.position) or enemy.facing.dot(-to_enemy.normalized())<.26:
 		feedback.call("Evaded","evade")
 		return
-	var amount = enemy.data.damage
-	if guard and facing.dot(to_enemy.normalized())>0 and stamina>=10:
-		stamina -= 10
+	var amount = maxf(1,enemy.data.damage-stats.armour)
+	if stats.thorns: enemy.hp -= ceil(enemy.data.damage*stats.thorns/100)
+	if guard and facing.dot(to_enemy.normalized())>0 and stamina>=stats.blockCost:
+		stamina -= stats.blockCost
 		amount = 1 if stats.iron else ceil(amount*.38)
 		pulse("!8eeaff",1.13)
 		feedback.call("Block  −%d" % amount,"block")
