@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
+import { content } from '../3d/content.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, '_site');
@@ -38,6 +39,11 @@ function addDirectory(relative) {
 }
 
 add('index.html');
+add('3d/index.html');
+add('3d/chapter.css');
+add('3d/play.js');
+add('3d/chapter.pck');
+for (const name of ['godot.js','godot.wasm','godot.audio.worklet.js','godot.audio.position.worklet.js','LICENSE.txt','COPYRIGHT.txt']) add('3d/vendor/'+name);
 add('src/boot.js');
 add('src/startup.js');
 add('manifest.webmanifest');
@@ -55,7 +61,7 @@ for (const icon of JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanife
 // Validate literal resource references. Template-generated sprite/icon URLs are
 // covered by including their complete runtime directories and browser testing.
 for (const relative of files) {
-  if (!/\.(html|css|js)$/.test(relative)) continue;
+  if (!/\.(html|css|js)$/.test(relative) || relative.startsWith('3d/vendor/')) continue;
   const source = fs.readFileSync(path.join(root, relative), 'utf8');
   const refs = [
     ...source.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/g),
@@ -81,7 +87,7 @@ for (const relative of files) {
 const releaseHash = createHash('sha256');
 releaseHash.update(fs.readFileSync(path.join(root, 'package-lock.json')));
 for (const relative of [...files].sort()) {
-  if (/\.(html|css|js|webmanifest)$/.test(relative)) releaseHash.update(relative).update(fs.readFileSync(path.join(root, relative)));
+  if (/\.(html|css|js|webmanifest|pck|wasm)$/.test(relative)) releaseHash.update(relative).update(fs.readFileSync(path.join(root, relative)));
 }
 const release = releaseHash.digest('hex').slice(0, 16);
 const versioned = ref => `${ref.split(/[?#]/)[0]}?v=${release}`;
@@ -90,7 +96,9 @@ fs.rmSync(output, { recursive: true, force: true });
 for (const relative of files) {
   const destination = path.join(output, relative);
   fs.mkdirSync(path.dirname(destination), { recursive: true });
-  if (relative.endsWith('.js')) {
+  if (relative === '3d/content.js') {
+    fs.writeFileSync(destination, 'export const content = ' + JSON.stringify(content) + ';\n');
+  } else if (relative.endsWith('.js') && !relative.startsWith('3d/vendor/')) {
     const source = fs.readFileSync(path.join(root, relative), 'utf8');
     fs.writeFileSync(destination, source.replace(/((?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"])(\.[^'"]+)(['"])/g, (_, prefix, ref, suffix) => `${prefix}${versioned(ref)}${suffix}`));
   } else if (relative.endsWith('.html')) {

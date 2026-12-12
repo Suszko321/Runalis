@@ -3504,6 +3504,7 @@ function bindMainMenuActions() {
     else document.getElementById('createProfileBtn')?.click();
   });
   document.getElementById('newGameBtn')?.addEventListener('click', () => document.getElementById('createProfileBtn')?.click());
+  document.getElementById('runalis3DBtn')?.addEventListener('click', () => location.assign('./3d/index.html'));
   document.getElementById('settingsBtn')?.addEventListener('click', () => showLexiconMessage('Settings', 'Gameplay settings are available from the in-game menus.'));
   document.getElementById('creditsBtn')?.addEventListener('click', () => showLexiconMessage('Credits', 'Runalis — original dark-fantasy RPG project and code-drawn world.'));
   document.getElementById('quitGameBtn')?.addEventListener('click', () => {

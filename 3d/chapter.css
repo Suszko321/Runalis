@@ -1,0 +1,51 @@
+@font-face{font-family:Cinzel;src:url(../assets/ui/fonts/Cinzel.ttf)}
+@font-face{font-family:Garamond;src:url(../assets/ui/fonts/EBGaramond.ttf)}
+:root{color-scheme:dark;--gold:#ffda91;--ink:#101622ee;--rule:#d8ae637a;font:18px Garamond,Georgia,serif;color:#fff3d9}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:#0e1420}
+canvas,#hud,#loading{position:absolute;inset:0;width:100%;height:100%;outline:none}
+canvas{touch-action:none}
+#hud{pointer-events:none;text-shadow:0 2px 4px #000,0 0 8px #0009;background:radial-gradient(ellipse at center,transparent 55%,#13091344)}
+#hud>*:not(#marker){position:absolute}
+h1,h2,#location,small,#skills,#speaker{font-family:Cinzel,Georgia,serif}
+h1,h2,p{margin:.28em 0}
+h1{font-size:clamp(30px,5vw,72px);font-weight:500}
+h2{font-size:1.23rem;font-weight:600}
+small{font-size:.76rem;letter-spacing:.12em;color:var(--gold);font-weight:600}
+a,button{color:var(--gold);text-decoration:none}
+a:hover,button:hover,button:focus-visible,button.current{color:white;background:#77552491;outline:1px solid var(--gold)}
+#return{position:absolute;right:2%;top:3%;padding:.48em .9em;background:#0e1726db;border:1px solid var(--rule);font-size:.92rem;z-index:3}
+#loading{display:grid;place-content:center;justify-items:center;text-align:center;gap:1em;background:radial-gradient(ellipse at center,#24394b,#111625 70%);z-index:4;padding:5vw}
+progress{accent-color:#d6aa5c;width:min(70vw,440px);height:10px}
+aside,#vitals,#skills,#foe,#prompt,#panel{background:linear-gradient(110deg,#0b1320f5,#18202eda);border:1px solid var(--rule);box-shadow:0 5px 25px #0a0c1736}
+aside{left:2%;top:3%;width:min(31vw,351px);border-left:3px solid #cf9f54;padding:14px 19px;line-height:1.28}
+#count{font-size:.92rem;color:var(--gold);margin-top:.23em}
+#location,#controls,#notice,#foe,#prompt{left:50%;transform:translateX(-50%);text-align:center}
+#location{top:3.7%;letter-spacing:.15em;font-weight:600;font-size:1.11rem}
+#marker{position:absolute;transform:translate(-50%,-50%);text-align:center;color:var(--gold);white-space:nowrap}
+#marker b{display:block;font-size:1.38rem;text-shadow:0 0 4px #331e06,0 2px 5px #160c00}
+#marker span,#notice{background:#0d1421bf;padding:3px 10px;font-size:.94rem}
+#notice{bottom:26%;max-width:65%;font-size:1.17rem;color:#ffecaf}
+#notice:empty,#warning:empty{display:none}
+#prompt{bottom:17%;font-size:1.17rem;min-width:14em;padding:.5em 1em;color:#ffe1a3}
+#vitals{bottom:8%;left:2%;width:clamp(220px,24vw,320px);padding:10px 16px 13px}
+#stance{float:right;color:ivory;font-size:.9rem}
+.bar{margin-top:5px;background:#050914;height:7px;box-shadow:0 0 0 1px #fff2}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#9e3042,#ed6b51);transition:width .12s}
+.bar:has(#hp){height:11px}
+#stamina{background:linear-gradient(90deg,#457755,#a1d781)}
+#spirit{background:linear-gradient(90deg,#2d659d,#8adbed)}
+#skills{bottom:8%;right:2%;display:flex;padding:11px 15px;gap:19px;color:var(--gold);font-size:.88rem}
+#controls{bottom:1.6%;font:14px system-ui,sans-serif;white-space:pre;background:#080f1dd9;padding:6px 14px}
+#save{right:2%;top:calc(3% + 46px);font-size:.89rem}
+#warning{position:absolute;right:2%;top:12%;max-width:275px;padding:.6em;background:#691d22}
+#foe{top:9.5%;width:min(32vw,370px);padding:7px 15px}
+#foe b{color:#ffc889;letter-spacing:.08em;font-size:.88rem}
+#panel{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(90vw,784px);max-height:78vh;overflow:auto;padding:22px 32px 26px;background:linear-gradient(115deg,#101526fa,#142330fa);border-top:2px solid #ebb965;box-shadow:0 20px 80px #07061299}
+#panel h2{font-size:1.58rem;color:var(--gold)}
+#panel p{font-size:1.16rem;line-height:1.35;margin-bottom:1em}
+button{display:block;width:100%;text-align:left;font:1.04rem Garamond,serif;cursor:pointer;background:#dec6950b;border:1px solid #e6c47844;margin-top:6px;padding:.42em .85em}
+body:has(#panel:not([hidden])) #hud>:not(aside,#location,#save){visibility:hidden}
+@media(max-width:950px),(max-height:620px){:root{font-size:15px}#controls{font-size:11px}aside{padding:8px 10px}#location{font-size:.78rem;top:4%}#skills{gap:10px;padding:8px}#panel{padding:12px 20px}}
+

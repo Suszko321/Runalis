@@ -2,24 +2,12 @@ const {chooseCreatorClass}=require('./creator-browser-controls.cjs');
 // Smoke-test the actual staged package at both root and a Pages project path.
 const fs = require('node:fs');
 const path = require('node:path');
-const http = require('node:http');
+const server = require('./pages-server.cjs');
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.RUNALIS_NODE_MODULES + '/playwright');
 const root = path.resolve(__dirname, '..');
-const staged = path.join(root, '_site');
 const out = path.join(root, 'tmp', 'pages-verification');
 fs.mkdirSync(out, { recursive: true });
-const types = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.svg':'image/svg+xml', '.png':'image/png', '.webp':'image/webp', '.woff2':'font/woff2', '.woff':'font/woff', '.ttf':'font/ttf' };
-const server = http.createServer((req, res) => {
-  let relative = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-  if (relative.startsWith('/Runalis/')) relative = relative.slice('/Runalis'.length);
-  if (relative.endsWith('/')) relative += 'index.html';
-  const file = path.resolve(staged, '.' + relative);
-  if (!file.startsWith(staged + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control':'no-store' });
-  fs.createReadStream(file).pipe(res);
-});
-
 async function smoke(browser, url, label) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = [], failures = [], requests = [];
@@ -39,6 +27,10 @@ async function smoke(browser, url, label) {
     };
   });
   await page.goto(url);
+  if (process.env.RUNALIS_VERIFY_3D && label === 'project-path') {
+    await page.locator('#mainMenu:not([inert]) #runalis3DBtn').waitFor();
+    await page.screenshot({path:path.join(out,'menu-3d.png')});
+  }
   await page.locator('#createProfileBtn').click();
   await page.locator('[data-creator-field="class"]').first().waitFor({ timeout: 30000 });
   const creator = page.locator('#characterCreatorOverlay');
@@ -87,6 +79,10 @@ async function smoke(browser, url, label) {
   await pressPad(13);
   const nextFocus = await page.locator('#mainMenu .controller-focus').getAttribute('id');
   assert.notEqual(firstFocus,nextFocus,'Controller menu navigation did not move');
+  assert(!requests.some(u=>new URL(u).pathname.includes('/3d/')), '2D fetched the 3D edition');
+  if (process.env.RUNALIS_VERIFY_3D && label === 'project-path') {
+    await require('./verify-3d.cjs')(page,out);
+  }
   assert.deepEqual(errors, [], 'Browser exceptions'); assert.deepEqual(failures, [], 'Failed requests');
   const result = { label, url, renderer:game.renderer, details, movement:{before,after}, readySprites, requests:requests.length, errors, failures, savedAndReturned:true, simulatedController:true };
   await page.close(); return result;
