@@ -15,6 +15,7 @@ export function controls(canvas, menu, padIndex = 0) {
   }
   window.addEventListener('blur', clear);
   window.addEventListener('keydown', e => {
+    if (e.target.matches('input,textarea,select')) return;
     if (e.altKey || e.metaKey || e.ctrlKey || e.code === 'Tab') return;
     if (e.target.closest('a') && e.code === 'Enter') return;
     if (e.code.startsWith('Arrow') || e.code==='Space' || e.code==='Enter') e.preventDefault();
@@ -24,6 +25,7 @@ export function controls(canvas, menu, padIndex = 0) {
   window.addEventListener('keyup', e => held.delete(e.code));
   canvas.oncontextmenu = e => e.preventDefault();
   canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType==='touch') return;
     padActive = false;
     canvas.setPointerCapture(e.pointerId);
     if (e.button === 0) click('Mouse0');
@@ -35,7 +37,8 @@ export function controls(canvas, menu, padIndex = 0) {
     lookX += e.movementX*.005;
     lookY += e.movementY*.004;
   });
-  canvas.addEventListener('pointerup', () => {
+  canvas.addEventListener('pointerup', e => {
+    if (e.pointerType==='touch') return;
     dragging = false;
     held.delete('Mouse0');
     held.delete('Mouse2');
@@ -46,19 +49,19 @@ export function controls(canvas, menu, padIndex = 0) {
   return {
     clear,
     get pad() { return padActive; },
-    sample() {
-      const pad = navigator.getGamepads?.()[padIndex];
+    sample(disabled=false) {
+      const pad = disabled?null:navigator.getGamepads?.()[padIndex];
       const buttons = pad?.buttons.map(b => b.pressed) || [];
       const axes = pad?.axes || [];
       const pressed = i => buttons[i] && !previous[i];
       if (buttons.some((v,i) => v && !previous[i]) || axes.some(axis)) padActive = true;
-      const actions = {0:'KeyE',1:'Space',2:'KeyQ',3:'KeyF',4:'KeyR',9:'Escape',12:'ArrowUp',13:'ArrowDown'};
+      const actions = {0:'KeyE',1:'Space',2:'KeyQ',3:'KeyF',4:'KeyR',5:'KeyC',9:'Escape',14:'KeyX',12:'ArrowUp',13:'ArrowDown'};
       for (const [i,k] of Object.entries(actions)) if (pressed(i) && !menu(k)) taps.add(k);
       previous = buttons;
       const out = {forward:down('KeyW')-down('KeyS')-axis(axes[1]),right:down('KeyD')-down('KeyA')+axis(axes[0]),
         turn:down('ArrowRight')-down('ArrowLeft')+axis(axes[2]),tilt:down('ArrowDown')-down('ArrowUp')+axis(axes[3]),
         lookX,lookY,focus:tap('KeyF'),use:tap('KeyE'),dodge:tap('Space'),strike:tap('KeyQ'),leap:tap('KeyR'),
-        guard:!!(down('Mouse2')||down('KeyK')||buttons[6]),attack:!!(down('Mouse0')||down('KeyJ')||buttons[7])};
+        running:!!(down('ShiftLeft')||down('ShiftRight')||buttons[10]),summon:tap('KeyC'),guard:!!(down('Mouse2')||down('KeyK')||buttons[6]),attack:!!(down('Mouse0')||down('KeyJ')||buttons[7])};
       taps.clear();
       lookX = lookY = 0;
       return out;

@@ -130,29 +130,31 @@ func light():
 	var env = Environment.new()
 	var sky = Sky.new()
 	var sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("478acd")
-	sky_mat.sky_horizon_color = Color("ffe4bd")
+	sky_mat.sky_top_color = Color("1d223e")
+	sky_mat.sky_horizon_color = Color("dc7750")
 	sky_mat.sky_curve = .27
 	sky_mat.sun_angle_max = 12
 	sky.sky_material = sky_mat
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = .73
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("c7d4f4")
-	env.ambient_light_energy = .48
+	env.ambient_light_color = Color("9cafd7")
+	env.ambient_light_energy = .45
 	env.fog_enabled = true
-	env.fog_light_color = Color("a5b9d1")
-	env.fog_density = .0075
-	env.fog_sky_affect = .12
+	env.fog_light_color = Color("675063")
+	env.fog_density = .018
+	env.fog_sky_affect = .28
 	environment.environment = env
 	add_child(environment)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-53,62,0)
-	sun.light_color = Color("ffe2ae")
-	sun.light_energy = .64
+	sun.light_color = Color("ffac81")
+	sun.light_energy = .47
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 48
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_bias = .065
 	add_child(sun)
-

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { play } from './verify-3d-campaign.mjs';
 import { content } from '../3d/content.js';
-import { mission } from '../3d/campaign.js';
+import { worldMission as mission } from '../3d/campaign.js';
 import { saveKey } from '../3d/story.js';
 const require = createRequire(import.meta.url);
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
@@ -22,9 +22,9 @@ const panel=p.locator('#panel');
 const ready=async()=>{await p.locator('#hud').waitFor();await wait(480);};
 async function walk(foe) {
   const dest=p.locator(foe?'#foe':'#prompt');
-  const deadline=Date.now()+21500;
+  const deadline=Date.now()+110000;
   await press('f');await wait(140);
-  await p.keyboard.down('w');
+  await p.keyboard.down('Shift'); await p.keyboard.down('w');
   try {
     while (!await dest.isVisible()) {
       assert.deepEqual(errors,[]);
@@ -32,7 +32,7 @@ async function walk(foe) {
       await press('f');
       await wait(140);
     }
-  } finally {await p.keyboard.up('w');}
+  } finally {await p.keyboard.up('w');await p.keyboard.up('Shift');}
   await wait(160);
 }
 async function step(policy) {
@@ -75,9 +75,9 @@ async function step(policy) {
   await wait(270);
   const after=await read();
   assert.notDeepEqual(after.journey,s.journey,m.id);
-  if (m.destination) {
-    await shot(m.destination);
-    if (m.destination==='ashenOrchard') {
+  if (m.destination || after.journey.area!==s.journey.area) {
+    await shot(after.journey.area);
+    if (after.journey.area==='ashenOrchard') {
       await p.reload();await ready();
       assert.deepEqual((await read()).journey,after.journey);
     }
@@ -101,8 +101,7 @@ try {
   assert.deepEqual(errors,[]);
   console.log('PASS packaged expedition',start,stop);
 } catch(e) {
-  console.error(await p.locator('body').innerText());
+  console.error((await read())?.position,errors.slice(0,3));console.error(await p.locator('body').innerText());
   await shot('expedition-failure');
   throw e;
 } finally {await browser.close();server.close();}
-

@@ -10,10 +10,20 @@ var duration
 var preferred_side = 1
 var rooted = false
 var enraged = false
+var slow = 0.0
+var original_health
+var patrol_time = 0.0
+
+func scale_party(n):
+	if original_health<140: return
+	var maximum = round(original_health*[1.0,1.35,1.7,2.1][n-1])
+	hp = hp*maximum/data.hp
+	data.hp = maximum
 
 func start(definition,point,role):
-	data = definition
-	spawn(point,role,"ab2933")
+	data = definition.duplicate()
+	original_health = data.hp
+	spawn(point,role,"586559" if data.get("wild",false) else "ab2933")
 	hp = data.hp
 	reach = 2.36 if model.heavy else 1.87
 	duration = .98 if model.heavy else .68
@@ -48,8 +58,8 @@ func update(dt,player,others):
 		reach += .55
 	var diff = player.position-position
 	var dist = diff.length()
-	if dist<9.4 and player.position.z>31 and clear_line(player.position): engaged = true
-	if dist>16 or position.distance_to(home)>14 or player.position.z<30: engaged = false
+	if dist<9.4 and (player.position.z>31 or !data.id.begins_with("oldWell")) and clear_line(player.position): engaged = true
+	if dist>16 or position.distance_to(home)>14 or (player.position.z<30 and data.id.begins_with("oldWell")): engaged = false
 	var move = Vector3.ZERO
 	if windup>0:
 		windup -= dt
@@ -71,14 +81,21 @@ func update(dt,player,others):
 			for other in others:
 				var separation = position-other.position
 				if other!=self and separation.length()<1.6: move += separation.normalized()*1.75
+	elif data.get("wild",false):
+		patrol_time += dt*.44
+		var dest = home+Vector3(cos(patrol_time)*2,0,sin(patrol_time)*1.7)
+		face(dest-position)
+		move = facing*minf(2.2,Vector2(dest.x-position.x,dest.z-position.z).length()*1.6)
 	elif position.distance_to(home)>.56:
 		face(home-position)
 		move = facing*3
 		if !clear_line(home): move = facing.rotated(Vector3.UP,preferred_side*1.04)*3
 	if rooted: move = Vector3.ZERO
+	if slow>0:
+		slow -= dt
+		move *= .68
 	walk(move,dt)
 	if is_on_wall() and move.length()>1:
 		move = get_wall_normal().cross(Vector3.UP)*preferred_side*3.5
 		walk(move,dt)
 	model.animate(dt,move.length(),sin(swing*PI/.33),false,0,0,1-windup/duration if windup>0 else 0.0)
-

@@ -1,7 +1,12 @@
 import { content } from './content.js';
-import { fresh,saveKey,readSave,objectives,choices,answer,defeat,inspect,loadout } from './story.js';
+import { fresh,saveKey,readSave,objectives,choices,answer,defeat,inspect,loadout,forage,make } from './story.js';
 import { controls } from './input.js';
-import { mission,resolve,eat } from './campaign.js';
+import { localParty,actor } from './party.js';
+import { creator } from './creator.js';
+import { touchControls } from './touch.js';
+import { network } from './online.js';
+import { openMap } from './map.js';
+import { mission,resolve,eat,worldMission,outdoors } from './campaign.js';
 
 const $ = id => document.getElementById(id);
 const {quest,nodes,enemies,classes,paths,items,clues} = content;
@@ -23,18 +28,24 @@ const slots = [saveKey,'runalis-3d-slot-2-v1','runalis-3d-slot-3-v1'];
 const selectedSlot = 'runalis-3d-active-slot';
 let slot;
 const seat = controls($('canvas'), menuKey);
-let step, field, ration, health=100;
+const touch=touchControls(menuKey);
+let preview=null, guestChoice, hero, latest, retry=false;
+const party=localParty(feedback,()=>!online.visiting && panel.hidden && !$('creator').open && !$('survey').open && $('loading').hidden,
+  ()=>guestChoice||actor({...fresh(),classId:'gravecaller',name:'Guest'}));
+const online=network(party,feedback,show,close,()=>latest);
+let step, field, ration, pin, health=100;
 const label = id => (step && id===(step.actor || 'objective')) ? step.name :
   names[id] || nodes[todo[id]]?.speaker || (id==='covenantHealingRite'?'Sister Neria':'');
 function save() {
   todo = objectives(state);
   stats = loadout(state);
-  $('vitals').querySelector('small').textContent=(paths[state.subclassId]?.name||classes[state.classId].name)+'  ·  III';
+  hero=actor(state);
+  $('vitals').querySelector('small').textContent=(state.name||paths[state.subclassId]?.name||classes[state.classId].name)+'  ·  III';
   const stage = quest.stages.find(t => t.id === state.stage);
   $('stage').textContent = stage?.title || 'Chapter complete';
   $('count').textContent = '';
   let goal = stage?.objectives[0].label || 'Rest at the Root & Retort. Open the pause menu to replay.';
-  if (state.stage==='speakWithMara') $('count').textContent='Esc   ·   Choose class before speaking to Mara';
+  if (state.stage==='speakWithMara') $('count').textContent=(touch.active?'Ⅱ':'Esc')+'   ·   Create character before speaking to Mara';
   if (state.stage === 'aidPlagueTents') {
     goal = Object.keys(todo).map(label).join('  ·  ');
     $('count').textContent = (3-Object.keys(todo).length) + ' / 3 errands';
@@ -47,14 +58,14 @@ function save() {
   if (state.stage === 'confrontEvidence') goal = 'Compare patrol lists with Mael and Callworth.';
   if (state.stage === 'returnToMara') goal = 'Enter the Root & Retort through its south door. Find Mara upstairs.';
   if (todo.covenantHealingRite==='watch') goal = 'Stay beside the chapel lanterns during the rite.';
-  step = mission(state);
+  step = worldMission(state);
   if (step) {
     const {id,actor,x,d,role,foe,area} = step;
-    field = area.id==='town' ? null : {id,x,d,role,foe:foe||null,area};
+    field = area.id==='town' ? null : {id,x,d,role,foe:foe||null,area,inside:!outdoors(area.id)};
     todo = {[actor || 'objective']:id};
     document.querySelector('aside small').textContent = '◆  '+(state.rewards.pilgrimRoadPermit?'Act II':'Ashes of Orrakai');
     $('stage').textContent=step.title;
-    goal = step.destination ? (actor?'Take the fork by the damaged cart to ':'Travel to ')+step.name :
+    goal = step.destination ? step.name :
       (foe?'Defeat ':'')+step.name;
     $('count').textContent = step.end?'Expedition complete':area.name+'   ·   '+(state.rewards.pilgrimRoadPermit ?
       state.journey.relics.length+' / 3 witnesses' : state.journey.events.length+' records');
@@ -78,6 +89,8 @@ function focusOption(n) {
   buttons[selected].scrollIntoView({block:'nearest'});
 }
 function show(heading,title,text,options) {
+  touch.clear();
+  party.clear();
   seat.clear();
   $('eyebrow').textContent = heading;
   $('speaker').textContent = title;
@@ -96,9 +109,14 @@ function show(heading,title,text,options) {
 function close() {
   panel.hidden = true;
   seat.clear();
+  touch.clear();
+  party.clear();
   $('canvas').focus();
 }
 function menuKey(key) {
+  if ($('creator').open || $('survey').open) return true;
+  if (key==='KeyX' && panel.hidden && !online.visiting && !$('collect').hidden) {collect();return true;}
+  if (key==='KeyV' && panel.hidden && !online.visiting && latest && !latest.inside) {survey();return true;}
   if (panel.hidden) {
     if (key!=='Escape' || !$('loading').hidden) return false;
     pause();
@@ -108,11 +126,57 @@ function menuKey(key) {
   if (key.startsWith('Digit')) $('choices').children[Number(key.slice(-1))-1]?.click();
   if (key==='ArrowDown' || key==='KeyS') focusOption(selected+1);
   if (key==='ArrowUp' || key==='KeyW') focusOption(selected-1);
-  if (key==='Escape' && !died) close();
+  if (key==='Escape' && !died) {if(online.connecting)online.stop();close();}
   return true;
 }
+function survey(){
+  close();
+  openMap(latest,pin,value=>{pin=value;close();},state.pack?.stones);
+}
+let nearby;
+$('collect').onclick=collect;
+function collect() {
+  if(!nearby || !panel.hidden || online.visiting || died || latest.hp<=0) return;
+  const find=content.campaign.finds[nearby];
+  if(find.kind==='campfire') return supplies(true);
+  if(!forage(state,nearby)) return;
+  feedback(find.kind==='navStone'?find.name+'   ·   Marked on map':'+1   '+items[find.kind].name,'holy');
+  save();
+}
+function supplies(atFire=false) {
+  const goods=state.pack?.goods||{};
+  const list=Object.entries(goods).filter(([,n])=>n).map(([k,n])=>n+' × '+items[k].name);
+  const options=[['Back',atFire?close:pause]];
+  for(const id of ['bitterStew','shrineTonic']) {
+    if(!goods[id]) continue;
+    const {heal,stamina,spirit=0,name}=items[id];
+    if(health>=100 && latest.stamina>=stats.stamina && (!spirit||latest.spirit>=stats.maxSpirit)) continue;
+    options.push(['Use '+name+'   ·   +'+heal+' HP, +'+stamina+' stamina'+(spirit?', +'+spirit+' spirit':''),()=>{
+      goods[id]--;
+      ration={heal,stamina,spirit};
+      save();close();feedback(name+'   ·   +'+heal+' HP','holy');
+    }]);
+  }
+  if(atFire) {
+    for(const recipe of content.recipes){
+      if(!items[recipe.id].stack && goods[recipe.id]) continue;
+      const need=recipe.materials.map(([key,n])=>n+' '+items[key].name).join(' + ');
+      const enough=recipe.materials.every(([key,n])=>(goods[key]||0)>=n);
+      options.push([(enough?'Make ':'Need materials for ')+recipe.title+'   ·   '+need,()=>{
+        if(make(state,recipe.id)) {save();supplies(true);}
+      }]);
+    }
+  }
+  const status=goods.thornCharm?'Thorn Charm equipped. +1 maximum spirit.':'A Thorn Charm grants +1 maximum spirit.';
+  show('Expedition   ◆   '+(state.pack?.stones.length||0)+' Nav Stones',atFire?content.campaign.finds[nearby].name:'Field pack',
+    (list.join('   ·   ')||'Your pack is empty.')+'   '+status+(goods.roughLegwraps?'   Legwraps equipped. +1 armour.':'')+(atFire?'':'   Cook and craft beside a campfire.'),options);
+}
 function pause() {
+  if (online.visiting) return online.pause();
   const options = [['Resume',close]];
+  if (latest && !latest.inside) options.push(['World map   ·   V',survey]);
+  if (!party.guests.size) options.push([state.stage==='speakWithMara'?'Create character':'Edit appearance',editCharacter]);
+  options.push(['Co-op party   ·   '+(party.guests.size+1)+' / 4',partyMenu]);
   if (state.stage==='speakWithMara') options.push(['Choose class',chooseClass]);
   if (step) options.push(['Journey log',journal]);
   if (step && health<100 && state.rewards.fieldRations) options.push(['Eat field rations   ·   '+state.rewards.fieldRations+' left',()=>{
@@ -122,14 +186,59 @@ function pause() {
     save();
     feedback('Field rations   +'+ration.heal+' HP','holy');
   }]);
+  if (state.pack) options.push(['Field pack',()=>supplies()]);
   if (state.kills.length) options.push(['Equipment',loot]);
   options.push(['3D characters   ·   Slot '+(slots.indexOf(slot)+1),characters]);
+  options.push([touch.active?'Hide touch controls':'Show touch controls',()=>{touch.enable(!touch.active);close();}]);
   options.push(['Restart 3D adventure…',()=>show('New journey','Restart Mercy in Orrakai?',
     'This replaces 3D slot '+(slots.indexOf(slot)+1)+'. Your other characters and 2D profiles are separate.',
     [['Keep playing',close],['Restart 3D chapter',()=>{ state=fresh(); save(); if (!$('warning').textContent) location.reload(); }]])]);
   options.push(['Return to Runalis menu',()=>$('return').click()]);
   show('Runalis 3D   ◆   Prototype','Journey paused',
-    'Move with WASD. Drag the mouse or use the arrows to look. F faces the next marker. E interacts. Attack with J or left click, guard with K or right click. Space dodges. Q and R cast class skills. Blue spirit returns on hits. Green stamina powers guard and dodge.',options);
+    touch.active?'Move with the left stick. Drag anywhere else to look. Face turns to the marker. Use interacts or revives. Hold attack or guard while moving.':
+    'WASD moves. Hold Shift to run. V opens the map. X gathers or uses a campfire. Drag or arrows look. F faces the marker. E interacts. J attacks, K guards and Space dodges. Q and R cast skills. C calls a companion for Gravecallers, Thornbinders and Waveriders. F2 adds a keyboard guest.',options);
+}
+function editCharacter() {
+  close();
+  creator(state,p=>{preview=p;},draft=>{
+    seat.clear();
+    if (!draft) return;
+    state=draft;
+    save();
+    if (!$('warning').textContent) location.reload();
+  });
+}
+function partyMenu() {
+  const opts=[];
+  if (online.hosting) opts.push(['Room code & settings',online.showRoom]);
+  else if (party.guests.size<3 && window.RTCPeerConnection && $('canvas').captureStream) {
+    opts.push(['Host online room',online.host]);
+    if (!party.guests.size) opts.push(['Join online room',()=>online.join(state)]);
+  }
+  for (const [id,g] of party.guests) opts.push(['Leave   ·   '+g.data.name+'   ·   '+id,()=>{party.remove(id);close();}]);
+  if (party.guests.size<3) {
+    if (!party.guests.has('keys')) opts.push(['Join on keyboard   ·   F2',()=>{party.add('keys',guestChoice||actor({...fresh(),name:'Guest',classId:'gravecaller'}));close();}]);
+    for (const pad of navigator.getGamepads?.()||[]) {
+      if (!pad || party.guests.has('pad'+pad.index)) continue;
+      opts.push(['Join on controller '+(pad.index+1),()=>{party.add('pad'+pad.index,guestChoice||actor(fresh()));close();}]);
+    }
+    opts.push(['Next guest   ·   '+(guestChoice?.name||'Gravecaller'),guestPicker]);
+  }
+  opts.push(['Back',pause]);
+  show('Local co-op   ◆   '+(party.guests.size+1)+' / 4','Travelling party',
+    'The host leads conversations and travel. Guests keep their own saves. Press Use three times beside a fallen friend within 20 seconds. Extra controllers join or leave with Start. Keyboard guest uses arrows to move, U/O to turn, N/M to tilt, H to face, I to revive, L to attack, P to guard, B to dodge, Y/T for skills and G to summon.',opts);
+}
+function guestPicker(){
+  const available=Object.keys(classes).map(classId=>actor({...fresh(),classId}));
+  for (const key of slots) {
+    if (key===slot) continue;
+    try {
+      const raw=localStorage.getItem(key);
+      if (raw) available.unshift(actor(readSave(raw)));
+    } catch {feedback('Unreadable guest slot preserved.','info');}
+  }
+  show('Local co-op','Next guest','Choose a saved character or a temporary class for the next player.',
+    [...available.map(g=>[g.name+'   ·   '+classes[g.classId].name,()=>{guestChoice=g;partyMenu();}]),['Back',partyMenu]]);
 }
 function characters() {
   const options=slots.map((key,i)=>{
@@ -138,7 +247,7 @@ function characters() {
       const raw=localStorage.getItem(key);
       const s=readSave(raw);
       const m=mission(s);
-      const title=(paths[s.subclassId]||classes[s.classId]).name+'   ·   '+(m?.area.name||'Mercy in Orrakai');
+      const title=(s.name?s.name+'   ·   ':'')+(paths[s.subclassId]||classes[s.classId]).name+'   ·   '+(m?.area.name||'Mercy in Orrakai');
       return [name+(raw?title:'New character')+(slot===key?'   ◆':''),()=>{
         if (slot===key) return close();
         try {
@@ -214,6 +323,8 @@ function journal() {
 function expedition() {
   const m=step;
   if (m.destination) {
+    delete state.position;
+    if (m.exit) state.exit=m.exit;
     if (resolve(state,m.id,'travel')) save();
     return;
   }
@@ -232,7 +343,7 @@ function expedition() {
   show(m.title,m.name,m.text,options);
 }
 function use(id) {
-  if (step) return expedition();
+  if (step) return id===(step.actor||'objective') ? expedition() : undefined;
   if (todo[id]==='inspect') {
     const c = inspect(state,id);
     save();
@@ -267,6 +378,28 @@ function feedback(message,type) {
 
 function frame(raw) {
   const v = JSON.parse(raw);
+  latest=v;
+  const pack=state.pack, now=Date.now();
+  nearby=v.resources?.find(id=>!pack?.stones.includes(id) && !(pack?.timers[id]>now));
+  $('collect').hidden=!nearby || v.hp<=0;
+  if(nearby) {
+    const f=content.campaign.finds[nearby];
+    const hint=(touch.active?'':seat.pad?'◀   ·   ':'X   ·   ')+(f.kind==='navStone'?'Mark ':f.kind==='campfire'?'Craft at ':'Gather ')+f.name;
+    if($('collect').textContent!==hint) $('collect').textContent=hint;
+  }
+  const n=v.guests.length;
+  document.body.classList.toggle('party',n>0);
+  document.body.classList.toggle('grid',n>1);
+  const box=$('allies');
+  while(box.children.length>n) box.lastElementChild.remove();
+  v.guests.forEach((g,i)=>{
+    const badge=box.children[i]||box.appendChild(document.createElement('span'));
+    badge.style.left=(i===1?2:52)+'%';
+    badge.style.top=(i===0?3:53)+'%';
+    const text='P'+(i+2)+'   '+g.name+'  ·  '+g.distance+' m\n'+(g.hp?
+      g.hp+' HP   '+g.energy+' stamina   '+g.spirit+' spirit'+(g.revive?'   ◆ Use to revive':''):'Fallen   '+g.down+'s')+(g.summons?'\n'+g.summons:'');
+    if(badge.textContent!==text) badge.textContent=text;
+  });
   health = v.hp;
   const pad = seat.pad;
   const set = (id,value)=>{if ($(id).textContent!==value) $(id).textContent=value;};
@@ -276,6 +409,9 @@ function frame(raw) {
   $('stamina').style.width = v.stamina/stats.stamina*100+'%';
   $('spirit').style.width = v.spirit/stats.maxSpirit*100+'%';
   const cooldown = t => t>0?'  '+t.toFixed(1)+'s':'';
+  const call=hero.forms.call;
+  set('companion',call?((pad?'RB':touch.active?'Call':'C')+'   '+call.name+cooldown(v.call)+(v.summons?'   ◆   '+v.summons:'')):'');
+  $('actions').querySelector('[data-action=summon]').hidden=!call;
   const skills=classes[state.classId].skills;
   set('strike',(pad?'X':'Q')+'   '+skills[0].name+cooldown(v.strike));
   set('leap',(pad?'LB':'R')+'   '+skills[1].name+cooldown(v.leap));
@@ -289,16 +425,17 @@ function frame(raw) {
     foe.lastElementChild.textContent = v.foe.windup>0?'◆  INCOMING  ◆':v.foe.delay>0?'Recovering':'';
   }
   const marker = $('marker');
-  marker.hidden=!!v.near || (!foe.hidden && v.distance<5);
+  marker.hidden=!!nearby || !!v.near || (!foe.hidden && v.distance<5);
   const onscreen = v.x>.1 && v.x<.9 && v.y>.14 && v.y<.78;
-  marker.style.left = (onscreen?v.x:.5-Math.sin(v.angle)*.37)*100+'%';
-  marker.style.top = (onscreen?v.y:.46-Math.cos(v.angle)*.24)*100+'%';
+  marker.style.left = (onscreen?v.x:.5-Math.sin(v.angle)*.37)*(n?50:100)+'%';
+  marker.style.top = (onscreen?v.y:.46-Math.cos(v.angle)*.24)*(n>1?50:100)+'%';
   marker.firstElementChild.textContent = onscreen?'◆':'➤';
   marker.firstElementChild.style.transform = onscreen?'':'rotate('+(-v.angle-Math.PI/2)+'rad)';
-  marker.lastElementChild.textContent = label(v.target)+'  ·  '+Math.ceil(v.distance)+' m';
+  marker.lastElementChild.textContent = (v.target==='pin'?'Waypoint':v.target==='trailhead'&&!label(v.target)?'East fork':label(v.target))+'  ·  '+Math.ceil(v.distance)+' m';
   marker.dataset.target = v.target;
   $('prompt').hidden = !v.near || todo[v.near]==='watch';
-  set('prompt',(pad?'A':'E')+'   ·   '+label(v.near));
+  if (v.revive || v.hp<=0) $('prompt').hidden=false;
+  set('prompt',v.hp<=0?'Fallen   ·   '+v.down+'s':(pad?'A':touch.active?'Use':'E')+'   ·   '+(v.revive?'Revive   × 3':label(v.near)));
 }
 
 async function start() {
@@ -308,15 +445,40 @@ async function start() {
   const stored=localStorage.getItem(selectedSlot);
   slot=slots.includes(stored)?stored:saveKey;
   state = readSave(localStorage.getItem(slot));
-  mission(state);
+  worldMission(state);
   todo = objectives(state);
   stats = loadout(state);
+  window.addEventListener('pagehide',()=>{
+    if(!latest || latest.inside || state.exit || state.stage!=='complete' || !['road','arena'].includes(state.zone)) return;
+    const {px,pz,yaw}=latest;
+    if(state.position && Math.hypot(px-state.position[0],pz-state.position[1])<2) return;
+    state.position=[px,pz,yaw];
+    save();
+  });
   window.chapter = {
-    start:()=>JSON.stringify({...state,enemies,skills:classes[state.classId].skills,
-      hue:paths[state.subclassId]?.colors[0].slice(1),clueIds:clues.map(c=>c.id),targets:Object.keys(todo)}),
+    start:()=>JSON.stringify({...state,wilds:content.campaign.wilds,resources:content.campaign.finds,...actor(state),atlas:content.atlas,enemies,clueIds:clues.map(c=>c.id),targets:Object.keys(todo)}),
     ready() {clearTimeout(window.startupTimer);$('loading').hidden=true;$('hud').hidden=false;},
-    checkpoint(zone) {state.zone=zone;save();},
+    checkpoint(zone) {
+      $('prompt').hidden=true;
+      $('collect').hidden=true;
+      nearby=null;
+      if (zone!=='road' && zone!=='arena') delete state.position;
+      state.zone=zone;save();
+    },
+    track(x,z,yaw) {
+      state.position=[x,z,yaw];
+      delete state.exit;
+      save();
+    },
+    clearPin(){pin=null;feedback('Waypoint reached','holy');},
     defeat(id,x,z) {
+      if(Object.hasOwn(content.campaign.wilds,id)){
+        if(forage(state,id)){
+          const wild=content.campaign.wilds[id];
+          save();feedback(wild.name+'   ·   +1 '+items[wild.loot].name,'holy');
+        }
+        return;
+      }
       if (step) {
         const name=step.name;
         if (resolve(state,id,'defeat')) { save(); feedback(name+' defeated','holy'); }
@@ -330,7 +492,10 @@ async function start() {
     death() {
       died = true;
       show(step?.area.name || 'The lower road','You have fallen','Your evidence, equipment and victories are safe. Watch for the red ring and guard or dodge as it expands.',
-        [['Retry at checkpoint',()=>location.reload()],['Return to Runalis menu',()=>$('return').click()]]);
+        [['Retry at checkpoint',()=>{
+          if (!party.guests.size && !online.hosting) return location.reload();
+          retry=true; died=false;close();
+        }],['Return to Runalis menu',()=>$('return').click()]]);
     },
     watch(dt) {
       const beat = Math.floor(riteTime/5);
@@ -344,10 +509,16 @@ async function start() {
     },
     input() {
       const wasOpen=!panel.hidden;
-      const input = seat.sample();
-      if (wasOpen || !panel.hidden || document.hidden) return 'null';
+      if (preview) return JSON.stringify({preview});
+      const input = seat.sample(party.guests.has('pad0'));
+      const guests=party.sample(!wasOpen && panel.hidden && !document.hidden);
+      touch.apply(input);
+      const stopped=wasOpen || !panel.hidden || $('survey').open || document.hidden;
+      online.input(input,stopped);
+      if (stopped || online.visiting) return 'null';
+      if (retry) {retry=false;return '{"retry":true}';}
       if (ration) {input.ration=ration; ration=null;}
-      return JSON.stringify({...input,stats,field,stage:state.stage,targets:Object.keys(todo),rite:todo.covenantHealingRite==='watch'});
+      return JSON.stringify({...input,guests,stats,field,pin,exit:state.exit,stage:state.stage,targets:Object.keys(todo),rite:todo.covenantHealingRite==='watch'});
     }, use, frame, feedback
   };
   const engine = new Engine({executable:'vendor/godot',canvas:$('canvas'),canvasResizePolicy:2,

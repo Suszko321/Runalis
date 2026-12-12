@@ -20,29 +20,43 @@ var feedback
 var regen_wait = 0.0
 var vocation
 var tint
-var minion
-var bound_time = 0.0
-var bound_cast = 0.0
+const Companion = preload("res://companion.gd")
+var allies = []
+var forms
+var title
+var downed = 20.0
+var revive_hits = 0
+var revive_wait = 0.0
+var safety = 0.0
+var drain_budget = 1.0
+var call_cd = 0.0
 const COLOURS = {"oathkeeper":"194f80","gravecaller":"7d529d","fellhunter":"a94341",
 	"waverider":"2296bb","thornbinder":"4a8447","lightbringer":"cc8f28"}
 
 func start(point, data, report):
 	vocation = data.classId
 	tint = data.get("hue",COLOURS[vocation])
+	title = data.get("name",vocation)
+	forms = data.get("forms",{})
+	model.style = int(data.get("style",0))
+	model.skin = data.get("skin","bf805b")
+	model.hair = data.get("hair","352930")
+	model.eyes = data.get("eyes","333346")
 	spawn(point,"hero",tint)
+	model.torso.scale.x = [1.0,.84,1.2][int(data.get("frame",0))]
 	if vocation!="oathkeeper":
 		model.shield.visible = false
 		model.mace.visible = false
 		for hand in model.arms:
 			model.part(hand,"gem",Vector3(0,-.7,-.16),Vector3(.24,.37,.24),"!"+tint)
-		if vocation=="gravecaller":
-			minion = Figure.new()
-			add_child(minion)
-			minion.build("priest","73558e")
-			minion.scale = Vector3.ONE*.79
-			minion.visible = false
 	skills = data.skills
 	feedback = report
+	var torch = OmniLight3D.new()
+	torch.light_color = Color("ffb970")
+	torch.omni_range = 6.8
+	torch.light_energy = 2.1
+	torch.position = Vector3(.25,2.08,.52)
+	add_child(torch)
 	add_child(pivot)
 	pivot.add_child(arm)
 	arm.add_child(camera)
@@ -64,12 +78,14 @@ func camera_step(dt,inputs):
 	yaw -= inputs.lookX + dt*inputs.turn*2.55
 	pitch = clampf(pitch-inputs.lookY-dt*inputs.tilt*1.65,-.94,.26)
 	pivot.rotation = Vector3(pitch,yaw,0)
-	pivot.position = Vector3.UP*1.65 + Basis(Vector3.UP,yaw).x*.84
+	var aspect = get_viewport().get_visible_rect().size.aspect()
+	pivot.position = Vector3.UP*1.65 + Basis(Vector3.UP,yaw).x*minf(.84,.74*aspect)
 	model.visible = arm.get_hit_length()>.96
 
-func update(dt,inputs,enemies):
+func update(dt,inputs,enemies,party):
 	camera_step(dt,inputs)
 	if inputs.has("ration"):
+		spirit = minf(stats.maxSpirit,spirit+inputs.ration.get("spirit",0))
 		hp = minf(100,hp+inputs.ration.heal)
 		stamina = minf(stats.stamina,stamina+inputs.ration.stamina)
 	var axes = Basis(Vector3.UP,yaw)
@@ -80,7 +96,24 @@ func update(dt,inputs,enemies):
 	strike_cd = maxf(0,strike_cd-dt)
 	leap_cd = maxf(0,leap_cd-dt)
 	spirit = minf(stats.maxSpirit,spirit+dt*1.55)
-	if bound_time>0: bound_dead(dt,enemies)
+	safety = maxf(0,safety-dt)
+	call_cd = maxf(0,call_cd-dt)
+	drain_budget = minf(1,drain_budget+dt)
+	if inputs.summon and forms.has("call"):
+		var form = forms.call
+		if !dismiss(form.kind) and call_cd<=0 and spirit>=form.cost:
+			spirit -= form.cost
+			call_cd = form.cd
+			for i in (3 if form.kind=="thornling" else 1): conjure(form)
+	if vocation=="gravecaller" and inputs.strike and dismiss("bound"): inputs.strike = false
+	for ally in allies.duplicate():
+		if ally.hp<=0:
+			if ally.kind=="reefGolem" and !ally.split:
+				conjure(ally.spec,true)
+				conjure(ally.spec,true)
+			allies.erase(ally)
+			ally.queue_free()
+		else: ally.update(dt,enemies,party)
 	guard = inputs.guard and stamina>1 and cooldown<.19 and dodge<=0 and leap<=0
 	if guard:
 		stamina = maxf(0,stamina-7*dt)
@@ -119,14 +152,16 @@ func update(dt,inputs,enemies):
 				strike_cd = skills[0].cd
 				spirit -= skills[0].cost
 				if vocation=="gravecaller":
-					bound_time = 10
-					minion.visible = true
-					feedback.call(skills[0].name,"holy")
+					conjure(forms.bound)
 				else: attack(enemies,1)
 			elif inputs.attack:
 				face(forward)
 				attack(enemies,0)
-	var speed = movement*(2.5 if guard or swing>.12 else 6.3*stats.speed)
+	var running = inputs.get("running",false) and !guard and swing<=0
+	if running:
+		for enemy in enemies:
+			if position.distance_to(enemy.position)<11: running = false
+	var speed = movement*(2.5 if guard or swing>.12 else (15.4 if running else 6.3)*stats.speed)
 	if dodge>0:
 		speed = dash_dir*10
 		dodge = maxf(0,dodge-dt)
@@ -145,21 +180,30 @@ func link(enemy,origin=Vector3.ZERO):
 	t.tween_property(ray,"scale:x",.001,.16)
 	t.tween_callback(ray.queue_free)
 
-func bound_dead(dt,enemies):
-	bound_time -= dt
-	bound_cast -= dt
-	minion.visible = bound_time>0
-	minion.position = Vector3(-1.15,.32+sin(bound_time*3)*.12,.35).rotated(Vector3.UP,yaw)
-	minion.rotation.y = yaw
-	minion.animate(dt,0)
-	if bound_cast>0: return
-	for enemy in enemies:
-		if enemy.hp<=0 or position.distance_to(enemy.position)>9 or !clear_line(enemy.position): continue
-		link(enemy,minion.position)
-		enemy.hp -= 12
-		enemy.flash()
-		bound_cast = 1.3
-		break
+func companions():
+	var names = []
+	for ally in allies: names.append(ally.spec.name+" "+str(ceili(ally.hp)))
+	return " · ".join(names)
+
+func conjure(spec,small=false):
+	var ally = Companion.new()
+	get_parent().add_child(ally)
+	ally.start(self,spec,allies.size(),small)
+	allies.append(ally)
+	pulse("!"+spec.hue,1.35)
+	feedback.call(spec.name,"holy")
+
+func dismiss(kind=""):
+	var removed = false
+	for ally in allies.duplicate():
+		if kind=="" or ally.kind==kind:
+			allies.erase(ally)
+			ally.queue_free()
+			removed = true
+	return removed
+
+func recall():
+	for ally in allies: ally.position = position
 
 func attack(enemies,kind):
 	cooldown = .43 if kind==0 else .55
@@ -189,7 +233,7 @@ func attack(enemies,kind):
 
 func receive(enemy):
 	var to_enemy = enemy.position-position
-	if dodge>0 or leap>0 or to_enemy.length()>enemy.reach+.54 or not clear_line(enemy.position) or enemy.facing.dot(-to_enemy.normalized())<.26:
+	if safety>0 or dodge>0 or leap>0 or to_enemy.length()>enemy.reach+.54 or not clear_line(enemy.position) or enemy.facing.dot(-to_enemy.normalized())<.26:
 		feedback.call("Evaded","evade")
 		return
 	var amount = maxf(1,enemy.data.damage-stats.armour)
@@ -203,4 +247,3 @@ func receive(enemy):
 		flash()
 		feedback.call("−%d HP" % amount,"hurt")
 	hp = maxf(0,hp-amount)
-

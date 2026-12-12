@@ -19,8 +19,8 @@ func build():
 	terrain()
 	town()
 	gatehouse()
-	interior(60,true)
-	interior(85,false)
+	interior(-260,true)
+	interior(-285,false)
 	lower_road()
 	well()
 	batch()
@@ -55,31 +55,17 @@ func terrain():
 	ramp(0,25,-1.5,54,18,3,GRASS)
 	ramp(0,25,-1.47,6.5,18,3,ROAD)
 	box(Vector3(0,-3.5,56),Vector3(74,1,44),GRASS,true)
-	box(Vector3(0,-5,5),Vector3(225,1,208),GRASS)
+	# Keep the cart fork and valley floor open to the rest of Echoryn.
 	for i in 36:
-		var angle = i*TAU/36
-		var h = randf_between(20,54)
-		var p = Vector3(sin(angle)*109,-7,cos(angle)*107+22)
-		pillar(p,55,h,["556285","526580","415873"][i%3],"cone")
-		pillar(p+UP*h*.74,14.6,h*.27,"d4d6e0","cone")
-	# Natural borders around the walkable lower road.
-	for i in 170:
-		var z = randf_between(16,85)
-		var x = (randf_between(13,32) if i%2 else randf_between(-32,-10)) + clampf((z-34)*.46,0,12)
-		if i < 22:
-			x = randf_between(-9,30)
-			z = randf_between(71,80)
-		var p = Vector3(x,grade(z)-.3,z)
-		pine(p,randf_between(3,12))
-		if i%3 == 0: part(self,"gem",p,Vector3(6,5,8),"717477")
+		var p = Vector3(randf_between(-32,-12),-3,randf_between(35,85))
+		pine(p,randf_between(4,13))
 	for i in 42:
 		var x = randf_between(-32,32)
 		pine(Vector3(x,1,randf_between(-40,-30)),randf_between(6,15))
 	for s in [-1,1]:
-		wall(Vector3(s*11,0,25),Vector3(1,12,19))
-		wall(Vector3(s*16+5,-2,45),Vector3(1,10,27),Vector3(0,.45,0))
-		wall(Vector3(12+s*15,-2,63),Vector3(1,10,22))
-	wall(Vector3(11,-2,72),Vector3(32,10,1))
+		wall(Vector3(s*11,0,22),Vector3(1,12,14))
+		wall(Vector3(s*24,-.6,-8),Vector3(1,8,48))
+	wall(Vector3(0,-1.8,-31),Vector3(48,7,1))
 
 func grade(z):
 	return -clampf((z-16)/6.0,0,3)

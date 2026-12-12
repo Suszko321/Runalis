@@ -328,4 +328,35 @@ export function eat(s) {
   return true;
 }
 
+// A change of objective on the surface never changes the character's position.
+// Journal IDs stay compatible with the earlier build's journey checkpoints.
+export const outdoors=id=>id==='town'||id==='crossing'||Object.hasOwn(content.atlas.sites,id);
+const entrances={orchardCellar:'ashenOrchard',foundersCistern:'ashenOrchard',
+  lastwatchCrypts:'lastwatch',prisonworks:'lastDawnKeep',hearthmereVault:'lastDawnKeep',
+  forgottenOssuary:'ossuaryGate',aqueduct:'zarynth',rootChamber:'zarynth'};
+export function worldMission(s) {
+  let m=mission(s);
+  if (!m) return null;
+  if (m.destination && outdoors(m.area.id) && outdoors(m.destination)) {
+    const zone=s.zone;
+    resolve(s,m.id,'travel');
+    s.zone=zone;
+    m=mission(s);
+  }
+  if (m.destination && outdoors(m.area.id)) {
+    const area=content.atlas.sites[entrances[m.destination]];
+    return {...m,area,x:0,d:area.length,name:'Enter '+m.name,actor:null};
+  }
+  if (m.destination && outdoors(m.destination)) {
+    const exit=entrances[m.area.id];
+    return {...m,exit,name:'Exit to '+content.atlas.sites[exit].name};
+  }
+  if (m.area.id==='crossing') return {...m,area:content.atlas.sites.pilgrimCrossing};
+  if (m.id==='act1RitualOrders'||m.id==='theRedSeal.repentantCultist')
+    return {...m,area:content.atlas.sites.ridgePass,d:m.id==='act1RitualOrders'?12:23};
+  if (m.id==='oldBlightedRoad') return {...m,area:content.atlas.sites.oldRoad,d:14};
+  if (m.id==='eastBank') return {...m,area:content.atlas.sites.watcherRidge,d:6};
+  return m;
+}
+
 

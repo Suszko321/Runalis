@@ -1,6 +1,6 @@
 extends "res://world.gd"
 
-# A single streamed sector owns its terrain, collision and scenery batches.
+# Local architecture and set dressing shared by surface sites and dungeons.
 var area
 var objective = ""
 var marker
@@ -8,7 +8,7 @@ var wheel
 var distance
 var theme
 
-func open(data):
+func open(data,exterior=false):
 	area = data
 	distance = int(data.length)
 	theme = data.theme
@@ -23,6 +23,8 @@ func open(data):
 	var ground = "605368" if inside else ("878084" if theme in ["ruin","city","fort"] else GRASS)
 	if span:
 		causeway(center,depth)
+	elif exterior:
+		box(center+UP*.018,Vector3(6,.046,depth),ROAD)
 	else:
 		box(center-UP*.55,Vector3(30,1.1,depth),ground,true)
 		box(center,Vector3(6.2,.048,depth),DARK if inside else ROAD)
@@ -32,10 +34,9 @@ func open(data):
 			var p = Vector3(randf_between(-10,10),.025,randf_between(-distance-4,4))
 			var hue = "77697b" if inside else ("caa77a" if absf(p.x)<3.3 else "9caa67")
 			box(p,Vector3(randf_between(.16,.65),.02,.2),hue)
-	for z in [6,-distance-6]:
-		wall(Vector3(0,1,z),Vector3(31,6,.8))
+	if !exterior:
+		for z in [6,-distance-6]: wall(Vector3(0,1,z),Vector3(31,6,.8))
 	if inside: vault(center,depth)
-	else: valley(center,span)
 	for s in [-1,1]:
 		for d in range(3,distance,12):
 			if !span: lamp(Vector3(s*7.3,0,-d))
@@ -120,22 +121,6 @@ func arch(z,w,hue):
 	box(Vector3(0,5.5,z),Vector3(w*2+.85,.55,.78),hue)
 	part(self,"gem",Vector3(0,5.5,z),Vector3(1.3,2,1.2),GOLD)
 	part(self,"gem",Vector3(0,5.5,z+.35),Vector3(.7,1.12,1),GLOW)
-
-func valley(center,span):
-	box(center-UP*(25 if span else 1),Vector3(240,.5,225),"346782" if span else "69784d")
-	for i in 32:
-		var a = i*TAU/32
-		var p = center+Vector3(74*sin(a),-8,84*cos(a))
-		var h = randf_between(24,61)
-		pillar(p,46,h,"596782" if i%2 else "667990","cone")
-		pillar(p+UP*h*.78,10,h*.23,"e1deda","cone")
-	for i in 112:
-		var p = Vector3(randf_between(16,41)*(1 if i%2 else -1),-2,randf_between(-distance-21,14))
-		if span: pillar(p-UP*25,10,randf_between(18,41),"60556a","tower")
-		else: pine(p,randf_between(6,19))
-	if !span:
-		for i in 28:
-			pine(Vector3(randf_between(-25,25),0,-distance-randf_between(8,17)),randf_between(5,18))
 
 func causeway(center,depth):
 	var stone = theme=="ravine"
@@ -224,10 +209,12 @@ func dock():
 
 func show_object(m,point):
 	if marker: marker.queue_free()
-	marker = joint(self,point-position)
+	marker = joint(self,to_local(point))
 	objective = m.id
 	if m.role=="gate":
-		flag(point-position+Vector3(2,5.25,0),TEAL,.96)
+		part(marker,"box",UP*1.46,Vector3(2.36,2.89,.38),WOOD)
+		for y in [.46,1.58,2.54]: part(marker,"box",UP*y,Vector3(2.51,.12,.47),GOLD)
+		part(marker,"gem",UP*1.6,Vector3(.47,.67,.58),GLOW)
 	elif m.role=="note":
 		if m.id in ["familyTable","rootPulse","act1RelicCradle"]: return
 		if m.id=="blackIrrigation":
@@ -257,4 +244,3 @@ func show_object(m,point):
 
 func _process(dt):
 	if wheel: wheel.rotate_x(dt*.38)
-

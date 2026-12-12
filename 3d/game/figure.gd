@@ -1,5 +1,9 @@
 extends "res://art.gd"
 
+var skin = "bf805b"
+var hair = "352930"
+var style = 0
+var eyes = "333346"
 var torso
 var legs = []
 var arms = []
@@ -24,7 +28,7 @@ func build(role,hue=BLUE):
 func person(role,hue):
 	var knight = role in ["hero","fighter","guard"]
 	var trim = GOLD if role != "fighter" else "bd6841"
-	var face = "bf805b"
+	var face = skin
 	for i in [-1,1]:
 		var leg = joint(torso,Vector3(i*.153,0,0))
 		legs.append(leg)
@@ -49,7 +53,7 @@ func person(role,hue):
 	part(torso,"box",Vector3(0,.051,-.262),Vector3(.2,.15,.04),trim)
 	part(torso,"box",Vector3(0,.37,-.24),Vector3(.28,.54,.054),hue)
 	part(torso,"post",UP*.634,Vector3(.59,.119,.53),trim)
-	if knight:
+	if knight and style==0:
 		part(torso,"gem",UP*.894,Vector3(.51,.64,.51),metal)
 		part(torso,"post",UP*.867,Vector3(.493,.28,.51),steel)
 		part(torso,"post",UP*.93,Vector3(.516,.092,.522),trim)
@@ -59,10 +63,21 @@ func person(role,hue):
 		part(torso,"gem",Vector3(0,1.14,.23),Vector3(.117,.24,.41),hue,Vector3(.54,0,0))
 	else:
 		part(torso,"gem",UP*.89,Vector3(.46,.55,.44),face)
-		part(torso,"gem",UP*1.037,Vector3(.51,.37,.5),WOOD if role=="villager" else hue)
+		if style!=5: part(torso,"gem",UP*1.037,Vector3(.51,.37,.5),hair if knight and style!=4 else (WOOD if role=="villager" else hue))
+		if style==2: part(torso,"taper",Vector3(0,.75,.17),Vector3(.57,.78,.37),hair)
+		if style==6:
+			part(torso,"gem",Vector3(0,1.1,.24),Vector3(.31,.29,.32),hair)
+			part(torso,"post",Vector3(0,1.01,.3),Vector3(.16,.07,.16),GOLD)
+			part(torso,"taper",Vector3(0,.84,.37),Vector3(.21,.36,.25),hair,Vector3(-.35,0,0))
+		if style in [1,2,6]:
+			for k in 6:
+				part(torso,"gem",Vector3((k-2.5)*.074,1.014+sin(k*1.2)*.026,-.14),Vector3(.13,.16,.17),hair)
+		if style==3: part(torso,"gem",UP*1.23,Vector3(.17,.37,.54),hair)
+		if style==4: part(torso,"gem",Vector3(0,.93,.13),Vector3(.69,.78,.62),hue)
 		for i in [-1,1]:
-			part(torso,"box",Vector3(.088*i,.899,-.207),Vector3(.057,.039,.027),DARK)
-			part(torso,"post",Vector3(.207*i,.83,.039),Vector3(.103,.41,.32),WOOD if role=="villager" else hue)
+			part(torso,"box",Vector3(.088*i,.899,-.207),Vector3(.06,.044,.027),eyes)
+			part(torso,"box",Vector3(.088*i,.941,-.205),Vector3(.084,.019,.027),hair,Vector3(0,0,.13*i))
+			if style not in [1,3,5]: part(torso,"post",Vector3(.207*i,.83,.039),Vector3(.103,.41,.32),hair if style==2 else (WOOD if role=="villager" else hue))
 		if role=="priest":
 			part(torso,"taper",UP*1.22,Vector3(.51,.36,.53),CREAM)
 			part(torso,"post",UP*1.1,Vector3(.52,.11,.53),GOLD)
@@ -129,4 +144,3 @@ func animate(dt,speed,swing=0.0,guard=false,dodge=0.0,leap=0.0,windup=0.0):
 	arms[0].rotation.y = -.24 if guard else 0
 	if mace: mace.rotation.x = -.64 + swing*.7
 	if shield: shield.rotation.y = -1.09 if guard else -.32
-

@@ -13,6 +13,14 @@ export function readSave(raw) {
   const s = JSON.parse(raw);
   const list = (a, test) => Array.isArray(a) && a.length <= 120 && new Set(a).size === a.length && a.every(test);
   if (s?.version !== 1 || s.questId !== quest.id || !Object.hasOwn(content.classes,s.classId) || s.level !== 3 ||
+      (s.position!=null && (!Array.isArray(s.position)||s.position.length!==3||!s.position.every(Number.isFinite)||
+        s.position[0]<-66||s.position[0]>2170||s.position[1]<-63||s.position[1]>668||Math.abs(s.position[2])>7)) ||
+      (s.name!==undefined && (typeof s.name!=='string'||s.name.length>24)) ||
+      (s.pact!==undefined && !Object.hasOwn(content.summons.water,s.pact)) ||
+      (s.grove!==undefined && !['elder','thornlings'].includes(s.grove)) ||
+      (s.appearance?.eyes!=null && (!Number.isInteger(s.appearance.eyes)||s.appearance.eyes<0||s.appearance.eyes>=6)) ||
+      (s.appearance!==undefined && (!s.appearance || !['style','dye','skin','hair','frame'].every(k=>
+        Number.isInteger(s.appearance[k]) && s.appearance[k]>=0 && s.appearance[k]<({style:7,dye:12,skin:18,hair:18,frame:3})[k]))) ||
       (s.subclassId!=null && !content.classes[s.classId].paths.includes(s.subclassId)) ||
       !['upstairs','shop','town','road','arena'].includes(s.zone) ||
       !(s.stage === 'complete' || quest.stages.some(t => t.id === s.stage)) ||
@@ -23,6 +31,7 @@ export function readSave(raw) {
         s.lantern.every(v => Number.isFinite(v) && Math.abs(v) <= 90))) ||
       ![s.karma,s.relationships,s.rewards].every(v => v && typeof v === 'object' && !Array.isArray(v)))
     throw new Error('Unknown or damaged 3D save. It has been left untouched.');
+  if (s.pack && !validPack(s.pack)) throw new Error('Invalid expedition pack. Your save has been left untouched.');
   return s;
 }
 
@@ -126,7 +135,38 @@ export function loadout(s) {
   const shield = items[s.equipment === gear[1] ? gear[1] : 'crackedVowShield'];
   const traits=content.paths[s.subclassId]?.traits || {};
   return {damage:Math.round((10 + weapon.baseDamage + weapon.power)*(traits.damage||1)),
-    stamina:100 + (shield.stamina || 0), speed:1+(traits.moveSpeedPct||0)/100, armour:traits.armour||0,
-    maxSpirit:40+(traits.maxSpirit||0), thorns:traits.thornsPct||0, blockCost:10-(traits.blockCostReductionPct||0)/10,
+    stamina:100 + (shield.stamina || 0), speed:1+(traits.moveSpeedPct||0)/100, armour:(traits.armour||0)+(s.pack?.goods.roughLegwraps?items.roughLegwraps.armour:0),
+    maxSpirit:40+(traits.maxSpirit||0)+(s.pack?.goods.thornCharm?items.thornCharm.spirit:0), thorns:traits.thornsPct||0, blockCost:10-(traits.blockCostReductionPct||0)/10,
     iron:shield.id === gear[1], steel:weapon.id === gear[0]};
+}
+
+const supplies = ['emberleaf','riverReed','gravecap','bitterStew','thornCharm','boneShard','paleEssence','roughLegwraps','shrineTonic'];
+function validPack({goods,timers,stones}) {
+  return goods && timers && Array.isArray(stones) && stones.every(id=>content.campaign.finds[id]?.kind==='navStone') &&
+    Object.entries(goods).every(([k,n])=>supplies.includes(k)&&Number.isSafeInteger(n)&&n>=0) &&
+    Object.entries(timers).every(([k,n])=>(Object.hasOwn(content.campaign.finds,k)||Object.hasOwn(content.campaign.wilds,k))&&Number.isFinite(n));
+}
+export function forage(s,id,now=Date.now()) {
+  if(!Object.hasOwn(content.campaign.finds,id) && !Object.hasOwn(content.campaign.wilds,id)) return false;
+  const find=content.campaign.finds[id]||{kind:content.campaign.wilds[id].loot,seconds:180};
+  if(find.kind==='campfire') return false;
+  const {goods,timers,stones}=s.pack??={goods:{},timers:{},stones:[]};
+  if(find.kind==='navStone') {
+    if(stones.includes(id)) return false;
+    stones.push(id);
+  } else {
+    if(timers[id]>now) return false;
+    for(const key of Object.keys(timers)) if(timers[key]<=now) delete timers[key];
+    timers[id]=now+1000*(find.seconds||45);
+    goods[find.kind]=(goods[find.kind]||0)+1;
+  }
+  return true;
+}
+export function make(s,id) {
+  const recipe=content.recipes.find(r=>r.id===id), goods=s.pack?.goods;
+  if(!recipe || !goods || (!content.items[id].stack && goods[id])) return false;
+  if(recipe.materials.some(([key,count])=>(goods[key]||0)<count)) return false;
+  for(const [key,count] of recipe.materials) goods[key]-=count;
+  goods[id]=(goods[id]||0)+recipe.outputQty;
+  return true;
 }
