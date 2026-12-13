@@ -6,6 +6,7 @@ const PAVE = "b09781"
 const SLATE = "334762"
 const TILE = "9c4836"
 var gate = StaticBody3D.new()
+var bill = Node3D.new()
 var doors = []
 var rng = RandomNumberGenerator.new()
 var opened = false
@@ -149,6 +150,17 @@ func tower(p,h,roof):
 	box(p+Vector3(.91,h+6.37,0),Vector3(1.88,.64,.1),RED)
 
 func town():
+	# Guild ledger, copper badge, pinned bills and watch lamp.
+	for side in [-1,1]:
+		box(Vector3(13.4+side*1.24,1.34,10.73),Vector3(.17,2.68,.17),WOOD,true)
+	box(Vector3(13.4,1.55,10.73),Vector3(2.43,1.55,.16),OAK,true)
+	box(Vector3(13.4,2.45,10.73),Vector3(3,.22,.68),TEAL)
+	for i in 3:
+		box(Vector3(12.7+i*.7,1.52,10.62),Vector3(.55,.9,.03),CREAM,false,Vector3(0,0,.11*(i-1)))
+		for j in 4: box(Vector3(12.7+i*.7,1.8-j*.1,10.59),Vector3(.32,.029,.016),WOOD)
+		part(self,"gem",Vector3(12.7+i*.7,1.29,10.58),Vector3(.14,.13,.06),RED)
+	part(self,"ring",Vector3(13.4,2.7,10.66),Vector3.ONE*.75,GOLD,Vector3(PI/2,0,0))
+	lantern(Vector3(14.64,2.65,10.73))
 	house(Vector3(14,0,0),10,8,"deb17e",TILE)
 	house(Vector3(-15,0,0),11,8,CREAM,SLATE)
 	house(Vector3(-16,1.2,-10),10,6,"c28e69",TILE)
@@ -294,6 +306,15 @@ func lower_road():
 		pillar(p,.29,2.51,WOOD)
 		for j in 2: box(p+Vector3(.27-j*.56,2.24-j*.51,0),Vector3(1.66,.42,.19),OAK)
 		pillar(p+Vector3(.81,0,.2),.87,1.28,STONE,"taper")
+		if z==35:
+			add_child(bill)
+			bill.position = p+Vector3(-.36,1.58,-.123)
+			bill.rotation.z = -.13
+			bill.visible = false
+			part(bill,"box",Vector3.ZERO,Vector3(.49,.58,.028),CREAM)
+			for row in 4:
+				part(bill,"box",Vector3(-.03,.14-row*.071,-.016),Vector3(.31-.04*(row%2),.019,.01),WOOD)
+			part(bill,"gem",Vector3(.104,-.154,-.031),Vector3(.132,.137,.038),"!ce3627")
 	box(Vector3(6,-2.96,46),Vector3(6.8,.08,30),ROAD,false,Vector3(0,.464,0))
 	box(Vector3(11,-2.95,44),Vector3(1.8,.08,27),"42777b",false,Vector3(0,.464,0))
 	pillar(Vector3(12,-3,60),22,.124,ROAD,"tower")
@@ -364,4 +385,3 @@ func well():
 	glow.omni_range = 6
 	glow.position = p+UP*2
 	add_child(glow)
-

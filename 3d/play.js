@@ -1,3 +1,5 @@
+import {enroll,xp,award,current,accept,equip} from './career.js';
+import {ledger} from './ledger.js';
 import { content } from './content.js';
 import { fresh,saveKey,readSave,objectives,choices,answer,defeat,inspect,loadout,forage,make } from './story.js';
 import { controls } from './input.js';
@@ -11,7 +13,7 @@ import { mission,resolve,eat,worldMission,outdoors } from './campaign.js';
 const $ = id => document.getElementById(id);
 const {quest,nodes,enemies,classes,paths,items,clues} = content;
 const names = {
-  down:'Downstairs · Herb room', up:'Upstairs · Mara’s room', shopDoor:'South door · Orrakai',
+  guildBoard:'Guild Factor',guildClue:'Torn carter’s bill',quarry:'Guild hunt',down:'Downstairs · Herb room', up:'Upstairs · Mara’s room', shopDoor:'South door · Orrakai',
   retort:'The Root & Retort', orrakaiSouthGate:'South Gate', cart:'Damaged cart', square:'Lower ward',market:'Market Steps',
   bend:'Pumping house',east:'Old Well',wellTrack:'Lower road',shopLane:'Apothecary lane',
   ...Object.fromEntries([...clues,...enemies].map(v=>[v.id,v.name]))
@@ -30,22 +32,108 @@ let slot;
 const seat = controls($('canvas'), menuKey);
 const touch=touchControls(menuKey);
 let preview=null, guestChoice, hero, latest, retry=false;
-const party=localParty(feedback,()=>!online.visiting && panel.hidden && !$('creator').open && !$('survey').open && $('loading').hidden,
+const party=localParty(feedback,()=>!online.visiting && (panel.hidden||livePanel) && !$('creator').open && !$('survey').open && $('loading').hidden,
   ()=>guestChoice||actor({...fresh(),classId:'gravecaller',name:'Guest'}));
 const online=network(party,feedback,show,close,()=>latest);
 let step, field, ration, pin, health=100;
 const label = id => (step && id===(step.actor || 'objective')) ? step.name :
   names[id] || nodes[todo[id]]?.speaker || (id==='covenantHealingRite'?'Sister Neria':'');
+let creating=false,tracking=false,goalText='',livePanel=false;
+const roster=new Map(),meals={};
+function members(){
+  return [state,...[...party.guests.values()].map(g=>roster.get(g.data.uid)?.s).filter(Boolean)];
+}
+function persist(s){
+  if(s===state)return save();
+  const link=roster.get(s.career.uid);
+  if(!link||link.key===slot||link.s!==s)return;
+  if(!writeCharacter(link.key,s))return;
+  const data=actor(s);
+  if(guestChoice?.uid===data.uid)guestChoice=data;
+  for(const g of party.guests.values())if(g.data.uid===data.uid)g.data=data;
+}
+function writeCharacter(key,s){
+  try{
+    const raw=localStorage.getItem(key);
+    if(raw&&readSave(raw).career?.uid!==s.career.uid&&readSave(raw).career)throw Error('Slot changed');
+    localStorage.setItem(key,JSON.stringify(s));return true;
+  }catch{ $('warning').textContent='Could not save '+(s.name||'guest')+'. Check storage and other open tabs.';return false; }
+}
+function track(on){
+  tracking=on;state.guildGuide=on;pin=null;save();
+}
+const records=ledger({show,close,persist,members,track,drink(s){
+  const seatId=s===state?'leader':[...party.guests].find(([,g])=>g.data.uid===s.career.uid)?.[0];
+  const hp=seatId==='leader'?health:latest?.guests.find(g=>g.id===seatId)?.hp;
+  if(!seatId||!hp||hp>=loadout(s).maxHp)return false;
+  meals[seatId]={heal:items.fieldRations.heal,stamina:items.fieldRations.stamina};
+  return true;
+}});
+function guideHunt(){
+  if(!tracking)return null;
+  const group=members();
+  const h=group.map(current).find(Boolean);
+  if(!h)return {target:'guildBoard',label:'Guild Factor · South Gate'};
+  const hunters=group.filter(s=>current(s)===h),entries=hunters.map(s=>s.career.guild[h.id]);
+  const count=Math.min(...entries.map(g=>g.count));
+  const label=h.title+'   ·   '+hunters.map((s,i)=>(s.name||classes[s.classId].name)+' '+entries[i].count+'/'+h.count).join('  /  ');
+  if(count===h.count)return {target:'guildBoard',label:label+'   ·   Collect payment'};
+  if(h.key==='orchard-rot')return {target:'story',label:label+'   ·   Follow Ashes of Orrakai into the cellar'};
+  if(!['investigateOldWell','returnOldWellEvidence','witnessHealingRite','confrontEvidence','returnToMara','complete'].includes(state.stage))
+    return {target:'story',label:label+'   ·   Finish Callworth’s briefing'};
+  const clue=entries.find(g=>g.plan);
+  return {id:h.id,key:h.key,target:clue?'quarry':'guildClue',name:h.target,count,plan:clue?.plan||'',label};
+}
+function inspectBill(){
+  const h=members().map(current).find(Boolean);
+  if(!h)return close();
+  const choose=plan=>{
+    for(const s of members())if(current(s)===h){s.career.guild[h.id].plan=plan;persist(s);}
+    close();
+  };
+  show('Guild   ◆   '+h.title,'Torn carter’s bill',h.key==='roadlings'?
+    'The wheels are clean. Claw marks climb the underside of the cart. Cut the harness to scatter the nest or strike the cargo bell to draw a pair together.':
+    h.key==='ash-wolves'?'A blood trail leads south beyond the well. Follow it to the trees.':'A second toll ledger points east of the wreck. The bandits have lookouts.',
+    [['Follow the tracks   ·   one at a time',()=>choose('quiet')],['Ring the cargo bell   ·   pairs',()=>choose('bell')]]);
+}
+function enrollGuest(key,s){
+  enroll(s);
+  if(!writeCharacter(key,s))return;
+  roster.set(s.career.uid,{key,s});
+  guestChoice=actor(s);partyMenu();
+}
+function createGuest(){
+  const key=slots.find(k=>k!==slot&&localStorage.getItem(k)===null);
+  if(!key)return guestPicker();
+  close();
+  creator({...fresh(),level:1},p=>preview=p,draft=>{
+    if(!draft)return partyMenu();
+    enrollGuest(key,enroll(draft,true));
+  },true);
+}
+function newHero(restart=false){
+  creating=true;
+  creator({...fresh(),level:1},p=>preview=p,draft=>{
+    if(!draft){if(restart){creating=false;close();}else $('return').click();return;}
+    state=enroll(draft,true);creating=false;tracking=false;save();close();
+    if(restart&&!$('warning').textContent)location.reload();
+  },true);
+}
+function individual(index=0){
+  const s=members()[index];
+  if(s)records.book(s);else feedback('Select a saved guest in Co-op party first.','info');
+}
 function save() {
+  if(creating)return;
   todo = objectives(state);
   stats = loadout(state);
   hero=actor(state);
-  $('vitals').querySelector('small').textContent=(state.name||paths[state.subclassId]?.name||classes[state.classId].name)+'  ·  III';
+  $('vitals').querySelector('small').textContent=(state.name||paths[state.subclassId]?.name||classes[state.classId].name)+'  ·  Lv '+state.level;
   const stage = quest.stages.find(t => t.id === state.stage);
   $('stage').textContent = stage?.title || 'Chapter complete';
   $('count').textContent = '';
   let goal = stage?.objectives[0].label || 'Rest at the Root & Retort. Open the pause menu to replay.';
-  if (state.stage==='speakWithMara') $('count').textContent=(touch.active?'Ⅱ':'Esc')+'   ·   Create character before speaking to Mara';
+  if(state.stage==='speakWithMara')$('count').textContent='Esc   ·   Co-op party and character';
   if (state.stage === 'aidPlagueTents') {
     goal = Object.keys(todo).map(label).join('  ·  ');
     $('count').textContent = (3-Object.keys(todo).length) + ' / 3 errands';
@@ -61,7 +149,7 @@ function save() {
   step = worldMission(state);
   if (step) {
     const {id,actor,x,d,role,foe,area} = step;
-    field = area.id==='town' ? null : {id,x,d,role,foe:foe||null,area,inside:!outdoors(area.id)};
+    field = area.id==='town' ? null : {id,x,d,role,speaker:step.name,foe:foe||null,area,inside:!outdoors(area.id)};
     todo = {[actor || 'objective']:id};
     document.querySelector('aside small').textContent = '◆  '+(state.rewards.pilgrimRoadPermit?'Act II':'Ashes of Orrakai');
     $('stage').textContent=step.title;
@@ -70,6 +158,7 @@ function save() {
     $('count').textContent = step.end?'Expedition complete':area.name+'   ·   '+(state.rewards.pilgrimRoadPermit ?
       state.journey.relics.length+' / 3 witnesses' : state.journey.events.length+' records');
   }
+  goalText=goal;
   $('goal').textContent = goal;
   try {
     localStorage.setItem(slot, JSON.stringify(state));
@@ -89,8 +178,10 @@ function focusOption(n) {
   buttons[selected].scrollIntoView({block:'nearest'});
 }
 function show(heading,title,text,options) {
+  livePanel=party.guests.size>0 && !died && (heading.includes('Select') || heading.includes('Mercy')||heading.includes('Evidence')||title==='Torn carter’s bill'||heading===step?.title||heading.includes('Equipment'));
+  document.body.classList.toggle('reading',livePanel);
   touch.clear();
-  party.clear();
+  if(!livePanel)party.clear();
   seat.clear();
   $('eyebrow').textContent = heading;
   $('speaker').textContent = title;
@@ -107,14 +198,20 @@ function show(heading,title,text,options) {
   focusOption(0);
 }
 function close() {
-  panel.hidden = true;
-  seat.clear();
-  touch.clear();
-  party.clear();
+  document.body.classList.remove('reading');
+  if(!livePanel)party.clear();
+  livePanel=false;
+  panel.hidden=true;
+  seat.clear();touch.clear();
   $('canvas').focus();
 }
 function menuKey(key) {
   if ($('creator').open || $('survey').open) return true;
+  if(panel.hidden && !online.visiting && latest && ['F3','F4','F6'].includes(key)){
+    if(key==='F6')track(!tracking);
+    else individual(key==='F3'?0:1);
+    return true;
+  }
   if (key==='KeyX' && panel.hidden && !online.visiting && !$('collect').hidden) {collect();return true;}
   if (key==='KeyV' && panel.hidden && !online.visiting && latest && !latest.inside) {survey();return true;}
   if (panel.hidden) {
@@ -175,9 +272,10 @@ function pause() {
   if (online.visiting) return online.pause();
   const options = [['Resume',close]];
   if (latest && !latest.inside) options.push(['World map   ·   V',survey]);
-  if (!party.guests.size) options.push([state.stage==='speakWithMara'?'Create character':'Edit appearance',editCharacter]);
+  options.push(['Edit appearance',editCharacter]);
+  members().forEach((s,i)=>options.push(['P'+(i+1)+' · '+(s.name||classes[s.classId].name)+' · Inventory & skills',()=>records.book(s)]));
+  options.push([tracking?'Track campaign   ·   F6':'Track Guild board or hunt   ·   F6',()=>{track(!tracking);close();}]);
   options.push(['Co-op party   ·   '+(party.guests.size+1)+' / 4',partyMenu]);
-  if (state.stage==='speakWithMara') options.push(['Choose class',chooseClass]);
   if (step) options.push(['Journey log',journal]);
   if (step && health<100 && state.rewards.fieldRations) options.push(['Eat field rations   ·   '+state.rewards.fieldRations+' left',()=>{
     close();
@@ -187,16 +285,16 @@ function pause() {
     feedback('Field rations   +'+ration.heal+' HP','holy');
   }]);
   if (state.pack) options.push(['Field pack',()=>supplies()]);
-  if (state.kills.length) options.push(['Equipment',loot]);
+
   options.push(['3D characters   ·   Slot '+(slots.indexOf(slot)+1),characters]);
   options.push([touch.active?'Hide touch controls':'Show touch controls',()=>{touch.enable(!touch.active);close();}]);
   options.push(['Restart 3D adventure…',()=>show('New journey','Restart Mercy in Orrakai?',
     'This replaces 3D slot '+(slots.indexOf(slot)+1)+'. Your other characters and 2D profiles are separate.',
-    [['Keep playing',close],['Restart 3D chapter',()=>{ state=fresh(); save(); if (!$('warning').textContent) location.reload(); }]])]);
+    [['Keep playing',close],['Restart 3D chapter',()=>{ close();newHero(true); }]])]);
   options.push(['Return to Runalis menu',()=>$('return').click()]);
   show('Runalis 3D   ◆   Prototype','Journey paused',
     touch.active?'Move with the left stick. Drag anywhere else to look. Face turns to the marker. Use interacts or revives. Hold attack or guard while moving.':
-    'WASD moves. Hold Shift to run. V opens the map. X gathers or uses a campfire. Drag or arrows look. F faces the marker. E interacts. J attacks, K guards and Space dodges. Q and R cast skills. C calls a companion for Gravecallers, Thornbinders and Waveriders. F2 adds a keyboard guest.',options);
+    'WASD moves. Hold Shift to run. V opens the map. X gathers or uses a campfire. Drag or arrows look. F faces the marker. E interacts. J attacks, K guards and Space dodges. Q, R, 3, 4 and 5 cast assigned skills. F3 and F4 open character records. F6 switches Guild guidance. C calls a companion for Gravecallers, Thornbinders and Waveriders. F2 adds a keyboard guest.',options);
 }
 function editCharacter() {
   close();
@@ -204,8 +302,7 @@ function editCharacter() {
     seat.clear();
     if (!draft) return;
     state=draft;
-    save();
-    if (!$('warning').textContent) location.reload();
+    save();close();
   });
 }
 function partyMenu() {
@@ -222,11 +319,12 @@ function partyMenu() {
       if (!pad || party.guests.has('pad'+pad.index)) continue;
       opts.push(['Join on controller '+(pad.index+1),()=>{party.add('pad'+pad.index,guestChoice||actor(fresh()));close();}]);
     }
+    if(slots.some(k=>k!==slot&&!localStorage.getItem(k)))opts.push(['Create guest character',createGuest]);
     opts.push(['Next guest   ·   '+(guestChoice?.name||'Gravecaller'),guestPicker]);
   }
   opts.push(['Back',pause]);
   show('Local co-op   ◆   '+(party.guests.size+1)+' / 4','Travelling party',
-    'The host leads conversations and travel. Guests keep their own saves. Press Use three times beside a fallen friend within 20 seconds. Extra controllers join or leave with Start. Keyboard guest uses arrows to move, U/O to turn, N/M to tilt, H to face, I to revive, L to attack, P to guard, B to dodge, Y/T for skills and G to summon.',opts);
+    'The host leads conversations and travel. Guests keep their own saves. Press Use three times beside a fallen friend within 20 seconds. Extra controllers join or leave with Start. Saved guests use their own slot. F3 and F4 open each inventory. Keyboard guest uses arrows to move, U/O to turn, N/M to tilt, H to face, I to revive, L to attack, P to guard, B to dodge, Y/T and Numpad 1–3 for skills and G to summon.',opts);
 }
 function guestPicker(){
   const available=Object.keys(classes).map(classId=>actor({...fresh(),classId}));
@@ -234,7 +332,12 @@ function guestPicker(){
     if (key===slot) continue;
     try {
       const raw=localStorage.getItem(key);
-      if (raw) available.unshift(actor(readSave(raw)));
+      if(raw){
+        const s=enroll(readSave(raw));
+        if([...party.guests.values()].some(g=>g.data.uid===s.career.uid))continue;
+        if(!writeCharacter(key,s))continue;
+        roster.set(s.career.uid,{key,s});available.unshift(actor(s));
+      }
     } catch {feedback('Unreadable guest slot preserved.','info');}
   }
   show('Local co-op','Next guest','Choose a saved character or a temporary class for the next player.',
@@ -260,24 +363,6 @@ function characters() {
   show('Runalis 3D','Characters','Switch characters at their saved checkpoints. Choose a new character’s class before speaking to Mara.',
     [...options,['Back',pause]]);
 }
-function chooseClass() {
-  show('Before the journey','Choose a class','Pick your two opening skills. You can change class until you speak to Mara.',
-    Object.entries(classes).map(([id,c])=>[c.name+'   ·   '+c.skills.map(s=>s.name).join(' / '),()=>{
-      const select=subclassId=>{
-        state.classId=id;
-        state.subclassId=subclassId;
-        save();
-        if (!$('warning').textContent) location.reload();
-      };
-      show('Starting path',c.name,'These paths modify your combat stats. Advanced subclass abilities are still in development.',
-        [['Base class',()=>select(null)],...c.paths.map(key=>{
-          const {name,traits:t}=paths[key];
-          const effects=[Math.round(t.damage*100)+'% damage',t.armour&&t.armour+' armour',t.moveSpeedPct&&t.moveSpeedPct+'% speed',
-            t.maxSpirit&&'+'+t.maxSpirit+' spirit',t.thornsPct&&'thorns',t.blockCostReductionPct&&'lighter guard'].filter(Boolean);
-          return [name+'   ·   '+effects.join(', '),()=>select(key)];
-        }),['Back',chooseClass]]);
-    }]));
-}
 function complete() {
   const r = state.rewards;
   show('Mercy in Orrakai   ◆   Complete','A Stranger’s Hearth',
@@ -287,7 +372,14 @@ function complete() {
 function talk(id) {
   const n = nodes[id];
   const opts = choices(state,id).map(o=>[o.label,()=>{
+    const before=state.stage;
     answer(state,o);
+    if(before!==state.stage&&['findWardenMael','investigateOldWell'].includes(state.stage)){
+      for(const s of members()){
+        if(xp(s,state.stage==='findWardenMael'?157:238,'intro:'+state.stage))feedback((s.name||s.classId)+' · Level '+s.level,'holy');
+        if(s!==state)persist(s);
+      }
+    }
     save();
     const next = () => {
       if (state.stage==='complete') complete();
@@ -305,10 +397,10 @@ function loot() {
   const options = ['oathsteelMace','ironwoodShield'].map(id=>{
     const gear = items[id];
     const label = gear.name+(id==='oathsteelMace'?'   ·   +10 strike damage':'   ·   +8 stamina, stronger guard');
-    return [label,()=>{state.equipment=id;save();close();feedback(gear.name+' equipped','holy');}];
+    return [label,()=>{state.equipment=id;if(!state.career.bag.includes(id))state.career.bag.push(id);equip(state,id);save();close();feedback(gear.name+' equipped','holy');}];
   });
   show(classes[state.classId].name+'   ◆   Equipment',state.equipment?items[state.equipment].name:'Last Dawn spoils',
-    'Choose one relic to wield. You can switch in the pause menu.',options);
+    'Choose one relic to keep. Manage equipment in Inventory & skills.',options);
 }
 function journal() {
   const {rewards:r,journey:j}=state;
@@ -343,6 +435,8 @@ function expedition() {
   show(m.title,m.name,m.text,options);
 }
 function use(id) {
+  if(id==='guildBoard')return records.board();
+  if(id==='guildClue')return inspectBill();
   if (step) return id===(step.actor||'objective') ? expedition() : undefined;
   if (todo[id]==='inspect') {
     const c = inspect(state,id);
@@ -405,18 +499,20 @@ function frame(raw) {
   const set = (id,value)=>{if ($(id).textContent!==value) $(id).textContent=value;};
   set('location',v.place);
   set('stance',(v.guard?'Guard  ·  ':'')+Math.ceil(v.hp)+' HP');
-  $('hp').style.width = v.hp+'%';
+  $('hp').style.width = (100*v.hp/stats.maxHp)+'%';
   $('stamina').style.width = v.stamina/stats.stamina*100+'%';
   $('spirit').style.width = v.spirit/stats.maxSpirit*100+'%';
   const cooldown = t => t>0?'  '+t.toFixed(1)+'s':'';
-  const call=hero.forms.call;
+  const hunt=guideHunt();
+  set('goal',hunt?(hunt.target==='story'?goalText+'  ·  ':'')+hunt.label:goalText);
+  const call=hero.forms.call?.kind==='fae' && !hero.skills.some(a=>a?.index===2)?null:hero.forms.call;
   set('companion',call?((pad?'RB':touch.active?'Call':'C')+'   '+call.name+cooldown(v.call)+(v.summons?'   ◆   '+v.summons:'')):'');
   $('actions').querySelector('[data-action=summon]').hidden=!call;
-  const skills=classes[state.classId].skills;
-  set('strike',(pad?'X':'Q')+'   '+skills[0].name+cooldown(v.strike));
-  set('leap',(pad?'LB':'R')+'   '+skills[1].name+cooldown(v.leap));
+  const labels=hero.skills.map((a,i)=>a?[(pad?['X','↓','→','LB','D-right']:['Q','R','3','4','5'])[i],a.name+cooldown(v.timers?.[i]||0)].join(' '):'').filter(Boolean);
+  set('strike',labels.slice(0,2).join('    ·    ')||'F3 · Character');
+  set('leap',labels.slice(2).join('    ·    '));
   set('controls',pad?'L  Move     R  Look     Y  Face     A  Interact     RT  Attack     LT  Guard     B  Dodge     ☰  Pause':
-    'WASD  Move    Drag / Arrows  Look    F  Face    E  Interact    J / LMB  Attack    K / RMB  Guard    Space  Dodge    Esc  Pause');
+    'F3  Character    F6  Guild    WASD  Move    F  Face    E  Interact    J / LMB  Attack    K / RMB  Guard    Space  Dodge    Esc  Pause');
   const foe = $('foe');
   foe.hidden = !v.foe.name;
   if (!foe.hidden) {
@@ -444,7 +540,9 @@ async function start() {
   if (missing.length) throw new Error('This browser needs '+missing.join(', ')+'. Try a desktop browser with hardware acceleration.');
   const stored=localStorage.getItem(selectedSlot);
   slot=slots.includes(stored)?stored:saveKey;
-  state = readSave(localStorage.getItem(slot));
+  const rawSlot=localStorage.getItem(slot);
+  creating=rawSlot===null;
+  state=enroll(readSave(rawSlot));tracking=!!state.guildGuide;hero=actor(state);
   worldMission(state);
   todo = objectives(state);
   stats = loadout(state);
@@ -457,7 +555,7 @@ async function start() {
   });
   window.chapter = {
     start:()=>JSON.stringify({...state,wilds:content.campaign.wilds,resources:content.campaign.finds,...actor(state),atlas:content.atlas,enemies,clueIds:clues.map(c=>c.id),targets:Object.keys(todo)}),
-    ready() {clearTimeout(window.startupTimer);$('loading').hidden=true;$('hud').hidden=false;},
+    ready() {clearTimeout(window.startupTimer);$('loading').hidden=true;$('hud').hidden=false;if(creating)newHero();},
     checkpoint(zone) {
       $('prompt').hidden=true;
       $('collect').hidden=true;
@@ -471,7 +569,22 @@ async function start() {
       save();
     },
     clearPin(){pin=null;feedback('Waypoint reached','holy');},
-    defeat(id,x,z) {
+    defeat(id,x,z,raw,boss) {
+      const contributors=JSON.parse(raw);
+      const hunt=content.contracts.find(h=>id.startsWith(h.id+'#'));
+      const gains=[];
+      for(const s of members()){
+        if(!contributors.includes(s.career.uid))continue;
+        const message=award(s,id,{hunt,boss,dungeon:!!field?.inside,ordinary:!!content.campaign.wilds[id]});
+        if(id.startsWith('orchard-cellar-')){
+          const h=content.contracts.find(c=>c.key==='orchard-rot'),g=s.career.guild[h.id];
+          if(g)g.count=Math.min(g.count+1,h.count);
+        }
+        if(message)gains.push((s.name||s.classId)+' · '+message);
+        persist(s);
+      }
+      if(gains.length)feedback(gains.join(' / '),'holy');
+      if(hunt)return;
       if(Object.hasOwn(content.campaign.wilds,id)){
         if(forage(state,id)){
           const wild=content.campaign.wilds[id];
@@ -511,14 +624,23 @@ async function start() {
       const wasOpen=!panel.hidden;
       if (preview) return JSON.stringify({preview});
       const input = seat.sample(party.guests.has('pad0'));
-      const guests=party.sample(!wasOpen && panel.hidden && !document.hidden);
+      const guests=party.sample((livePanel||!wasOpen && panel.hidden) && !document.hidden);
       touch.apply(input);
-      const stopped=wasOpen || !panel.hidden || $('survey').open || document.hidden;
+      const stopped=(!livePanel&&(wasOpen || !panel.hidden)) || $('survey').open || document.hidden;
       online.input(input,stopped);
       if (stopped || online.visiting) return 'null';
       if (retry) {retry=false;return '{"retry":true}';}
+      if(livePanel){
+        for(const key in input)input[key]=typeof input[key]==='number'?0:false;
+        input.reading=true;
+      }
+      for(const [id,meal] of Object.entries(meals)){
+        if(id==='leader')input.ration=meal;
+        else if(guests[id])guests[id].input.ration=meal;
+        delete meals[id];
+      }
       if (ration) {input.ration=ration; ration=null;}
-      return JSON.stringify({...input,guests,stats,field,pin,exit:state.exit,stage:state.stage,targets:Object.keys(todo),rite:todo.covenantHealingRite==='watch'});
+      return JSON.stringify({...input,guests,hero,hunt:guideHunt(),stats,field,pin,exit:state.exit,stage:state.stage,targets:Object.keys(todo),rite:todo.covenantHealingRite==='watch'});
     }, use, frame, feedback
   };
   const engine = new Engine({executable:'vendor/godot',canvas:$('canvas'),canvasResizePolicy:2,

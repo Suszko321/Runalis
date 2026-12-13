@@ -24,7 +24,9 @@ func sync(guests):
 			heroes.erase(key)
 			changed = true
 	for key in guests:
-		if heroes.has(key): continue
+		if heroes.has(key):
+			heroes[key].configure(guests[key].actor)
+			continue
 		var hero = Player.new()
 		heroes[key] = hero
 		host.add_child(hero)
@@ -82,7 +84,7 @@ func preview(data):
 	if !showcase:
 		showcase = Node3D.new()
 		host.add_child(showcase)
-		showcase.position = Vector3(0,0,220)
+		showcase.position = Vector3(-350,0,220)
 		preview_camera = Camera3D.new()
 		showcase.add_child(preview_camera)
 		preview_camera.make_current()
@@ -152,14 +154,16 @@ func retry():
 		hero.stamina = hero.stats.stamina
 		hero.spirit = hero.stats.maxSpirit
 		hero.call_cd = 0
-		hero.strike_cd = 0
-		hero.leap_cd = 0
+		hero.recovery.clear()
+		hero.blades = 0
+		hero.wings = 0
+		hero.cooldown = 0
 	for enemy in host.enemies:
 		enemy.position = enemy.home
 		enemy.hp = enemy.data.hp
 		enemy.engaged = false
 		enemy.recover(.3)
-		if !enemy.data.get("wild",false): host.points["objective" if host.sector else enemy.data.id] = enemy.position
+		if !enemy.data.get("wild",false) and !enemy.data.has("guild"): host.points["objective" if host.sector else enemy.data.id] = enemy.position
 	if host.inside:
 		host.player.position = host.sector.position+Vector3.UP*.12
 		host.player.look_at_goal(host.points.objective)
@@ -228,6 +232,6 @@ func status():
 		if key=="leader": continue
 		var hero = heroes[key]
 		guests.append({"id":key,"name":hero.title,"hp":ceil(hero.hp),"energy":ceil(hero.stamina),
-			"spirit":ceil(hero.spirit),"down":ceil(hero.downed),"revive":revive_target(hero)!=null,
+			"x":hero.position.x,"z":hero.position.z,"yaw":hero.yaw,"uid":hero.uid,"spirit":ceil(hero.spirit),"down":ceil(hero.downed),"revive":revive_target(hero)!=null,
 			"distance":round(hero.position.distance_to(host.player.position)),"summons":hero.companions()})
 	return guests

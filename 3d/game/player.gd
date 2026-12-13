@@ -10,8 +10,6 @@ var spirit = 40.0
 var dodge = 0.0
 var leap = 0.0
 var cooldown = 0.0
-var strike_cd = 0.0
-var leap_cd = 0.0
 var guard = false
 var dash_dir
 var stats
@@ -33,23 +31,57 @@ var call_cd = 0.0
 const COLOURS = {"oathkeeper":"194f80","gravecaller":"7d529d","fellhunter":"a94341",
 	"waverider":"2296bb","thornbinder":"4a8447","lightbringer":"cc8f28"}
 
-func start(point, data, report):
+const UP = Vector3.UP
+var uid
+var appearance_key
+var fae = false
+var recovery = {}
+var current_skill
+var blades = 0.0
+var wings = 0.0
+var after_hit = 0.0
+
+func configure(data,first=false):
+	var previous = stats
+	stats = data.stats
+	skills = data.skills
+	title = data.get("name",data.classId)
+	uid = data.uid
+	forms = data.forms
+	var key = data.appearanceKey+JSON.stringify(stats.gear)
+	if !first and key==appearance_key: return
+	appearance_key = key
 	vocation = data.classId
+	fae = data.get("subclassId")=="fae"
 	tint = data.get("hue",COLOURS[vocation])
-	title = data.get("name",vocation)
-	forms = data.get("forms",{})
+	if !first:
+		var angle = model.rotation.y
+		model.queue_free()
+		model = Figure.new()
+		add_child(model)
+		model.rotation.y = angle
+	model.vocation = vocation
+	model.path_id = data.get("subclassId")
+	model.gear = stats.gear
+	model.weapon_style = stats.style
 	model.style = int(data.get("style",0))
+	model.coat = data.get('coat',tint)
+	model.lining = data.get('lining','b57648')
 	model.skin = data.get("skin","bf805b")
 	model.hair = data.get("hair","352930")
 	model.eyes = data.get("eyes","333346")
-	spawn(point,"hero",tint)
+	if !first: model.build("hero",tint)
+	if first: spawn(data.point,"hero",tint)
 	model.torso.scale.x = [1.0,.84,1.2][int(data.get("frame",0))]
-	if vocation!="oathkeeper":
-		model.shield.visible = false
-		model.mace.visible = false
-		for hand in model.arms:
-			model.part(hand,"gem",Vector3(0,-.7,-.16),Vector3(.24,.37,.24),"!"+tint)
-	skills = data.skills
+
+func timers():
+	var result = []
+	for a in skills: result.append(recovery.get(a.id,0) if a else 0)
+	return result
+
+func start(point, data, report):
+	data.point = point
+	configure(data,true)
 	feedback = report
 	var torch = OmniLight3D.new()
 	torch.light_color = Color("ffb970")
@@ -86,26 +118,31 @@ func update(dt,inputs,enemies,party):
 	camera_step(dt,inputs)
 	if inputs.has("ration"):
 		spirit = minf(stats.maxSpirit,spirit+inputs.ration.get("spirit",0))
-		hp = minf(100,hp+inputs.ration.heal)
+		hp = minf(stats.maxHp,hp+inputs.ration.heal)
 		stamina = minf(stats.stamina,stamina+inputs.ration.stamina)
 	var axes = Basis(Vector3.UP,yaw)
 	var forward = -axes.z
 	var movement = (forward*inputs.forward+axes.x*inputs.right).limit_length()
 	regen_wait = maxf(0,regen_wait-dt)
 	cooldown = maxf(0,cooldown-dt)
-	strike_cd = maxf(0,strike_cd-dt)
-	leap_cd = maxf(0,leap_cd-dt)
 	spirit = minf(stats.maxSpirit,spirit+dt*1.55)
 	safety = maxf(0,safety-dt)
 	call_cd = maxf(0,call_cd-dt)
 	drain_budget = minf(1,drain_budget+dt)
+	blades = maxf(0,blades-dt)
+	after_hit = maxf(0,after_hit-dt)
+	wings = maxf(0,wings-dt)
+	if after_hit>0 and movement.length()>.2: spirit = minf(stats.maxSpirit,spirit+dt*1.2)
+	for key in recovery: recovery[key] = maxf(0,recovery[key]-dt)
 	if inputs.summon and forms.has("call"):
 		var form = forms.call
-		if !dismiss(form.kind) and call_cd<=0 and spirit>=form.cost:
+		if form.kind=="fae":
+			for i in skills.size():
+				if skills[i] and skills[i].index==2: inputs[["strike","leap","third","fourth","fifth"][i]] = true
+		elif !dismiss(form.kind) and call_cd<=0 and spirit>=form.cost:
 			spirit -= form.cost
 			call_cd = form.cd
 			for i in (3 if form.kind=="thornling" else 1): conjure(form)
-	if vocation=="gravecaller" and inputs.strike and dismiss("bound"): inputs.strike = false
 	for ally in allies.duplicate():
 		if ally.hp<=0:
 			if ally.kind=="reefGolem" and !ally.split:
@@ -130,31 +167,70 @@ func update(dt,inputs,enemies,party):
 			guard = false
 			feedback.call("Dodge","evade")
 		elif cooldown<=0 and !guard:
-			if inputs.leap and spirit>=skills[1].cost and leap_cd<=0:
-				dash_dir = forward
+			var selected = null
+			var commands = ["strike","leap","third","fourth","fifth"]
+			for i in skills.size():
+				var a = skills[i]
+				if a and (inputs.get(commands[i],false) or (i==0 and fae and a.index==0 and inputs.get("channel",false))):
+					selected = a
+					break
+			if selected and spirit>=selected.cost and recovery.get(selected.id,0)<=0:
+				current_skill = selected
 				face(forward)
-				leap_cd = skills[1].cd
-				spirit -= skills[1].cost
-				feedback.call(skills[1].name,"holy")
-				if vocation=="gravecaller":
+				model.casting = true
+				spirit -= selected.cost
+				recovery[selected.id] = maxf(.32,selected.cd)
+				feedback.call(selected.name,"holy")
+				var index = int(selected.index)
+				if index==0:
+					if vocation=="gravecaller":
+						if !dismiss("bound"): conjure(forms.bound)
+					else: attack(enemies,1)
+				elif index==1:
+					if vocation=="gravecaller": attack(enemies,2)
+					else:
+						dash_dir = forward
+						leap = .51 if vocation=="oathkeeper" else .36
+						if vocation=="fellhunter":
+							for enemy in enemies:
+								var offset = enemy.position-position
+								if offset.length()<12 and facing.dot(offset.normalized())>.72 and clear_line(enemy.position):
+									dash_dir = offset.normalized()
+									link(enemy)
+									break
+				elif index==2 and vocation=="thornbinder":
+					dismiss()
+					for i in 3:
+						var form = forms.call.duplicate()
+						if fae:
+							form.kind = ["golem","fairy","hunter"][i]
+							form.name = ["Tree Golem","Forest Fairy","Hunter Spirit"][i]
+							form.health = [1.65,.55,.8][i]
+							form.reach = [2.0,7.4,2.4][i]
+						form.damage *= selected.scale
+						conjure(form)
+				elif index==2 and vocation=="oathkeeper":
+					blades = 8.0
+					pulse("!ffe9a2",3.4)
 					attack(enemies,2)
-				else:
-					leap = .51 if vocation=="oathkeeper" else .36
-					if vocation=="fellhunter":
-						for enemy in enemies:
-							var offset = enemy.position-position
-							if offset.length()<12 and facing.dot(offset.normalized())>.72 and clear_line(enemy.position):
-								dash_dir = offset.normalized()
-								link(enemy)
-								break
-			elif inputs.strike and spirit>=skills[0].cost and strike_cd<=0:
-				face(forward)
-				strike_cd = skills[0].cd
-				spirit -= skills[0].cost
-				if vocation=="gravecaller":
-					conjure(forms.bound)
-				else: attack(enemies,1)
+				elif index==3 and fae:
+					wings = 7
+					pulse("!e09aff",4.8)
+				elif selected.id in ["oathkeeperLastRite","wayfarerAid","fellhunterFieldDressing","hydromancerMendingCurrent"] or (fae and index==4):
+					for friend in party:
+						if friend.hp>0 and friend.position.distance_to(position)<8:
+							friend.hp = minf(friend.stats.maxHp,friend.hp+23*selected.scale)
+							friend.pulse("!79ffac",1.9)
+					if fae: attack(enemies,2)
+				elif selected.id in ["gravecallerGhostwalk","hydromancerBubbleWard"]:
+					safety = 2.2*selected.scale
+					pulse("!85deff",2.1)
+				elif selected.id.begins_with("waveriderSummon"):
+					dismiss()
+					conjure(forms.call)
+				else: attack(enemies,2)
 			elif inputs.attack:
+				model.casting = false
 				face(forward)
 				attack(enemies,0)
 	var running = inputs.get("running",false) and !guard and swing<=0
@@ -175,6 +251,18 @@ func update(dt,inputs,enemies,party):
 	model.shield.scale = Vector3.ONE*(1.24 if stats.iron else 1)
 
 func link(enemy,origin=Vector3.ZERO):
+	if fae:
+		for i in [-1,0,1]:
+			var butterfly = model.joint(self,origin+Vector3.UP*1.27)
+			for side in [-1,1]:
+				for k in 2:
+					model.part(butterfly,"gem",Vector3(side*.13,.08-.16*k,0),Vector3(.235,.286-.08*k,.054),"!e592ff" if k else "!9450f2",Vector3(0,0,-.66*side))
+			var fx = create_tween()
+			fx.tween_interval(.054*(i+1))
+			fx.tween_property(butterfly,"position",facing*1.6+facing.cross(UP)*i*.71+UP*(1.38+.18*i),.13)
+			fx.tween_property(butterfly,"position",enemy.position-position+UP,.19)
+			fx.tween_callback(butterfly.queue_free)
+		return
 	var ray = model.beam(self,origin+Vector3.UP,enemy.position-position+Vector3.UP,.115,"!"+tint)
 	var t = create_tween()
 	t.tween_property(ray,"scale:x",.001,.16)
@@ -206,15 +294,19 @@ func recall():
 	for ally in allies: ally.position = position
 
 func attack(enemies,kind):
-	cooldown = .43 if kind==0 else .55
+	cooldown = stats.delay if kind==0 else (.33 if fae else .55)
 	swing = .33
-	var range_m = [2.82,3.18,3.85][kind]
-	var ranged = (kind==1 and vocation in ["thornbinder","fellhunter","waverider"]) or (kind==2 and vocation=="gravecaller")
-	if ranged: range_m = 10.5 if vocation in ["fellhunter","gravecaller"] else 7.8
+	var range_m = [stats.reach,3.18,3.85][kind]
+	var ranged = (kind==0 and stats.reach>4) or (kind==1 and vocation in ["thornbinder","fellhunter","waverider"]) or (kind==2 and vocation=="gravecaller")
+	if ranged and kind>0: range_m = 10.5 if vocation in ["fellhunter","gravecaller"] else 7.8
 	var damage = stats.damage
 	if kind>0:
-		damage += skills[kind-1].damage
+		damage = round((stats.damage*current_skill.scale+current_skill.damage)*stats.bonus)
+		if fae and kind==1: range_m = 11.25
+		if current_skill.index>=2: range_m = 6.5
 		if !ranged: pulse("!ffda62" if vocation=="oathkeeper" else "!"+tint,range_m)
+	if blades>0: damage += 7
+	if wings>0: damage += 9
 	var hits = 0
 	for enemy in enemies:
 		var offset = enemy.position-position
@@ -223,8 +315,15 @@ func attack(enemies,kind):
 		if ranged:
 			if facing.dot(offset.normalized())<.77: continue
 			link(enemy)
-			if vocation=="thornbinder": enemy.recover(.74)
+			if fae:
+				after_hit = 2.5
+				enemy.slow = 1.1
+				if kind==1:
+					enemy.marks += 1
+					if enemy.marks%3==0 and enemy.original_health<140: enemy.bound = .86
+			elif vocation=="thornbinder": enemy.recover(.74)
 		elif kind==2: enemy.recover(.98)
+		enemy.credit[uid] = true
 		enemy.hp -= damage
 		enemy.flash()
 		hits += 1
@@ -237,6 +336,7 @@ func receive(enemy):
 		feedback.call("Evaded","evade")
 		return
 	var amount = maxf(1,enemy.data.damage-stats.armour)
+	enemy.credit[uid] = true
 	if stats.thorns: enemy.hp -= ceil(enemy.data.damage*stats.thorns/100)
 	if guard and facing.dot(to_enemy.normalized())>0 and stamina>=stats.blockCost:
 		stamina -= stats.blockCost

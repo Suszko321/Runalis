@@ -58,9 +58,9 @@ export function touchControls(menu) {
     if (!this.active) return;
     input.forward+=y; input.right+=x;
     input.lookX+=dx;input.lookY+=dy;
+    input.channel=[...pointers.values()].some(p=>p.action==='strike');
     for(const action of taps) input[action]=true;
     for(const {action} of pointers.values()) if(['attack','guard','running'].includes(action)) input[action]=true;
     taps.clear();dx=dy=0;
   }};
 }
-

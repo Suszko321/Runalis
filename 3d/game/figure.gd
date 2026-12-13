@@ -1,5 +1,14 @@
 extends "res://art.gd"
 
+var rig
+var identity = ""
+var vocation = ""
+var path_id
+var weapon_style = ""
+var gear = {}
+var casting = false
+var coat = ""
+var lining = "b57648"
 var skin = "bf805b"
 var hair = "352930"
 var style = 0
@@ -26,81 +35,107 @@ func build(role,hue=BLUE):
 	part(self,"post",Vector3(0,.025,0),Vector3(.91,.025,.78),"604943")
 
 func person(role,hue):
-	var knight = role in ["hero","fighter","guard"]
-	var trim = GOLD if role != "fighter" else "bd6841"
-	var face = skin
+	var knight = role=="hero"
+	var officer = role=="warden" or role=="guard"
+	var mara = identity=="maraVell"
+	var cardinal = identity=="lightwardenCaelen"
+	var cleric = role=="priest"
+	var fae = path_id=="fae"
+	var plate = gear.has("chest") and gear.chest=="rivetedIronCuirass" or officer or role=="fighter" or (vocation=="oathkeeper" and !gear.has("chest"))
+	var cloth = "586474" if plate else hue
+	if gear.get("chest")=="apprenticeRobe": cloth = "593f67"
+	if !knight:
+		style = 1
+		match role:
+			"guard": style = 0
+			"golem": skin = "73472e"; eyes = "ffbd39"; style = 5; coat = "513426"
+			"fairy": hair = "eebabf"; skin = "bd987b"; style = 6; coat = "914197"
+			"warden": hair = "8d8073"; style = 6
+			"factor": hair = "c09254"; skin = "88533e"; style = 3
+			"hollow": skin = "868668"; style = 5; eyes = "!ff873e"
+			"priest": hair = "b0a28d"; style = 2 if cardinal else 6
+			"villager":
+				style = 2 if mara else [1,4,6,2][absi(identity.hash())%4]
+				hair = "743727" if mara else "452d28"
+				skin = "d8a075" if mara else "ab7153"
+	if gear.has("helm"): style = 0
+	if knight and style==0 and vocation!="oathkeeper" and !gear.has("helm"): style = 4
+	rig = preload("res://humanoid.gd").new()
+	torso.add_child(rig)
+	var parts = rig.build(self,role,hue,cloth,"71788a" if gear.has("legs") else "332939",plate)
+	var chest = parts[0]
+	var head = parts[1]
+	var trim = "ce9958" if role!="fighter" else "b3673e"
 	for i in [-1,1]:
-		var leg = joint(torso,Vector3(i*.153,0,0))
-		legs.append(leg)
-		part(leg,"taper",Vector3(0,-.24,0),Vector3(.24,.48,.26),DARK)
-		part(leg,"post",Vector3(0,-.64,0),Vector3(.22,.39,.24),WOOD)
-		part(leg,"box",Vector3(0,-.79,-.053),Vector3(.217,.175,.35),"302937")
-		if knight:
-			part(leg,"taper",Vector3(0,-.58,0),Vector3(.26,.35,.27),steel)
-			part(leg,"gem",Vector3(0,-.44,-.117),Vector3(.235,.26,.15),trim)
-		var arm = joint(torso,Vector3(.365*i,.527,0))
-		arms.append(arm)
-		part(arm,"post",Vector3(0,-.22,0),Vector3(.225,.44,.225),hue)
-		part(arm,"post",Vector3(0,-.47,-.04),Vector3(.194,.31,.226),metal if knight else WOOD,Vector3(.29,0,0))
-		part(arm,"gem",Vector3(0,-.64,-.1),Vector3(.21,.22,.227),WOOD if knight else face)
-		if knight:
-			part(arm,"gem",Vector3(0,.01,0),Vector3(.49,.38,.53),trim)
-			part(arm,"gem",Vector3(0,.063,0),Vector3(.485,.36,.53),steel)
-			part(arm,"gem",Vector3(0,.126,0),Vector3(.39,.26,.43),metal)
-	part(torso,"taper",UP*.34,Vector3(.83,.62,.56),steel if knight else hue,Vector3(PI,0,0))
-	part(torso,"taper",-UP*.115,Vector3(.74,.4,.57),hue)
-	part(torso,"post",UP*.066,Vector3(.69,.143,.52),WOOD)
-	part(torso,"box",Vector3(0,.051,-.262),Vector3(.2,.15,.04),trim)
-	part(torso,"box",Vector3(0,.37,-.24),Vector3(.28,.54,.054),hue)
-	part(torso,"post",UP*.634,Vector3(.59,.119,.53),trim)
-	if knight and style==0:
-		part(torso,"gem",UP*.894,Vector3(.51,.64,.51),metal)
-		part(torso,"post",UP*.867,Vector3(.493,.28,.51),steel)
-		part(torso,"post",UP*.93,Vector3(.516,.092,.522),trim)
-		part(torso,"box",Vector3(0,.857,-.245),Vector3(.34,.063,.061),DARK)
-		part(torso,"box",Vector3(0,.822,-.278),Vector3(.062,.31,.054),trim)
-		part(torso,"gem",UP*1.14,Vector3(.105,.316,.55),hue)
-		part(torso,"gem",Vector3(0,1.14,.23),Vector3(.117,.24,.41),hue,Vector3(.54,0,0))
+		if mara or fae or role=="factor": part(head,"gem",Vector3(.19*i,.106,-.027),Vector3(.036,.077,.041),GOLD)
+	if style==0:
+		var armour = "654437" if gear.has("helm") else "858e9b"
+		part(head,"gem",UP*.318,Vector3(.49,.41,.49),armour)
+		part(head,"taper",UP*.264,Vector3(.52,.068,.52),trim)
+		if !gear.has("helm"):
+			part(head,"box",Vector3(0,.135,-.221),Vector3(.052,.201,.063),steel)
+			for i in [-1,1]: part(head,"box",Vector3(i*.201,.102,-.078),Vector3(.067,.25,.211),steel)
+			if officer: part(head,"cone",UP*.62,Vector3(.154,.371,.18),"863c35")
 	else:
-		part(torso,"gem",UP*.89,Vector3(.46,.55,.44),face)
-		if style!=5: part(torso,"gem",UP*1.037,Vector3(.51,.37,.5),hair if knight and style!=4 else (WOOD if role=="villager" else hue))
-		if style==2: part(torso,"taper",Vector3(0,.75,.17),Vector3(.57,.78,.37),hair)
-		if style==6:
-			part(torso,"gem",Vector3(0,1.1,.24),Vector3(.31,.29,.32),hair)
-			part(torso,"post",Vector3(0,1.01,.3),Vector3(.16,.07,.16),GOLD)
-			part(torso,"taper",Vector3(0,.84,.37),Vector3(.21,.36,.25),hair,Vector3(-.35,0,0))
-		if style in [1,2,6]:
-			for k in 6:
-				part(torso,"gem",Vector3((k-2.5)*.074,1.014+sin(k*1.2)*.026,-.14),Vector3(.13,.16,.17),hair)
-		if style==3: part(torso,"gem",UP*1.23,Vector3(.17,.37,.54),hair)
-		if style==4: part(torso,"gem",Vector3(0,.93,.13),Vector3(.69,.78,.62),hue)
+		if style!=5:
+			var locks = hue if style==4 else hair
+			for i in [-1,1]:
+				part(head,"gem",Vector3(.177*i,.209,.071),Vector3(.119,.305,.256),locks)
+			if style==2 or style==4:
+				part(head,"taper",Vector3(0,.034,.139),Vector3(.47,.62,.26),locks)
+				for i in [-1,1]: part(head,"post",Vector3(.193*i,.027,-.098),Vector3(.093,.455,.122),locks)
+			if style==6:
+				part(head,"gem",Vector3(0,.39,.218),Vector3(.257,.211,.26),locks)
+				part(head,"post",Vector3(0,.333,.224),Vector3(.171,.068,.171),trim)
+			if style==3: part(head,"gem",UP*.45,Vector3(.135,.27,.401),locks)
+	if role=="warden" or cardinal:
+		part(head,"taper",Vector3(0,-.042,-.081),Vector3(.346,.265,.226),hair,Vector3(PI,0,0))
+		part(head,"gem",Vector3(0,.093,-.175),Vector3(.221,.046,.071),hair)
+	if cardinal:
+		part(head,"taper",UP*.56,Vector3(.522,.512,.51),CREAM,Vector3(PI,0,0))
+		part(head,"post",UP*.38,Vector3(.472,.093,.473),GOLD)
+		part(head,"box",Vector3(0,.54,-.227),Vector3(.065,.373,.073),GOLD)
+	if cleric or mara or role=="factor" or gear.get("chest")=="apprenticeRobe" or vocation in ["gravecaller","waverider"]:
+		if cleric or mara:
+			part(chest,"box",Vector3(0,-.12,-.224),Vector3(.33,.98,.056),CREAM)
+			for i in [-1,1]: part(chest,"box",Vector3(i*.143,-.12,-.259),Vector3(.037,.971,.023),hue)
+	part(torso,"post",UP*.043,Vector3(.579,.12,.456),WOOD)
+	part(torso,"box",Vector3(0,.047,-.232),Vector3(.161,.103,.039),trim)
+	beam(chest,Vector3(-.284,.367,-.153),Vector3(.233,-.116,-.203),.085,WOOD)
+	part(chest,"gem",Vector3(-.145,.271,-.207),Vector3(.108,.12,.05),trim)
+	if role in ["factor","villager","warden"] or vocation=="fellhunter":
+		part(torso,"box",Vector3(.284,-.016,.115),Vector3(.236,.257,.23),"764433")
+		part(torso,"box",Vector3(.284,.057,.115),Vector3(.246,.095,.247),"ad7146")
+		if mara or identity=="orrakaiWellStoresAttendant":
+			for i in 3: part(torso,"gem",Vector3(-.29,-.041,-.128+i*.108),Vector3(.094,.187,.094),["77b7ac","bf8749","a4b758"][i])
+	cape = joint(chest,Vector3(0,.386,.218))
+	if knight or officer or cleric or role=="factor":
+		for j in range(-3,4):
+			var h = (.58 if role=="guard" or vocation=="fellhunter" else 1.12)-abs(j)*.065
+			if fae: h = .61+abs(j)*.093
+			part(cape,"box",Vector3(j*.084,-h*.5,.035*cos(j*1.45)),Vector3(.092,h,.058),hue)
+			part(cape,"box",Vector3(j*.084,-h+.045,.035*cos(j*1.45)),Vector3(.094,.042,.068),trim)
+		part(cape,"box",Vector3(0,-.333,.085),Vector3(.196,.196,.03),trim,Vector3(0,0,PI/4))
+		part(cape,"box",Vector3(0,-.333,.109),Vector3(.119,.119,.024),hue,Vector3(0,0,PI/4))
+	if fae or vocation=="thornbinder":
 		for i in [-1,1]:
-			part(torso,"box",Vector3(.088*i,.899,-.207),Vector3(.06,.044,.027),eyes)
-			part(torso,"box",Vector3(.088*i,.941,-.205),Vector3(.084,.019,.027),hair,Vector3(0,0,.13*i))
-			if style not in [1,3,5]: part(torso,"post",Vector3(.207*i,.83,.039),Vector3(.103,.41,.32),hair if style==2 else (WOOD if role=="villager" else hue))
-		if role=="priest":
-			part(torso,"taper",UP*1.22,Vector3(.51,.36,.53),CREAM)
-			part(torso,"post",UP*1.1,Vector3(.52,.11,.53),GOLD)
-		if role=="warden": part(torso,"gem",Vector3(0,.746,-.107),Vector3(.43,.37,.32),WOOD)
-	cape = joint(torso,Vector3(0,.61,.258))
-	for j in 7:
-		var h = 1.18-abs(j-3)*.052
-		part(cape,"box",Vector3((j-3)*.094,-h*.5,abs(j-3)*-.015),Vector3(.098,h,.063),hue)
-		part(cape,"box",Vector3((j-3)*.094,-h+.054,abs(j-3)*-.015),Vector3(.098,.048,.085),trim)
-	part(cape,"box",Vector3(0,-.42,.047),Vector3(.297,.297,.037),trim,Vector3(0,0,PI/4))
-	part(cape,"box",Vector3(0,-.42,.073),Vector3(.178,.178,.031),hue,Vector3(0,0,PI/4))
-	part(cape,"box",Vector3(0,-.468,.093),Vector3(.041,.68,.028),LIGHT)
-	if knight:
-		mace = joint(arms[1],Vector3(0,-.622,-.116))
-		mace.rotation = Vector3(-.64,-.59,0)
-		beam(mace,Vector3(0,0,.26),Vector3(0,0,-.883),.086,WOOD,"post")
-		part(mace,"gem",Vector3(0,0,-.8),Vector3(.33,.33,.42),metal)
-		for i in 3:
-			part(mace,"box",Vector3(0,0,-.8),Vector3(.42,.066,.31),trim,Vector3(0,0,i*PI/3))
-		shield = joint(arms[0],Vector3(-.15,-.51,-.19))
-		for i in 3:
-			part(shield,"post",Vector3(-.045*i,0,0),Vector3(.85-i*.13,.083,1.05-i*.14),[trim,steel,hue][i],Vector3(0,0,PI/2))
-		part(shield,"box",Vector3(-.16,0,0),Vector3(.076,.335,.335),trim,Vector3(PI/4,0,0))
+			for j in 2:
+				part(chest,"gem",Vector3(i*(.32+j*.078),.301-j*.37,.287),Vector3(.308,.626-j*.12,.069),"b176c3" if fae else "688044",Vector3(0,0,i*(-.74-j*1.62)))
+				part(chest,"gem",Vector3(i*(.35+j*.078),.326-j*.39,.325),Vector3(.128,.334,.036),"!f1b1fc" if fae else GOLD,Vector3(0,0,i*(-.74-j*1.62)))
+	if vocation=="lightbringer" or cardinal: part(chest,"ring",Vector3(0,.767,.286),Vector3.ONE*.78,trim,Vector3(PI/2,0,0))
+	if vocation=="gravecaller" or role=="hollow":
+		for i in range(-3,4): part(chest,"cone",Vector3(.091*i,.442,.159),Vector3(.108,.269,.121),CREAM,Vector3(0,0,-.22*i))
+	if vocation=="waverider":
+		for i in [-1,1]: part(chest,"gem",Vector3(i*.317,.409,0),Vector3(.393,.192,.491),"43b9c6")
+	if vocation=="fellhunter":
+		for j in 4: beam(chest,Vector3(.137,.055,.319),Vector3(.26+j*.048,.715,.329),.037,OAK)
+	mace = joint(arms[1],Vector3.ZERO)
+	shield = joint(arms[0],Vector3.ZERO)
+	var weapon = weapon_style if knight else ("sword" if officer or role=="fighter" else ("staff" if cleric else ""))
+	if weapon!="" and weapon!="unarmed": rig.outfit(mace,weapon.capitalize())
+	if gear.has("trinket") or role=="guard":
+		shield.position.x = -.1
+		rig.outfit(shield,"Shield")
 
 func beast(big):
 	heavy = big
@@ -138,9 +173,7 @@ func animate(dt,speed,swing=0.0,guard=false,dodge=0.0,leap=0.0,windup=0.0):
 	for i in legs.size(): legs[i].rotation.x = step*.63*(1 if i in [0,3] else -1)
 	if animal: return
 	cape.rotation.x = -.18 - stride*.39 + sin(rest*4)*.07
-	arms[1].rotation.x = .21 + step*.35 + swing*1.72 + windup*1.66 + leap*2
-	arms[1].rotation.z = -.07 + swing*.83
-	arms[0].rotation.x = 1.22 if guard else .23-step*.36
-	arms[0].rotation.y = -.24 if guard else 0
-	if mace: mace.rotation.x = -.64 + swing*.7
-	if shield: shield.rotation.y = -1.09 if guard else -.32
+	rig.move(phase,stride,speed,rest,swing,guard,sin(dodge*PI),windup,casting)
+	if weapon_style in ["staff","bow","scythe"]: mace.rotation.x = -.45-swing*.32
+	else: mace.rotation = Vector3(-.64+swing*.78,.27,0)
+	shield.rotation.y = -1.09 if guard else -.32

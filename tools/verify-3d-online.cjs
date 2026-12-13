@@ -16,6 +16,7 @@ const assert=require('node:assert/strict');
     p.on('pageerror',e=>{errors.push(e.message);console.log(e.message);});
     await p.addInitScript(port=>{window.RUNALIS_NETWORK_CONFIG={host:'127.0.0.1',port,secure:false,path:'/signal',config:{iceServers:[]}};},port);
     await p.goto('http://127.0.0.1:'+server.address().port+'/Runalis/3d/index.html');
+    await p.locator('#creator [type=submit]').click();
     await p.locator('#hud').waitFor();
     return p;
   }

@@ -18,7 +18,7 @@ export function controls(canvas, menu, padIndex = 0) {
     if (e.target.matches('input,textarea,select')) return;
     if (e.altKey || e.metaKey || e.ctrlKey || e.code === 'Tab') return;
     if (e.target.closest('a') && e.code === 'Enter') return;
-    if (e.code.startsWith('Arrow') || e.code==='Space' || e.code==='Enter') e.preventDefault();
+    if (['F3','F4','F6'].includes(e.code) || e.code.startsWith('Arrow') || e.code==='Space' || e.code==='Enter') e.preventDefault();
     padActive = false;
     if (!e.repeat) click(e.code);
   });
@@ -55,12 +55,12 @@ export function controls(canvas, menu, padIndex = 0) {
       const axes = pad?.axes || [];
       const pressed = i => buttons[i] && !previous[i];
       if (buttons.some((v,i) => v && !previous[i]) || axes.some(axis)) padActive = true;
-      const actions = {0:'KeyE',1:'Space',2:'KeyQ',3:'KeyF',4:'KeyR',5:'KeyC',9:'Escape',14:'KeyX',12:'ArrowUp',13:'ArrowDown'};
+      const actions = {0:'KeyE',1:'Space',2:'KeyQ',3:'KeyF',4:'Digit4',15:'Digit5',5:'KeyC',9:'Escape',14:'KeyX',12:document.getElementById('panel').hidden?'KeyR':'ArrowUp',13:document.getElementById('panel').hidden?'Digit3':'ArrowDown'};
       for (const [i,k] of Object.entries(actions)) if (pressed(i) && !menu(k)) taps.add(k);
       previous = buttons;
       const out = {forward:down('KeyW')-down('KeyS')-axis(axes[1]),right:down('KeyD')-down('KeyA')+axis(axes[0]),
         turn:down('ArrowRight')-down('ArrowLeft')+axis(axes[2]),tilt:down('ArrowDown')-down('ArrowUp')+axis(axes[3]),
-        lookX,lookY,focus:tap('KeyF'),use:tap('KeyE'),dodge:tap('Space'),strike:tap('KeyQ'),leap:tap('KeyR'),
+        lookX,lookY,focus:tap('KeyF'),use:tap('KeyE'),dodge:tap('Space'),strike:tap('KeyQ')||tap('Digit1'),channel:down('KeyQ')||!!buttons[2],leap:tap('KeyR')||tap('Digit2'),third:tap('Digit3'),fourth:tap('Digit4'),fifth:tap('Digit5'),
         running:!!(down('ShiftLeft')||down('ShiftRight')||buttons[10]),summon:tap('KeyC'),guard:!!(down('Mouse2')||down('KeyK')||buttons[6]),attack:!!(down('Mouse0')||down('KeyJ')||buttons[7])};
       taps.clear();
       lookX = lookY = 0;

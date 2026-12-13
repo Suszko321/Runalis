@@ -1,4 +1,8 @@
 // Live Server reads the current catalogues. Pages snapshots this small subset at build time.
+import { GUILD_HUNTS } from '../src/guildHuntData.js';
+import { SKILL_TREE_NODES } from '../src/skillTreeSystem.js';
+import { resolveSubclassAbility } from '../src/subclassVariants.js';
+import { MAX_ABILITY_RANK, ABILITY_RANK_BONUS, ABILITY_RANK_RECOVERY_BONUS } from '../src/abilityRanks.js';
 import { atlas, project } from './atlas.js';
 import { STORY_QUESTS } from '../src/questData.js';
 import { STORY_DIALOGUE_TRIGGERS } from '../src/dialogueData.js';
@@ -104,7 +108,7 @@ function include(id) {
 const world = { mode:'overworld', objects:[], enemies:[] };
 const stage = quest.stages.find(s => s.id === 'investigateOldWell');
 updateOldWellQuest({world, player:{quests:{active:{[quest.id]:{currentStageId:stage.id, objectives:stage.objectives}}}}});
-const items = Object.fromEntries(['oathkeepersMace','crackedVowShield','oathsteelMace','ironwoodShield','fieldRations','emberleaf','riverReed','gravecap','thornCharm','bitterStew','boneShard','paleEssence','roughLegwraps','shrineTonic']
+const items = Object.fromEntries(['oathkeepersMace','crackedVowShield','oathsteelMace','ironwoodShield','fieldRations','emberleaf','riverReed','gravecap','thornCharm','bitterStew','boneShard','paleEssence','roughLegwraps','shrineTonic','rootStaff','noviceBlade','blackIronSword','hunterBow','ashwoodBow','briarStaff','tideglassRapier','graveScythe','reinforcedLeatherCap','rivetedIronCuirass','apprenticeRobe','rivetedIronGreaves','reinforcedLeatherLeggings']
   .map(id => [id, ITEMS[id]]));
 const hero = RUNALIS_CLASSES.oathkeeper;
 const startingSkills = classId => getCoreSkills(classId).filter(s => s.level <= 3).map(({id,level}) => {
@@ -113,7 +117,23 @@ const startingSkills = classId => getCoreSkills(classId).filter(s => s.level <= 
 });
 const classes = Object.fromEntries(['oathkeeper','fellhunter','thornbinder','waverider','gravecaller','lightbringer']
   .map(id=>[id,{name:RUNALIS_CLASSES[id].name,skills:startingSkills(id),paths:CLASS_SUBCLASSES[id]}]));
+const trees=['blade','archery','warding','hydromancy','spirit','lightbringer'];
+const forms={};
+for (const [i,[classId,c]] of Object.entries(classes).entries()) {
+  c.root=SKILL_TREE_NODES[trees[i]+'_root'];
+  c.core=getCoreSkills(classId);
+  const knownAbilities=c.core.map(a=>a.id);
+  for (const id of [null,...c.paths]) {
+    const player={classId,knownAbilities,startingSubclass:id,subclassId:id};
+    forms[id||classId]=c.core.map(skill=>{
+      const a=resolveSubclassAbility(player,skill.id);
+      return {...skill,name:a.name,cost:a.cost||0,damage:a.damage||0,cd:a.cd||0};
+    });
+  }
+}
 export const content = {
+  forms,contracts:GUILD_HUNTS.filter(h=>['roadlings','ash-wolves','roadless','orchard-rot'].includes(h.key)),
+  ranks:{max:MAX_ABILITY_RANK,bonus:ABILITY_RANK_BONUS,recovery:ABILITY_RANK_RECOVERY_BONUS},
   atlas, recipes:[RECIPES.bitterStew,RECIPES.thornCharm,RECIPES.roughLegwraps,RECIPES.shrineTonic],
   shades:APPEARANCE_SHADES.map(s=>s.value.slice(1)),
   summons:{bound:BOUND_DEAD_FORMS,lich:LICH_FORMS,water:WAVERIDER_SUMMONS,calls:WAVERIDER_SUMMON_ABILITIES,

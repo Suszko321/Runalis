@@ -25,11 +25,10 @@ try {
   }
   if (mobile) await p.locator('#homeScreenPrompt button').last().tap();
   await p.click('#runalis3DBtn');
-  await ready();
+  if(!mobile)await ready();
   if (mobile) {
     const tap=key=>p.locator('[data-action="'+key+'"]').tap();
-    await tap('pause');
-    await p.getByText('Create character',{exact:false}).last().tap();
+    await p.locator('#creator').waitFor();
     await p.locator('#creator input').fill('Lyra');
     await p.locator('[name=classId]').selectOption('waverider');
     await p.locator('[name=path]').selectOption('cryomancer');
@@ -37,7 +36,7 @@ try {
     await p.locator('[aria-label="Mantle 4"]').tap();
     await wait(560);
     await shot('creator');
-    await Promise.all([p.waitForEvent('load'),p.locator('#creator [type=submit]').tap()]);
+    await p.locator('#creator [type=submit]').tap();
     await ready();
     const s=await read();
     assert.equal(s.name,'Lyra');
@@ -72,7 +71,7 @@ try {
     console.log('PASS touch creation, pact, dialogue, simultaneous guard and walk, door, rotation');
   } else {
     await press('F2');await p.locator('#allies span').waitFor({timeout:6000});
-    await press('q');await wait(650);await press('g');await wait(640);
+    await press('r');await wait(650);await press('g');await wait(640);
     await shot('split');
     assert.match(await p.locator('#companion').innerText(),/Skeleton Henchman/);
     assert.match(await p.locator('#allies').innerText(),/Lich/);

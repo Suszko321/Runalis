@@ -137,3 +137,10 @@ body.grid #notice{bottom:52%;left:25%}
 #collect{pointer-events:auto;z-index:3;bottom:26%;left:50%;transform:translateX(-50%);background:#122128f5;color:#ffdc92;border:1px solid #c2894b;padding:9px 18px;max-width:44vw;text-align:center}
 .touch #collect{bottom:32%;font-size:14px;padding:6px;max-width:35vw}
 @media (orientation:portrait){.touch #collect{bottom:39%;max-width:70vw}}
+body.party.reading #panel {width:47vw;left:25%;padding:14px 18px;bottom:4%;max-height:72vh}
+body.party.reading #hud #allies {visibility:visible}
+#skills{max-width:54vw;flex-wrap:wrap}
+#skills span:empty{display:none}
+#extra{position:absolute;left:25%;bottom:6%;display:flex;gap:4px}
+#touch #extra button{width:42px;height:42px}
+@media(orientation:portrait){#extra{left:6%;bottom:25%}}

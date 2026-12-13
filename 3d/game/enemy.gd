@@ -1,6 +1,9 @@
 extends "res://actor.gd"
 
 var data
+var marks = 0
+var credit = {}
+var bound = 0.0
 var reach
 var windup = 0.0
 var delay = 0.0
@@ -90,7 +93,8 @@ func update(dt,player,others):
 		face(home-position)
 		move = facing*3
 		if !clear_line(home): move = facing.rotated(Vector3.UP,preferred_side*1.04)*3
-	if rooted: move = Vector3.ZERO
+	if rooted or bound>0: move = Vector3.ZERO
+	bound = maxf(0,bound-dt)
 	if slow>0:
 		slow -= dt
 		move *= .68

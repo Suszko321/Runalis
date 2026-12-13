@@ -7,6 +7,7 @@ const Enemy = preload("res://enemy.gd")
 const Figure = preload("res://figure.gd")
 const UP = Vector3.UP
 const POINTS = {
+	"guildBoard":Vector3(12.2,0,9.35),"guildClue":Vector3(2.7,-3,34.6),"quarry":Vector3(16,-3,34),
 	"trailhead":Vector3(3.4,-3,35),
 	"bend":Vector3(6.5,-3,47), "wellTrack":Vector3(14,-3,55), "east":Vector3(16,-3,61), "square":Vector3(2,0,8),
 	"market":Vector3(-1,1.2,-11), "shopLane":Vector3(10,0,8),
@@ -51,6 +52,10 @@ var last_position
 var first_frame = true
 var pin
 var aim
+var hunt
+var quarry = []
+var hunt_serial = 0
+var next_pack = 0.0
 var patrols = {}
 var rest_until = {}
 var spawn_clock = 0.0
@@ -64,6 +69,7 @@ func _ready():
 	add_child(land)
 	land.setup(config.atlas,config.resources)
 	rest_until = config.get("pack",{}).get("timers",{})
+	npc("guildBoard","factor","895930")
 	npc("maraVell","villager","456a45")
 	npc("wardenMael","warden","1d4568")
 	npc("orrakaiSickVillager","villager","9c6450")
@@ -114,6 +120,7 @@ func npc(id,role,hue):
 	var figure = Figure.new()
 	add_child(figure)
 	actors[id] = figure
+	figure.identity = id
 	figure.build(role,hue)
 	figure.position = points[id]
 	figure.rotation.y = PI
@@ -138,6 +145,16 @@ func guide():
 	var first = targets[0] if targets.size() else "maraVell"
 	if zone=="upstairs": return "down" if first!="maraVell" else first
 	if zone=="shop": return "up" if first=="maraVell" else "shopDoor"
+	if hunt and hunt.target!="story" and !pin:
+		if hunt.target=="guildBoard":
+			if zone in ["road","arena"] and (absf(p.x)>6 or p.z>39): return "cart"
+			if p.z>15: return "orrakaiSouthGate"
+			if p.z<7.4 or p.z>9.9: return "square"
+			return "guildBoard"
+		if p.z<11 and absf(p.x)>4 and zone=="town": return "square"
+		if p.z<12.5 and zone=="town": return "orrakaiSouthGate"
+		if p.z<30 and zone=="town": return "cart"
+		return hunt.target
 	if pin:
 		if zone in ["arena","road"]: return "pin"
 		if absf(points.pin.x)<23 and points.pin.z<16: return "pin"
@@ -185,6 +202,17 @@ func record_position():
 	last_position = p
 	chapter.track(p.x,p.z,wrapf(player.yaw,-PI,PI))
 
+func retire_speaker():
+	if !actors.has("objective"): return
+	var previous = actors.objective
+	actors.erase("objective")
+	var key = previous.get_meta("resident","")
+	if key=="":
+		previous.queue_free()
+	else:
+		actors[key] = previous
+		points[key] = previous.position
+
 func stream(m,exit_site):
 	if sector and (!m or m.area.id!=sector.area.id):
 		if inside: sector.queue_free()
@@ -194,9 +222,7 @@ func stream(m,exit_site):
 			sector.objective = ""
 		sector = null
 		inside = false
-		if "objective" in actors:
-			actors.objective.queue_free()
-			actors.erase("objective")
+		retire_speaker()
 		if exit_site: leave_dungeon(exit_site)
 	if first_frame:
 		first_frame = false
@@ -208,6 +234,7 @@ func stream(m,exit_site):
 			player.yaw = coords[2]
 			last_position = player.position
 	if !m: return
+	var entering = !sector and m.inside
 	if !sector:
 		inside = m.inside
 		if inside:
@@ -216,16 +243,12 @@ func stream(m,exit_site):
 			sector.position = Vector3(-500,0,400)
 			sector.open(m.area)
 			player.position = sector.position+UP*.15
-			player.hp = 100
-			player.spirit = 40
 			player.pitch = -.23
 			party.regroup()
 		else:
 			sector = land.visit(m.area.id)
 	if sector.objective==m.id: return
-	if "objective" in actors:
-		actors.objective.queue_free()
-		actors.erase("objective")
+	retire_speaker()
 	points.objective = sector.to_global(Vector3(m.x,0,-m.d))
 	sector.show_object(m,points.objective)
 	if m.foe:
@@ -234,8 +257,16 @@ func stream(m,exit_site):
 		enemy.start(m.foe,points.objective,m.role)
 		enemy.scale_party(party.heroes.size())
 		enemies.append(enemy)
-	elif m.role not in ["note","gate"]: npc("objective",m.role,"28796c" if m.role=="villager" else "264b74")
-	if inside: player.look_at_goal(points.objective)
+	elif m.role not in ["note","gate"] and !actors.has("objective"):
+		var key = m.area.id+"/"+m.get("speaker",m.id)
+		if actors.has(key):
+			actors.objective = actors[key]
+			points.objective = actors[key].position
+			actors.erase(key)
+		else:
+			npc("objective",m.role,"28796c" if m.role=="villager" else "264b74")
+			if !inside: actors.objective.set_meta("resident",key)
+	if entering: player.look_at_goal(points.objective)
 
 # The journal and the wilderness have independent lifetimes. A patrol must
 # never own a story marker or prevent a conversation on the other side of town.
@@ -265,6 +296,30 @@ func stream_patrols(dt,outside):
 			patrols[id] = enemy
 			enemies.append(enemy)
 
+func guild_encounter(dt):
+	next_pack -= dt
+	if !hunt or hunt.target!="quarry" or inside: return
+	var wolves = hunt.key=="ash-wolves"
+	var bandits = hunt.key=="roadless"
+	var centre = Vector3(16,-3,33)
+	if wolves: centre = Vector3(17,-3,92)
+	if bandits: centre = Vector3(78,-3,49)
+	points.quarry = centre
+	if player.position.distance_to(centre)<22 and next_pack<=0 and !quarry.any(func(foe): return foe.data.guild==hunt.id):
+		var size = 2 if hunt.plan=="bell" else 1
+		for i in mini(size,(4 if hunt.key=="roadlings" else 3)-int(hunt.count)):
+			var foe = Enemy.new()
+			add_child(foe)
+			hunt_serial += 1
+			var id = hunt.id+"#"+str(hunt_serial)
+			var loc = centre+Vector3(1.6*i,.15,2*i-1)
+			loc.y = land.height(Vector2(loc.x,loc.z))+.16
+			foe.start({"id":id,"name":hunt.name,"hp":76 if !bandits else 94,"damage":11,"attackRate":1.18,"guild":hunt.id},loc,"hound" if wolves else ("fighter" if bandits else "hollow"))
+			enemies.append(foe)
+			quarry.append(foe)
+	for e in quarry:
+		if e.data.guild==hunt.id: points.quarry = e.position
+
 func _physics_process(dt):
 	if !chapter: return
 	var input = JSON.parse_string(chapter.input())
@@ -280,13 +335,16 @@ func _physics_process(dt):
 	time += dt
 	stage = input.stage
 	targets = input.targets
-	player.stats = input.stats
+	player.configure(input.hero)
+	hunt = input.get('hunt')
+	world.bill.visible = hunt!=null and hunt.target=="guildClue"
 	stream(input.get("field"),input.get("exit"))
 	pin = input.get("pin")
 	if pin: points.pin = Vector3(pin[0],-3,pin[1])
 	var interior = zone in ["upstairs","shop"]
 	if !inside and !interior: land.follow(party.heroes.values())
 	stream_patrols(dt,!inside and !interior)
+	guild_encounter(dt)
 	air.step(dt,interior,inside)
 	var target = guide()
 	aim = points[target]
@@ -315,7 +373,6 @@ func _physics_process(dt):
 			"orrakaiSouthGate": feedback("Hear Cardinal Callworth’s briefing first.","info")
 			"": pass
 			_:
-				player.face(points[nearby]-p)
 				if stage=="complete": record_position()
 				chapter.use(nearby)
 		return
@@ -326,17 +383,23 @@ func _physics_process(dt):
 			if patrols.has(id):
 				patrols.erase(id)
 				rest_until[id] = Time.get_unix_time_from_system()*1000+180000
-			chapter.defeat(id,enemy.position.x,enemy.position.z)
+			if quarry.has(enemy):
+				quarry.erase(enemy)
+				next_pack = 1.2
+			var credit = []
+			for hero in party.heroes.values():
+				if hero.uid in enemy.credit and hero.position.distance_to(enemy.position)<=31.25: credit.append(hero.uid)
+			chapter.defeat(id,enemy.position.x,enemy.position.z,JSON.stringify(credit),id=="oldWellLastDawnRitualist" or enemy.original_health>=140)
 			if id=="oldWellLastDawnRitualist":
 				points.oldWellBrokenLantern = enemy.position
 				clues.oldWellBrokenLantern.position = enemy.position
 			enemies.erase(enemy)
 			enemy.queue_free()
 			continue
-		if stage=="investigateOldWell" or patrols.has(id) or sector:
+		if quarry.has(enemy) or stage=="investigateOldWell" or patrols.has(id) or sector:
 			var victim = party.nearest(enemy,team)
 			if victim and (inside or victim.position.distance_to(enemy.position)<68): enemy.update(dt,victim,enemies)
-		if !patrols.has(id): points["objective" if sector else id] = enemy.position
+		if !patrols.has(id) and !quarry.has(enemy): points["objective" if sector else id] = enemy.position
 	if player.hp<=0 and (player.downed<=0 or party.living().is_empty()):
 		dead = true
 		chapter.death()
@@ -365,8 +428,10 @@ func _physics_process(dt):
 
 func interaction(target):
 	var p = player.position
+	if target in ["guildBoard","guildClue"] and p.distance_to(points[target])<2.55: return target
+	if zone=="town" and p.distance_to(points.guildBoard)<1.5 and p.distance_to(points[target])>2.55: return "guildBoard"
 	if sector and zone not in ["shop","upstairs"]:
-		return "objective" if enemies.size()==patrols.size() and p.distance_to(points.objective)<2.55 else ""
+		return "objective" if enemies.size()==patrols.size()+quarry.size() and p.distance_to(points.objective)<2.55 else ""
 	for id in [target]+targets:
 		if id=="trailhead" and !targets.has(id): continue
 		if id in ["cart","square","bend","east","market","wellTrack","shopLane"]: continue
@@ -402,6 +467,6 @@ func hud(target):
 	elif zone in ["road","arena"] and (p.x>24 or p.x< -11 or p.z>73 or p.z<15): place = land.place(p)
 	chapter.frame(JSON.stringify({"px":p.x,"pz":p.z,"yaw":player.yaw,"tx":points[target].x,"tz":points[target].z,"inside":inside or zone in ["shop","upstairs"],"target":target,"angle":angle,"x":at.x,"y":at.y,"distance":v.length(),
 		"resources":[] if inside or zone in ["shop","upstairs"] else land.nearby(p),
-		"guests":party.status(),"revive":party.revive_target(player)!=null,"down":ceil(player.downed),
+		"timers":player.timers(),"guests":party.status(),"revive":party.revive_target(player)!=null,"down":ceil(player.downed),
 		"summons":player.companions(),"call":player.call_cd,"near":interaction(target),"place":place,"foe":foe,"hp":player.hp,"spirit":player.spirit,
-		"stamina":player.stamina,"guard":player.guard,"leap":player.leap_cd,"strike":player.strike_cd}))
+		"stamina":player.stamina,"guard":player.guard}))

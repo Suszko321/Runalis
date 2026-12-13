@@ -1,3 +1,4 @@
+import {valid,derive} from './career.js';
 import { content } from './content.js';
 
 export const saveKey = 'runalis-3d-oathkeeper-v1';
@@ -12,7 +13,7 @@ export function readSave(raw) {
   if (raw === null) return fresh();
   const s = JSON.parse(raw);
   const list = (a, test) => Array.isArray(a) && a.length <= 120 && new Set(a).size === a.length && a.every(test);
-  if (s?.version !== 1 || s.questId !== quest.id || !Object.hasOwn(content.classes,s.classId) || s.level !== 3 ||
+  if (s?.version !== 1 || s.questId !== quest.id || !Object.hasOwn(content.classes,s.classId) || !Number.isSafeInteger(s.level) || s.level<1 ||
       (s.position!=null && (!Array.isArray(s.position)||s.position.length!==3||!s.position.every(Number.isFinite)||
         s.position[0]<-66||s.position[0]>2170||s.position[1]<-63||s.position[1]>668||Math.abs(s.position[2])>7)) ||
       (s.name!==undefined && (typeof s.name!=='string'||s.name.length>24)) ||
@@ -31,6 +32,9 @@ export function readSave(raw) {
         s.lantern.every(v => Number.isFinite(v) && Math.abs(v) <= 90))) ||
       ![s.karma,s.relationships,s.rewards].every(v => v && typeof v === 'object' && !Array.isArray(v)))
     throw new Error('Unknown or damaged 3D save. It has been left untouched.');
+  if(['coat','lining'].some(k=>s.appearance?.[k]!=null&&(!Number.isInteger(s.appearance[k])||s.appearance[k]<0||s.appearance[k]>=12)))
+    throw new Error('Invalid clothing colour. Your save is unchanged.');
+  if(!valid(s)) throw new Error('Invalid 3D character progression. Save preserved.');
   if (s.pack && !validPack(s.pack)) throw new Error('Invalid expedition pack. Your save has been left untouched.');
   return s;
 }
@@ -130,6 +134,7 @@ export function defeat(s, id, x, z) {
 }
 
 export function loadout(s) {
+  if(s.career)return derive(s);
   const {items} = content;
   const weapon = items[s.equipment === gear[0] ? gear[0] : 'oathkeepersMace'];
   const shield = items[s.equipment === gear[1] ? gear[1] : 'crackedVowShield'];

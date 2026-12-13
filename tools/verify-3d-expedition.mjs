@@ -51,7 +51,7 @@ async function step(policy) {
         await wait(440);
       } finally {await p.keyboard.up('w');}
       await press('f');
-    } else {await press('r');await wait(600);}
+    } else {await press('4');await wait(600);}
     await p.keyboard.down('j');
     try {
       for(let i=0;i<80 && (await read()).journey.events.length===s.journey.events.length;i++) {
@@ -75,6 +75,10 @@ async function step(policy) {
   await wait(270);
   const after=await read();
   assert.notDeepEqual(after.journey,s.journey,m.id);
+  if(m.id==='orchardCustodian'){
+    assert.ok(after.career.chests[m.id],'Custodian first-clear chest');
+    await shot('custodian-cleared');
+  }
   if (m.destination || after.journey.area!==s.journey.area) {
     await shot(after.journey.area);
     if (after.journey.area==='ashenOrchard') {

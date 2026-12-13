@@ -20,24 +20,39 @@ const server=require('./pages-server.cjs');
   try {
     await p.goto('http://127.0.0.1:'+server.address().port+'/Runalis/');
     await p.click('#runalis3DBtn');
+    await p.click('#creator [type=submit]');
     await ready();
     const original=()=>p.evaluate(()=>localStorage.getItem('runalis-3d-oathkeeper-v1'));
     const before=await original();
     await slots();
-    await load('Slot 2');
+    await select('Slot 2');
     for (const [name,path] of [['Thornbinder','Fae'],['Fellhunter','Bloodhound'],['Waverider','Cryomancer'],
         ['Lightbringer','Dawnblade'],['Oathkeeper','Holyknight'],['Gravecaller','Acolyte']]) {
-      await press('Escape');
-      await select('Choose class');
-      if (name==='Thornbinder') await p.screenshot({path:'tmp/pages-verification/3d-classes.png'});
-      await select(name);
-      await load(path);
+      if(name!=='Thornbinder'){
+        await press('Escape');await select('Restart 3D adventure');await select('Restart 3D chapter');
+      }
+      await p.selectOption('[name=classId]',{label:name});
+      await p.selectOption('[name=path]',{label:path});
+      await p.waitForTimeout(340);
+      if(name==='Thornbinder')await p.screenshot({path:'tmp/pages-verification/3d-classes.png'});
+      if(name==='Thornbinder')await p.click('#creator [type=submit]');
+      else await Promise.all([p.waitForEvent('load'),p.click('#creator [type=submit]')]);
+      await ready();
       assert.match(await p.locator('#vitals').innerText(),new RegExp(path,'i'));
       await press('q');await p.waitForTimeout(320);
       await press('r');await p.waitForTimeout(500);
       assert.deepEqual(errors,[]);
       const data=await p.evaluate(()=>JSON.parse(localStorage.getItem('runalis-3d-slot-2-v1')));
       assert.equal(data.classId,name.toLowerCase());
+      assert.ok(data.subclassId);
+      await press('Escape');await select('Edit appearance');
+      assert.equal(await p.locator('#creator [name=classId]').count(),0);
+      await p.click('[aria-label="Travel coat 6"]');
+      await p.click('#creator [type=submit]');
+      const edited=await p.evaluate(()=>JSON.parse(localStorage.getItem('runalis-3d-slot-2-v1')));
+      assert.equal(edited.appearance.coat,5);
+      assert.deepEqual(edited.career,data.career);
+      assert.equal(edited.subclassId,data.subclassId);
       console.log('PASS',name,path);
     }
     await slots();await load('Slot 1');

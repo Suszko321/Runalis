@@ -57,7 +57,7 @@ module.exports = async function verifyChapter(page,out) {
   async function fight(n) {
     await walkUntil('#foe:not([hidden])');
     await press('f');
-    await press('r');
+    await press('4');
     await wait(680);
     await press('f');
     await press('q');
@@ -74,6 +74,7 @@ module.exports = async function verifyChapter(page,out) {
   }
   try {
     await page.click('#runalis3DBtn');
+    await page.locator('#creator [type=submit]').click();
     await ready();
     assert(page.url().endsWith('/Runalis/3d/index.html'));
     await talk('Mara');
