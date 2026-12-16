@@ -17,7 +17,12 @@ const UP = Vector3.UP
 var meshes = {}
 var batches = {}
 var use_batches = false
-var solids = StaticBody3D.new()
+# Only scenery requests a physics body. Figures share this library but have
+# their own actor collision and may be rebuilt on each wardrobe edit.
+var solids: StaticBody3D:
+	get:
+		if solids==null: solids = StaticBody3D.new()
+		return solids
 
 func primitive(kind, hue):
 	var key = kind + hue

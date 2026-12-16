@@ -5,6 +5,38 @@ var model = Figure.new()
 var hp = 100.0
 var facing = Vector3.FORWARD
 var home
+var bubble = 0.0
+var absorption = 0.0
+var ward = 0.0
+var ward_owner
+var last_hit = 99.0
+
+func protect(amount,enemy):
+	last_hit = 0
+	if bubble>0 and is_instance_valid(ward_owner):
+		enemy.credit[ward_owner.uid] = true
+		amount = maxf(0,amount-absorption)
+	if ward>0 and is_instance_valid(ward_owner):
+		enemy.credit[ward_owner.uid] = true
+		pulse("!a595ff",.8)
+		return ceil(amount*.74)
+	return amount
+
+func mend(patient,amount,enemies,source=""):
+	if source!="": amount = (amount+self.stats.traits.get("healingPower",0))*(1+self.stats.traits.get("supportHealingPct",0)*.01)
+	var maximum_hp = patient.stats.maxHp if "stats" in patient else patient.maximum
+	var effective = minf(amount,maximum_hp-patient.hp)
+	if patient.hp<=0 or effective<=0: return
+	patient.hp += effective
+	patient.pulse("!74d998",.85)
+	var healer = self if "uid" in self else self.master
+	var recipient = patient if "uid" in patient else patient.master
+	if healer==recipient and source=="": return
+	for enemy in enemies:
+		if enemy.engaged and enemy.credit.has(recipient.uid) and patient.position.distance_to(enemy.position)<12:
+			enemy.credit[healer.uid] = true
+			enemy.contribute(healer.uid,source if self==healer else self.spec.get("source",""),effective)
+
 var swing = 0.0
 
 func spawn(point, role, hue):
@@ -30,6 +62,9 @@ func face(direction):
 	model.rotation.y = atan2(-facing.x,-facing.z)
 
 func walk(direction, dt):
+	last_hit += dt
+	ward = maxf(0,ward-dt)
+	bubble = maxf(0,bubble-dt)
 	velocity = direction
 	velocity.y = -2 if is_on_floor() else -9
 	move_and_slide()
@@ -46,6 +81,6 @@ func pulse(hue, radius):
 	t.tween_callback(ring.queue_free)
 
 func flash():
+	var base_scale = model.scale
 	model.scale *= 1.063
-	create_tween().tween_property(model,"scale",Vector3.ONE*(1.46 if model.heavy else 1.0),.13)
-
+	create_tween().tween_property(model,"scale",base_scale,.13)

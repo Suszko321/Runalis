@@ -85,6 +85,10 @@ func build(owner_figure,role,hue,cloth,legs,plate):
 		"Weave":figure.coat if figure.coat!="" else cloth,"Lining":figure.lining,"Briar":"d58df2" if figure.path_id=="fae" else "58bfbd"}
 	outfit(skeleton,"Wayfarer")
 	outfit(skeleton,"Travelcoat")
+	if role=="guard": outfit(skeleton,"Watch")
+	if role in ["factor","warden","priest"] or figure.identity=="maraVell": outfit(skeleton,"Cowl")
+	if role=="factor": outfit(skeleton,"Guild")
+	if figure.identity=="maraVell": outfit(skeleton,"Healer")
 	if figure.style not in [0,5]: outfit(skeleton,"Locks")
 	if figure.gear.get("chest")=="rivetedIronCuirass" or role in ["guard","warden","fighter"]: outfit(skeleton,"Cuirass")
 	if figure.gear.has("legs"): outfit(skeleton,"Greaves")

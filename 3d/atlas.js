@@ -14,6 +14,8 @@ site('ashenOrchard','Ashen Orchard','orchard',46,101,94);
 site('bellwade','Bellwade','mill',50,231,100);
 site('pilgrimCrossing','Pilgrim Crossing','bridge',32,262,100);
 site('steamhall','Steamhall','harbour',58,282,25,0);
+site('reedCut','Reed Cut','fen',20,258,65);
+site('cinderQuay','Cinder Quay','fen',20,221,144);
 site('lanternBank','Lantern Bank','fen',24,313,15);
 site('lastwatch','Fort Lastwatch','fort',52,105,322,180);
 site('ironMire','Iron Mire Road','fen',44,245,325);

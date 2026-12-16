@@ -35,7 +35,7 @@ export function creator(s,preview,done,creating=false) {
       const c=content.classes[draft.classId];
       path.replaceChildren(new Option('None · Base class',''),...c.paths.map(id=>new Option(content.paths[id].name,id)));
       path.value=draft.subclassId||'';
-      description.textContent=content.forms[draft.subclassId||draft.classId].map(o=>'Lv '+o.level+' · '+o.name).join('   ◆   ');
+      description.textContent=content.forms[draft.subclassId||draft.classId].filter(o=>!o.node).map(o=>'Lv '+o.level+' · '+o.name).join('   ◆   ');
       pact.parentElement.hidden=draft.classId!=='waverider';
       grove.parentElement.hidden=draft.classId!=='thornbinder'||draft.subclassId==='fae';
     }

@@ -90,7 +90,12 @@ async function step(policy) {
 try {
   const policy=JSON.parse(process.env.ROUTE||'{}');
   const start=process.argv[2]||'passage', stop=process.argv[3]||'end';
-  const s=play(policy,start);
+  const s=play(policy,start,process.env.HERO||'oathkeeper');
+  if (['verified','aldaRusk'].includes(start)) {
+    const site=content.atlas.sites[s.journey.area];
+    s.position=[site.east+1.6,site.south+1.5,0];
+    s.zone='road';
+  }
   Object.assign(s,{equipment:'oathsteelMace',kills:content.enemies.map(e=>e.id),clues:content.clues.map(c=>c.id)});
   if(start==='passage') delete s.journey;
   await p.goto('http://127.0.0.1:'+server.address().port+'/Runalis/');

@@ -21,8 +21,9 @@ await p.addInitScript(()=>{
 });
 const press=k=>p.keyboard.press(k),wait=t=>p.waitForTimeout(t);
 const select=label=>p.locator('#choices button').filter({hasText:label}).first().click({timeout:5500});
+const wellFirst=process.argv.includes('--well-first');
 const reconnect=process.argv.includes('--reconnect');
-const shot=id=>p.screenshot({path:'tmp/pages-verification/'+(reconnect?'reconnect':'guild')+'-'+id+'.png'});
+const shot=id=>p.screenshot({path:'tmp/pages-verification/'+(wellFirst?'well-first':reconnect?'reconnect':'guild')+'-'+id+'.png'});
 const read=()=>p.evaluate(k=>[k,'runalis-3d-slot-2-v1'].map(key=>JSON.parse(localStorage.getItem(key))),saveKey);
 const frame=()=>p.evaluate(()=>window.lastFrame);
 const panel=p.locator('#panel');
@@ -42,7 +43,7 @@ async function walk(target) {
   let follow=false;
   await p.keyboard.down('w');
   try{
-    while(Date.now()-start<27000) {
+    while(Date.now()-start<37000) {
       const v=await frame();
       if(v.near && (!target||v.near===target) && !(reconnect && target==='guildBoard' && !v.guests.length && v.distance>1.22))return;
       if(v.guests[0]?.distance>2){
@@ -80,6 +81,42 @@ async function toggleGuest(joining){
   await p.waitForFunction(n=>window.lastFrame.guests.length===n,joining?1:0,{timeout:6000});
   await wait(260);
 }
+async function finishWell(){
+  const keys=['w','ArrowUp','j','l'];
+  const release=async()=>{for(const k of keys)await p.keyboard.up(k);};
+  try{
+    for(let i=0;i<300;i++){
+      const v=await frame();
+      if(await panel.isVisible()){
+        await release();await select('Ironwood Shield');await wait(280);continue;
+      }
+      if((await read())[0].kills.length===3)break;
+      if(i%15===0)console.log('well',v.target,v.distance,v.hp,v.guests[0].hp);
+      await press('f');await press('h');
+      if(v.distance>2.4 || !v.foe.name)await p.keyboard.down('w');else await p.keyboard.up('w');
+      if(v.guests[0].distance>1)await p.keyboard.down('ArrowUp');else await p.keyboard.up('ArrowUp');
+      if(v.foe.name){
+        await p.keyboard.down('l');await p.keyboard.down('j');await press('q');await press('y');
+        if(!v.hp)await press('i');
+      }
+      await wait(160);
+    }
+  }finally{await release();}
+  assert.equal((await read())[0].kills.length,3);
+  await shot('clear');
+  for(let i=0;i<5;i++)await interact();
+  assert.equal((await read())[0].stage,'returnOldWellEvidence');
+  await interact('wardenMael');
+  // Step around Mael's desk on the market side before heading north.
+  await press('f');await wait(200);
+  await p.keyboard.down('a');await wait(520);await p.keyboard.up('a');
+  await interact('covenantHealingRite');
+  await panel.waitFor({timeout:50000});
+  for(let i=0;i<40&&await panel.isVisible();i++)await press('1');
+  for(const id of ['lightwardenCaelen','retort','up','maraVell'])await interact(id);
+  assert.equal((await read())[0].stage,'complete');
+  await interact('down');await interact('shopDoor');
+}
 const contract='guild-hunt-roadlings';
 try{
   await p.goto('http://127.0.0.1:'+server.address().port+'/Runalis/');
@@ -88,6 +125,7 @@ try{
   await addGuest(true);
   await shot('pair');
   for(const name of ['maraVell','down','shopDoor','wardenMael','orrakaiSickVillager','orrakaiWellStoresAttendant','orrakaiWaterDistribution','orrakaiLowerGateGuard','wardenMael','lightwardenCaelen'])await interact(name);
+  if(wellFirst)await finishWell();
   await press('F6');await wait(450);
   if(reconnect)await toggleGuest(false);
   await interact('guildBoard',false);await select('Boots on Hollow Road');
@@ -168,6 +206,7 @@ try{
   await p.click('#return');await p.click('#runalis3DBtn');await p.locator('#hud').waitFor();await wait(650);
   await addGuest(false);
   const restored=await read();
+  if(wellFirst)assert.equal(restored[0].stage,"complete");
   for(let i=0;i<2;i++){
     assert.deepEqual(saved[i].career,restored[i].career);
     assert.deepEqual(saved[i].appearance,restored[i].appearance);

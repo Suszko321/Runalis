@@ -54,6 +54,19 @@ for (const id of ['thornbinder','oathkeeper','fellhunter']) {
   assert.equal(s.journey.events.some(([key])=>key==='withdraw'),id!=='fellhunter');
   assert.equal(s.journey.events.some(([key])=>key==='tavin'),id==='fellhunter');
 }
+for (const [maera,outcome] of [['pass','killed'],['wardPlan','spared']]) {
+  const {journey}=play({verified:'trace',maera},'pilgrimCrossing');
+  const log=Object.fromEntries(journey.events);
+  assert.equal(log['order-dispatch'],'record');
+  assert.equal(log.lysaVenn,'defeat');
+  assert.equal(log['reportLysa'+outcome],'reportLysa');
+}
+assert.equal(resolve(play({echoryn:'lastwatch'},'aldaRusk'),'aldaRusk','listen'),false);
+for(const lichTerms of ['pact','decline']){
+  const {journey}=play({echoryn:'lastwatch',aldaRusk:'listen',lich:'terms',lichTerms},'mireHound','gravecaller');
+  assert.equal(journey.events.filter(([id])=>id.startsWith('lastwatch-crew-')).length,lichTerms==='pact'?5:0);
+  assert.equal(journey.events.some(([id])=>id==='lastwatchSepulchralLich'),lichTerms==='decline');
+}
 const stock=play({},'act2Vara');
 while (eat(stock)) assert.ok(stock.rewards.fieldRations>=8);
 assert.equal(stock.rewards.fieldRations,8);

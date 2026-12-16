@@ -1,3 +1,4 @@
+import {validServices} from './harbour.js';
 import {valid,derive} from './career.js';
 import { content } from './content.js';
 
@@ -34,7 +35,7 @@ export function readSave(raw) {
     throw new Error('Unknown or damaged 3D save. It has been left untouched.');
   if(['coat','lining'].some(k=>s.appearance?.[k]!=null&&(!Number.isInteger(s.appearance[k])||s.appearance[k]<0||s.appearance[k]>=12)))
     throw new Error('Invalid clothing colour. Your save is unchanged.');
-  if(!valid(s)) throw new Error('Invalid 3D character progression. Save preserved.');
+  if(!valid(s)||s.career&&!validServices(s)) throw new Error('Invalid 3D character progression. Save preserved.');
   if (s.pack && !validPack(s.pack)) throw new Error('Invalid expedition pack. Your save has been left untouched.');
   return s;
 }
@@ -145,7 +146,7 @@ export function loadout(s) {
     iron:shield.id === gear[1], steel:weapon.id === gear[0]};
 }
 
-const supplies = ['emberleaf','riverReed','gravecap','bitterStew','thornCharm','boneShard','paleEssence','roughLegwraps','shrineTonic'];
+const supplies = ['ironScrap','echorynSoftwood','arcaneDust','bloodmossFortifier','emberleaf','riverReed','gravecap','bitterStew','thornCharm','boneShard','paleEssence','roughLegwraps','shrineTonic'];
 function validPack({goods,timers,stones}) {
   return goods && timers && Array.isArray(stones) && stones.every(id=>content.campaign.finds[id]?.kind==='navStone') &&
     Object.entries(goods).every(([k,n])=>supplies.includes(k)&&Number.isSafeInteger(n)&&n>=0) &&

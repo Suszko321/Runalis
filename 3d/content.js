@@ -1,5 +1,10 @@
+import {getAbilityMorphOptions} from '../src/abilityMorphSystem.js';
+import {getMasteryBonuses,HOTBAR_MASTERY_XP_SHARE} from '../src/abilityMasterySystem.js';
+import {FAE_WINGS,FAE_THORN_LASH_COST} from '../src/faeTuning.js';
+import {PETAL_STORM} from '../src/petalStormSustain.js';
 // Live Server reads the current catalogues. Pages snapshots this small subset at build time.
 import { GUILD_HUNTS } from '../src/guildHuntData.js';
+import { EXPERTISE_EFFECTS } from '../src/skillExpertiseSystem.js';
 import { SKILL_TREE_NODES } from '../src/skillTreeSystem.js';
 import { resolveSubclassAbility } from '../src/subclassVariants.js';
 import { MAX_ABILITY_RANK, ABILITY_RANK_BONUS, ABILITY_RANK_RECOVERY_BONUS } from '../src/abilityRanks.js';
@@ -16,7 +21,8 @@ import { ORCHARD_DIALOGUES } from '../src/ashenOrchardData.js';
 import { ACT2_DIALOGUES } from '../src/act2DialogueData.js';
 import { SERAPH_DOMAINS, ACT2_QUESTS } from '../src/act2CampaignData.js';
 import { SERAPH_TRIALS } from '../src/seraphTrialData.js';
-import { STEAMHALL_QUESTS } from '../src/steamhallData.js';
+import { marketGoodsSalePrice } from '../src/gearServices.js';
+import { STEAMHALL_QUESTS, PURPOSES, BERTHS, FITTINGS, FACILITIES, STEAMHALL_PROSPECTS, STEAMHALL_TOLL } from '../src/steamhallData.js';
 import { createWorld } from '../src/world.js';
 import { installCampaignWorld } from '../src/act1CampaignRuntime.js';
 import { bellwadeDialogue } from '../src/bellwadeDialogue.js';
@@ -26,6 +32,7 @@ import { BOUND_DEAD_FORMS, LICH_FORMS } from '../src/lichSummonSystem.js';
 import { WAVERIDER_SUMMONS, WAVERIDER_SUMMON_ABILITIES } from '../src/waveriderSummonData.js';
 
 // Evaluate the live conditional conversations at the points reached in the 3D routes.
+import {LASTWATCH_CREW,lastwatchPactEligible} from '../src/lastwatchQuestData.js';
 function routeDialogue() {
   const bell=(bellwadeNpc,name,bellwade={},classId='oathkeeper')=>bellwadeDialogue(
     {bellwadeNpc,name},{classId,hp:100,story:{flags:{bellwade}}},{});
@@ -36,6 +43,14 @@ function routeDialogue() {
     ivo:bell('ivo','Ivo Bell',{tally:true,ledger:true}),maera:bell('maera','Maera Fen'),
     renn:fort('renn','Renn Vale'),alda:fort('alda','Captain Alda Rusk',{courtyardCleared:true}),
     report:fort('alda','Captain Alda Rusk',{lichDefeated:true})};
+  cast.sketch=bell('ivo','Ivo Bell',{tally:true,ledger:true,millKey:true});
+  cast.collectorLysa=bell('collectorLysa','Lysa Venn',{notes:true,collector:true,dispatch:true,tavin:'killed'});
+  [cast.lysaProof]=cast.collectorLysa.bellwadeNodes;
+  for(const tavin of ['spared','killed'])
+    cast['reportLysa'+tavin]=bell('maera','Maera Fen',{lysaDefeated:true,tavin});
+  cast.lich=lastwatchDialogue({lastwatchNpc:'lich',name:'Sepulchral Lich'},{classId:'gravecaller'},{});
+  [cast.lichTerms]=cast.lich.contextNodes;
+  cast.betray=fort('alda','Captain Alda Rusk',{pact:true});
   for (const id of ['oathkeeper','thornbinder']) {
     const tavin=bell('tavin','Tavin',{wardPlan:true},id);
     cast[id+'Tavin']=tavin;
@@ -50,6 +65,13 @@ function campaignCatalog() {
   installCampaignWorld(map);
   const notes = {};
   const finds = {};
+  for(const [i,[kind,x,z]] of [
+    ['ironScrap',-5,0],['ironScrap',-4,5],['ironScrap',-5,10],
+    ['echorynSoftwood',-5,-9],['echorynSoftwood',-4,-14],['echorynSoftwood',-5,-19]
+  ].entries()){
+    const site=atlas.sites.steamhall;
+    finds['steamhall-salvage-'+i]={kind,name:ITEMS[kind].name,x:site.east+x,z:site.south+z,seconds:90};
+  }
   const kinds={herb:'emberleaf',reed:'riverReed',riverReed:'riverReed',emberleaf:'emberleaf',gravecap:'gravecap',campfire:'campfire',navStone:'navStone'};
   // The opening is hand modelled. Fit its outpost resources to the foot of the ramp.
   const gate={'nav-hearthmereFrontier-outpost':[2.4,36.2],outpostCampfire:[-5.8,37.4],outpostReed1:[-4,41],
@@ -84,7 +106,7 @@ function campaignCatalog() {
     wilds[e.id]={id:e.id,name:e.name,x,z,role:ghost?'priest':'fighter',wild:true,
       loot:ghost?'paleEssence':'boneShard',hp:Math.min(115,e.hp),damage:Math.min(e.damage,15),attackRate:e.attackRate};
   }
-  return {wilds,finds,notes, fields:FIELD_CONVERSATIONS, ashes:STORY_QUESTS.act1HearthmereAshes,
+  return {crew:LASTWATCH_CREW.map(([id,name])=>({id,name})),wilds,finds,notes, fields:FIELD_CONVERSATIONS, ashes:STORY_QUESTS.act1HearthmereAshes,
     domains:SERAPH_DOMAINS, trials:SERAPH_TRIALS, estate:STEAMHALL_QUESTS, act2:ACT2_QUESTS,
     dialogue:{...routeDialogue(),...ACT2_DIALOGUES, orchardTamsin:ORCHARD_DIALOGUES.orchardTamsin, act1Malakar:CAMPAIGN_DIALOGUES.act1Malakar}};
 }
@@ -108,7 +130,7 @@ function include(id) {
 const world = { mode:'overworld', objects:[], enemies:[] };
 const stage = quest.stages.find(s => s.id === 'investigateOldWell');
 updateOldWellQuest({world, player:{quests:{active:{[quest.id]:{currentStageId:stage.id, objectives:stage.objectives}}}}});
-const items = Object.fromEntries(['oathkeepersMace','crackedVowShield','oathsteelMace','ironwoodShield','fieldRations','emberleaf','riverReed','gravecap','thornCharm','bitterStew','boneShard','paleEssence','roughLegwraps','shrineTonic','rootStaff','noviceBlade','blackIronSword','hunterBow','ashwoodBow','briarStaff','tideglassRapier','graveScythe','reinforcedLeatherCap','rivetedIronCuirass','apprenticeRobe','rivetedIronGreaves','reinforcedLeatherLeggings']
+const items = Object.fromEntries(['ironScrap','echorynSoftwood','bloodmossFortifier','arcaneDust','oathkeepersMace','crackedVowShield','oathsteelMace','ironwoodShield','fieldRations','emberleaf','riverReed','gravecap','thornCharm','bitterStew','boneShard','paleEssence','roughLegwraps','shrineTonic','rootStaff','noviceBlade','blackIronSword','hunterBow','ashwoodBow','briarStaff','tideglassRapier','graveScythe','reinforcedLeatherCap','rivetedIronCuirass','apprenticeRobe','rivetedIronGreaves','reinforcedLeatherLeggings']
   .map(id => [id, ITEMS[id]]));
 const hero = RUNALIS_CLASSES.oathkeeper;
 const startingSkills = classId => getCoreSkills(classId).filter(s => s.level <= 3).map(({id,level}) => {
@@ -118,21 +140,31 @@ const startingSkills = classId => getCoreSkills(classId).filter(s => s.level <= 
 const classes = Object.fromEntries(['oathkeeper','fellhunter','thornbinder','waverider','gravecaller','lightbringer']
   .map(id=>[id,{name:RUNALIS_CLASSES[id].name,skills:startingSkills(id),paths:CLASS_SUBCLASSES[id]}]));
 const trees=['blade','archery','warding','hydromancy','spirit','lightbringer'];
-const forms={};
+const forms={},morphRules={},limits={};
 for (const [i,[classId,c]] of Object.entries(classes).entries()) {
   c.root=SKILL_TREE_NODES[trees[i]+'_root'];
+  c.canPact=lastwatchPactEligible({classId});
   c.core=getCoreSkills(classId);
-  const knownAbilities=c.core.map(a=>a.id);
+  c.branches=Object.values(SKILL_TREE_NODES).filter(n=>n.tree===c.root.tree&&n.id!==c.root.id);
+  const learned=[c.root,...c.branches].filter(n=>n.unlocksAbility&&!c.core.some(a=>a.id===n.unlocksAbility)).map(n=>({id:n.unlocksAbility,node:n.id,role:'Active',level:1}));
+  const skills=[...c.core,...learned];
+  const knownAbilities=skills.map(a=>a.id);
+  // Sample the asymptotic coefficients from the live 2D skill definitions.
+  for(const ability of knownAbilities)limits[ability]=getMasteryBonuses({abilityMastery:{[ability]:{level:100000,xp:0}}},ability);
   for (const id of [null,...c.paths]) {
     const player={classId,knownAbilities,startingSubclass:id,subclassId:id};
-    forms[id||classId]=c.core.map(skill=>{
+    morphRules[id||classId]={};
+    forms[id||classId]=skills.map((skill,index)=>{
+      morphRules[id||classId][skill.id]=getAbilityMorphOptions(player,skill.id).map(o=>({id:o.id,name:o.name,level:o.requiredMastery,selected:o.selected}));
       const a=resolveSubclassAbility(player,skill.id);
-      return {...skill,name:a.name,cost:a.cost||0,damage:a.damage||0,cd:a.cd||0};
+      return {...skill,index,form:a.subclassId||'base',mode:a.subclassMode||'',secondary:a.subclassSecondary||'',desc:a.desc||'',charges:a.maxCharges||1,recharge:a.rechargeTime||a.cd||0,fixed:!!a.noChargeUpgrade,storm:PETAL_STORM,charge:a.canCharge?a.maxChargeTime||1:0,resource:a.costType==='stamina'?'stamina':'spirit',channel:a.channelProfile||null,drain:a.channelProfile?.costPerSecond||0,summon:!!a.summonType,...(id==="fae"?{wings:FAE_WINGS,lash:FAE_THORN_LASH_COST,storm:PETAL_STORM}:{}),name:a.name,cost:a.cost||0,damage:a.damage||0,cd:a.cd||0};
     });
   }
 }
 export const content = {
-  forms,contracts:GUILD_HUNTS.filter(h=>['roadlings','ash-wolves','roadless','orchard-rot'].includes(h.key)),
+  harbour:{purposes:PURPOSES,berths:BERTHS,fittings:FITTINGS,facilities:FACILITIES,prospects:STEAMHALL_PROSPECTS,toll:STEAMHALL_TOLL},
+  sale:Object.fromEntries(['emberleaf','riverReed','gravecap','boneShard','paleEssence','ironScrap','echorynSoftwood','bloodmossFortifier','arcaneDust','shrineTonic'].map(id=>[id,marketGoodsSalePrice(items[id])])),
+  forms,morphRules,limits,expertise:EXPERTISE_EFFECTS,share:HOTBAR_MASTERY_XP_SHARE,contracts:GUILD_HUNTS.filter(h=>['roadlings','ash-wolves','roadless','orchard-rot'].includes(h.key)),
   ranks:{max:MAX_ABILITY_RANK,bonus:ABILITY_RANK_BONUS,recovery:ABILITY_RANK_RECOVERY_BONUS},
   atlas, recipes:[RECIPES.bitterStew,RECIPES.thornCharm,RECIPES.roughLegwraps,RECIPES.shrineTonic],
   shades:APPEARANCE_SHADES.map(s=>s.value.slice(1)),

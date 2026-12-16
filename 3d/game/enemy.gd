@@ -1,8 +1,28 @@
 extends "res://actor.gd"
 
+var taunter
+var taunt = 0.0
+var locked_victim
 var data
 var marks = 0
 var credit = {}
+var evidence = {}
+
+func contribute(uid,id,amount):
+	if amount<=0 or !id: return
+	credit[uid] = true
+	if !evidence.has(uid): evidence[uid] = {}
+	evidence[uid][id] = evidence[uid].get(id,0)+minf(amount,maxf(0,hp))
+var wounds = {}
+var exposed = 0.0
+var soaked = 0.0
+var weakened = 0.0
+var frost = 0
+var combo = {}
+func wound(uid,id,damage):
+	var key = uid+id
+	wounds[key] = {"uid":uid,"id":id,"damage":damage,"time":2.6,"tick":wounds.get(key,{}).get("tick",.5)}
+
 var bound = 0.0
 var reach
 var windup = 0.0
@@ -53,12 +73,26 @@ func recover(seconds):
 	danger.visible = false
 
 func update(dt,player,others):
+	exposed = maxf(0,exposed-dt)
+	soaked = maxf(0,soaked-dt)
+	weakened = maxf(0,weakened-dt)
+	for key in wounds.keys():
+		var w = wounds[key]
+		w.time -= dt
+		w.tick -= dt
+		if w.tick<=0:
+			w.tick += .5
+			contribute(w.uid,w.id,w.damage)
+			hp -= w.damage
+			if hp<=0: return
+		if w.time<=0: wounds.erase(key)
 	if !enraged and data.hp>=140 and hp<data.hp*.5:
 		enraged = true
 		pulse("!ff5629",3.2)
 		duration *= .8
 		data.attackRate *= .74
 		reach += .55
+	taunt = maxf(0,taunt-dt)
 	var diff = player.position-position
 	var dist = diff.length()
 	if dist<9.4 and (player.position.z>31 or !data.id.begins_with("oldWell")) and clear_line(player.position): engaged = true
@@ -69,12 +103,13 @@ func update(dt,player,others):
 		danger.scale = Vector3.ONE*lerpf(.62,reach*1.48,1-windup/duration)
 		if windup<=0:
 			swing = .33
-			player.receive(self)
+			if is_instance_valid(locked_victim) and locked_victim.hp>0: locked_victim.receive(self)
 			recover(data.attackRate*.71)
 	elif delay>0: delay -= dt
 	elif engaged:
 		face(diff)
 		if dist<reach and clear_line(player.position):
+			locked_victim = player
 			windup = duration
 			danger.visible = true
 		else:

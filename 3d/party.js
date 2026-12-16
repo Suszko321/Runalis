@@ -1,4 +1,4 @@
-import {enroll,hotbar} from './career.js';
+import {enroll,hotbar,catalogue} from './career.js';
 import { content } from './content.js';
 import { loadout } from './story.js';
 
@@ -18,11 +18,11 @@ function forms(s) {
     return {bound:form('bound',bound[id]),call:form('lich',lich[id],content.summons.other.gravecallerSummonLich)};
   }
   if (s.classId==='thornbinder') {
-    if(s.subclassId==='fae')return {call:form('fae',{name:'Fae Spirits',health:1,damage:.52,rate:1.21,color:'#ca83ed'},content.forms.fae[2])};
-    const elder=s.grove==='elder';
+    if(s.subclassId==='fae'&&s.grove!=='elder')return {call:form('fae',{name:'Fae Spirits',health:1,damage:.52,rate:1.21,color:'#ca83ed'},content.forms.fae[2])};
+    const elder=s.grove==='elder',rose=s.subclassId==='petalknight';
     const skill=content.summons.other[elder?'thornbinderSummonElderThornbeast':'thornbinderSummonThornlings'];
-    return {call:form(elder?'elder':'thornling',{name:elder?'Elder Thornbeast':'Thornling',
-      health:elder?2.6:.44,damage:elder?1.55:.48,rate:elder?1.65:1.12,color:'#a54264'},skill)};
+    return {call:{rose,...form(elder?'elder':'thornling',{name:rose?(elder?'Rose Siegebeast':'Rose Sentinel'):elder?'Elder Thornbeast':'Thornling',
+      health:elder?2.6:.44,damage:elder?1.55:.48,rate:elder?1.65:1.12,color:'#a54264'},skill)}};
   }
   if (s.classId==='waverider') {
     const kind=s.pact||'reefGolem';
@@ -34,7 +34,12 @@ export function actor(s) {
   if(!s.career) s=enroll({...s});
   const {classId,subclassId}=s;
   const a=s.appearance||{};
-  return {classId,subclassId,uid:s.career.uid,level:s.level,forms:forms(s),skills:hotbar(s),appearanceKey:JSON.stringify([classId,subclassId,a]),stats:loadout(s),
+  const skills=catalogue(s);
+  const creature=(id,grove=s.grove)=>forms({...s,grove,subclassId:skills.find(a=>a.id===id)?.form||subclassId});
+  const creatures=creature(classId==='thornbinder'?'thornbinderSummonThornlings':'summonLich');
+  if(classId==='gravecaller')creatures.call=creature('gravecallerSummonLich').call;
+  if(classId==='thornbinder')creatures.elder=creature('thornbinderSummonElderThornbeast','elder').call;
+  return {classId,subclassId,uid:s.career.uid,level:s.level,forms:creatures,skills:hotbar(s),appearanceKey:JSON.stringify([classId,subclassId,a]),stats:loadout(s),
     name:s.name||content.classes[classId].name, hue:palettes[a.dye]||content.paths[subclassId]?.colors[0].slice(1),
     coat:palettes[a.coat]||palettes[a.dye]||content.paths[subclassId]?.colors[0].slice(1),lining:palettes[a.lining]||'b57648',
     style:a.style||0, skin:skins[a.skin]||skins[0], hair:hair[a.hair]||hair[0], eyes:eyes[a.eyes]||eyes[0], frame:a.frame||0,
@@ -42,17 +47,18 @@ export function actor(s) {
 }
 
 const axes=['forward','right','turn','tilt','lookX','lookY'];
-const buttons=['attack','guard','strike','leap','use','focus','dodge','summon','running','third','fourth','fifth','channel'];
+const buttons=['attack','guard','strike','leap','use','focus','dodge','summon','running','third','fourth','fifth','channel','lock','cycle'];
 export function cleanInput(raw={}) {
   const data={};
   for (const k of axes) data[k]=Number.isFinite(raw[k])?Math.max(-1,Math.min(1,raw[k])):0;
   for (const k of buttons) data[k]=raw[k]===true;
+  if(Array.isArray(raw.heldSkills))data.heldSkills=Array.from({length:5},(_,i)=>raw.heldSkills[i]===true);
   return data;
 }
 
 const keymap={ArrowUp:'forward',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right',
   Numpad1:'third',Numpad2:'fourth',Numpad3:'fifth',KeyZ:'running',KeyU:'turnLeft',KeyO:'turnRight',KeyN:'up',KeyM:'down',KeyH:'focus',KeyI:'use',KeyL:'attack',
-  KeyP:'guard',KeyB:'dodge',KeyY:'strike',KeyT:'leap',KeyG:'summon'};
+  Comma:'lock',Period:'cycle',KeyP:'guard',KeyB:'dodge',KeyY:'strike',KeyT:'leap',KeyG:'summon'};
 export function localParty(notify,playing,defaultActor) {
   const guests=new Map(), keys=new Set(), taps=new Set(), history=new Map();
   function clear() {keys.clear(); taps.clear();}
@@ -100,10 +106,10 @@ export function localParty(notify,playing,defaultActor) {
       if (active && edge(9)) toggle(id);
       const axis=i=>Math.abs(pad.axes[i])>.17?pad.axes[i]:0;
       inputs[id]=cleanInput({forward:-axis(1),right:axis(0),turn:axis(2),tilt:axis(3),attack:down[7],
-        guard:down[6],use:edge(0),dodge:edge(1),strike:edge(2),channel:down[2],focus:edge(3),leap:edge(12),fourth:edge(4),third:edge(13),fifth:edge(15),summon:edge(5),running:down[10]});
+        heldSkills:[2,12,13,4,15].map(i=>down[i]),lock:edge(11),cycle:edge(8),guard:down[6],use:edge(0),dodge:edge(1),strike:edge(2),channel:down[2],focus:edge(3),leap:edge(12),fourth:edge(4),third:edge(13),fifth:edge(15),summon:edge(5),running:down[10]});
     }
     const held=k=>keys.has(k)||taps.has(k);
-    inputs.keys=cleanInput({forward:held('forward')-held('back'),right:held('right')-held('left'),
+    inputs.keys=cleanInput({heldSkills:['strike','leap','third','fourth','fifth'].map(held),forward:held('forward')-held('back'),right:held('right')-held('left'),
       turn:held('turnRight')-held('turnLeft'),tilt:held('down')-held('up'),attack:held('attack'),guard:held('guard'),
       ...Object.fromEntries(buttons.slice(2).map(k=>[k,k==='channel'?held('strike'):k==='running'?held(k):taps.has(k)]))});
     taps.clear();

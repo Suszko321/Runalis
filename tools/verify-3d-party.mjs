@@ -71,10 +71,13 @@ try {
     console.log('PASS touch creation, pact, dialogue, simultaneous guard and walk, door, rotation');
   } else {
     await press('F2');await p.locator('#allies span').waitFor({timeout:6000});
-    await press('r');await wait(650);await press('g');await wait(640);
+    await press('r');
+    await p.locator('#companion').filter({hasText:/Skeleton Henchman/}).waitFor({timeout:6000});
+    await press('g');
+    await p.locator('#allies').filter({hasText:/Lich/}).waitFor({timeout:6000});
     await shot('split');
-    assert.match(await p.locator('#companion').innerText(),/Skeleton Henchman/);
-    assert.match(await p.locator('#allies').innerText(),/Lich/);
+    assert.match(await p.locator('#companion').textContent(),/Skeleton Henchman/);
+    assert.match(await p.locator('#allies').textContent(),/Lich/);
     await p.keyboard.down('ArrowUp');await wait(920);await p.keyboard.up('ArrowUp');
     await wait(350);console.log(await p.locator('#allies').innerText());
     await p.locator('#choices button').filter({hasText:'Oathsteel Mace'}).click({timeout:11000});

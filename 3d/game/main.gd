@@ -53,6 +53,11 @@ var first_frame = true
 var pin
 var aim
 var hunt
+const PORTS = {"home":"steamhall","landing":"lanternBank","reed":"reedCut","fen":"cinderQuay"}
+var berths = false
+var built = {}
+var hall_state = {}
+var furnishings
 var quarry = []
 var hunt_serial = 0
 var next_pack = 0.0
@@ -70,6 +75,17 @@ func _ready():
 	land.setup(config.atlas,config.resources)
 	rest_until = config.get("pack",{}).get("timers",{})
 	npc("guildBoard","factor","895930")
+	points.exchange = Vector3(8.6,0,9.3)
+	npc("exchange","factor","396b64")
+	for key in PORTS:
+		var loc = land.location(PORTS[key])
+		points[key] = loc+Vector3(2.2,0,0)
+		npc(key,"factor","245f77" if key=="home" else "844637")
+		var post = world.joint(world,points[key]+Vector3(1,0,0))
+		world.part(post,"post",UP*1.4,Vector3(.14,2.8,.14),"664632")
+		world.part(post,"box",Vector3(.37,2.25,0),Vector3(.81,.92,.08),"194d68")
+		world.part(post,"gem",Vector3(.37,2.25,.07),Vector3(.46,.64,.09),"!ffc35c")
+		world.part(post,"gem",UP*2.96,Vector3(.35,.51,.35),"!ffe2a1")
 	npc("maraVell","villager","456a45")
 	npc("wardenMael","warden","1d4568")
 	npc("orrakaiSickVillager","villager","9c6450")
@@ -230,7 +246,8 @@ func stream(m,exit_site):
 		elif config.get("position") and zone in ["road","arena"] and (!m or !m.inside):
 			var coords = config.position
 			var loc = Vector2(coords[0],coords[1])
-			player.position = Vector3(loc.x,land.height(loc)+.6,loc.y)
+			var ground = world.grade(loc.y) if absf(loc.x)<22 and loc.y<34 else land.height(loc)
+			player.position = Vector3(loc.x,ground+.6,loc.y)
 			player.yaw = coords[2]
 			last_position = player.position
 	if !m: return
@@ -339,6 +356,24 @@ func _physics_process(dt):
 	hunt = input.get('hunt')
 	world.bill.visible = hunt!=null and hunt.target=="guildClue"
 	stream(input.get("field"),input.get("exit"))
+	berths = input.get("berths",false)
+	if berths and input.get("estate") and hall_state!=input.estate: restore_hall(input.estate)
+	if input.get("sail") in PORTS and berths and !inside:
+		var dest = input.sail
+		player.position = points[dest]+Vector3(-.6,.35,1.5)
+		player.yaw = 0
+		player.face(Vector3.FORWARD)
+		zone = "road"
+		for hero in party.heroes.values():
+			hero.locked = null
+			hero.dodge = 0
+			hero.leap = 0
+			hero.velocity = Vector3.ZERO
+			hero.channel = -1
+			hero.charging = -1
+		party.regroup()
+		record_position()
+		feedback("Moored · "+config.atlas.sites[PORTS[dest]].name,"holy")
 	pin = input.get("pin")
 	if pin: points.pin = Vector3(pin[0],-3,pin[1])
 	var interior = zone in ["upstairs","shop"]
@@ -388,8 +423,9 @@ func _physics_process(dt):
 				next_pack = 1.2
 			var credit = []
 			for hero in party.heroes.values():
+				if hero.hp>0: hero.effects.mark_death(hero,enemy,enemies)
 				if hero.uid in enemy.credit and hero.position.distance_to(enemy.position)<=31.25: credit.append(hero.uid)
-			chapter.defeat(id,enemy.position.x,enemy.position.z,JSON.stringify(credit),id=="oldWellLastDawnRitualist" or enemy.original_health>=140)
+			chapter.defeat(id,enemy.position.x,enemy.position.z,JSON.stringify(credit),id=="oldWellLastDawnRitualist" or enemy.original_health>=140,JSON.stringify(enemy.evidence))
 			if id=="oldWellLastDawnRitualist":
 				points.oldWellBrokenLantern = enemy.position
 				clues.oldWellBrokenLantern.position = enemy.position
@@ -426,10 +462,76 @@ func _physics_process(dt):
 	if player.position.y< -8: travel(zone)
 	hud(guide())
 
+const WORKS = ["workshop","garden","infirmary","archives","quarters","barn","shrine"]
+func restore_hall(hall):
+	hall_state = hall
+	var centre = land.location("steamhall")
+	if furnishings: furnishings.queue_free()
+	furnishings = world.joint(world,centre)
+	var rug = {"wine":"9e3039","teal":"135157","gold":"c28831"}.get(hall.decor.get("rug","plain"),"bda782")
+	world.part(furnishings,"box",Vector3(-2,.105,1),Vector3(3,.04,5),"d8a95f")
+	world.part(furnishings,"box",Vector3(-2,.132,1),Vector3(2.82,.032,4.83),rug)
+	for j in 3:
+		world.part(furnishings,"box",Vector3(-2,.153,-.5+1.5*j),Vector3(.54,.014,.54),"e9bc79",Vector3(0,PI/4,0))
+	var corner = Vector3(4.6,0,1.2)
+	match hall.decor.get("quay","plain"):
+		"banner","pennant":
+			world.part(furnishings,"post",corner+UP*1.75,Vector3(.14,3.5,.14),"885636")
+			world.part(furnishings,"box",corner+Vector3(.72,2.8,0),Vector3(1.49,1.14,.07),"1d7281" if hall.decor.quay=="pennant" else "a43c3c")
+			world.part(furnishings,"gem",corner+Vector3(.72,2.8,.05),Vector3(.63,.77,.1),"dfb968")
+		"lamp":
+			world.part(furnishings,"post",corner+UP,Vector3(.2,2,.2),"975c39")
+			world.part(furnishings,"gem",corner+UP*2.16,Vector3(.58,.81,.58),"!ffba42")
+			world.part(furnishings,"cone",corner+UP*2.65,Vector3(.74,.44,.74),"ab713c")
+			var light = OmniLight3D.new()
+			furnishings.add_child(light)
+			light.position = corner+UP*2
+			light.light_color = Color("ffaf62")
+			light.omni_range = 6
+		"roses":
+			world.part(furnishings,"taper",corner+UP*.55,Vector3(1,1.1,1),"975540")
+			for j in 14:
+				world.part(furnishings,"gem",corner+Vector3(.38,1.16+.13*sin(j),0).rotated(UP,j*2.4),Vector3(.39,.4,.36),"ac1641" if j%2 else "db4269")
+	for member in hall.crew:
+		var idx = WORKS.find(member.job)
+		var spot = centre+Vector3(-4.3,0,18-idx*6)
+		points[member.id] = spot
+		if !actors.has(member.id):
+			npc(member.id,"priest" if member.job=="shrine" else "villager",["825333","58763a","826958","505276","527c78","905a43","8d7042"][idx])
+		actors[member.id].position = spot
+	for id in hall.buildings:
+		if built.has(id): continue
+		var idx = WORKS.find(id)
+		if idx<0: continue
+		var at = land.location("steamhall")+Vector3(-6,0,18-idx*6)
+		var stand = world.joint(world,at)
+		built[id] = stand
+		points["bench-"+id] = at
+		world.part(stand,"box",UP*.46,Vector3(1.4,.92,2.6),"654432")
+		world.part(stand,"box",UP,Vector3(1.6,.15,2.8),"ad8854")
+		for j in 3:
+			var pos = Vector3(0,1.4,-.8+j*.8)
+			var hue = ["60778b","67aa66","b6494e","8167b0","b3855b","b88b45","f7db93"][idx]
+			world.part(stand,["post","cone","gem","box","box","taper","gem"][idx],pos,Vector3(.51,.73,.45),hue)
+		var signpost = Label3D.new()
+		stand.add_child(signpost)
+		signpost.text = id.capitalize()
+		signpost.position = UP*2.35
+		signpost.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		signpost.visibility_range_end = 12
+
 func interaction(target):
 	var p = player.position
 	if target in ["guildBoard","guildClue"] and p.distance_to(points[target])<2.55: return target
 	if zone=="town" and p.distance_to(points.guildBoard)<1.5 and p.distance_to(points[target])>2.55: return "guildBoard"
+	if zone=="town" and p.distance_to(points.exchange)<1.85 and p.distance_to(points[target])>2.55: return "exchange"
+	if !inside and berths and p.distance_to(points[target])>2.55:
+		for key in PORTS:
+			if p.distance_to(points[key])<2.55: return key
+		for member in hall_state.get("crew",[]):
+			if p.distance_to(points[member.id])<2: return member.id
+		for id in built:
+			if p.distance_to(points["bench-"+id])<2: return "bench-"+id
 	if sector and zone not in ["shop","upstairs"]:
 		return "objective" if enemies.size()==patrols.size()+quarry.size() and p.distance_to(points.objective)<2.55 else ""
 	for id in [target]+targets:
@@ -452,9 +554,11 @@ func hud(target):
 	var at = Vector2(-1,-1) if cam.is_position_behind(mark) else cam.unproject_position(mark)/size
 	var foe = {}
 	for e in enemies:
-		if !e.engaged: continue
+		if is_instance_valid(player.locked):
+			if e!=player.locked: continue
+		elif !e.engaged: continue
 		if !foe.is_empty() and foe.windup>0: continue
-		foe = {"name":e.data.name,"hp":e.hp/e.data.hp,"windup":e.windup,"delay":e.delay}
+		foe = {"name":("◎ " if player.locked==e else "")+e.data.name,"hp":e.hp/e.data.hp,"windup":e.windup,"delay":e.delay}
 	var place = "Orrakai"
 	if zone=="upstairs": place = "Root & Retort  ·  Upstairs"
 	elif zone=="shop": place = "Root & Retort"
@@ -467,6 +571,6 @@ func hud(target):
 	elif zone in ["road","arena"] and (p.x>24 or p.x< -11 or p.z>73 or p.z<15): place = land.place(p)
 	chapter.frame(JSON.stringify({"px":p.x,"pz":p.z,"yaw":player.yaw,"tx":points[target].x,"tz":points[target].z,"inside":inside or zone in ["shop","upstairs"],"target":target,"angle":angle,"x":at.x,"y":at.y,"distance":v.length(),
 		"resources":[] if inside or zone in ["shop","upstairs"] else land.nearby(p),
-		"timers":player.timers(),"guests":party.status(),"revive":party.revive_target(player)!=null,"down":ceil(player.downed),
+		"training":player.training(),"timers":player.timers(),"guests":party.status(),"revive":party.revive_target(player)!=null,"down":ceil(player.downed),
 		"summons":player.companions(),"call":player.call_cd,"near":interaction(target),"place":place,"foe":foe,"hp":player.hp,"spirit":player.spirit,
 		"stamina":player.stamina,"guard":player.guard}))

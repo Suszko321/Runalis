@@ -238,6 +238,11 @@ class WorldPatch extends "res://world.gd":
 				pillar(p+UP*1.82,.86,.12,GOLD)
 				part(self,"gem",p+UP*2.49,Vector3(.67,1.1,.67),"!66efea")
 				part(self,"ring",p+UP*2.49,Vector3.ONE*1.3,GOLD,Vector3(.52,0,0))
+			"ironScrap","echorynSoftwood":
+				var timber = item.kind=="echorynSoftwood"
+				for j in 4:
+					box(p+Vector3(0,.12+j*.17,0),Vector3(1.24,.15,.52),WOOD if timber else "79929b",false,Vector3(0,j*.23,0))
+				part(self,"gem",p+UP,Vector3(.14,.28,.14),GLOW)
 			"campfire":
 				for n in 10:
 					var q = p+Vector3.RIGHT.rotated(UP,n*TAU/10)*.87

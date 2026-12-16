@@ -58,7 +58,7 @@ export function controls(canvas, menu, padIndex = 0) {
       const actions = {0:'KeyE',1:'Space',2:'KeyQ',3:'KeyF',4:'Digit4',15:'Digit5',5:'KeyC',9:'Escape',14:'KeyX',12:document.getElementById('panel').hidden?'KeyR':'ArrowUp',13:document.getElementById('panel').hidden?'Digit3':'ArrowDown'};
       for (const [i,k] of Object.entries(actions)) if (pressed(i) && !menu(k)) taps.add(k);
       previous = buttons;
-      const out = {forward:down('KeyW')-down('KeyS')-axis(axes[1]),right:down('KeyD')-down('KeyA')+axis(axes[0]),
+      const out = {lock:tap('BracketLeft')||pressed(11),cycle:tap('BracketRight')||pressed(8),heldSkills:[down('KeyQ')||down('Digit1')||!!buttons[2],down('KeyR')||down('Digit2')||!!buttons[12],down('Digit3')||!!buttons[13],down('Digit4')||!!buttons[4],down('Digit5')||!!buttons[15]],forward:down('KeyW')-down('KeyS')-axis(axes[1]),right:down('KeyD')-down('KeyA')+axis(axes[0]),
         turn:down('ArrowRight')-down('ArrowLeft')+axis(axes[2]),tilt:down('ArrowDown')-down('ArrowUp')+axis(axes[3]),
         lookX,lookY,focus:tap('KeyF'),use:tap('KeyE'),dodge:tap('Space'),strike:tap('KeyQ')||tap('Digit1'),channel:down('KeyQ')||!!buttons[2],leap:tap('KeyR')||tap('Digit2'),third:tap('Digit3'),fourth:tap('Digit4'),fifth:tap('Digit5'),
         running:!!(down('ShiftLeft')||down('ShiftRight')||buttons[10]),summon:tap('KeyC'),guard:!!(down('Mouse2')||down('KeyK')||buttons[6]),attack:!!(down('Mouse0')||down('KeyJ')||buttons[7])};

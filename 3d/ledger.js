@@ -1,11 +1,11 @@
 import {content} from './content.js';
-import {catalogue,nextXP,points,assign,train,equip,derive,openChest,accept,claim,rank,current,positions,bindings} from './career.js';
+import {available,learned,purchase,mastery,masteryNeed,morphOptions,morph,catalogue,nextXP,points,assign,train,equip,derive,openChest,accept,claim,rank,current,positions,bindings} from './career.js';
 const {items,classes,contracts}=content;
 const title=s=>s.name||classes[s.classId].name;
-export function ledger({show,close,persist,drink,members,track}) {
+export function ledger({show,close,persist,drink,members,track,canChange}) {
   function book(s) {
     const c=s.career,stats=derive(s);
-    show(title(s)+'   ◆   '+(content.paths[s.subclassId]||classes[s.classId]).name,'Level '+s.level+'   ·   '+c.xp+' / '+nextXP(s)+' XP',
+    show(title(s)+'   ◆   '+(content.paths[s.subclassId]||classes[s.classId]).name,'Level '+s.level+'   ·   '+Math.floor(c.xp)+' / '+Math.ceil(nextXP(s))+' XP',
       stats.damage+' damage  ·  '+stats.armour+' armour  ·  '+stats.maxSpirit+' spirit  ·  '+c.gold+' gold  ·  '+c.renown+' Guild renown',
       [['Equipment & supplies',()=>bag(s)],['Core skills & hotbar   ·   '+points(s)+' points',()=>tree(s)],
       ['Contracts   ·   Rank '+rank(s),()=>journal(s)],['Resume',close]]);
@@ -34,21 +34,47 @@ export function ledger({show,close,persist,drink,members,track}) {
       a.desc+'   '+(remove?'On removal':old?'Replacing '+items[old].name:'On equip')+'   ·   '+changes.join('   /   '),
       [['Back',()=>bag(s)],...(can?[[(remove?'Unequip ':'Equip ')+a.name,()=>{if(equip(s,id,remove))persist(s);bag(s);}]]:[])]);
   }
+  function showBranches(s){
+    const {root,branches}=classes[s.classId];
+    const rows=[['Back',()=>tree(s)]];
+    for(const n of branches){
+      const owned=learned(s,n.id),can=available(s,n);
+      const conflicts=branches.filter(b=>n.choiceGroup&&b.choiceGroup===n.choiceGroup&&b!==n);
+      const exclusive=conflicts.length?'   Exclusive with '+conflicts.map(b=>b.name).join(', ')+'.':'';
+      const need=n.requires.map(id=>[root,...branches].find(x=>x.id===id).name).join(n.requirementMode==='any'?' or ':' + ');
+      rows.push([(owned?'◆ Learned':can?'Learn':'Locked')+'   ·   '+n.name+'   ·   '+n.cost+' pt',()=>{
+        const actions=[['Back',()=>showBranches(s)]];
+        if(can)actions.push(['Spend '+n.cost+' pt on '+n.name,()=>{if(purchase(s,n))persist(s);showBranches(s);}]);
+        show(title(s)+'   ◆   '+points(s)+' points',n.name,n.desc+'   Requires '+need+'.'+exclusive,actions);
+      }]);
+    }
+    show(title(s)+'   ◆   '+points(s)+' points','Advanced training','Begin with '+root.name+'. Assign new techniques from Skills & hotbar.',rows);
+  }
   function tree(s) {
     const c=s.career,root=classes[s.classId].root;
     const rows=[['Back',()=>book(s)]];
     if(!c.root&&points(s))rows.push(['Learn '+root.name+'   ·   1 point',()=>{train(s,root.id);persist(s);tree(s);}]);
+    rows.push(['Advanced training',()=>showBranches(s)]);
     for(const a of catalogue(s)){
       const slot=c.bar.indexOf(a.id),known=s.level>=a.level;
       rows.push([(known?(slot>=0?bindings[slot]:'Unbound'):'Level '+a.level)+'   ·   '+a.name+'   ·   '+(known?'Rank '+(c.ranks[a.id]||1):'Free Core'),()=>{
         const options=[['Back',()=>tree(s)]];
         if(known){
           if(points(s)>0&&(c.ranks[a.id]||1)<content.ranks.max)options.push(['Upgrade rank   ·   1 point',()=>{train(s,a.id);persist(s);tree(s);}]);
+          for(const o of morphOptions(s,a.id)){
+            const reason=o.id===a.form?'◆ Active':mastery(s,a.id).level<o.level?'Mastery '+o.level:canChange(s,a)?'Choose':'Finish casting, recover or dismiss';
+            options.push([reason+'   ·   '+o.name,()=>{
+              if(reason==='Choose'&&canChange(s,a)&&morph(s,a.id,o.id))persist(s);
+              tree(s);
+            }]);
+          }
           c.bar.forEach((id,i)=>options.push([(id===a.id?'Clear ':'Assign to ')+bindings[i]+'   ·   '+(catalogue(s).find(k=>k.id===id)?.name||'Empty'),()=>{
             assign(s,i,id===a.id?null:a.id);persist(s);tree(s);
           }]));
         }
-        show(title(s)+'   ◆   Core at '+a.level,a.name,a.role+'   ·   '+a.cost+' spirit   ·   '+a.cd+'s base cooldown. Core skills unlock automatically.',options);
+        const m=mastery(s,a.id);
+        show(title(s)+'   ◆   '+(known?'Mastery '+m.level+'   ·   '+Math.floor(m.xp)+' / '+Math.ceil(masteryNeed(m.level))+' XP':'Free Core at '+a.level),a.name,
+          a.role+'   ·   '+a.cost+' '+a.resource+(a.drain?' + '+a.drain+'/s':'')+'   ·   '+a.cd+'s base cooldown. '+a.desc,options);
       }]);
     }
     show(title(s)+'   ◆   '+points(s)+' points','Skills & hotbar',(c.root?'◆ ':'')+root.name+'   ·   '+root.desc+'   Rank upgrades add 5% potency per step.',rows);

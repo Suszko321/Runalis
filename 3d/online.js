@@ -176,7 +176,7 @@ export function network(party,notify,show,close,status) {
     get hosting(){return !!session?.hosting;},
     host:()=>open(null),join,showRoom,stop,
     pause(){show('Online co-op','Visiting a party','The host keeps playing. Your character is still in the world.',[['Resume',close],['Leave room',()=>{stop();close();}]]);},
-    input(input,paused){
+    input(input,paused,decision){
       const room=session;
       if(!room) return;
       if(room.hosting) {
@@ -184,7 +184,7 @@ export function network(party,notify,show,close,status) {
         room.last=performance.now();
         const frame=status();
         frame?.guests.forEach((g,i)=>send(party.guests.get(g.id)?.link,{seat:i+1,hp:g.hp,energy:g.energy,spirit:g.spirit,
-          revive:g.revive,goal:$('goal').textContent,paused}));
+          revive:g.revive,goal:decision||$('goal').textContent,paused}));
       } else {
         const next=cleanInput(paused?{}:input);
         if (!paused) {

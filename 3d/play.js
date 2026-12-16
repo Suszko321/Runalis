@@ -1,3 +1,5 @@
+import {counters,ballot,storeChanges,recover} from './exchange.js';
+import {ports,hasVoyage,post} from './harbour.js';
 import {enroll,xp,award,current,accept,equip} from './career.js';
 import {ledger} from './ledger.js';
 import { content } from './content.js';
@@ -13,6 +15,7 @@ import { mission,resolve,eat,worldMission,outdoors } from './campaign.js';
 const $ = id => document.getElementById(id);
 const {quest,nodes,enemies,classes,paths,items,clues} = content;
 const names = {
+  exchange:'Quartermaster · market, vault & trade',home:'Sylvester · SteamHull',landing:'Lantern Bank · berth',reed:'Reed Cut · survey post',fen:'Cinder Quay · shipping chest',
   guildBoard:'Guild Factor',guildClue:'Torn carter’s bill',quarry:'Guild hunt',down:'Downstairs · Herb room', up:'Upstairs · Mara’s room', shopDoor:'South door · Orrakai',
   retort:'The Root & Retort', orrakaiSouthGate:'South Gate', cart:'Damaged cart', square:'Lower ward',market:'Market Steps',
   bend:'Pumping house',east:'Old Well',wellTrack:'Lower road',shopLane:'Apothecary lane',
@@ -31,8 +34,11 @@ const selectedSlot = 'runalis-3d-active-slot';
 let slot;
 const seat = controls($('canvas'), menuKey);
 const touch=touchControls(menuKey);
+let vote=null,arrival=null,hall=null;
+for(const [id,n] of Object.entries(content.harbour.prospects))names[id]=n.name;
+for(const [id,f] of Object.entries(content.harbour.facilities))names['bench-'+id]=f.name;
 let preview=null, guestChoice, hero, latest, retry=false;
-const party=localParty(feedback,()=>!online.visiting && (panel.hidden||livePanel) && !$('creator').open && !$('survey').open && $('loading').hidden,
+const party=localParty(feedback,()=>!online.visiting && (panel.hidden||livePanel||!!vote) && !$('creator').open && !$('survey').open && $('loading').hidden,
   ()=>guestChoice||actor({...fresh(),classId:'gravecaller',name:'Guest'}));
 const online=network(party,feedback,show,close,()=>latest);
 let step, field, ration, pin, health=100;
@@ -59,10 +65,52 @@ function writeCharacter(key,s){
     localStorage.setItem(key,JSON.stringify(s));return true;
   }catch{ $('warning').textContent='Could not save '+(s.name||'guest')+'. Check storage and other open tabs.';return false; }
 }
+function readyParty(){
+  return latest?.hp>0&&latest.guests.length===party.guests.size&&latest.guests.every(g=>g.hp>0&&g.distance<=6&&party.guests.get(g.id)?.data.uid===g.uid);
+}
+function consent(title,run,guest=null){
+  if(!readyParty()){
+    close();feedback('Gather all living players within six metres.','info');return;
+  }
+  if(!party.guests.size)return run();
+  const required=guest?[...party.guests].filter(([,g])=>g.data.uid===guest.career.uid).map(([id])=>id):undefined;
+  if(guest&&!required.length)return close();
+  const now=performance.now();
+  const message=title+' · Use to accept, Dodge to decline';
+  show('Party decision',title,'Waiting for '+(guest?guest.name:'all guests')+'. Keyboard guest · I accepts, B declines. Controller · A accepts, B declines.',[['Cancel',close]]);
+  party.clear();livePanel=false;
+  vote={check:ballot(party.guests,now,required),run,now,message};
+}
+function voteStep(guests){
+  const now=performance.now(),result=vote.check(guests,now);
+  $('eyebrow').textContent='Party decision · '+Math.max(0,Math.ceil(10-(now-vote.now)/1000))+'s';
+  if(result==='wait')return;
+  const run=vote.run;
+  close();
+  if(result==='yes'&&readyParty())run();
+  else feedback('Cancelled · declined, timed out or party changed.','info');
+}
+const counter=counters({members,show,close,confirm:consent,commit(changes,to){
+  try{
+    const writes=changes.map(c=>({...c,key:c.original===state?slot:roster.get(c.original.career.uid)?.key}));
+    storeChanges(localStorage,slots,writes);
+    for(const {original,draft} of changes){
+      Object.assign(original,draft);
+      if(original===state){
+        if(to){arrival=to;pin=null;close();}
+        save();
+      }else persist(original);
+    }
+    return true;
+  }catch(e){close();$('warning').textContent='Transaction failed. '+e.message;return false;}
+}});
 function track(on){
   tracking=on;state.guildGuide=on;pin=null;save();
 }
-const records=ledger({show,close,persist,members,track,drink(s){
+const records=ledger({show,close,persist,members,track,canChange(s,a){
+  const v=s===state?latest:latest?.guests.find(g=>g.uid===s.career.uid);
+  return v?.hp>0&&v.training&&!v.training.busy&&!v.training.recovery[a.id]&&!v.training.sources.includes(a.id);
+},drink(s){
   const seatId=s===state?'leader':[...party.guests].find(([,g])=>g.data.uid===s.career.uid)?.[0];
   const hp=seatId==='leader'?health:latest?.guests.find(g=>g.id===seatId)?.hp;
   if(!seatId||!hp||hp>=loadout(s).maxHp)return false;
@@ -128,6 +176,8 @@ function save() {
   todo = objectives(state);
   stats = loadout(state);
   hero=actor(state);
+  const h=state.career.estate;
+  hall=h?.hearth?{buildings:h.buildings,decor:h.decor||{},crew:h.crew.map(id=>({id,job:post(h,id),name:names[id]}))}:null;
   $('vitals').querySelector('small').textContent=(state.name||paths[state.subclassId]?.name||classes[state.classId].name)+'  ·  Lv '+state.level;
   const stage = quest.stages.find(t => t.id === state.stage);
   $('stage').textContent = stage?.title || 'Chapter complete';
@@ -198,6 +248,7 @@ function show(heading,title,text,options) {
   focusOption(0);
 }
 function close() {
+  vote=null;
   document.body.classList.remove('reading');
   if(!livePanel)party.clear();
   livePanel=false;
@@ -265,7 +316,7 @@ function supplies(atFire=false) {
     }
   }
   const status=goods.thornCharm?'Thorn Charm equipped. +1 maximum spirit.':'A Thorn Charm grants +1 maximum spirit.';
-  show('Expedition   ◆   '+(state.pack?.stones.length||0)+' Nav Stones',atFire?content.campaign.finds[nearby].name:'Field pack',
+  show('Expedition   ◆   '+(state.pack?.stones.length||0)+' Nav Stones',atFire?(content.campaign.finds[nearby]?.kind==='campfire'?content.campaign.finds[nearby].name:'Steamhall workshop'):'Field pack',
     (list.join('   ·   ')||'Your pack is empty.')+'   '+status+(goods.roughLegwraps?'   Legwraps equipped. +1 armour.':'')+(atFire?'':'   Cook and craft beside a campfire.'),options);
 }
 function pause() {
@@ -294,7 +345,7 @@ function pause() {
   options.push(['Return to Runalis menu',()=>$('return').click()]);
   show('Runalis 3D   ◆   Prototype','Journey paused',
     touch.active?'Move with the left stick. Drag anywhere else to look. Face turns to the marker. Use interacts or revives. Hold attack or guard while moving.':
-    'WASD moves. Hold Shift to run. V opens the map. X gathers or uses a campfire. Drag or arrows look. F faces the marker. E interacts. J attacks, K guards and Space dodges. Q, R, 3, 4 and 5 cast assigned skills. F3 and F4 open character records. F6 switches Guild guidance. C calls a companion for Gravecallers, Thornbinders and Waveriders. F2 adds a keyboard guest.',options);
+    'WASD moves. Hold Shift to run. V opens the map. X gathers or uses a campfire. Drag or arrows look. F faces the marker. [ locks and ] cycles targets. Guest uses comma and period. E interacts. J attacks, K guards and Space dodges. Q, R, 3, 4 and 5 cast assigned skills. F3 and F4 open character records. F6 switches Guild guidance. C calls a companion for Gravecallers, Thornbinders and Waveriders. F2 adds a keyboard guest.',options);
 }
 function editCharacter() {
   close();
@@ -405,7 +456,8 @@ function loot() {
 function journal() {
   const {rewards:r,journey:j}=state;
   const log=Object.fromEntries(j.events);
-  const history=[log.echoryn==='lastwatch'?'Fort Lastwatch':log.bram==='forcePassage'?'Bellwade · discharge unresolved':
+  const history=[log.reportLysaspared||log.reportLysakilled?'Lysa exposed · dispatch delivered':'',
+    log.lichTerms==='pact'?'Lich pact · Guild betrayed':log.echoryn==='lastwatch'?'Fort Lastwatch':log.bram==='forcePassage'?'Bellwade · discharge unresolved':
     log.withdraw?'Bellwade · Tavin spared':log.verified?'Bellwade · mill silenced':'', log['steamhall.voyage']?'Steamhall harbour open':'',
     log.eastwatch==='blackfenLanding'?'Blackfen Landing':log.eastwatch?'Black Pine Pass':'',
     ...j.relics.map(id=>content.campaign.domains[id].relic),log.act2Sluice].filter(Boolean);
@@ -414,14 +466,19 @@ function journal() {
 }
 function expedition() {
   const m=step;
-  if (m.destination) {
+  if (m.destination) return consent(m.name,()=>{
     delete state.position;
     if (m.exit) state.exit=m.exit;
     if (resolve(state,m.id,'travel')) save();
-    return;
-  }
+  });
   const options=m.options.map(o=>[o.label,()=>{
     if (m.end) return journal();
+    if(m.id==='steamhall.voyage')return consent('Sail to Lantern Bank',()=>{
+      if(!resolve(state,m.id,o.id))return close();
+      const site=content.atlas.sites.lanternBank;
+      state.position=[site.east+1.6,site.south+1.5,0];
+      state.zone='road';arrival='landing';pin=null;save();close();
+    });
     if (!resolve(state,m.id,o.id)) {
       feedback('The mechanism resists. Check the housing and lens.','info');
       return close();
@@ -435,6 +492,16 @@ function expedition() {
   show(m.title,m.name,m.text,options);
 }
 function use(id) {
+  if(id==='exchange')return counter('market');
+  if(id.startsWith('bench-')||Object.hasOwn(content.harbour.prospects,id)){
+    const h=state.career.estate,n=content.harbour.prospects[id],job=n?post(h,id):id.slice(6);
+    const f=content.harbour.facilities[job];
+    const staff=h.crew.filter(k=>post(h,k)===job).map(k=>names[k]+' · loyalty '+(h.loyalty?.[k]||0));
+    const options=[['Leave',close],['Open Order ledger',()=>counter('home')]];
+    if(job==='workshop'&&h.buildings.includes(job))options.push(['Use crafting bench',()=>supplies(true)]);
+    return show('Steamhall · '+f.name,n?.name||f.name,(n?n.line+' ':'')+f.service+' '+staff.join(' · '),options);
+  }
+  if(Object.hasOwn(ports,id))return counter(id);
   if(id==='guildBoard')return records.board();
   if(id==='guildClue')return inspectBill();
   if (step) return id===(step.actor||'objective') ? expedition() : undefined;
@@ -506,7 +573,7 @@ function frame(raw) {
   const hunt=guideHunt();
   set('goal',hunt?(hunt.target==='story'?goalText+'  ·  ':'')+hunt.label:goalText);
   const call=hero.forms.call?.kind==='fae' && !hero.skills.some(a=>a?.index===2)?null:hero.forms.call;
-  set('companion',call?((pad?'RB':touch.active?'Call':'C')+'   '+call.name+cooldown(v.call)+(v.summons?'   ◆   '+v.summons:'')):'');
+  set('companion',call?((pad?'RB':touch.active?'Call':'C')+'   '+call.name+cooldown(v.call)+(v.summons?'   ◆   '+v.summons:'')):v.summons);
   $('actions').querySelector('[data-action=summon]').hidden=!call;
   const labels=hero.skills.map((a,i)=>a?[(pad?['X','↓','→','LB','D-right']:['Q','R','3','4','5'])[i],a.name+cooldown(v.timers?.[i]||0)].join(' '):'').filter(Boolean);
   set('strike',labels.slice(0,2).join('    ·    ')||'F3 · Character');
@@ -538,6 +605,7 @@ async function start() {
   if (!window.Engine) throw new Error('The Godot engine is missing. Reload to try again.');
   const missing = Engine.getMissingFeatures({threads:false});
   if (missing.length) throw new Error('This browser needs '+missing.join(', ')+'. Try a desktop browser with hardware acceleration.');
+  recover(localStorage,slots);
   const stored=localStorage.getItem(selectedSlot);
   slot=slots.includes(stored)?stored:saveKey;
   const rawSlot=localStorage.getItem(slot);
@@ -547,7 +615,7 @@ async function start() {
   todo = objectives(state);
   stats = loadout(state);
   window.addEventListener('pagehide',()=>{
-    if(!latest || latest.inside || state.exit || state.stage!=='complete' || !['road','arena'].includes(state.zone)) return;
+    if(arrival||!latest || latest.inside || state.exit || state.stage!=='complete' || !['road','arena'].includes(state.zone)) return;
     const {px,pz,yaw}=latest;
     if(state.position && Math.hypot(px-state.position[0],pz-state.position[1])<2) return;
     state.position=[px,pz,yaw];
@@ -569,13 +637,14 @@ async function start() {
       save();
     },
     clearPin(){pin=null;feedback('Waypoint reached','holy');},
-    defeat(id,x,z,raw,boss) {
+    defeat(id,x,z,raw,boss,proof) {
+      const evidence=JSON.parse(proof||"{}");
       const contributors=JSON.parse(raw);
       const hunt=content.contracts.find(h=>id.startsWith(h.id+'#'));
       const gains=[];
       for(const s of members()){
         if(!contributors.includes(s.career.uid))continue;
-        const message=award(s,id,{hunt,boss,dungeon:!!field?.inside,ordinary:!!content.campaign.wilds[id]});
+        const message=award(s,id,{hunt,boss,evidence:evidence[s.career.uid],dungeon:!!field?.inside,ordinary:!!content.campaign.wilds[id]});
         if(id.startsWith('orchard-cellar-')){
           const h=content.contracts.find(c=>c.key==='orchard-rot'),g=s.career.guild[h.id];
           if(g)g.count=Math.min(g.count+1,h.count);
@@ -624,10 +693,11 @@ async function start() {
       const wasOpen=!panel.hidden;
       if (preview) return JSON.stringify({preview});
       const input = seat.sample(party.guests.has('pad0'));
-      const guests=party.sample((livePanel||!wasOpen && panel.hidden) && !document.hidden);
+      const guests=party.sample((vote||livePanel||!wasOpen && panel.hidden) && !document.hidden);
       touch.apply(input);
       const stopped=(!livePanel&&(wasOpen || !panel.hidden)) || $('survey').open || document.hidden;
-      online.input(input,stopped);
+      online.input(input,stopped,vote?.message);
+      if(vote){voteStep(guests);return 'null';}
       if (stopped || online.visiting) return 'null';
       if (retry) {retry=false;return '{"retry":true}';}
       if(livePanel){
@@ -640,7 +710,8 @@ async function start() {
         delete meals[id];
       }
       if (ration) {input.ration=ration; ration=null;}
-      return JSON.stringify({...input,guests,hero,hunt:guideHunt(),stats,field,pin,exit:state.exit,stage:state.stage,targets:Object.keys(todo),rite:todo.covenantHealingRite==='watch'});
+      const sail=arrival;arrival=null;
+      return JSON.stringify({...input,guests,hero,sail,berths:hasVoyage(state),estate:hall,hunt:guideHunt(),stats,field,pin,exit:state.exit,stage:state.stage,targets:Object.keys(todo),rite:todo.covenantHealingRite==='watch'});
     }, use, frame, feedback
   };
   const engine = new Engine({executable:'vendor/godot',canvas:$('canvas'),canvasResizePolicy:2,

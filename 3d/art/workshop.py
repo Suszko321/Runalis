@@ -8,7 +8,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 root=Path(__file__).resolve().parent
 scene=bpy.context.scene
 mats={}
-for name,colour in dict(Skin="b97856",Weave="475c4a",Lining="af663b",Trousers="3b3440",Boot="4f322c",Brass="bc8b46",Iron="677485",Glint="bac2c8",Night="252434",Seal="913d47",Hair="553022",Eyes="486b6d",Bone="eed7af",Briar="9862c1").items():
+for name,colour in dict(Lip="914d44",Brow="412925",Ink="221e24",Skin="b97856",Weave="475c4a",Lining="af663b",Trousers="3b3440",Boot="4f322c",Brass="bc8b46",Iron="677485",Glint="bac2c8",Night="252434",Seal="913d47",Hair="553022",Eyes="486b6d",Bone="eed7af",Briar="9862c1").items():
     m=bpy.data.materials.new(name)
     m.diffuse_color=tuple((int(colour[i:i+2],16)/255)**2.2 for i in (0,2,4))+(1,)
     m.metallic=.28 if name in ("Brass","Iron","Glint") else 0
@@ -70,6 +70,8 @@ class Model:
         mesh=bpy.data.meshes.new(self.label)
         mesh.from_pydata(self.vertices,[],self.faces)
         mesh.update()
+        for face in mesh.polygons:
+            face.use_smooth=self.label in ("Wayfarer","Locks","Travelcoat","Watch","Cowl","Guild","Healer")
         obj=bpy.data.objects.new(self.label,mesh)
         scene.collection.objects.link(obj)
         palette=list(dict.fromkeys(self.colours))
@@ -91,20 +93,30 @@ leather=Model("Greaves")
 locks=Model("Locks")
 S="Spine";P="Pelvis";H="Head"
 skin.rings([(0,y,z,w,d,b) for y,z,w,d,b in [(-.16,0,.19,.14,P),(0,0,.235,.144,P),(.19,0,.206,.128,mix(P,S)),(.32,0,.24,.161,S),(.447,0,.297,.181,S),(.54,0,.297,.155,S),(.608,0,.158,.101,S),(.655,0,.092,.091,mix(S,H)),(.762,0,.093,.101,H)]],"Skin",16)
-skin.rings([(0,y,z,w,d,H) for y,z,w,d in [(.656,-.083,.048,.076),(.697,-.05,.111,.126),(.755,-.019,.155,.155),(.808,-.009,.182,.183),(.839,0,.188,.184),(.887,0,.194,.19),(.95,.01,.192,.192),(1.016,.012,.166,.163),(1.068,.018,.111,.115),(1.09,.02,.001,.001)]],"Skin",18)
+skin.rings([(0,y,z,w,d,H) for y,z,w,d in [(.656,-.083,.048,.076),(.692,-.066,.105,.125),(.748,-.025,.149,.165),(.794,-.012,.164,.177),(.831,0,.166,.173),(.874,-.005,.171,.186),(.95,.01,.177,.192),(1.016,.012,.166,.163),(1.068,.018,.111,.115),(1.09,.02,.001,.001)]],"Skin",18)
 skin.rings([(0,.758,-.187,.024,.014,H),(0,.78,-.193,.032,.035,H),(0,.81,-.19,.022,.023,H),(0,.877,-.18,.012,.013,H)],"Skin",8)
-skin.orb(0,.729,-.182,.051,.008,.009,"Seal",H)
+skin.orb(0,.728,-.191,.049,.009,.009,"Lip",H)
+skin.orb(0,.735,-.197,.052,.003,.004,"Ink",H)
+skin.orb(0,.708,-.181,.057,.024,.016,"Skin",H)
 for side in [-1,1]:
     t=str(side)
     def band(m,x,rows,mat,n=12,*extra):m.rings([(side*x,y,z,w,d,b) for y,z,w,d,b in rows],mat,n,*extra)
-    skin.orb(.19*side,.824,.002,.033,.068,.047,"Skin",H)
-    skin.orb(.078*side,.839,-.169,.041,.019,.015,"Bone",H)
-    skin.orb(.075*side,.84,-.182,.017,.016,.009,"Eyes",H)
-    skin.orb(.07*side,.845,-.19,.006,.006,.003,"Bone",H,6)
-    skin.orb(.082*side,.88,-.168,.052,.009,.018,"Hair",H)
+    skin.orb(.169*side,.824,.002,.033,.068,.047,"Skin",H)
+    skin.orb(.071*side,.834,-.157,.039,.015,.014,"Bone",H)
+    skin.orb(.067*side,.834,-.168,.014,.014,.006,"Eyes",H)
+    skin.orb(.067*side,.834,-.174,.007,.01,.003,"Ink",H)
+    skin.orb(.062*side,.84,-.177,.004,.004,.002,"Bone",H,6)
+    for j in range(7):
+        x=.033+j*.013
+        z=-.19+.035*j/6
+        skin.orb(side*x,.862+.014*sin(j*.46),z,.013,.009-.0007*j,.009,"Brow",H,6)
+        skin.orb(side*x,.836+.011*sin(j*.5),z+.017,.011,.003,.005,"Ink",H,6)
     a="Arm"+t;b="Elbow"+t;c="Hand"+t
     band(skin,.329,[(-.113,0,.059,.068,c),(-.025,0,.055,.057,b),(.092,-.007,.081,.082,b),(.178,0,.076,.078,mix(a,b)),(.279,0,.092,.094,a),(.463,0,.104,.118,a),(.544,0,.099,.099,mix(a,S,.2)),(.592,0,.01,.01,a)],"Skin")
-    skin.orb(.329*side,-.12,0,.068,.107,.081,"Skin",c)
+    skin.orb(.329*side,-.111,0,.055,.068,.076,"Skin",c)
+    for j in range(4):
+        skin.orb(.332*side,-.164,-.055+j*.036,.047,.057-.004*j,.021,"Skin",c)
+        skin.orb(.3*side,-.195,-.055+j*.036,.035,.028,.02,"Skin",c)
     skin.orb(.276*side,-.106,-.063,.031,.067,.038,"Skin",c)
     band(outfit,.329,[(-.071,0,.076,.08,b),(-.053,0,.078,.081,b),(.097,0,.097,.102,b),(.126,0,.101,.106,b),(.18,0,.093,.099,mix(a,b)),(.219,0,.103,.112,a),(.376,0,.128,.132,a),(.401,0,.136,.139,a),(.524,0,.134,.151,a),(.59,0,.091,.111,mix(a,S,.25)),(.612,0,.006,.01,a)],["Brass","Boot","Lining","Weave","Weave","Weave","Lining","Weave","Weave","Weave"],12,0,.024)
     a="Thigh"+t;b="Shin"+t;c="Foot"+t
@@ -125,7 +137,29 @@ for j in range(-5,6):
     x=.034*j
     z=-.168+abs(j)*.016
     locks.rings([(x-.04,.888+.033*cos(j*.81),z-.027,.001,.001,H),(x,.975,z-.017,.044,.063,H),(x+.032,1.046,z+.052,.06,.081,H),(x*.7,1.115,z+.139,.041,.073,H)],"Hair",8)
-for m in [skin,outfit,plate,robe,leather,locks]:m.finish()
+for side in [-1,1]:
+    for j in range(6):
+        x=side*(.159+.012*sin(j))
+        z=-.102+.057*j
+        locks.rings([(x,.74+.047*cos(j),z+.052,.004,.006,H),(x,.867,z,.044,.058,H),(x*.87,1.01,z-.045,.07,.082,H),(x*.34,1.116,z-.066,.036,.041,H)],"Hair",8)
+watch=Model("Watch")
+# Deep flared kettle helm and overlapping cheek lames.
+body(watch,[(.849,.27,.294,H),(.878,.276,.3,H),(.906,.215,.235,H),(1.025,.199,.204,H),(1.104,.14,.16,H),(1.15,.027,.038,H)],["Brass","Iron","Night","Iron","Glint"])
+for side in [-1,1]:
+    watch.orb(side*.164,.763,-.059,.054,.145,.117,"Iron",H)
+    watch.orb(side*.172,.717,-.154,.016,.021,.018,"Brass",H)
+    for j in range(4):
+        watch.orb(side*.102,.17+j*.071,-.222,.021,.021,.022,"Brass",S,6)
+body(watch,[(-.371,.384,.247,P),(-.343,.378,.245,P),(.026,.291,.192,P),(.085,.261,.183,P)],["Brass","Weave","Boot"])
+cowl=Model("Cowl")
+body(cowl,[(.347,.406,.247,S),(.38,.393,.247,S),(.514,.377,.242,S),(.592,.288,.229,S),(.683,.188,.174,S)],["Brass","Weave","Weave","Night"])
+guild=Model("Guild")
+healer=Model("Healer")
+for j in range(11):
+    x=(j-5)*.036
+    guild.orb(x,.4+.034*cos(j*.62),-.218,.026,.051,.024,"Brass",S,8)
+    healer.orb(x,.227,-.21,.025,.191,.018,"Bone",S,8)
+for m in [skin,outfit,plate,robe,leather,locks,watch,cowl,guild,healer]:m.finish()
 # One local grip origin for every implement. The editor file lays out variants
 # on the rack. Godot attaches the local meshes directly to the hand sockets.
 for index,label in enumerate(["Mace","Sword","Staff","Bow","Scythe","Shield"]):
@@ -166,7 +200,7 @@ for index,label in enumerate(["Mace","Sword","Staff","Bow","Scythe","Shield"]):
     obj=m.finish(False)
     obj.location.x=1.14+index*.88
 bpy.ops.export_scene.gltf(filepath=str(root.parent/'game'/'wardrobe.glb'),export_format='GLB',export_animations=False,export_yup=True,export_materials='EXPORT')
-for name in ["Cuirass","Greaves","Robe"]:
+for name in ["Cuirass","Greaves","Robe","Watch","Cowl","Guild","Healer"]:
     bpy.data.objects[name].hide_set(True)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'Runalis.blend'),compress=True)

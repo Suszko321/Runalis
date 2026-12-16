@@ -58,7 +58,8 @@ export function touchControls(menu) {
     if (!this.active) return;
     input.forward+=y; input.right+=x;
     input.lookX+=dx;input.lookY+=dy;
-    input.channel=[...pointers.values()].some(p=>p.action==='strike');
+    input.heldSkills=['strike','leap','third','fourth','fifth'].map((key,i)=>input.heldSkills[i]||[...pointers.values()].some(p=>p.action===key));
+    input.channel=input.heldSkills[0];
     for(const action of taps) input[action]=true;
     for(const {action} of pointers.values()) if(['attack','guard','running'].includes(action)) input[action]=true;
     taps.clear();dx=dy=0;

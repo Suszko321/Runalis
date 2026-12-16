@@ -149,18 +149,34 @@ func restore(hero,life):
 
 func retry():
 	for hero in heroes.values():
-		restore(hero,100)
+		restore(hero,hero.stats.maxHp)
 		hero.dismiss()
 		hero.stamina = hero.stats.stamina
 		hero.spirit = hero.stats.maxSpirit
 		hero.call_cd = 0
 		hero.recovery.clear()
+		hero.queues.clear()
+		hero.dash_hits.clear()
 		hero.blades = 0
 		hero.wings = 0
 		hero.cooldown = 0
+		hero.contact = 0
+		hero.channel = -1
+		hero.charging = -1
+		hero.storm = 0
+		hero.reset_effects()
+		hero.locked = null
 	for enemy in host.enemies:
 		enemy.position = enemy.home
 		enemy.hp = enemy.data.hp
+		enemy.wounds.clear()
+		enemy.evidence.clear()
+		enemy.credit.clear()
+		enemy.exposed = 0
+		enemy.weakened = 0
+		enemy.soaked = 0
+		enemy.frost = 0
+		enemy.combo.clear()
 		enemy.engaged = false
 		enemy.recover(.3)
 		if !enemy.data.get("wild",false) and !enemy.data.has("guild"): host.points["objective" if host.sector else enemy.data.id] = enemy.position
@@ -171,6 +187,7 @@ func retry():
 	else: host.travel(host.zone)
 
 func nearest(enemy,team):
+	if enemy.taunt>0 and is_instance_valid(enemy.taunter) and enemy.taunter in team: return enemy.taunter
 	var chosen = null
 	var best = INF
 	for hero in team:
@@ -231,7 +248,7 @@ func status():
 	for key in heroes:
 		if key=="leader": continue
 		var hero = heroes[key]
-		guests.append({"id":key,"name":hero.title,"hp":ceil(hero.hp),"energy":ceil(hero.stamina),
+		guests.append({"training":hero.training(),"id":key,"name":hero.title+(" ◎ "+hero.locked.data.name if is_instance_valid(hero.locked) else ""),"hp":ceil(hero.hp),"energy":ceil(hero.stamina),
 			"x":hero.position.x,"z":hero.position.z,"yaw":hero.yaw,"uid":hero.uid,"spirit":ceil(hero.spirit),"down":ceil(hero.downed),"revive":revive_target(hero)!=null,
 			"distance":round(hero.position.distance_to(host.player.position)),"summons":hero.companions()})
 	return guests

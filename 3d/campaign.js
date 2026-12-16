@@ -94,7 +94,22 @@ function* itinerary(classId) {
         }
       }
       if (!spare) yield fight('tavin',2,39,'Tavin · Old Mill','fighter',148,19);
-      yield task('verified',-2,44,'Mill outflow','The pulse has stopped. The watch lifts the bridge barricade.');
+      const follow=yield task('verified',-2,44,'Mill outflow','The pulse has stopped. The watch lifts the bridge barricade.',
+        [...record,choice('trace','Ask Ivo about the cuts in the west wall.')]);
+      if (follow==='trace') {
+        yield source('sketch',-3,32,'sketch');
+        yield task('ritual-notes',4,40,'Waxed Notebook','Tavin’s ritual notes record one outlet and his own consent. “Lysa taught me the words.” There is no second channel in his drawing.');
+        yield task('collector-hatch',-4,47,'Service Hatch','The old iron ring releases. A newer channel hums behind the hatch.');
+        const mill=area;
+        area=road('bellwadeCollector','Mill · Service Hatch','pipes',32);
+        yield task('collector-coils',-3,8,'Branch Channel','The added branch siphons power upstream of the waste outlet. Two vessel mounts are empty. It was never part of the mill’s flow.');
+        yield task('order-dispatch',3,14,'Dry Compartment','Last Dawn dispatch: “Lysa Venn, your pickups match the host’s log. Keep the diversion concealed from Reed. Final pickup at the collector.”');
+        yield source('collectorLysa',0,20,'presentProof');
+        yield source('lysaProof',0,20,'fightLysa');
+        yield fight('lysaVenn',0,23,'Lysa Venn','priest',178,20);
+        area=mill;
+        yield source('reportLysa'+(spare?'spared':'killed'),4,33,'reportLysa');
+      }
     }
     area = road('pilgrimCrossing','Pilgrim Crossing','bridge',32);
     yield task('pilgrimCrossing',0,16,'Pilgrim Crossing','The chapel road climbs northeast. A copper pipe leaves the crossing to the north.');
@@ -104,11 +119,19 @@ function* itinerary(classId) {
     yield task('aidCart',-4,16,'Aid cart','The cart is free of the mud. The wounded can reach the gate.');
     yield fight('lastwatchStairs',4,24,'Fallen sentry');
     yield fight('lastwatch-fallen-castellan',0,33,'Fallen Castellan','beast',156,20);
-    yield {...source('alda',-4,43,'brief'),id:'aldaRusk',role:'warden'};
+    const briefing=source('alda',-4,43,'brief');
+    if (content.classes[classId].canPact) briefing.options.push(choice('listen','Hear the lich before striking.'));
+    const listen=(yield {...briefing,id:'aldaRusk',role:'warden'})==='listen';
     area = road('lastwatchCrypts','Lastwatch Crypts','crypt',30);
-    yield fight('lastwatchSepulchralLich',0,19,'Sepulchral Lich','beast',180,22);
+    const pact=listen && (yield source('lich',0,18,'fightLich','terms'))==='terms'
+      && (yield source('lichTerms',0,18,'decline','pact'))==='pact';
+    if (!pact) yield fight('lastwatchSepulchralLich',0,19,'Sepulchral Lich','beast',180,22);
     area = road('southGate','Fort Lastwatch · South Gate','fort',23);
-    yield {...source('report',2,11,'report'),id:'aldaReport',role:'warden'};
+    if (pact) {
+      yield {...source('betray',2,6,'betray'),role:'warden'};
+      for (const [i,{id,name}] of content.campaign.crew.entries())
+        yield fight('lastwatch-crew-'+id,i%2?3:-3,8+i*3,name,'fighter',id==='alda'?156:85,18);
+    } else yield {...source('report',2,11,'report'),id:'aldaReport',role:'warden'};
     area = road('ironMire','Iron Mire Road','fen',44);
     yield fight('mireHound',2,11,'Blighted fen hound','hound');
     yield task('oldBlightedRoad',-4,23,'Old Blighted Road','Hunter Camp lies north of the mire.');
@@ -331,7 +354,7 @@ export function eat(s) {
 // A change of objective on the surface never changes the character's position.
 // Journal IDs stay compatible with the earlier build's journey checkpoints.
 export const outdoors=id=>id==='town'||id==='crossing'||Object.hasOwn(content.atlas.sites,id);
-const entrances={orchardCellar:'ashenOrchard',foundersCistern:'ashenOrchard',
+const entrances={bellwadeCollector:'bellwade',orchardCellar:'ashenOrchard',foundersCistern:'ashenOrchard',
   lastwatchCrypts:'lastwatch',prisonworks:'lastDawnKeep',hearthmereVault:'lastDawnKeep',
   forgottenOssuary:'ossuaryGate',aqueduct:'zarynth',rootChamber:'zarynth'};
 export function worldMission(s) {

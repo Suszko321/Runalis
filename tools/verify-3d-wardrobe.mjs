@@ -23,7 +23,7 @@ function vectors(index,component){
 }
 const object=name=>nodes.find(n=>n.name===name);
 let vertices=0,blends=0;
-for(const name of ['Wayfarer','Travelcoat','Cuirass','Robe','Locks','Greaves']){
+for(const name of ['Wayfarer','Travelcoat','Cuirass','Robe','Locks','Greaves','Watch','Cowl','Guild','Healer']){
   const node=object(name);
   assert.equal(node.skin,0,name);
   const dyes=new Set();

@@ -26,17 +26,22 @@ const server=require('./pages-server.cjs');
     const before=await original();
     await slots();
     await select('Slot 2');
+    let first=true;
     for (const [name,path] of [['Thornbinder','Fae'],['Fellhunter','Bloodhound'],['Waverider','Cryomancer'],
-        ['Lightbringer','Dawnblade'],['Oathkeeper','Holyknight'],['Gravecaller','Acolyte']]) {
-      if(name!=='Thornbinder'){
+        ['Lightbringer','Dawnblade'],['Oathkeeper','Holyknight'],['Gravecaller','Acolyte'],
+        ['Thornbinder','Petalknight'],['Fellhunter','Hellstalker'],['Waverider','Sunken'],
+        ['Lightbringer','Sunscorched'],['Oathkeeper','Sinful'],['Gravecaller','Deathknight']]) {
+      if(process.env.PATHS&&!process.env.PATHS.split(",").includes(path))continue;
+      if(!first){
         await press('Escape');await select('Restart 3D adventure');await select('Restart 3D chapter');
       }
       await p.selectOption('[name=classId]',{label:name});
       await p.selectOption('[name=path]',{label:path});
       await p.waitForTimeout(340);
-      if(name==='Thornbinder')await p.screenshot({path:'tmp/pages-verification/3d-classes.png'});
-      if(name==='Thornbinder')await p.click('#creator [type=submit]');
+      if(path==='Fae')await p.screenshot({path:'tmp/pages-verification/3d-classes.png'});
+      if(first)await p.click('#creator [type=submit]');
       else await Promise.all([p.waitForEvent('load'),p.click('#creator [type=submit]')]);
+      first=false;
       await ready();
       assert.match(await p.locator('#vitals').innerText(),new RegExp(path,'i'));
       await press('q');await p.waitForTimeout(320);

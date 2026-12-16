@@ -16,6 +16,7 @@ var eyes = "333346"
 var torso
 var legs = []
 var arms = []
+var wings = []
 var cape
 var mace
 var shield
@@ -58,6 +59,11 @@ func person(role,hue):
 				style = 2 if mara else [1,4,6,2][absi(identity.hash())%4]
 				hair = "743727" if mara else "452d28"
 				skin = "d8a075" if mara else "ab7153"
+	match identity:
+		"home": hair = "c2bb9b"; style = 6; skin = "ad7250"
+		"steamhall-orrin": hair = "753b2b"; style = 5; skin = "935e44"
+		"steamhall-ida": hair = "baa997"; style = 2
+		"steamhall-kit": hair = "a45932"; style = 1
 	if gear.has("helm"): style = 0
 	if knight and style==0 and vocation!="oathkeeper" and !gear.has("helm"): style = 4
 	rig = preload("res://humanoid.gd").new()
@@ -68,7 +74,9 @@ func person(role,hue):
 	var trim = "ce9958" if role!="fighter" else "b3673e"
 	for i in [-1,1]:
 		if mara or fae or role=="factor": part(head,"gem",Vector3(.19*i,.106,-.027),Vector3(.036,.077,.041),GOLD)
-	if style==0:
+	if role=="guard":
+		torso.scale = Vector3(1.12,1.05,1)
+	elif style==0:
 		var armour = "654437" if gear.has("helm") else "858e9b"
 		part(head,"gem",UP*.318,Vector3(.49,.41,.49),armour)
 		part(head,"taper",UP*.264,Vector3(.52,.068,.52),trim)
@@ -88,6 +96,9 @@ func person(role,hue):
 				part(head,"gem",Vector3(0,.39,.218),Vector3(.257,.211,.26),locks)
 				part(head,"post",Vector3(0,.333,.224),Vector3(.171,.068,.171),trim)
 			if style==3: part(head,"gem",UP*.45,Vector3(.135,.27,.401),locks)
+	if mara: torso.scale = Vector3(.89,.96,1)
+	if role=="factor": torso.scale = Vector3(1.22,.95,1.17)
+	if role=="warden": torso.scale = Vector3(1.14,1.08,1)
 	if role=="warden" or cardinal:
 		part(head,"taper",Vector3(0,-.042,-.081),Vector3(.346,.265,.226),hair,Vector3(PI,0,0))
 		part(head,"gem",Vector3(0,.093,-.175),Vector3(.221,.046,.071),hair)
@@ -117,11 +128,21 @@ func person(role,hue):
 			part(cape,"box",Vector3(j*.084,-h+.045,.035*cos(j*1.45)),Vector3(.094,.042,.068),trim)
 		part(cape,"box",Vector3(0,-.333,.085),Vector3(.196,.196,.03),trim,Vector3(0,0,PI/4))
 		part(cape,"box",Vector3(0,-.333,.109),Vector3(.119,.119,.024),hue,Vector3(0,0,PI/4))
-	if fae or vocation=="thornbinder":
+	if path_id=="petalknight":
+		for side in [-1,1]:
+			var rose = joint(chest,Vector3(.32*side,.39,.08))
+			for i in 7:
+				var theta = i*TAU/7
+				part(rose,"gem",Vector3(.132,.065,.04).rotated(Vector3.UP,theta),Vector3(.24,.23,.15),"ad1738" if i%2 else "e43756",Vector3(0,theta,.63))
+			part(rose,"gem",Vector3.UP*.13,Vector3.ONE*.133,GOLD)
+			part(rose,"cone",Vector3(.18*side,.14,.024),Vector3(.081,.34,.08),GOLD,Vector3(0,0,-.53*side))
+	elif fae or vocation=="thornbinder":
+		var fan = joint(chest,Vector3.ZERO)
+		wings.append(fan)
 		for i in [-1,1]:
 			for j in 2:
-				part(chest,"gem",Vector3(i*(.32+j*.078),.301-j*.37,.287),Vector3(.308,.626-j*.12,.069),"b176c3" if fae else "688044",Vector3(0,0,i*(-.74-j*1.62)))
-				part(chest,"gem",Vector3(i*(.35+j*.078),.326-j*.39,.325),Vector3(.128,.334,.036),"!f1b1fc" if fae else GOLD,Vector3(0,0,i*(-.74-j*1.62)))
+				part(fan,"gem",Vector3(i*(.32+j*.078),.301-j*.37,.287),Vector3(.308,.626-j*.12,.069),"b176c3" if fae else "688044",Vector3(0,0,i*(-.74-j*1.62)))
+				part(fan,"gem",Vector3(i*(.35+j*.078),.326-j*.39,.325),Vector3(.128,.334,.036),"!f1b1fc" if fae else GOLD,Vector3(0,0,i*(-.74-j*1.62)))
 	if vocation=="lightbringer" or cardinal: part(chest,"ring",Vector3(0,.767,.286),Vector3.ONE*.78,trim,Vector3(PI/2,0,0))
 	if vocation=="gravecaller" or role=="hollow":
 		for i in range(-3,4): part(chest,"cone",Vector3(.091*i,.442,.159),Vector3(.108,.269,.121),CREAM,Vector3(0,0,-.22*i))
