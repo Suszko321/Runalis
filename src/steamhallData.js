@@ -8,9 +8,9 @@ export const STEAMHALL_TOLL=1;
 export const STEAMHALL_GANGWAY={item:'ironScrap',cost:3};
 export const STEAMHALL_SHIFT={x:-244,y:9};
 export const STEAMHALL_HALL={x:24,y:20,w:20,h:12};
-export const STEAMHALL_SURFACE_ARRIVAL=[281,36];
+export const STEAMHALL_GATE={x:279,y:8,w:4,h:2};
+export const STEAMHALL_SURFACE_ARRIVAL=[281,STEAMHALL_GATE.y+3];
 export const STEAMHALL_ZONE_ARRIVAL=[37,46];
-export const STEAMHALL_GATE={x:279,y:33,w:4,h:2};
 export const STEAMHALL_DOCK=[294,22];
 export const STEAMHALL_LANDING=[313,15];
 export const SOUNDINGS='steamhallSoundings';
@@ -57,7 +57,7 @@ export const STEAMHALL_QUESTS={
  [RESTORATION]:q(RESTORATION,'A Light in Every Window','Give the road crew a permanent home.',[
   stage('quarters','Build Expanded Quarters in the Ledger'),stage('runner','Recruit Kit Reed and assign the quarters'),
   stage('barn','Restore the Carriage Barn in the Ledger'),stage('convoy','Report to Sylvester to open the timber run')]),
- [STEAMHALL]:q(STEAMHALL,'Steamhall','Follow the old copper pipe north of Pilgrim Crossing and meet the custodian.',[
+ [STEAMHALL]:q(STEAMHALL,'Steamhall','Follow the stone road north from Pilgrim Crossing to the iron gates and meet the custodian.',[
   stage('greeted','Enter Steamhall and meet Sylvester')]),
  [HARBOUR]:q(HARBOUR,'Bring the Harbour Back','Restore harbour service at Steamhall.',[
   stage('inspected','Inspect the dark beacon beside the ship'),stage('pressure','Vent the seized service line in the workshop'),stage('service','Open the lower service door'),stage('component','Recover the signal lens in the service room'),

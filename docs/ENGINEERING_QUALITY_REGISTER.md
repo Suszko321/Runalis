@@ -1,5 +1,15 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Angled camera, visibility and the Steamhall road · 2026-12-22
+
+The second art pass started from `392f013` on `main`. The playable camera projects the ground and anchors upright figures at their feet. Movement, combat and the map retain world coordinates. The editor still uses its straight grid while editing.
+
+- The first angled view skewed shop fronts and labels. Upright sprites, raised walls, screen-space announcements and inverse pointer coordinates now share one camera transform. `verify-world-view.mjs` exercises 150 points across six viewport sizes. The live aim browser test covered moving the camera under a stationary cursor, switching to a controller, dragging on touch and releasing charged attacks.
+- A stationary 1100 × 700 crypt view repeatedly evicted the terrain it needed. In a local headless Edge run, median draw time was about 145 ms. Culling invisible corners and retaining up to 72 underlay chunks reduced the same sample to 5–7 ms. The underlay can now use up to 28.125 MiB per live dungeon. The separate wall cache still holds at most 20 chunks. Device frame rates can differ from these local draw timings.
+- Ordinary dead ground used the cliff material, and drained interaction landings could keep a bridge flag. The renderer now distinguishes heath from crags and draws continuous stair runs only where the whole route crosses a cliff. The road sites share a single interactive hearth. Smaller, sparser canopies fade when an actor passes behind them.
+- The surface gate moved from row 33 to row 8. Its old approach is still walkable, the marker follows the gate, and leaving the estate places the party on row 11. The legacy estate bounds and local hall coordinates remain unchanged. The Steamhall suites covered the toll, crossing, save and reload, crew travel, restoration, the harbour and all six residents.
+- The new estate atlas contains 18 cutouts. The landscape browser check inspected 64 cutouts across both scenery atlases and exercised six dungeon themes. Character checks covered 1,024 movement poses, 312 attack images and 3,776 legendary equipment renders. Visual review included the market, South Gate, eastern woods, Orchard Infirmary, Pilgrim Crossing, Steamhall and dungeon rooms. Physical phones, every equipment combination and live network multiplayer remain unverified.
+
 ## Runalis 2D · Terrain, character layers and visibility · 2026-12-22
 
 Local work on `main` from `c1b4952`. See the [visual audit](RUNALIS_VISUAL_AUDIT.md) for the scene list and reproduction steps.

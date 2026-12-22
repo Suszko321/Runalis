@@ -30,9 +30,9 @@ export function dressTerrain(c,world,ox,oy,size) {
         c.fillStyle='#151c20';c.fillRect(x,y,TILE,4);
       }
     }else if(ground(t)){
-      const waste=t.ecology==='ascension'||t.biome==='dead';
+      const waste=t.ecology==='ascension';
       const swale=Math.sin(i*.35+Math.cos(j*.37))+Math.cos(j*.42+i*.12);
-      c.globalAlpha=waste ? .41 : .55+swale*.055;
+      c.globalAlpha=waste ? .41 : (t.biome==='dead' ? .7 : .55)+swale*.055;
       c.fillStyle=waste?rock:heath;
       c.fillRect(x,y,TILE,TILE);
     }else if((t.biome==='cliff'||t.biome==='wall')&&!t.structureId&&!t.connector){
@@ -53,7 +53,7 @@ export function dressTerrain(c,world,ox,oy,size) {
     if(n>(verge ? .29 : .095+cluster*.052))continue;
     const x=i*TILE-ox+7+random(i*7,j)*19,y=j*TILE-oy+10+random(i,j*7)*20;
     const width=16+Math.floor(random(j,i)*34);
-    const barren=t.ecology==='ascension'||t.biome==='dead';
+    const barren=t.ecology==='ascension';
     shade(c,x+4,y,width*.8,width*.24,.52);
     scenery(c,barren||random(i+11,j)<.22?'slate':'fern',x,y,width,width*(barren ? .52 : .64));
   }

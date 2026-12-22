@@ -109,7 +109,10 @@ function surface(world,cx,cy){
     box(c,face,xx,yy,7,4);box(c,cap,xx+1,yy,5,1);
    }
   }
-  if(t.bridge){box(c,t.roadClass==='imperial'?'#726e59':'#3d362c',x,y,32,32);for(let j=0;j<32;j+=8){box(c,t.roadClass==='imperial'?'#b8aa83':'#99835d',x,y+j,32,6);box(c,'#443f31',x,y+j+6,32,2);}if(!world.tiles[ty-1]?.[tx]?.bridge)box(c,'#c9b688',x,y,32,4);}
+  if(t.bridge&&!t.connector&&!t.causeway&&!t.terraceStyle&&!t.structureId&&t.passable!==false){
+   c.fillStyle=terrainPattern(c,t.roadClass==='imperial'?2:3,{x:ox,y:oy})||'#625241';
+   c.fillRect(x,y,TILE,TILE);
+  }
  }
  dressTerrain(c,world,ox,oy,SIZE);
  drawRoadSurface(c,world,ox,oy,SIZE);

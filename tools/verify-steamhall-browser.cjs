@@ -67,7 +67,7 @@ const output=process.env.RUNALIS_STEAMHALL_SCREENSHOTS||'docs/steamhall';
    try{await page.waitForFunction(([axis,value,less])=>less?steamGame().player[axis]<value:steamGame().player[axis]>value,[axis,value,less],{timeout:8500});}
    finally{await page.keyboard.up(key);}
   };
-  await view(281,37);
+  await view(281,12);
   await shot('locked-gate');
   await interact('entrance',0,20);await mode('overworld');
   await page.evaluate(()=>{steamGame().player.gold=0;});

@@ -97,7 +97,8 @@ import {
   getPlayerDashVelocity
 } from './combat.js';
 
-import { draw } from './render.js';
+import { draw,drawPlayView } from './render.js';
+import {frameFocus,projectPoint,worldPoint} from './worldView.js';
 import { drawSplitScreenHud } from './splitScreenHud.js';
 import {drawLootCollectionFeed} from './lootCollectionFeed.js';
 
@@ -1019,8 +1020,7 @@ class RunalisGame {
     this.input.mouseX = (event.clientX - rect.left) * scaleX;
     this.input.mouseY = (event.clientY - rect.top) * scaleY;
 
-    this.input.mouseWorldX = this.input.mouseX / (this.coopCameraZoom||1) + this.renderCamera.x;
-    this.input.mouseWorldY = this.input.mouseY / (this.coopCameraZoom||1) + this.renderCamera.y;
+    this.updateWorldPointer(this.input.mouseX,this.input.mouseY);
     if (!this.mobileControls) {
       if(event.clientX!==this.mouseAimPosition?.x||event.clientY!==this.mouseAimPosition?.y)this.lastPointerSteeringAt=performance.now();
       this.mouseAimPosition = {x:event.clientX,y:event.clientY};
@@ -1987,6 +1987,17 @@ class RunalisGame {
   // PLAYER STATE / WORLD UPDATE
   // ---------------------------------------------------------------------------
 
+  updateWorldPointer(x,y,input=this.input) {
+    const zoom=this.coopCameraZoom||1;
+    const view=this.currentSplitLayout?.viewports[0];
+    const camera=this.currentSplitLayout?.cameras[0]||this.renderCamera;
+    const point=this.developerEditor&&!this.developerEditor.shouldRunGameplay()?{x:camera.x+x,y:camera.y+y}:
+      worldPoint((x-(view?.x||0))/zoom,(y-(view?.y||0))/zoom,camera,
+        view?.width||Math.ceil(this.canvas.width/zoom),view?.height||Math.ceil(this.canvas.height/zoom));
+    input.mouseWorldX=point.x;
+    input.mouseWorldY=point.y;
+  }
+
   drawWorld() {
     const climax=this.world?.dungeonState?.malakar;
     if(['ritual','introduction','handoff','dying'].includes(climax?.mode)){
@@ -2009,10 +2020,10 @@ class RunalisGame {
         const width=Math.ceil(this.canvas.width/zoom),height=Math.ceil(this.canvas.height/zoom);
         if(surface.width!==width)surface.width=width;
         if(surface.height!==height)surface.height=height;
-        draw(surface.getContext('2d'),this.world,this.player,this.renderCamera,{hideHud:true,interactionActors:members});
+        drawPlayView(surface.getContext('2d'),this.world,this.player,this.renderCamera,{hideHud:true,interactionActors:members});
         this.ctx.imageSmoothingEnabled=false;
         this.ctx.drawImage(surface,0,0,this.canvas.width,this.canvas.height);
-      } else draw(this.ctx, this.world, this.player, this.renderCamera, {hideHud:false});
+      } else (this.developerEditor&&!this.developerEditor.shouldRunGameplay()?draw:drawPlayView)(this.ctx, this.world, this.player, this.renderCamera, {hideHud:false});
       if(!sharedPartyHud)this.drawPartyDirectionIndicators(
         this.player,
         members,
@@ -2096,7 +2107,7 @@ class RunalisGame {
       const camera = this.buildCameraForActor(member, viewport.width, viewport.height);
       cameras.push(camera);
 
-      draw(this.ctx, this.world, this.player, camera, {
+      drawPlayView(this.ctx, this.world, this.player, camera, {
         viewport,
         viewActor:member,
         woundedSummonBars:!this.onlineSession?.role,
@@ -2187,8 +2198,8 @@ class RunalisGame {
       const worldDistance = Math.hypot((target.x || 0) - (viewer.x || 0), (target.y || 0) - (viewer.y || 0));
       if (worldDistance < 250) continue;
 
-      const screenX = viewport.x + (target.x || 0) - camera.x;
-      const screenY = viewport.y + (target.y || 0) - camera.y;
+      const point=projectPoint(target,camera,viewport.width,viewport.height);
+      const screenX=viewport.x+point.x,screenY=viewport.y+point.y;
       const visible = screenX >= left && screenX <= right && screenY >= top && screenY <= bottom;
       if (visible) continue;
 
@@ -2246,10 +2257,10 @@ class RunalisGame {
     const rawX = (actor?.x || 0) - width / 2;
     const rawY = (actor?.y || 0) - height / 2;
 
-    return {
+    return frameFocus({
       x: cameraAxisPosition(rawX, worldWidth, width),
       y: cameraAxisPosition(rawY, worldHeight, height)
-    };
+    },actor,width,height);
   }
 
   drawSplitScreenDividers(members, viewports) {
@@ -2495,8 +2506,8 @@ class RunalisGame {
     if (primary?.connected && !primary.mobile && primary.hasAim) this.mouseAimPosition = null;
     if (this.mouseAimPosition) {
       const rect = this.canvas.getBoundingClientRect();
-      this.input.mouseWorldX = (this.mouseAimPosition.x-rect.left)*this.canvas.width/rect.width/(this.coopCameraZoom||1) + this.renderCamera.x;
-      this.input.mouseWorldY = (this.mouseAimPosition.y-rect.top)*this.canvas.height/rect.height/(this.coopCameraZoom||1) + this.renderCamera.y;
+      this.updateWorldPointer((this.mouseAimPosition.x-rect.left)*this.canvas.width/rect.width,
+        (this.mouseAimPosition.y-rect.top)*this.canvas.height/rect.height);
     }
 
     if (primary?.connected) {
@@ -3326,6 +3337,9 @@ class RunalisGame {
       const focus=getSharedPartyCameraFocus(this.player);
       this.renderCamera.x=cameraAxisPosition(focus.x-width/2,worldWidth,width);
       this.renderCamera.y=cameraAxisPosition(focus.y-height/2,worldHeight,height);
+      frameFocus(this.renderCamera,focus,width,height);
+    }else if(this.player&&(!this.developerEditor||this.developerEditor.shouldRunGameplay())){
+      frameFocus(this.renderCamera,getPartyCameraFocus(this.player)||this.player,width,height);
     }
   }
 

@@ -1,11 +1,11 @@
 // A bounded, viewport-driven terrain cache and reusable forest kit.
 // Physical footprints come from echorynLayout; canopy fading never changes collision.
-import {materialKey,shade,scenery,material} from './highlandArt.js';
+import {materialKey,shade,scenery,material,surfaceRect} from './highlandArt.js';
 import {TILE} from './data.js';
 import {asset,terrainPattern} from './spriteArt.js';
 import {echorynGroundColor,echorynRegionAt} from './echorynGeography.js';
 import {textureHash} from './echorynLayout.js';
-import {drawOrrakaiWallArt,drawOrrakaiStairArt,orrakaiArtReady,orrakaiArtKey} from './orrakaiRenderer.js';
+import {drawOrrakaiWallArt,drawOrrakaiStairRun,orrakaiArtKey} from './orrakaiRenderer.js';
 import {watchArtLoad} from './worldArtLoading.js';
 import {dressTerrain} from './landscapeRelief.js';
 import {drawRoadSurface} from './roadSurfaceArt.js';
@@ -104,19 +104,16 @@ function groundChunk(world,bx,by){
  // Cliff and stair pixels follow the actual solid cells after POI construction.
  for(let y=by*16;y<(by+1)*16;y++)for(let x=bx*16;x<(bx+1)*16;x++){
   const t=world.tiles[y]?.[x];if(!t)continue;const px=x*TILE-ox,py=y*TILE-oy;
-  if(t.biome==='cliff'){box(c,'#354136',px,py,32,32);box(c,'#2c352e',px+textureHash(x,y)*26,py,4,32);}
-  if(t.connector&&t.passable!==false&&!orrakaiArtReady()){for(let sy=0;sy<32;sy+=8){box(c,'#615e4c',px,py+sy,32,8);box(c,'#a39776',px,py+sy,32,2);box(c,'#373d32',px,py+sy+6,32,2);}}
-  if(t.bridge){
-   const pilgrim=x>=241&&x<=259&&y>=98&&y<=102;
-   if(pilgrim){
-    c.fillStyle=terrainPattern(c,2,{x:ox,y:oy})||'#8a826b';c.fillRect(px,py,32,32);box(c,'rgba(104,99,74,.22)',px,py,32,32);
-    if(y===98){box(c,'#353c31',px,py,32,8);box(c,'#afa386',px,py,32,3);}
-    if(y===102){box(c,'#424a3d',px,py+24,32,8);box(c,'#b1a689',px,py+24,32,3);}
-   }else{
-    box(c,'#312a22',px,py,32,32);for(let sx=0;sx<32;sx+=8){box(c,'#8a7455',px+sx+1,py+1,6,30);box(c,'#b29a71',px+sx+2,py+2,1,26);}
-    if(!world.tiles[y-1]?.[x]?.bridge)box(c,'#c0ae84',px,py,32,4);
-    if(!world.tiles[y+1]?.[x]?.bridge)box(c,'#433c2e',px,py+28,32,4);
-   }
+  if(t.biome==='cliff'&&material('crag'))surfaceRect(c,material('crag'),px,py,32,32,x*TILE,y*TILE);
+  if((t.connector||t.bridge)&&!t.bellwadeGround&&!t.bellwadeAuthored&&t.passable!==false){
+   // A cleared POI can retain the original water mask. Only roads that
+   // actually cross a channel get a deck. A stair landing always wins.
+   const deck=t.bridge&&!t.connector&&t.roadId&&
+    [[-1,0],[1,0],[0,-1],[0,1]].some(([u,v])=>[1,2,3,4].some(k=>world.tiles[y+v*k]?.[x+u*k]?.biome==='water'));
+   const image=material('road');
+   if(deck){
+    c.fillStyle=terrainPattern(c,3,{x:ox,y:oy})||'#634f39';c.fillRect(px,py,32,32);
+   }else if(image)surfaceRect(c,image,px,py,32,32,x*TILE,y*TILE);
   }
  }
  // Larger cliff modules are contiguous faces, visually grounded in the solid band.
@@ -130,17 +127,18 @@ function groundChunk(world,bx,by){
   }
  }
  for(const e of world.terrainFeatures.escarpments||[])for(let dx=0;dx<e.w;){
-  const t=world.tiles[e.y]?.[e.x+dx];
-  if(!t?.connector||t.passable===false){dx++;continue;}
-  const start=dx;while(dx<e.w&&world.tiles[e.y]?.[e.x+dx]?.connector&&world.tiles[e.y]?.[e.x+dx]?.passable!==false)dx++;
-  drawOrrakaiStairArt(c,(e.x+start)*TILE-ox,e.y*TILE-oy,(dx-start)*TILE,e.h*TILE);
- }
- // Authored wet furrows connect the orchard rows to the sluice, not a global water scatter.
- // Bridge piers stand in the blocked river beneath the playable deck, so this
- // face adds visible height without introducing invisible ground collision.
- if(!world.tiles[100]?.[250]?.bellwadeAuthored)drawEchorynLandmark(c,4,250.5*TILE-ox,103*TILE+106-oy,19*TILE,110);
- if(ox<123*TILE&&ox+CHUNK>92*TILE&&oy<118*TILE&&oy+CHUNK>99*TILE){
-  for(let y=100;y<=116;y+=4){box(c,'#36463b',94*TILE-ox,y*TILE-oy,24*TILE,7);box(c,'#62756a',94*TILE-ox,y*TILE-oy,24*TILE,2);}
+  const fullRun=i=>{
+   for(let j=0;j<e.h;j++){
+    const cell=world.tiles[e.y+j]?.[e.x+i];
+    if(cell?.connector!==e.id||cell.passable===false||cell.bridge||cell.bellwadeAuthored||cell.echorynClearing)return false;
+   }
+   return true;
+  };
+  if(!fullRun(dx)){dx++;continue;}
+  const start=dx;while(dx<e.w&&fullRun(dx))dx++;
+  const face=i=>world.tiles[e.y]?.[e.x+i]?.biome==='cliff';
+  if(dx-start<3||!face(start-1)||!face(dx))continue;
+  drawOrrakaiStairRun(c,(e.x+start)*TILE-ox,e.y*TILE-oy,(dx-start)*TILE,e.h*TILE);
  }
  return surface;
 }
@@ -188,12 +186,12 @@ function localTrees(c,world,cam){
  for(let y=Math.floor((cam.y-50)/512);y<=Math.floor((cam.y+c.canvas.height+340)/512);y++)for(let x=Math.floor((cam.x-180)/512);x<=Math.floor((cam.x+c.canvas.width+180)/512);x++)for(const t of world.echorynTreeBuckets?.get(`${x},${y}`)||[])if(!seen.has(t)&&intersects(t,c,cam)){seen.add(t);list.push(t);}
  return list.sort((a,b)=>a.y-b.y);
 }
-function overlaps(t,a){return a&&!a.dead&&a.alive!==false&&!a.remove&&a.y+18<t.y&&a.y>t.y-180*t.size&&Math.abs(a.x-t.x)<58*t.size;}
+function overlaps(t,a){return a&&!a.dead&&a.alive!==false&&!a.remove&&a.y<t.y+23&&a.y>t.y-113*t.size&&Math.abs(a.x-t.x)<48*t.size+14;}
 function drawTree(c,t,cam,alpha=1){
- const size=t.size,x=Math.round(t.x-cam.x),y=Math.round(t.y-cam.y);
- shade(c,x+32*size,y+10*size,98*size,40*size,.64);
+ const size=t.size*(t.mass ? .68 : .58),x=Math.round(t.x-cam.x),y=Math.round(t.y-cam.y);
+ c.save();c.globalAlpha*=alpha;
+ shade(c,x+23*size,y+6*size,80*size,29*size,.49);
  shade(c,x,y,48*size,14*size,.9);
- c.save();c.globalAlpha=alpha;
  const index=t.kind==='pine'?4+t.seed%2:t.kind==='dead'?6+t.seed%2:t.seed%4;
  if(!drawForestKit(c,index,x,y,160*size,192*size))c.drawImage(treeSurface(t),x-64*size,y-152*size,128*size,160*size);
  if(alpha<.7&&!material('scenery')){box(c,'#302f24',x-4*size,y-28*size,8*size,34*size);box(c,'#7a6746',x-2*size,y-27*size,2*size,31*size);}
@@ -203,14 +201,14 @@ export function drawEchorynForest(c,world,cam,player,layers=null,actors=[player]
  if(!world.echorynRevision)return;
  const trees=localTrees(c,world,cam);visibleTrees.set(c,trees);
  for(const t of trees){
-  const alpha=actors.some(a=>overlaps(t,a))?.24:1;
-  if(layers)layers.push({y:t.y,drawActor:()=>drawTree(c,t,cam,alpha)});
+  const alpha=actors.some(a=>overlaps(t,a))?.12:1;
+  if(layers)layers.push({anchor:t,y:t.y,drawActor:()=>drawTree(c,t,cam,alpha)});
   else drawTree(c,t,cam,alpha);
  }
 }
 export function drawEchorynCanopies(c,world,cam,actors){
  if(!world.echorynRevision)return;
- for(const t of visibleTrees.get(c)||[])if(actors.some(a=>overlaps(t,a)))drawTree(c,t,cam,.24);
+ for(const t of visibleTrees.get(c)||[])if(actors.some(a=>overlaps(t,a)))drawTree(c,t,cam,.12);
 }
 export function echorynRenderStats(c,world){return {visibleTrees:(visibleTrees.get(c)||[]).length,cachedChunks:groundCaches.get(world)?.chunks.size||0,maxChunks:MAX_CHUNKS,kitVariants:treeArt.size};}
 export function drawEchorynDebug(c,world,cam){

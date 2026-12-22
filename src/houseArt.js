@@ -1,3 +1,5 @@
+import {scenery} from './highlandArt.js';
+import {facePlane} from './worldView.js';
 import {TILE} from './data.js';
 import {houseDoor,insideHouse,HOUSE_DOOR_WIDTH} from './houseLayout.js';
 
@@ -77,7 +79,7 @@ export function drawHouseLeaf(c,x,y,opened,height=38,cutaway=false){
  if(opened){
   box(c,'#76543a',x-w/2,y-height+1,6,height-2);
   box(c,'#a8875c',x-w/2+2,y-height+4,2,height-8);
- }else{
+ }else if(!scenery(c,'oakDoors',x,y,w,height)){
   box(c,'#78573c',x-w/2+2,y-height+1,w-4,height-2);
   for(let i=-12;i<14;i+=6)box(c,'#4d3a2c',x+i,y-height+2,1,height-4);
   box(c,'#a88858',x+9,y-height/2,4,3);
@@ -99,9 +101,11 @@ export function drawHouseObject(c,o,cam,world,actor,drawExterior){
   drawExterior();c.restore();
   drawHouseLeaf(c,door,base-cam.y,opened,24,true);
  }else{
+  c.save();facePlane(c,base-cam.y);
   drawExterior();
   const height=o.bellwadeBuilding?38:o.propType==='townBuilding'?
    Math.round((o.buildingHeight||160)*.24):Math.min(68,Math.round((o.artHeight||128)*.61)-11);
   drawHouseLeaf(c,b.doorX-cam.x,base-cam.y,opened,height);
+  c.restore();
  }
 }

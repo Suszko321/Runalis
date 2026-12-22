@@ -157,7 +157,11 @@ function isEldritchSummonKind(kind) {
 // SUMMON ENTRY POINT
 // -----------------------------------------------------------------------------
 
+import {lightFigure} from './figureLight.js';
 export function drawSummonAsset(ctx, summon, player, x, y) {
+  return lightFigure(ctx,x,y+16,target=>paintSummon(target,summon,player,x,y),320);
+}
+function paintSummon(ctx,summon,player,x,y){
   const presentation=summonEvolutionPresentation(summon,player);
   if(drawFaeSpirit(ctx,summon,presentation,x,y))return;
   if(drawWaveriderSummon(ctx,summon,presentation,x,y))return;

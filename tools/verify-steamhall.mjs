@@ -38,7 +38,7 @@ function choose(g,id,option,p=g.player){
 }
 function use(g,id){const o=object(g,id);assert(o,id);place(g,{x:o.x,y:o.y});assert(handleSteamhallInteraction(g,o));updateSteamhall(g);}
 const g=game();
-const gate=steamPoint(280,33);
+const gate=steamPoint(280,8);
 unlock(g);
 assert(!isPassable(g.world,gate.x,gate.y));
 assert(!object(g,'hall'));
@@ -188,6 +188,7 @@ function reachable(w,start,end,area){
 }
 const terrain=game(),bounds=[230,329,0,120];
 assert(reachable(terrain.world,[255,100],[280,36],bounds));
+assert(reachable(terrain.world,[280,36],[281,11],bounds));
 assert(!object(terrain,'hall')&&!object(terrain,'ship'));
 const estate=createSteamhallWorld();
 const local=[0,82,0,60];

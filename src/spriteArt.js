@@ -55,6 +55,10 @@ function humanVariant(bodyType, colors, attack=false) {
     skin: rgb(colors.skin,[241,183,122]), hair: rgb(colors.hair,[100,60,29]),
     shirt: rgb(colors.shirt,[104,71,39]), pants: rgb(colors.pants,[61,58,60]), boots: rgb(colors.boots,[102,63,31])
   };
+  // Ground the old starter colours in the town's ochre and blue-black cloth.
+  // Custom colours, equipment dyes and faction uniforms retain their hues.
+  if(colors.shirt==='#f2a51f'&&!colors.gearDyes?.chest)ramps.shirt=[170,103,42];
+  if(colors.pants==='#293fba')ramps.pants=[56,66,87];
   for (let i=0;i<frame.data.length;i+=4) {
     const d = frame.data, r=d[i],g=d[i+1],b=d[i+2];
     if (d[i+3]<128 || Math.max(r,g,b)<28) continue; // preserve ink
@@ -71,6 +75,7 @@ function humanVariant(bodyType, colors, attack=false) {
     for(let k=0;k<3;k++) d[i+k]=Math.min(255,Math.round(target[k]*Math.max(.35,Math.min(1.65,level))));
   }
   if(original)applyFittedPlayerGarments(frame,original,bodyType,colors.wearables,Object.fromEntries(Object.entries(fitted).map(([slot,a])=>[slot,a?.ready?a.image:null])),colors.gearDyes);
+  finishPixels(frame,64,80);
   c.putImageData(frame,0,0);
   if(variants.size>=MAX_VARIANTS) variants.delete(variants.keys().next().value);
   variants.set(key,canvas);
@@ -313,6 +318,7 @@ export const ENEMY_SPRITES = Object.freeze({
   brute:['enemies-remaining',0],exploder:['enemies-remaining',1],basicBeast:['enemies-remaining',2]
 });
 
+import {finishPixels,litSheet,figureShadow} from './figureLight.js';
 export function drawEnemySprite(ctx, enemy, x, y) {
   const profile=getEnemyVisualProfile(enemy);
   if(!profile.atlas)return false;
@@ -322,6 +328,7 @@ export function drawEnemySprite(ctx, enemy, x, y) {
   const now=performance.now()/1000;
   let sample=motion.get(enemy);
   if(!sample) { sample={x:enemy.x,y:enemy.y,until:0,attackUntil:0,cooldown:enemy.attackCooldown||0,facing:1};motion.set(enemy,sample); }
+  figureShadow(ctx,x,y+18);
   const dx=enemy.x-sample.x,dy=enemy.y-sample.y;
   if(Math.hypot(dx,dy)>.05){sample.until=now+.12;if(Math.abs(dx)>.02)sample.facing=dx<0?-1:1;}
   sample.cooldown=enemy.attackCooldown||0;
@@ -344,13 +351,14 @@ export function drawEnemySprite(ctx, enemy, x, y) {
   const w=profile.cellWidth,h=profile.cellHeight,s=profile.scale;
   const dw=Math.round(w*s),dh=Math.round(h*s);
   const uniform=blightedUniformArt(a.image,profile);
-  ctx.drawImage(uniform||a.image,col*w,uniform?0:row*h,w,h,Math.round(-dw/2),Math.round(18-profile.pivot*s+bob),dw,dh);
+  ctx.drawImage(litSheet(uniform||a.image,w,h),col*w,uniform?0:row*h,w,h,Math.round(-dw/2),Math.round(18-profile.pivot*s+bob),dw,dh);
   ctx.restore();
   return true;
 }
 
 export function drawBossSprite(ctx, enemy, x, y, type=enemy.bossType || enemy.boss?.type) {
   if(['redSealExecutioner','graveMawBear','briarTitan'].includes(type))return drawEnemySprite(ctx,enemy,x,y);
+  figureShadow(ctx,x,y+18);
   const phase=Math.max(1,Math.min(3,Number(enemy.boss?.phase||1)));
   const name=type==='seraphel'||(type==='demonLord'&&phase===3)?'bosses-ascendant':type==='zephyrLight'?'bosses-zephyr':'bosses-act1';
   const row=type==='seraphel'||type==='zephyrLight'?phase-1:type==='veyrWarden'?0:type==='hollowElk'?1:type==='demonLord'?(phase>=2?3:2):-1;
@@ -368,7 +376,7 @@ export function drawBossSprite(ctx, enemy, x, y, type=enemy.bossType || enemy.bo
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.imageSmoothingEnabled=false;
   if((enemy.dirX||0)<0)ctx.scale(-1,1);
   ctx.fillStyle='rgba(7,10,6,.4)';ctx.beginPath();ctx.ellipse(0,18,36*scale,8*scale,0,0,Math.PI*2);ctx.fill();
-  ctx.drawImage(a.image,col*160,row*176,160,176,-80*scale,18-170*scale,160*scale,176*scale);
+  ctx.drawImage(litSheet(a.image,160,176),col*160,row*176,160,176,-80*scale,18-170*scale,160*scale,176*scale);
   ctx.restore();return true;
 }
 asset('bosses-ascendant');

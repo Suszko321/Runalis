@@ -11,21 +11,25 @@ const url=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
     await page.route(url+'/relief',r=>r.fulfill({contentType:'text/html',body:'<canvas width="832" height="704"></canvas>'}));
     await page.goto(url+'/relief');
     const report=await page.evaluate(async()=>{
-      const {sceneryRects,material}=await import('/src/highlandArt.js');
+      const {sceneryRects,estateRects,material}=await import('/src/highlandArt.js');
       const {prepareWorldArt}=await import('/src/worldArtLoading.js');
       const {drawDungeonRelief}=await import('/src/dungeonRelief.js');
       const canvas=document.querySelector('canvas'),c=canvas.getContext('2d',{willReadFrequently:true});
-      const set=['scenery','road','heath','slabs','river','gorge','arcade','crag'];
+      const set=['scenery','estate','road','heath','slabs','river','gorge','arcade','crag'];
       await prepareWorldArt(()=>set.forEach(material));
       for(const name of set)if(!material(name))throw Error('Missing '+name);
-      const sheet=material('scenery'),seen=[];
-      for(const [name,[x,y,w,h]] of Object.entries(sceneryRects)){
+      let cutouts=0;
+      for(const [key,layout] of [['scenery',sceneryRects],['estate',estateRects]]){
+       const sheet=material(key),seen=[];
+       for(const [name,[x,y,w,h]] of Object.entries(layout)){
         if(x<0||y<0||x+w>sheet.width||y+h>sheet.height)throw Error('Out of bounds '+name);
         if(seen.some(([l,t,r,b])=>x<r&&x+w>l&&y<b&&y+h>t))throw Error('Atlas overlap '+name);
         seen.push([x,y,x+w,y+h]);
         c.clearRect(0,0,w,h);
         c.drawImage(sheet,x,y,w,h,0,0,w,h);
         if(!c.getImageData(0,0,w,h).data.some((n,i)=>i%4===3&&n===255))throw Error('Blank cutout '+name);
+       }
+       cutouts+=seen.length;
       }
       const tiles=Array.from({length:36},(_,j)=>Array.from({length:48},(_,i)=>({
         biome:j<13||i<6||j>27||i===16&&j>19?'wall':'ruin'
@@ -48,7 +52,19 @@ const url=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
         tiles[16][16].biome='ruin';
         if(render(113,75).some((value,i)=>value!==pan[i]))throw Error('Stale floor in '+theme);
       }
-      return {sheets:set.length,cutouts:seen.length};
+      // Keep the full projected working set between fixed-camera frames.
+      const {paintWorld}=await import('/src/worldView.js');
+      const {drawTiles,fallbackGroundStats}=await import('/src/terrainRenderer.js');
+      const room={mode:'dungeon',theme:'grave',width:96,height:80,tiles:Array.from({length:80},(_,j)=>
+        Array.from({length:96},(_,i)=>({biome:(i+j)%13?'ruin':'wall',variant:1})))};
+      canvas.width=1366;canvas.height=768;
+      const drawGround=()=>paintWorld(c,room,{}, {x:730,y:763},{},
+        (ctx,w,actor,camera)=>drawTiles(ctx,w,camera));
+      await prepareWorldArt(drawGround);
+      const warm=fallbackGroundStats(room).builds;
+      drawGround();
+      if(!warm||fallbackGroundStats(room).builds!==warm)throw Error('Stationary camera rebuilt dungeon chunks');
+      return {sheets:set.length,cutouts,warm};
     });
     assert.deepEqual(errors,[]);
     console.log('PASS',report,'six dungeon families, camera alignment and changed tiles');

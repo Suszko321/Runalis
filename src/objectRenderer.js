@@ -1,3 +1,4 @@
+import {upright,isProjected,inView} from './worldView.js';
 import {drawDressing,shade,glow,scenery} from './highlandArt.js';
 import {drawSeraphActor,drawSeraphFixture} from './seraphSprites.js';
 import {sampleEquipmentStance} from './weaponStance.js';
@@ -86,6 +87,11 @@ let activeEnvironmentProfile = getEnvironmentVisualProfile(null);
 // PUBLIC API
 // -----------------------------------------------------------------------------
 
+const standingProps=new Set(['marketStall','brazier','campfire','lantern','banner','well','supplyWagon','pine','willow','crateStack','quarantineTent','statue',
+  'continentPine','continentWillow','continentPollard','continentTower','continentMarket','continentHouse','continentWagon','continentFountain','continentAbbey']);
+const standingKinds=new Set(['npc','signpost','marketStall','noticeBoard','chest','merchant','tree','pineTree']);
+const flatEstate=new Set(['hall','ship','gangway','partition','pipe','ironFence']);
+
 export function drawObjects(ctx, world, camera, questActor = null, actorLayers = [], viewActor = questActor) {
   if (!ctx || !world || !camera) return;
 
@@ -107,27 +113,7 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
     const {x,y}=screen(o,camera);
     if (o.house) shade(ctx,x+25,y+8,o.house.w*21,46,.78);
     if (type==='marketStall'||o.bellwadeArt==='stall') shade(ctx,x+13,y+6,type==='marketStall'?112:65,30,.87);
-    if (type==='campfire'||type==='lantern'||type==='forge'||type==='purificationBrazier'||type==='marketStall'){
-      glow(ctx,x,y-9,type==='lantern'?110:152,type==='marketStall' ? .32 : .39);
-    }
-  }
-  if(world.mode==='overworld' || world.mode==='travelRoute'){
-    ctx.save();
-    for(const object of objects){
-      const type=object.propType || object.kind;
-      if(!['tree','pineTree','campfire','brazier','lantern','navStone'].includes(type))continue;
-      const {x,y}=screen(object,camera);
-      if(type==='tree' || type==='pineTree'){
-        ctx.fillStyle='rgba(26,33,48,.2)';
-        ctx.beginPath();ctx.ellipse(x-17,y+8,31,8,-.34,0,Math.PI*2);ctx.fill();
-      }else{
-        const rgb=type==='navStone'?'130,205,255':'255,167,81';
-        const glow=ctx.createRadialGradient(x,y,2,x,y,65);
-        glow.addColorStop(0,'rgba('+rgb+',.29)');glow.addColorStop(1,'rgba('+rgb+',0)');
-        ctx.fillStyle=glow;ctx.fillRect(x-65,y-65,130,130);
-      }
-    }
-    ctx.restore();
+    if(type==='navStone')glow(ctx,x,y,46,.22);
   }
   for (const layer of actorLayers) objects.push(layer);
   objects.sort((a, b) => {
@@ -137,8 +123,18 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
   });
 
   for (const object of objects) {
+    const anchor=object.figure||object.anchor||object;
+    const stand=object.figure||object.anchor||standingKinds.has(object.kind)||standingProps.has(object.propType)||
+      object.steamhallArt&&!flatEstate.has(object.steamhallArt);
+    if(object.figure&&!inView(ctx,anchor.x-camera.x-160,anchor.y-camera.y-240,320,380))continue;
+    if(stand&&isProjected(ctx)){
+      upright(ctx,anchor.x-camera.x,anchor.y-camera.y+(object.figure||object.kind==='npc'?17:0),()=>paint(object));
+    }else paint(object);
+  }
+
+  function paint(object) {
     if (typeof object.drawActor === 'function') object.drawActor();
-    else if(object.kind==='houseDoor')continue;
+    else if(object.kind==='houseDoor')return;
     else if(object.house&&object.steamhallArt==='hall')drawSteamhallObject(ctx,object,camera,viewActor,world);
     else if(object.house)drawHouseObject(ctx,object,camera,world,viewActor,()=>{
       if(!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
@@ -588,8 +584,8 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
   }
 
   if (object.kind === 'noticeBoard') {
-    if(!drawArchitectureArt(ctx,5,p.x,p.y+12,62))drawNoticeBoard(ctx, object, p.x, p.y);
-    label(ctx, object.name || 'Notice Board', p.x, p.y - Number(object.labelOffset || 58), {
+    if(!scenery(ctx,'postings',p.x,p.y+10,49,63)&&!drawArchitectureArt(ctx,5,p.x,p.y+12,62))drawNoticeBoard(ctx, object, p.x, p.y);
+    label(ctx, object.name || 'Notice Board', p.x, p.y - Number(Math.max(object.labelOffset||0,68)), {
       priority: object.labelPriority || 6
     });
     return;
@@ -680,7 +676,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
   }
 
   if (object.kind === 'signpost') {
-    drawSignpost(ctx, object, p.x, p.y);
+    if(!scenery(ctx,'waypost',p.x,p.y+9,38,55))drawSignpost(ctx, object, p.x, p.y);
     if(object.routeSign)label(ctx,object.name,p.x,p.y-43,{color:object.warningSign?'#ffc292':'#f1dfb0',priority:object.labelPriority});
     return;
   }
@@ -877,7 +873,7 @@ function drawNpc(ctx, npc, camera, questActor = null) {
 export function drawWorldInteractionIndicators(ctx, world, camera, actors) {
   const targets = new Set(actors.map(actor => selectInteractionTarget(world, actor)));
   for (const target of targets) {
-    if (target) drawWorldInteractionIndicator(ctx, world, camera, target);
+    if (target) upright(ctx,target.x-camera.x,target.y-camera.y,()=>drawWorldInteractionIndicator(ctx, world, camera, target));
   }
 }
 

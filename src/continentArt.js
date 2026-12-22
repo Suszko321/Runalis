@@ -35,7 +35,8 @@ export function drawContinentalObject(ctx,o,camera,player=null){
  ctx.save();ctx.imageSmoothingEnabled=false;
  // Roof/pier fading follows proximity behind their own silhouette, and is
  // presentation-only. It cannot remove walls or change traversable space.
- if(o.fadeBehind&&player&&Math.abs(player.x-o.x)<w*.44&&player.y<o.y+8&&player.y>o.y-h)ctx.globalAlpha*=.3;
+ const canopy=type==='Pine'||type==='Pollard'||type==='Willow';
+ if((canopy||o.fadeBehind)&&player&&Math.abs(player.x-o.x)<w*.5&&player.y<o.y+22&&player.y>o.y-h)ctx.globalAlpha*=canopy?.12:.3;
  if(type==='Wall'&&o.style==='orrakai'){
   // Exterior objects are specified around the centre of the wall footprint.
   const vertical=h>w;
@@ -56,7 +57,7 @@ export function drawContinentalObject(ctx,o,camera,player=null){
  if(type==='Brazier'&&brazier(ctx,x,y,h)){ctx.restore();return true;}
  if(SCENERY[type]){
   const tall=type==='Tower',tree=type==='Pollard';
-  const nw=tall?Math.max(w,h*.62):w,nh=tree?Math.max(h,w):h;
+  const nw=tall?Math.max(w,h*.62):tree?w*.68:w,nh=tree?Math.max(h,w)*.68:h;
   if(!o.fadeBehind&&player&&player.y+18<o.y&&player.y>o.y-nh&&Math.abs(player.x-o.x)<nw*.48)ctx.globalAlpha*=.3;
   const variant=Number(o.variant||0);
   let name=SCENERY[type];
@@ -88,8 +89,8 @@ export function drawContinentalObject(ctx,o,camera,player=null){
   ctx.restore();return true;
  }
  if(type==='House'&&o.useExistingArt&&drawTownBuildingArt(ctx,o.buildingIndex||0,x,y,h,w)){ctx.restore();return true;}
- if(type==='Pine'&&drawForestKit(ctx,o.kitIndex??(o.style==='pass'?4+Number(o.variant||0)%2:1),x,y,w,h)){ctx.restore();return true;}
- if(type==='Willow'&&drawForestKit(ctx,7,x,y,w,h)){ctx.restore();return true;}
+ if(type==='Pine'&&drawForestKit(ctx,o.kitIndex??(o.style==='pass'?4+Number(o.variant||0)%2:1),x,y,w*.7,h*.7)){ctx.restore();return true;}
+ if(type==='Willow'&&drawForestKit(ctx,1,x,y,w*.66,h*.66)){ctx.restore();return true;}
  // Large horizontal courts reuse a native material swatch. A whole capital
  // court used 14 MiB by itself and could evict nearby buildings every frame.
  const artW=type==='Court'?140:w,artH=type==='Court'?120:h;

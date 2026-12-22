@@ -77,7 +77,9 @@ const APPEARANCE_EYE_COLORS = {
   red: '#e34b56'
 };
 
+import {figureShadow} from './figureLight.js';
 export function drawHumanActor(ctx, actor, camera, options = {}) {
+  figureShadow(ctx,actor.x-camera.x,actor.y-camera.y+18);
   if(drawRoyalVampire(ctx,actor,camera))return;
   const scale = options.scale ?? actor.scale ?? 1;
 

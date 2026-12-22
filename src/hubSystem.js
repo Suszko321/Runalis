@@ -980,7 +980,7 @@ function createOrrakaiTownDressing() {
     townProp('orrakaiSouthGuardPostRight', 'guardPost', 41, 40, { scale: 0.85 }),
     townProp('orrakaiSouthLanternLeft', 'lantern', 33, 41, { glow: '#ffcc66' }),
     townProp('orrakaiSouthLanternRight', 'lantern', 39, 41, { glow: '#ffcc66' }),
-    townProp('orrakaiNorthBridgeDeck', 'bridgeDeck', 36, 6, { width: 8, height: 4, sortY: 4 * TILE }),
+    townProp('orrakaiNorthBridgeDeck', 'bridgeDeck', 36, 6, { width: 8, height: 4, sortY: 4 * TILE, presentationRetired: true }),
     townProp('orrakaiNorthGateBarricadeLeft', 'barricade', 31, 8, { orientation: 'diagonalLeft' }),
     townProp('orrakaiNorthGateBarricadeRight', 'barricade', 41, 8, { orientation: 'diagonalRight' }),
     townProp('orrakaiNorthGuardPostLeft', 'guardPost', 29, 7, { scale: 0.95 }),

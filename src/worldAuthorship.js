@@ -118,7 +118,11 @@ function compose(world,id,name,x,y,prefab,lore,large=false) {
   const location={id,name,x:(x+.5)*TILE,y:(y+.5)*TILE,lore,ecology:ecologyAt(world,x*TILE,y*TILE)};
   world.authoredLocations.push(location);
   world.objects.push({...location,id:`site-${id}`,locationId:id,kind:'poiMarker',authoredSite:true,interactable:false,decorative:true});
-  PREFABS[prefab].forEach(([type,dx,dy],i)=>dressing(world,`auth-${id}-${i}`,type,x+dx,y+dy,.92+hashWorld(id+i)*.22));
+  const hearth=['logging','fishing','refuge'].includes(prefab);
+  PREFABS[prefab].forEach(([type,dx,dy],i)=>{
+    if(hearth&&type==='campfire')return;
+    dressing(world,`auth-${id}-${i}`,type,x+dx,y+dy,.92+hashWorld(id+i)*.22);
+  });
   if(large)dressing(world,`auth-${id}-anchor`,['quarry','barracks'].includes(prefab)?'tower':prefab==='garden'?'diseasedOrchardTree':'brokenBellTower',x,y-5,2.1);
   // A quiet site may offer only its story. Others carry actual profession nodes.
   const eco=ECOLOGIES[ecologyAt(world,x*TILE,y*TILE)];
@@ -128,7 +132,7 @@ function compose(world,id,name,x,y,prefab,lore,large=false) {
     const q=anchor(world,x+4,y+3);
     if(q)world.objects.push({id:`auth-${id}-resource`,kind,name:`${name} supplies`,itemId,x:(q[0]+.5)*TILE,y:(q[1]+.5)*TILE,r:12,respawnTime:420});
   }
-  if(['logging','fishing','refuge'].includes(prefab))world.objects.push({id:`auth-${id}-hearth`,kind:'campfire',name:`${name} hearth`,x:(x+.5)*TILE,y:(y+3.5)*TILE,r:14});
+  if(hearth)world.objects.push({id:`auth-${id}-hearth`,kind:'campfire',name:`${name} hearth`,x:(x+.5)*TILE,y:(y+3.5)*TILE,r:14});
 }
 export function dressWorld(world) {
   if(!world?.tiles?.length||world.authorshipVersion===1)return world;

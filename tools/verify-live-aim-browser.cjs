@@ -1,5 +1,5 @@
 const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=require('node:fs'),assert=require('node:assert/strict'),launch=require('./browser-game-smoke.cjs');
-const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/live-aim';
+const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out=process.env.RUNALIS_AIM_SCREENSHOTS||'docs/live-aim';
 (async()=>{
  const browser=await chromium.launch({channel:'msedge',headless:true}),errors=[],missing=[],checks=[];fs.mkdirSync(out,{recursive:true});
  try{
@@ -16,14 +16,23 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out='docs/live-aim';
     unlockActiveAbility(g.player,'hydromancerWaterTorrent',{autoAssignEmpty:false});g.player.loadout.abilitySlots=['hydromancerWaterTorrent',null,null,null,'block'];
    });return page;
   }
-  async function worldPoint(page,dx,dy){return page.evaluate(({dx,dy})=>{const g=aimGame(),r=g.canvas.getBoundingClientRect();return {x:r.left+(g.player.x-g.camera.x)*r.width/g.canvas.width+dx,y:r.top+(g.player.y-g.camera.y)*r.height/g.canvas.height+dy};},{dx,dy});}
+  async function worldPoint(page,dx,dy){return page.evaluate(async({dx,dy})=>{
+    const {projectPoint}=await import('/src/worldView.js');
+    const g=aimGame(),r=g.canvas.getBoundingClientRect(),{width,height}=g.canvas;
+    const target={x:g.player.x+dx*width/r.width,y:g.player.y+dy*height/r.height};
+    const p=projectPoint(target,g.renderCamera,width,height);
+    return {x:r.left+p.x*r.width/width,y:r.top+p.y*r.height/height};
+  },{dx,dy});}
   const desktop=await setup({viewport:{width:1280,height:800}});
   let point=await worldPoint(desktop,180,0);await desktop.mouse.move(point.x,point.y);await desktop.keyboard.down('q');await desktop.waitForFunction(()=>aimGame().player.abilityCharge?.active);
   point=await worldPoint(desktop,0,-160);await desktop.mouse.move(point.x,point.y);await desktop.waitForFunction(()=>aimGame().player.abilityCharge?.aimY<-.95);
   await desktop.keyboard.down('s');await desktop.waitForFunction(()=>aimGame().input.moveY>.9&&aimGame().player.dirY<-.9);await desktop.keyboard.up('s');checks.push('Desktop mouse steers a held charge and facing while walking the opposite way');
-  const cameraResult=await desktop.evaluate(()=>{
-   const g=aimGame();g.camera.x+=120;g.camera.y+=35;g.updateInputMovement();const r=g.canvas.getBoundingClientRect();
-   return {x:g.input.mouseWorldX,y:g.input.mouseWorldY,expectedX:(g.mouseAimPosition.x-r.left)*g.canvas.width/r.width+g.camera.x,expectedY:(g.mouseAimPosition.y-r.top)*g.canvas.height/r.height+g.camera.y};
+  const cameraResult=await desktop.evaluate(async()=>{
+   const {worldPoint}=await import('/src/worldView.js');
+   const g=aimGame();g.camera.x+=120;g.camera.y+=35;g.buildRenderCamera();g.updateInputMovement();const r=g.canvas.getBoundingClientRect();
+   const {width,height}=g.canvas;
+   const expected=worldPoint((g.mouseAimPosition.x-r.left)*width/r.width,(g.mouseAimPosition.y-r.top)*height/r.height,g.renderCamera,width,height);
+   return {x:g.input.mouseWorldX,y:g.input.mouseWorldY,expectedX:expected.x,expectedY:expected.y};
   });assert(Math.abs(cameraResult.x-cameraResult.expectedX)<1e-7&&Math.abs(cameraResult.y-cameraResult.expectedY)<1e-7);checks.push('Stationary cursor world target refreshes when camera moves');
   point=await worldPoint(desktop,-180,0);await desktop.mouse.move(point.x,point.y);await desktop.waitForFunction(()=>aimGame().player.abilityCharge?.aimX<-.95);await desktop.keyboard.up('q');await desktop.waitForFunction(()=>!aimGame().player.abilityCharge);assert(await desktop.evaluate(()=>aimGame().player.lastCombatAimX<-.9));checks.push('Desktop release follows latest cursor direction');
   await desktop.evaluate(()=>{

@@ -164,6 +164,7 @@ export function reconstructEchoryn(world){
   const px=x+.4+textureHash(Math.floor(x),Math.floor(y))*.65,py=y+.4+textureHash(Math.floor(y),Math.floor(x))*.65;
   if(world.tiles[Math.floor(py)]?.[Math.floor(px)]?.forestWall===m.id)treeList.push({x:(px+.5)*TILE,y:(py+.5)*TILE,size:1.35+textureHash(Math.floor(x+3),Math.floor(y))*.45,kind:m.kind,seed:Math.floor(textureHash(Math.floor(x),Math.floor(y))*10000),mass:m.id});
  }
+ const planting=new Set();
  const addTree=(x,y,size,kind='oak')=>{
   if(!safe(x,y)||reserved.has(`${Math.floor(x)},${Math.floor(y)}`)||world.tiles[Math.floor(y)][Math.floor(x)].roadId||world.tiles[Math.floor(y)][Math.floor(x)].echorynClearing)return;
   // The garden has its own planting. Leave the narrow east exit clear as well.
@@ -176,6 +177,9 @@ export function reconstructEchoryn(world){
   if(lastwatchConstruction((x+.5)*TILE,(y+.5)*TILE))return;
   if(Object.values(ACT1_LANDMARKS).some(p=>Math.hypot(x-p[0],y-p[1])<10))return;
   if(x>90&&x<133&&y>78&&y<122)return;
+  const key=Math.floor(x/3)+","+Math.floor(y/3);
+  if(planting.has(key))return;
+  planting.add(key);
   const r=echorynRegionAt(x,y);treeList.push({x:(x+.5)*TILE,y:(y+.5)*TILE,size,kind:kind==='oak'&&['oldHollow','ironMire','gravefields'].includes(r.id)?'dead':kind,seed:Math.floor(textureHash(Math.floor(x),Math.floor(y))*10000)});
  };
  // Authored corridor framing. Trees sit outside cart lanes, in alternating groups.
@@ -183,6 +187,7 @@ export function reconstructEchoryn(world){
   const r=echorynRegionAt(x,y);if(r.id==='outpost'||r.id==='gravefields')return;
   for(const side of [-1,1])for(let depth=0;depth<2;depth++){
    const s=textureHash(Math.round(x*10)+side,Math.round(y*10)+depth),offset=road.width/2+3.8+depth*4+s;
+   if(depth&&s<.72)continue;
    addTree(x+nx*offset*side,y+ny*offset*side,1.15+s*.6,r.id==='hunterReach'?'pine':'oak');
   }
  });

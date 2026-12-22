@@ -1,7 +1,10 @@
 import {TILE} from './data.js';
-import {STEAMHALL_HALL as H,STEAMHALL_GATE as G,STEAMHALL_MODE} from './steamhallData.js';
+import {STEAMHALL_HALL as H,STEAMHALL_MODE} from './steamhallData.js';
 import {houseDoor,insideHouse,HOUSE_DOOR_WIDTH} from './houseLayout.js';
-import {drawOrrakaiWallArt,orrakaiShinglePattern} from './orrakaiRenderer.js';
+import {gorge,material,estateRects,scenery,shade,glow,surfaceRect} from './highlandArt.js';
+import {terrainPattern} from './spriteArt.js';
+import {drawOrrakaiWallArt} from './orrakaiRenderer.js';
+import {facePlane} from './worldView.js';
 import {drawTownDetailProp} from './environmentArt.js';
 import {drawForestKit} from './echorynRenderer.js';
 import {drawSteamSprite} from './steamhallSprites.js';
@@ -34,8 +37,6 @@ function word(c,line,x,y,size=13){
 }
 const motionQuery=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 const ventMotion=new WeakMap();
-const grass=['#686f4c','#69704d','#686f4d','#676f4c','#6a704e'];
-const gravel=['#767258','#7d775e','#827a5f','#948b70'];
 const groundHash=(x,y)=>((Math.imul(x+91,374761393)^Math.imul(y+193,668265263))>>>20)&15;
 
 export function drawSteamhallInteriorGround(c,world,camera,view){
@@ -73,82 +74,42 @@ function wildflowers(c,x,y,seed){
 export function drawSteamhallGround(c,world,camera,b){
  const local=world.mode===STEAMHALL_MODE;
  if(!local&&(world.mode!=='overworld'||b.startY>149||b.startX>319||b.endX<214))return;
+ if(local&&(camera.x<0||camera.y<0||camera.x+c.canvas.width>world.width*TILE||camera.y+c.canvas.height>world.height*TILE))gorge(c,camera);
  const pressure=!!world.steamhallView?.pressure,prior=ventMotion.get(world);
  if(!prior||pressure!==prior.pressure)ventMotion.set(world,{pressure,at:prior&&!prior.pressure&&pressure?performance.now():-Infinity});
  for(let y=b.startY;y<b.endY;y++)for(let x=b.startX;x<b.endX;x++){
   const cell=world.tiles[y]?.[x],s=cell?.steamhallSurface;
-  if(!s||s==='water'||s==='hull'||s==='hullDeck'||cell.houseId==='steamhall-hall'&&s!=='serviceGate')continue;
   const px=x*TILE-camera.x,py=y*TILE-camera.y,n=groundHash(x,y);
-  if(s==='gangwayUpgrade'&&!world.steamhallView?.reinforced)continue;
-  if(local&&s==='yard'){
-   rect(c,grass[n%grass.length],px,py,32,32);
-   const west=world.tiles[y]?.[x-1]?.steamhallSurface==='meadow',east=world.tiles[y]?.[x+1]?.steamhallSurface==='meadow';
-   const north=world.tiles[y-1]?.[x]?.steamhallSurface==='meadow',south=world.tiles[y+1]?.[x]?.steamhallSurface==='meadow';
-   for(let j=0;j<32;j+=4){
-    const edge=groundHash(x,y*19+j)%5;
-    if(north&&j<edge||south&&j>=32-edge)continue;
-    const left=west?edge:0,right=east?edge:0;
-    rect(c,gravel[n%2],px+left,py+j,32-left-right,4);
-    rect(c,gravel[2],px+7+(n+j)%17,py+j+1,3+n%4,1);
-   }
-  }else if(s==='curtain'||s==='foundation'||s==='serviceWall'||s==='serviceGate'&&!world.steamhallView?.service||s==='gate'&&!world.steamhallView?.access){
-   const shore=s==='curtain'&&world.tiles[y]?.[x+1]?.biome==='water';
-   const low=s==='curtain'&&y>=33;
-   if(low){
-    rect(c,grass[n%grass.length],px,py,32,32);
-    const inset=x===G.x-1||x===G.x+G.w?3:n%4+5;
-    stone(c,px,py+inset,32,26-inset,n>7?'#686858':'#595f50');
-    rect(c,'#77795a',px+2,py+inset+1,11+n,2);
-    if(n%3)rect(c,'#4b583b',px+n,py+19,9,6);
-   }else{
-    stone(c,px,py,32,32,shore?'#646554':s==='foundation'?'#636157':'#545f53');
-    if(shore){
-     rect(c,'#3d5045',px+28,py+3,4,25);
-     rect(c,'#697056',px+26,py+7+n,5,3);
-     rect(c,'#293e3f',px+32,py+6,3,21);
-    }
-    if(s==='gate')for(let i=3;i<32;i+=5)rect(c,'#87705a',px+i,py+4,2,24);
-   }
-  }else if(s==='deck'||s==='gangwayUpgrade'){
-   rect(c,'#4b3d34',px,py,32,32);
-   for(let i=0;i<32;i+=7){
-    rect(c,(i+n)%3?'#786146':'#6d5945',px,py+i,32,Math.min(6,32-i));
-    rect(c,'#988164',px,py+i,32,1);
-    rect(c,'#44352c',px+((n+i)%25)+3,py+i+1,1,Math.min(4,31-i));
-   }
+  if(!s&&(!local||!cell))continue;
+  const water=s==='water'||s==='hull'||s==='hullDeck'||!s&&cell.biome==='water';
+  const deck=s==='deck'||s==='gangwayUpgrade'&&world.steamhallView?.reinforced;
+  const wall=s==='curtain'||s==='foundation'||s==='serviceWall'||
+   s==='serviceGate'&&!world.steamhallView?.service||s==='gate'&&!world.steamhallView?.access;
+  if(s==='gangwayUpgrade'&&!deck)continue;
+  const path=s==='yard'||s==='trail'||s==='estateThreshold'||s==='stone'||s==='serviceGate'||s==='gate';
+  const image=material(water?'river':path?'road':'heath');
+  c.save();
+  if(deck){
+   c.fillStyle=terrainPattern(c,3,camera)||'#534030';c.fillRect(px,py,TILE,TILE);
    if(world.tiles[y+1]?.[x]?.biome==='water'){
-    rect(c,'#293939',px,py+30,32,8);rect(c,'#3e3730',px+2,py+30,6,12);
-    rect(c,'#7a6850',px+3,py+30,2,7);
+    rect(c,'#292324',px,py+30,32,7);rect(c,'#463527',px+2,py+30,6,12);
+    rect(c,'#997751',px+3,py+30,2,7);
    }
-  }else if(s==='serviceGate'){
-   rect(c,'#5a4b3a',px,py,32,32);rect(c,'#846b4d',px,py+24,32,4);
   }else{
-   const approach=s==='trail',landing=x>=307||!local&&s==='yard'&&x<270;
-   if(!approach)rect(c,grass[n%grass.length],px,py,32,32);
-   for(let yy=0;yy<32;yy+=4){
-    const ty=y+yy/32;
-    const route=approach?280-(ty-35)*.25:279.4+Math.min(1.7,Math.max(0,ty-23)*.14);
-    const edge=groundHash(x,y*7+yy);
-    const shoulder=approach?.86:.91;
-    const apron=y===23&&x>=277&&x<=282;
-    const service=x>279&&x<292&&Math.abs(ty-(23.2-(x-280)*.045))<.45+edge*.024;
-    if(!approach){
-     rect(c,edge<8?'#717850':'#5d6547',px+edge+2,py+yy+1,2+edge%5,1);
-     if(edge%4===0)rect(c,'#7c7f53',px+edge+7,py+yy,1,3);
-    }
-    if(landing||service||apron){
-     rect(c,gravel[0],px,py+yy,32,4);
-     if(edge%2===0)rect(c,gravel[2],px+edge+3,py+yy+1,5+edge%7,2);
-    }
-    if(ty<22.8)continue;
-    const left=Math.max(0,Math.floor((route-x-shoulder)*32)+edge%5);
-    const right=Math.min(32,Math.ceil((route-x+shoulder)*32)-edge%5);
-    if(left>=right)continue;
-    rect(c,gravel[0],px+left,py+yy,right-left,4);
-    if(edge%2===0&&right-left>9)rect(c,gravel[1],px+left+3,py+yy+1,Math.min(9,right-left-3),2);
+   if(local)rect(c,water?'#18343b':path?'#6b5544':'#383b2d',px,py,32,32);
+   if(image){
+    if(s==='trail'||s==='yard'){
+     const edge=(dx,dy)=>world.tiles[y+dy]?.[x+dx]?.steamhallSurface!==s;
+     if(edge(-1,0)||edge(1,0)||edge(0,-1)||edge(0,1))c.globalAlpha=.67;
+    }else if(water||!path)c.globalAlpha=.76;
+    surfaceRect(c,image,px,py,32,32,x*TILE,y*TILE);
+    c.globalAlpha=1;
    }
-   if(!approach&&(local||x<277||x>285)&&y>23&&n<3)wildflowers(c,px+2,py+12,n+y);
+   if(s==='estateBackdrop'||!s&&cell.biome==='wall')rect(c,'#0d152155',px,py,32,32);
+   if(local&&wall)drawOrrakaiWallArt(c,px,py,32,32,false,camera);
+   if(s==='meadow'&&n===0)wildflowers(c,px+2,py+12,n+y);
   }
+  c.restore();
  }
 }
 
@@ -252,38 +213,27 @@ function hall(c,o,camera,view,world){
   if(!open)rect(c,'#735136',door-half,front-9,half*2,8);
   return;
  }
- stone(c,l,t,w,h,'#646253');
- const roofBottom=front-88;
- poly(c,'#353e3a',[[l+10,t+10],[l+w-8,t+10],[l+w-8,roofBottom],[l+10,roofBottom]]);
- const pattern=orrakaiShinglePattern(c);
- for(const [left,width,drop] of [[l+13,168,5],[l+181,302,10],[l+483,145,0]]){
-  const top=t+15+drop,height=roofBottom-top-4;
-  if(pattern){
-   c.save();c.translate(left,top);rect(c,pattern,0,0,width,height);
-   rect(c,'#26392d42',0,0,width,height);c.restore();
-  }else{
-   for(let j=0;j<height;j+=10)rect(c,j%20?'#526052':'#46564b',left,top+j,width,9);
+ // Match the off-centre interactive door. Split the two wings at the
+ // centre of the painted doorway so the roof stays within the footprint.
+ const image=material('estate');
+ shade(c,l+w*.54,front-4,w*.64,65,.9);
+ facePlane(c,front);
+ if(image){
+  const [sx,sy,sw,sh]=estateRects.lodge;
+  const seam=Math.round(sw*.514),height=h+70;
+  rect(c,'#191613',door-53,front-104,106,100);
+  if(!open)scenery(c,'oakDoors',door,front-4,95,103);
+  else{
+   rect(c,'#92694c',door-41,front-104,6,102);
+   rect(c,'#92694c',door+35,front-104,6,102);
   }
-  rect(c,'#9b9980',left,top,width,3);
-  rect(c,'#383b33',left+width-5,top,4,height);
+  c.drawImage(image,sx,sy,seam,sh,l,front-height,door-l,height);
+  c.drawImage(image,sx+seam,sy,sw-seam,sh,door,front-height,w-door+l,height);
+ }else stone(c,l,t,w,h,'#646253');
+ if(image){
+  word(c,'STEAMHALL',door,front-119,13);
+  return;
  }
- drawOrrakaiWallArt(c,l+2,roofBottom-7,w-4,96,false,camera);
- rect(c,'#363d35',l+1,roofBottom-8,w-2,5);
- tower(c,l+36,front,77,108);tower(c,l+w-112,front,81,129);
- rect(c,'#473e30',l+83,t+63,143,12);rect(c,'#977850',l+84,t+64,141,5);
- pipe(c,l+225,t+70,1);
- const ventX=l+w-145,ventY=t+115;
- rect(c,'#352e29',ventX-18,ventY-13,37,28);rect(c,'#83634c',ventX-16,ventY-11,33,24);
- for(let i=-8;i<12;i+=5)rect(c,'#435c4c',ventX-12,ventY+i,25,3);
- rect(c,'#aa875f',ventX-17,ventY-12,35,2);
- const cy=front-83;
- sheen(c,door,cy,46);
- poly(c,'#383a31',[[door-14,cy-16],[door+15,cy-16],[door+19,cy-10],[door+19,cy+12],[door+12,cy+18],[door-12,cy+18],[door-19,cy+10],[door-19,cy-9]]);
- poly(c,'#ae8254',[[door-11,cy-15],[door+12,cy-15],[door+16,cy-10],[door+16,cy+10],[door+10,cy+15],[door-10,cy+15],[door-16,cy+8],[door-16,cy-7]]);
- poly(c,'#efb86d',[[door-7,cy-11],[door+8,cy-11],[door+12,cy-7],[door+12,cy+7],[door+6,cy+11],[door-6,cy+11],[door-12,cy+6],[door-12,cy-5]]);
- rect(c,'#ffdc9d',door-8,cy-8,7,8);
- rect(c,'#7a5c3c',door-1,cy-11,3,22);rect(c,'#7a5c3c',door-12,cy-1,24,3);
- for(const [dx,dy] of [[-14,-7],[13,-7],[-13,8],[13,8]])rect(c,'#dac099',door+dx,cy+dy,2,2);
  const frame=half+11;
  poly(c,'#968972',[[door-frame,front],[door-frame,front-45],[door-23,front-59],[door+23,front-59],[door+frame,front-45],[door+frame,front]]);
  poly(c,'#241f1b',[[door-half,front],[door-half,front-44],[door-14,front-51],[door+14,front-51],[door+half,front-44],[door+half,front]]);
@@ -314,6 +264,10 @@ function standard(c,x,y,color){
 }
 
 function outbuilding(c,x,y,id,name){
+ if(scenery(c,id==='shrine'?'chapel':'gateCottage',x,y+6,168,163)){
+  word(c,name,x,y-39,12);
+  return;
+ }
  const barn=id==='barn',w=barn?115:82;
  const roof={barn:'#834e34',quarters:'#42635b',archives:'#39505a',shrine:'#69465b'}[id];
  rect(c,'#18231e58',x-w-7,y-10,w*2+18,20);
@@ -346,10 +300,49 @@ function outbuilding(c,x,y,id,name){
  lamp(c,x-door-6,y-38);
 }
 
+function steamPuff(c,x,y,world){
+  if(!motionQuery?.matches){
+   const elapsed=performance.now()-(ventMotion.get(world)?.at??-Infinity);
+   if(elapsed>=0&&elapsed<540){
+    for(let i=0;i<3;i++){
+     const t=(elapsed-i*46)/410;
+     if(t<0||t>=1)continue;
+     c.globalAlpha=.52*(1-t);
+     rect(c,'#dbe2d2',x-4+i*3+6*t,y-24*t,9+14*t,4+6*t);
+    }
+   }
+  }
+}
+
+const fixtures={
+ tower:['tower',85,123],bench:['seat',68,51],rubble:['rubble',88,48],
+ crane:['crane',111,117],mooring:['mooring',41,34],beacon:['beacon',47,103],
+ stores:['cargo',56,44],valve:['boiler',82,84],personalChest:['coffer',52,45],
+ desk:['desk',70,61],bunks:['cot',52,80]
+};
 export function drawSteamhallObject(c,o,camera,view,world){
  const type=o.steamhallArt;if(!type)return false;
  const x=Math.round(o.x-camera.x),y=Math.round(o.y-camera.y),state=world.steamhallView||{};
  c.save();
+ const sprite=fixtures[type];
+ if(sprite&&!(type==='desk'&&o.id==='steamhall-bench')&&material(sprite[0] in estateRects?'estate':'scenery')){
+  const [name,w,h]=sprite;
+  if(view&&view.y<o.y&&view.y>o.y-h&&Math.abs(view.x-o.x)<w*.52)c.globalAlpha*=.25;
+  if(type==='bunks'&&!state.home)c.globalAlpha*=.57;
+  shade(c,x+5,y+4,w*.69,h*.16);
+  scenery(c,name,x,y+7,w,h);
+  if(type==='beacon'){
+   if(state.repaired)glow(c,x,y-74,73,.75);
+   else rect(c,'#15191cd9',x-12,y-83,24,18);
+  }
+  if(type==='personalChest'&&!state.home)lamp(c,x,y-10,false);
+  if(type==='valve'){
+   lamp(c,x+23,y-40,!state.pressure);
+   if(state.pressure)glow(c,x-16,y-23,49,.68);
+   steamPuff(c,x-25,y-57,world);
+  }
+  c.restore();return true;
+ }
  switch(type){
  case 'hall':hall(c,o,camera,view,world);break;
  case 'ship':
@@ -357,35 +350,37 @@ export function drawSteamhallObject(c,o,camera,view,world){
   break;
  case 'tower':tower(c,x-26,y+17,52,o.id==='steamhall-east-tower'?56:72);break;
  case 'oak':
-  if(view&&Math.abs(view.x-o.x)<65&&view.y<o.y+14&&view.y>o.y-120)c.globalAlpha*=.42;
-  drawForestKit(c,o.variant,x,y+12,171,205);break;
+  if(view&&Math.abs(view.x-o.x)<65&&view.y<o.y+14&&view.y>o.y-120)c.globalAlpha*=.14;
+  drawForestKit(c,o.variant,x,y+9,109,144);break;
  case 'pipe':pipe(c,x,y,o.pipeStyle);break;
+ case 'ironFence':facePlane(c,y);scenery(c,'ironFence',x,y+10,150,93);break;
  case 'marker':{
-  const half=o.wideSign?92:53;
-  rect(c,'#4a4030',x-3,y-30,6,36);rect(c,'#5a4b38',x-half,y-30,half*2,18);word(c,o.name,x,y-21,11);break;
+  shade(c,x+4,y+4,35,10);
+  scenery(c,'waypost',x,y+5,52,79);
+  if(view&&Math.hypot(o.x-view.x,o.y-view.y)<130)word(c,o.name,x,y-83,12);
+  break;
  }
  case 'estateGate':{
-  const open=state.paid||world.mode===STEAMHALL_MODE;
-  tower(c,x-114,y+13,52,117);tower(c,x+62,y+13,52,117);
-  stone(c,x-65,y-109,130,36,'#656256');
-  rect(c,'#2c352e',x-58,y-76,116,85);
-  poly(c,'#504f42',[[x-56,y+8],[x-56,y-67],[x-41,y-82],[x+41,y-82],[x+56,y-67],[x+56,y+8],[x+44,y+8],[x+44,y-59],[x+32,y-71],[x-32,y-71],[x-44,y-59],[x-44,y+8]]);
-  if(open)rect(c,'#817760',x-43,y-53,86,62);
-  const drop=open?50:0;
-  for(let i=-42;i<=42;i+=12){
-   rect(c,'#202823',x+i,y-64,5,63-drop);
-   rect(c,'#8a795e',x+i+1,y-64,1,59-drop);
+  const local=world.mode===STEAMHALL_MODE,open=state.paid||local;
+  const foot=y+12,h=local?156:246,w=local?222:270;
+  if(local&&view&&view.y<o.y&&view.y>o.y-h-30&&Math.abs(view.x-o.x)<w*.58)c.globalAlpha*=.23;
+  shade(c,x+9,foot,w*.63,38,.87);
+  if(!local){
+   rect(c,'#17151a',x-54,y-120,108,121);
+   if(!open){
+    for(let i=-44;i<=44;i+=11){
+     rect(c,'#423837',x+i,y-121,5,121);rect(c,'#917457',x+i,y-115,1,112);
+    }
+    for(const dy of [-30,-63])rect(c,'#57453a',x-53,y+dy,106,5);
+    rect(c,'#b0824b',x-6,y-32,13,15);rect(c,'#2d2420',x-1,y-28,3,7);
+   }
   }
-  rect(c,'#333c32',x-44,y-27-drop/2,88,5);
-  if(!open){rect(c,'#98744d',x-7,y-27,14,16);rect(c,'#453728',x-1,y-23,3,7);}
-  lamp(c,x-70,y-35);lamp(c,x+70,y-35);word(c,'STEAMHALL',x,y-91,14);
+  scenery(c,'gatehouse',x,foot,w,h);
+  word(c,'STEAMHALL',x,foot-h*.51,12);
   break;
  }
  case 'roadLamp':
-  stone(c,x-9,y-8,18,12);
-  rect(c,'#30352c',x-4,y-63,8,56);rect(c,'#897456',x-2,y-65,3,56);
-  rect(c,'#383a2d',x-10,y-66,20,4);lamp(c,x,y-56,state.home||state.repaired);
-  break;
+  scenery(c,'lamp',x,y+4,43,79);glow(c,x+12,y-45,52,.42);break;
  case 'sounding':
   stone(c,x-11,y-6,22,12);
   for(let i=0;i<9;i++)rect(c,i%2?'#a45038':'#f0c589',x-4,y-9-i*7,9,7);
@@ -394,7 +389,7 @@ export function drawSteamhallObject(c,o,camera,view,world){
   const prop=state.decor?.[o.slot];
   if(prop==='lamp'){stone(c,x-10,y-8,20,10);rect(c,'#413c32',x-3,y-56,6,51);lamp(c,x,y-57);}
   if(prop==='banner'||prop==='pennant')standard(c,x,y,prop==='banner'?state.color||'#9b533c':'#257470');
-  if(prop==='roses'){
+  if(prop==='roses'&&!scenery(c,'roses',x,y+7,60,62)){
    stone(c,x-16,y-16,32,18,'#936043');
    for(let j=0;j<19;j++){
     const dx=(j*17)%37-18,dy=(j*9)%19+18;
@@ -412,6 +407,9 @@ export function drawSteamhallObject(c,o,camera,view,world){
  case 'barn':
   if(view&&Math.abs(view.x-o.x)<118&&view.y<o.y&&view.y>o.y-122)c.globalAlpha*=.48;
   if(state.facilities?.barn){outbuilding(c,x,y,'barn','Carriage Barn');break;}
+  if(scenery(c,'fieldstone',x-59,y,139,69)){
+   scenery(c,'fieldstone',x+59,y+6,130,73);break;
+  }
   stone(c,x-128,y-52,256,19,'#675e4f');
   for(const side of [-1,1]){
    stone(c,x+side*103-15,y-34,30,36,'#686050');
@@ -459,6 +457,7 @@ export function drawSteamhallObject(c,o,camera,view,world){
   }
   break;
  case 'awning':{
+  if(scenery(c,'canopy',x,y,120,111))break;
   rect(c,'#2b292454',x-55,y-37,109,42);
   for(const dx of [-52,46]){
    rect(c,'#43382d',x+dx,y-49,8,50);rect(c,'#8c755a',x+dx+1,y-46,3,45);
@@ -481,6 +480,7 @@ export function drawSteamhallObject(c,o,camera,view,world){
   for(let i=0;i<7;i++)stone(c,x-45+(i*29)%75,y-24+(i*13)%31,15+i%3*4,9+i%4*3);break;
  case 'planter':{
   const planted=o.id==='steamhall-garden'&&state.facilities?.garden;
+  if(scenery(c,planted?'roses':'fern',x,y+9,56,planted?53:36))break;
   stone(c,x-27,y-16,52,30,'#726956');rect(c,planted?'#4b463b':'#514d40',x-22,y-11,42,20);
   for(let i=0;i<12;i++)rect(c,planted?(i%3?'#748650':'#afaf6d'):(i%3?'#737157':'#87805e'),x-22+(i*19)%39,y-10+(i*11)%18,2,planted?5:3);
   break;
@@ -496,7 +496,8 @@ export function drawSteamhallObject(c,o,camera,view,world){
  case 'cat':
   rect(c,'#2d241d55',x-18,y,27,3);
   drawSteamSprite(c,!motionQuery?.matches&&performance.now()%4900>4740?'blink':'cat',x,y);
-  word(c,o.name,x,y-28,11);break;
+  if(!view||Math.hypot(view.x-o.x,view.y-o.y)>70)word(c,o.name,x,y-28,11);
+  break;
  case 'beacon':
   stone(c,x-15,y-21,30,30);
   if(state.repaired)sheen(c,x,y-45,45);
@@ -516,17 +517,7 @@ export function drawSteamhallObject(c,o,camera,view,world){
    rect(c,'#984f39',x-12,y-25,24,6);rect(c,'#bd7858',x-10,y-25,19,2);
   }
   lamp(c,x+24,y-9,!state.pressure);
-  if(!motionQuery?.matches){
-   const elapsed=performance.now()-(ventMotion.get(world)?.at??-Infinity);
-   if(elapsed>=0&&elapsed<540){
-    for(let i=0;i<3;i++){
-     const t=(elapsed-i*46)/410;
-     if(t<0||t>=1)continue;
-     c.globalAlpha=.52*(1-t);
-     rect(c,'#dbe2d2',x-4+i*3+6*t,y-31-24*t,9+14*t,4+6*t);
-    }
-   }
-  }
+  steamPuff(c,x,y-31,world);
   break;
  case 'service':{
   const gx=x-TILE;

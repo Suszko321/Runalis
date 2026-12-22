@@ -1,5 +1,6 @@
 // Small shared material library. Coordinates are tight, bottom-centred cutouts.
 // Delay each request until a scene needs it, including the first-frame loader.
+import {upright} from './worldView.js';
 import {loadArtImage} from './worldArtLoading.js';
 
 export const sceneryRects = {produce:[1,1,254,239],
@@ -48,11 +49,21 @@ export const sceneryRects = {produce:[1,1,254,239],
   shelves:[769,769,238,254],
   cot:[769,1025,155,254],
   desk:[769,1281,254,235]};
+export const estateRects = {
+  gatehouse:[1,1,500,510], lodge:[513,1,510,453],
+  gateCottage:[1,513,462,510], ironFence:[513,513,510,341],
+  waypost:[1,1025,164,254], postings:[257,1025,195,254], votive:[513,1025,171,254],
+  coffer:[1,1281,254,229], seat:[257,1281,254,218], ruinTower:[513,1281,207,254],
+  oakDoors:[1,1537,136,254], roses:[257,1537,240,254],
+  fieldstone:[1,1793,254,142], canopy:[257,1793,246,254],
+  crane:[1,2049,239,254], beacon:[257,2049,108,254],
+  mooring:[1,2305,254,223], boiler:[257,2305,246,254]
+};
 const images = new Map();
 export function material(name) {
   if (typeof Image==='undefined') return null;
   if (!images.has(name)) {
-    const file=name+(name==='scenery'?'.png':'.webp');
+    const file=name+(name==='scenery'||name==='estate'?'.png':'.webp');
     images.set(name,loadArtImage(new URL('../assets/environment/highlands/'+file,import.meta.url).href));
   }
   const entry=images.get(name);
@@ -64,9 +75,9 @@ export function materialKey(...names) {
 }
 
 export function scenery(c,name,x,foot,w,h) {
-  const sheet=material('scenery');
+  const sheet=material(estateRects[name]?'estate':'scenery');
   if (!sheet) return false;
-  const rect=sceneryRects[name];
+  const rect=estateRects[name]||sceneryRects[name];
   c.drawImage(sheet,...rect,Math.round(x-w/2),Math.round(foot-h),Math.round(w),Math.round(h));
   return true;
 }
@@ -123,11 +134,12 @@ function falloff(light) {
 export function glow(c,x,y,r,intensity=.55,alive=true) {
   if(typeof document==='undefined')return;
   lightDisc??=falloff(true);
+  r*=.72;
   const step=alive&&!motion?.matches?Math.floor(performance.now()/95):0;
   const pulse=step?1+.047*Math.sin(step*1.8)+.03*Math.sin(step*.77):1;
   c.save();
   c.globalCompositeOperation='lighter';
-  c.globalAlpha*=Math.min(1,intensity*pulse*.84);
+  c.globalAlpha*=Math.min(1,intensity*pulse*.38);
   c.drawImage(lightDisc,Math.round(x-r),Math.round(y-r),Math.round(r*2),Math.round(r*2));
   c.restore();
 }
@@ -170,7 +182,7 @@ export function gate(c,x,y,w,h) {
 // Static dressing only. Keep quest interactables and their changing states on
 // their own rendering paths.
 const furniture={
-  forge:['hearth',106,104],anvil:['anvil',56,45],weaponRack:['weapons',86,82],
+  bench:['seat',69,46],bankChest:['coffer',54,48],forge:['hearth',106,104],anvil:['anvil',56,45],weaponRack:['weapons',86,82],
   alchemyTable:['shelves',86,88],infirmaryCot:['cot',56,88],
   contractTable:['desk',72,63],mapTable:['desk',83,72]
 };
@@ -179,7 +191,7 @@ const dressing={
   crateStack:['cargo',64,48],supplyWagon:['cart',134,119],well:['well',77,78],
   quarantineTent:['tent',119,99],smallBoulder:['slate',52,39],
   ruinWall:['rubble',77,68],statue:['saint',70,105],fallenLog:['log',92,48],
-  pine:['pine',105,182],willow:['oak',144,144]
+  pine:['pine',78,132],willow:['oak',108,110]
 };
 export function drawDressing(c,o,x,y,actor) {
   const type=o.propType;
@@ -191,7 +203,7 @@ export function drawDressing(c,o,x,y,actor) {
   const [name,width,height]=entry,scale=o.scale||1,w=width*scale,h=height*scale;
   shade(c,x+w*.13,y,w*.72,h*.21);
   c.save();
-  if(actor&&actor.y+18<o.y&&actor.y>o.y-h-6&&Math.abs(actor.x-o.x)<w*.5)c.globalAlpha*=.28;
+  if(actor&&actor.y<o.y+14&&actor.y>o.y-h-6&&Math.abs(actor.x-o.x)<w*.55)c.globalAlpha*=.15;
   const flip=type==='lantern'&&o.lanternFacing===-1;
   if(flip){c.translate(Math.round(x)*2,0);c.scale(-1,1);}
   scenery(c,name,x,y+5,w,h);
@@ -210,5 +222,5 @@ export function gorge(c,cam) {
   const w=Math.max(view.width,c.canvas.width+280),h=Math.max(view.height,c.canvas.height+190);
   const x=Math.round(-Math.min(w-c.canvas.width,Math.max(0,cam.x*.17)));
   const y=Math.round(-Math.min(h-c.canvas.height,Math.max(0,cam.y*.16)));
-  c.drawImage(view,x,y,w,h);
+  upright(c,c.canvas.width/2,c.canvas.height/2,()=>c.drawImage(view,x,y,w,h));
 }

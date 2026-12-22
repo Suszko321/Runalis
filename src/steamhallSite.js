@@ -66,26 +66,32 @@ function composeEstate(world,local){
   station('parcel','Lantern Bank Parcel',317,13,'stores',{depleted:true});
   person('return','Route Chart',...STEAMHALL_LANDING,'return',{steamhallArt:'chart'});
   person('dockhand','Edda Shore',315,17,'dockhand',{shirt:'#48556a'});
-  for(let y=33;y<=41;y++){
-   const inset=[2,1,0,0,0,0,1,2,4][y-33];
-   fill(274+inset,y,15-inset*2,1,'meadow',true,'grass');
-  }
-  fill(275,32,13,2,'curtain',false);
-  fill(G.x,33,G.w,3,'yard');
-  fill(G.x,33,G.w,1,'estateThreshold');
-  props('entrance','questInteractable','Steamhall Gate',281,33.55,{steamhallAction:'enter',steamhallArt:'estateGate',drawRadius:310,sortY:34*TILE,poiId:STEAMHALL});
-  person('toll','Sylvester',278.65,36,'toll',{steamhallArt:'cat',forceLabel:true});
-  art('gate-oak-west','',274.6,34.9,'oak',{variant:0});
-  art('gate-oak-east','',287.6,34.4,'oak',{variant:1});
-  for(let y=36;y<=97;y++){
-   const x=Math.round(280-(y-35)*.25);
-   for(const dx of [-1,0,1]){
+  // The northern boundary is the back of the estate. Keep the old approach
+  // walkable for saves made before the gate moved up the lane.
+  fill(269,0,25,G.y,'estateBackdrop',false);
+  fill(269,G.y,25,1,'curtain',false);
+  fill(G.x,G.y,G.w,1,'estateThreshold');
+  for(let y=G.y+1;y<=97;y++){
+   const x=Math.round(280-Math.max(0,y-35)*.25);
+   const span=y<G.y+5?3:1;
+   for(let dx=-span;dx<=span;dx++){
     const t=world.tiles[y]?.[x+dx];
-    if(t?.passable!==false&&!['water','cliff','wall'].includes(t?.biome))tile(x+dx,y,'trail',true,'path');
+    if(!t||t.roadId||t.bridge||t.connector||t.structureId)continue;
+    if(y<=36||t.passable!==false&&!['water','cliff','wall'].includes(t.biome))tile(x+dx,y,'trail',true,'path');
    }
   }
-  for(let y=39;y<92;y+=6)art('pipe-'+y,'Copper utility pipe',282.25-(y-35)*.25,y,'pipe',{pipeStyle:((y-39)/6)%4});
-  props('road-marker','signpost','Steamhall',276,38,{steamhallArt:'marker',talk:'STEAMHALL - Pilgrim Crossing to the south.'});
+  for(const [i,x] of [270,272.8,275.4,287.4,290,292.5].entries())
+   art('estate-pine-'+i,'',x,G.y-1.65-(i%3)*.6,'oak',{variant:4+i%2});
+  props('entrance','questInteractable','Steamhall Gate',281,G.y+.55,
+   {steamhallAction:'enter',steamhallArt:'estateGate',drawRadius:390,sortY:(G.y+1)*TILE,poiId:STEAMHALL});
+  person('toll','Sylvester',278.65,G.y+3,'toll',{steamhallArt:'cat',forceLabel:true});
+  for(const side of [-1,1]){
+   for(let i=0;i<2;i++)art('fence-'+side+'-'+i,'',281+side*(6.05+4.3*i),G.y+.28,'ironFence');
+   art('gate-pine-'+side,'',281+side*8.3,G.y+2.8,'oak',{variant:side===1?4:5});
+   art('gate-lamp-'+side,'',281+side*2.65,G.y+1.5,'roadLamp');
+  }
+  props('road-marker','signpost','Steamhall',278,G.y+7,{steamhallArt:'marker',talk:'STEAMHALL - Pilgrim Crossing to the south.'});
+  art('approach','Steamhall',278.2,35,'marker');
   return;
  }
  const paint=(x,y,w,h,s='yard',walk=true,biome)=>fill(x-SHIFT.x,y-SHIFT.y,w,h,s,walk,biome);

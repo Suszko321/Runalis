@@ -1,9 +1,10 @@
+import {facePlane,isProjected,gatePoint} from './worldView.js';
 import {scenery,material,materialKey,surfacePattern,shade,brazier,gate,gorge,glow} from './highlandArt.js';
 import {TILE} from './data.js';
 import {ORRAKAI_SOUTH_WALL_ROW,partitionGap} from './orrakaiLayout.js';
 import {insideHouse,houseDoor} from './houseLayout.js';
 import {drawHouseLeaf} from './houseArt.js';
-import {drawTownDetailArt,drawEnvironmentProp} from './environmentArt.js';
+import {drawTownDetailArt} from './environmentArt.js';
 import {drawPropSprite,terrainPattern,asset} from './spriteArt.js';
 import {loadArtImage,watchArtLoad} from './worldArtLoading.js';
 
@@ -198,15 +199,19 @@ function cliffSkirt(c,world,cam){
  // The southern road continues over a stone viaduct into the valley.
  const dx=36.5*TILE-cam.x,dy=lip-cam.y;
  if(dx>-96&&dx<c.canvas.width+96){
-  for(let row=1;row>=0;row--)scenery(c,'ivy',dx,dy+119+row*128,146,156);
+  // Keep the exit paved across the lip. The cliff face drops away below it.
   c.save();
   c.translate(Math.round(dx),Math.round(dy));
   const road=material('road');
   if(road){
+   const length=Math.max(228,c.canvas.height-dy);
+   for(let i=0;i<length;i+=76)c.drawImage(road,214,102,96,76,-48,38+i,96,76);
+   for(let i=0;i<length;i+=76)for(const side of [-1,1])wall(c,side*48-7,38+i,14,76);
    // A fixed crop avoids making the main framebuffer a pattern target.
    c.drawImage(road,214,102,96,70,-48,-32,96,70);
    for(const side of [-1,1])wall(c,side*48-7,-32,14,71);
-   box(c,'#312b29',-55,35,110,5);
+   const haze=c.createLinearGradient(0,30,0,265);
+   haze.addColorStop(0,'#49536c00');haze.addColorStop(1,'#728098b0');box(c,haze,-55,38,110,length+76);
   }
   c.restore();
  }
@@ -246,7 +251,7 @@ let archSurface;
 function drawGateLayer(c,foot,cam,party){
  const width=288,height=208,left=32*TILE,top=foot-height;
  const x=left-cam.x,y=top-cam.y;
- const covered=party.filter(a=>Math.abs(a.x-left-width/2)<width/2+16&&a.y+18<foot&&a.y>top-24);
+ const covered=party.map(actor=>gatePoint(c,actor,foot)).filter(a=>Math.abs(a.x-left-width/2)<width/2+16&&a.y+18<foot&&a.y>top-24);
  function draw(target,dx,dy){
   if(!gate(target,dx+width/2,dy+height,width,height))sprite(target,6,dx,dy,width,height);
  }
@@ -263,11 +268,12 @@ function drawGateLayer(c,foot,cam,party){
  g.globalCompositeOperation='destination-out';
  for(const a of covered){
   const u=80+Math.round(a.x-left),v=80+Math.round(a.y-top)-13;
-  const mask=g.createRadialGradient(u,v,32,u,v,80);
+  const mask=g.createRadialGradient(u,v,43,u,v,80);
   mask.addColorStop(0,'#000');mask.addColorStop(1,'transparent');
   g.fillStyle=mask;g.fillRect(u-80,v-80,160,160);
  }
  g.restore();
+ if(isProjected(c))c.globalAlpha*=.52;
  c.drawImage(archSurface,Math.round(x-80),Math.round(y-80));
 }
 export function queueOrrakaiPerimeterLayers(c,world,cam,layers,party=[]){
@@ -283,14 +289,16 @@ export function queueOrrakaiPerimeterLayers(c,world,cam,layers,party=[]){
  // and party members are drawn over the same masonry by the normal foot sort.
  for(const foot of [6*TILE,southWallFoot]){
   if(foot<y||foot-223>y+c.canvas.height||41*TILE<x||32*TILE>x+c.canvas.width)continue;
-  layers.push({sortY:foot,drawActor:()=>drawGateLayer(c,foot,cam,party)});
+  layers.push({sortY:foot,drawActor:()=>{
+   c.save();facePlane(c,foot-y);drawGateLayer(c,foot,cam,party);c.restore();
+  }});
  }
  // Set the fire bowls on the solid cheeks at each stair landing.
  for(const t of world.terraces)for(const [a,b] of t.stairs){
   const foot=(t.y+t.h)*TILE;
   for(const px of [a*TILE-58,(b+1)*TILE+58]){
    if(px<x-120||px>x+c.canvas.width+120||foot<y-100||foot>y+c.canvas.height+170)continue;
-   layers.push({sortY:foot,drawActor:()=>brazier(c,px-x,foot-y,83)});
+   layers.push({anchor:{x:px,y:foot},sortY:foot,drawActor:()=>brazier(c,px-x,foot-y,83)});
   }
  }
  const pineFoot=47*TILE;
@@ -298,7 +306,7 @@ export function queueOrrakaiPerimeterLayers(c,world,cam,layers,party=[]){
   for(const [tileX,scale] of [[5,1.7],[18,1.4],[57,1.8]]){
    const px=tileX*TILE-x;
    if(px<-115||px>c.canvas.width+115)continue;
-   layers.push({sortY:pineFoot,drawActor:()=>scenery(c,'pine',px,pineFoot-y,104*scale,156*scale)||drawPropSprite(c,9,px,pineFoot-y,scale)});
+   layers.push({anchor:{x:px+x,y:pineFoot},sortY:pineFoot,drawActor:()=>scenery(c,'pine',px,pineFoot-y,83*scale,125*scale)||drawPropSprite(c,9,px,pineFoot-y,scale)});
   }
  }
 }
@@ -310,14 +318,22 @@ export function drawOrrakaiWalls(c,world,cam,player){
  for(const b of world.buildings){if(!visible(c,b,cam))continue;const x=b.x*TILE-cam.x,y=b.y*TILE-cam.y,w=b.w*TILE,h=b.h*TILE;
   wall(c,x,y-48,w,74,b.id!=='shrine',cam);side(c,x,y,h-14,cam);side(c,x+w-18,y,h-14,cam);
   if(b.id==='shrine')for(const dx of [56,144,280,384])civicSprite(c,5,x+dx,y-40,22,61);
+  c.save();facePlane(c,y+h);
   const face=insideHouse(b,player)?16:62;
   for(const [sx,sy,sw] of frontSegments(b))wall(c,sx-cam.x,sy-cam.y-face,sw,face+6,true,cam);
   const dx=(b.x+b.door)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
   civicSprite(c,4,dx-10,dy-64,84,72);
   if(b.doorId)drawHouseLeaf(c,b.doorX-cam.x,dy-1,!!houseDoor(world,b.doorId)?.opened,53);
+  else if(!insideHouse(b,player)){
+   // Shops have open thresholds. Leave the centre free of closed leaves.
+   box(c,'#20191a',dx+12,dy-48,40,45);
+   scenery(c,'oakDoors',dx+14,dy-3,9,46);
+   scenery(c,'oakDoors',dx+50,dy-3,9,46);
+   box(c,'#a17e53',dx+17,dy-5,30,3);
+  }
   c.save();c.font='11px Georgia';c.textAlign='center';c.fillStyle='#d9c294';c.fillText(b.workshopName||b.name,dx+TILE,dy+19);
   if(b.workshopName){c.font='9px Georgia';c.fillStyle='#b4aa91';c.fillText(b.name,dx+TILE,dy+31);}
-  c.restore();
+  c.restore();c.restore();
   // Partition endpoints use the same rows as collision.
   const px=(b.x+b.partition)*TILE-cam.x;
   const [gapStart,gapEnd]=partitionGap(b);
@@ -338,17 +354,29 @@ export function drawOrrakaiOverhead(c,world,player,cam,actors=[]){
   const alpha=insideHouse(b,player)?0:1;state.values[b.id]=alpha;
   // Each front wall sorts at its own feet; do not redraw it over actors standing in front.
   for(const [sx,sy,sw] of frontSegments(b))if(depthActors.some(a=>a.y<sy&&overlap(a,sx,sy-62,sw,68))){
-    c.save();c.globalAlpha=Math.min(.16+.84*alpha,overlap(player,sx,sy-62,sw,68)&&player.y<sy ? .13 : 1);wall(c,sx-cam.x,sy-cam.y-62,sw,68,true);c.restore();
+    c.save();facePlane(c,sy-cam.y);c.globalAlpha=Math.min(.16+.84*alpha,overlap(player,sx,sy-62,sw,68)&&player.y<sy ? .13 : 1);wall(c,sx-cam.x,sy-cam.y-62,sw,68,true);c.restore();
   }
   if(alpha>.008){c.save();c.globalAlpha=alpha;
+    if(isProjected(c)){
+      // Keep the roof on its pitched plane, registered to the vertical eave.
+      const m=c.getTransform();
+      const right=x+w-cam.x,base=y+h-cam.y;
+      c.save();
+      c.setTransform(-m.c,-m.d,0,1,m.e+m.a*right+m.c*base,m.f+m.b*right+m.d*base);
+      wall(c,0,-62,h,63,true,cam);
+      box(c,'rgba(19,15,18,.38)',0,-62,h,63);
+      c.restore();
+      c.setTransform(m.a,m.b,m.c,m.d,m.e+m.c*58,m.f+(m.d-1)*58);
+    }
     if(!sprite(c,b.roof,x-12-cam.x,y-66-cam.y,w+24,h+8)){box(c,'#583f37',x-12-cam.x,y-66-cam.y,w+24,h+8);}
     c.restore();if(roofOverlap&&alpha>.2)obstructed=true;
   }
   // Warm threshold lamps and restrained pools of light identify open doorways.
   const dx=(b.x+b.door+1)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
+  c.save();facePlane(c,dy);
   glow(c,dx,dy-12,67,.19);
   glow(c,dx-37,dy-26,107,.5);
-  box(c,'#2b251c',dx-41,dy-35,9,16);box(c,'#ffd18b',dx-39,dy-33,5,10);
+  box(c,'#2b251c',dx-41,dy-35,9,16);box(c,'#ffd18b',dx-39,dy-33,5,10);c.restore();
  }
  for(const o of world.objects){
 
@@ -368,24 +396,27 @@ export function getOrrakaiCutawayState(world,player){return {...fades.get(world)
 // Existing objects remain interaction targets; their presentation becomes a workstation.
 export function drawOrrakaiFixture(c,o,cam,player){
  if(!o.orrakaiFixture)return false;const x=o.x-cam.x,y=o.y-cam.y;
+ // The arch already marks the exit. Keep its interaction, and leave the
+ // passage clear of the old square sign and a second label.
+ if(o.id==='orrakaiSouthGate'||o.id==='orrakaiFrontierRoadGate')return true;
  switch(o.kind){
  case 'blacksmithService':drawTownDetailArt(c,7,x,y,34,34);break;
  case 'alchemistService':drawTownDetailArt(c,8,x,y,52,45);break;
  case 'guildClerk':drawTownDetailArt(c,9,x,y,58,44);break;
  case 'classTrainerService':drawTownDetailArt(c,5,x,y,38,59);break;
- case 'shrine':drawEnvironmentProp(c,'runestone',x,y,{scale:1.4});drawTownDetailArt(c,10,x-28,y,25,37);break;
- case 'bankService':drawPropSprite(c,14,x,y+8,.45);break;
+ case 'shrine':scenery(c,'votive',x,y+7,62,90);break;
+ case 'bankService':scenery(c,'coffer',x,y+7,57,49);break;
  case 'marketStall':{
   c.save();
   if(player&&player.y+18<o.y&&overlap(player,o.x-76,o.y-125,152,132))c.globalAlpha*=.26;
   const name=o.id==='orrakaiFoodStall'?'produce':o.id==='orrakaiPactStall'?'trade':'forge';
-  const drawn=scenery(c,name,x,y+9,149,134)||civicSprite(c,o.id==='orrakaiFoodStall'?1:0,x-70,y-115,140,124);
+  const drawn=scenery(c,name,x,y+9,135,119)||civicSprite(c,o.id==='orrakaiFoodStall'?1:0,x-70,y-115,140,124);
   if(drawn)glow(c,x+(name==='forge'?28:54),y-69,80,.39);
   c.restore();
   if(drawn)break;
   box(c,'#38281e',x-43,y-65,5,71);box(c,'#38281e',x+38,y-65,5,71);box(c,'#6b3433',x-48,y-72,96,29);for(let i=0;i<6;i++)box(c,i%2?'#ad7750':'#804742',x-48+i*16,y-72,16,5);box(c,'#33251d',x-43,y-22,86,29);box(c,'#916640',x-45,y-26,90,9);for(let i=0;i<7;i++)box(c,['#d0a565','#668451','#a96549'][i%3],x-33+i*10,y-31,7,7);break;
  }
- default:drawEnvironmentProp(c,'signpost',x+38,y,{scale:.8});break;
+ default:scenery(c,'waypost',x+24,y,41,62);break;
  }
  if(player&&Math.hypot(player.x-o.x,player.y-o.y)<150){const labelY=y-(o.kind==='marketStall'?128:62);c.save();c.font='bold 11px Georgia';c.textAlign='center';c.fillStyle='#181713';c.fillRect(x-66,labelY-13,132,18);c.fillStyle='#eddbb4';c.fillText(o.name,x,labelY);c.restore();}
  return true;

@@ -1,4 +1,4 @@
-import {BERTHS} from './steamhallData.js';
+import {BERTHS,STEAMHALL_GATE} from './steamhallData.js';
 // worldMapData.js
 // Lightweight, code-drawn region map metadata for the Act I menu map.
 //
@@ -163,7 +163,7 @@ export const ACT1_WORLD_MAP = {
       x:231,y:101,icon:'BW',major:true,recommendedLevel:7,
       description:'Bellwade’s harvest market, pilgrim chapel and mill occupy the western bank of the Lantern River.'},
     {id:'steamhall',sourcePoiId:'steamhall',name:'Steamhall',type:'town',category:'Fortress',
-      x:281,y:34,icon:'SH',description:'An old fellowship hall and steamship wharf north of Pilgrim Crossing.'},
+      x:281,y:STEAMHALL_GATE.y+1,icon:'SH',description:'An old fellowship hall and steamship wharf north of Pilgrim Crossing.'},
     ...['reed','fen'].map(key=>{
       const {name,point:[x,y],icon,description}=BERTHS[key],id='steamhall-'+key;
       return {id,sourcePoiId:id,name,type:'town',category:'Landing',x,y,icon,description};
