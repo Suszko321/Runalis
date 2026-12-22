@@ -29,10 +29,11 @@ function patch(w,p,c){
   for(let i=Math.max(0,x-span);i<Math.min(x+span,w.width);i++){
    const t=row?.[i];if(!t)continue;
    const a=i*TILE,b=j*TILE;
-   // Beyond the southern threshold the path continues visually to the
+   // Beyond each town threshold the path continues visually to the
    // highlands. The original exit object still controls travel.
-   if(w.mode==='capital'&&j>44&&i>=35&&i<=37){
-    cells.push({a,b,z:0,z1:0,t,ground:'road',wall:0});continue;
+   if(w.mode==='capital'&&(j>44||j<6)&&i>=35&&i<=37){
+    const h=floorHeight(w,a,b);
+    cells.push({a,b,z:h,z1:h,t,ground:'road',wall:0});continue;
    }
    const z=floorHeight(w,a,b),z1=floorHeight(w,a,b+TILE);
    const rock=t.biome==='mountain'||t.biome==='cliff';
@@ -42,7 +43,7 @@ function patch(w,p,c){
     (t.passable===false&&t.authoredBlocker&&!t.houseId&&t.biome!=='water'&&!t.bridge));
    const exterior=w.mode==='capital'&&(j<=5||j>=43||i<5||i>66);
    const high=w.dungeonState?.veyreign?215:t.steamhallSurface==='foundation'?19:t.steamhallSurface==='curtain'?111:rock?42+Math.abs((i*7+j*3)%5)*13:c.indoor?134:exterior?147:terrace?23:t.biome==='wall'?98:26;
-   const ground=w.dungeonState?.veyreign?([2,3].includes(w.floor)?'slate':'marble'):counter?'road':surface(t,c.indoor);
+   const ground=w.dungeonState?.veyreign?([2,3].includes(w.floor)?'slate':'marble'):counter?'road':w.mode==='capital'&&blocked&&!exterior&&!terrace?'slabs':surface(t,c.indoor);
    roads[(j-y+span)*64+i-x+span]=ground==='road'?255:0;
    cells.push({a,b,z,z1,t,ground,wall:blocked?high:0,rock,exterior,terrace});
   }
@@ -140,7 +141,8 @@ export function sceneGeometry(renderer,c,game){
    // Cull complete perimeter blocks between the boom and its anchor. A
    // fragment cut through the parapet would leave spurs in the foreground.
    const behind=(a+16-p.x)*c.sin-(b+16-p.y)*c.cos;
-   if((exterior||t.steamhallSurface==='curtain')&&behind< -20)continue;
+   const foregroundWall=town&&Math.abs((a+16-p.x)*c.cos+(b+16-p.y)*c.sin)<112;
+   if((foregroundWall||exterior||t.steamhallSurface==='curtain')&&behind< -20)continue;
    const base=Math.min(z,z1)-.6;
    if(w.mode==='act1Opening'){
     if((a+b)%64===0)prop('pine',a+15,b+15,z,116,214);
@@ -167,6 +169,35 @@ export function sceneGeometry(renderer,c,game){
   }else if(c.indoor)floor('crypt-stone',a,b,court?214:133,32,32,.55);
  }
  if(court)renderCourt(w,pass,{visible,light,floor,player:p});
+ // The interaction tiles still own travel. Extend the two sightlines
+ // from each map edge at its own terrace elevation. A bend and conifers
+ // close the far end, including when looking back through the gate.
+ if(town)for(const side of [-1,1]){
+  const x=36.5*TILE,y=side>0?w.height*TILE:0,z=floorHeight(w,x,y);
+  if(!visible(x,y,119))continue;
+  const bend=t=>x+side*156*(1-Math.cos(t*.24));
+  const elevation=t=>z+Math.min(55,t*t*.32);
+  for(let j=0;j<15;j++){
+   const a=y+side*j*64,b=a+side*64,u=bend(j),v=bend(j+1);
+   const l=elevation(j),h=elevation(j+1);
+   floor('heath',x-850,a,l-.5,1700,b-a,.87,h-.5);
+   texture('road')?.face([u-48,a,l],[u+48,a,l],[v+48,b,h],[v-48,b,h],0,j*.5,.7,(j+1)*.5,.94);
+   for(const bank of [-1,1]){
+    const shift=73+((j*13+bank*7)%29);
+    if(j===1||j===4){
+     prop('lamp',u+bank*shift,a,l,35,81);
+     light(u+bank*shift,a,l+51,.72);
+    }
+    for(let i=0;i<2;i++){
+     const dx=shift+i*109+(j%3)*24,dy=(j*41+13*i)%62;
+     const px=u+bank*dx,py=a+side*dy;
+     if(!visible(px,py,96))continue;
+     const tall=153+(j*37+i*83)%99;
+     prop((j+i)%5?'pine':'oak',px,py,l+(h-l)*dy/64,119+i*50,tall,.84);
+    }
+   }
+  }
+ }
  // Continue the lane beyond the north edge behind Steamhall's gateway.
  // This scenery stays outside navigation and the existing travel trigger.
  if(w.mode==='overworld'&&p.y<740&&Math.abs(p.x-281*32)<850){
