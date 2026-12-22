@@ -89,7 +89,7 @@ export function itemIconMarkup(item, options = {}) {
   if (!item) {
     return '<span class="pixel-item-art empty" aria-hidden="true"><span class="pixel-item-shape"></span></span>';
   }
-  if(item.type==='scroll'&&item.learnsAbility)return `<img src="assets/combat-icons/${String(item.learnsAbility).replace(/[^a-zA-Z0-9_-]/g,'')}.svg" class="inventory-art-icon" width="32" height="32" alt="" aria-hidden="true">`;
+
 
   const profile = getGearVisualProfile(item.id, item, options.classId);
   const equipmentArt=equipmentIconMarkup(item,profile);

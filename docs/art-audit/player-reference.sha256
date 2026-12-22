@@ -1,10 +1,10 @@
 # Highland costumes verified against 8e50f51 with identical locomotion alpha masks.
-# Authored attack, bow and cast exports retained from 2026-10-31.
+# Combat clothing verified against 3db1d69 with identical attack, bow and cast alpha masks.
 af46bc5436263d70f39c104880021516d031880e14dd835bbcd0be4cbcdea25e  assets/art/sprites/human-male.png
-465c8713813a9f83bee6eb7dbba545efe95cba4e9cc9460e1b12f84494f3b1f7  assets/art/sprites/human-male-attack.png
-d39e8c32880a442d9c24d970538fd1135f7826c3b128224d3c6d4fb3cacde2be  assets/art/sprites/human-male-bow.png
-bf0d521462216f6005d9adf8cb51250e8d3f556891c57f4610dea83b471cb4c9  assets/art/sprites/human-male-cast.png
+d35a1b05149f4bac849aef518173b560d1ed0522943b20929c7a29cd42709b99  assets/art/sprites/human-male-attack.png
+ff87bc59fbffe091b3789432dd3ff64d08ce43beb6207fcea85fdfeb208c1d41  assets/art/sprites/human-male-bow.png
+d5bb4095d69b631bb3533dd534b8f142b0a717e2e41734101758b1064026ff27  assets/art/sprites/human-male-cast.png
 f08cd3f3933a1e729358515daa1ae9b500f498f4bee93e74c672579d424a576d  assets/art/sprites/human-female.png
-ed5bd349c675714fb5fff52f2af290647e1b9e2f032cb0e148ea3e018ac4d2ce  assets/art/sprites/human-female-attack.png
-ebb97eaea9f7571d278858cec91873142ff7e667afd38ff8697ee52427fcfb7f  assets/art/sprites/human-female-bow.png
-a8162e74a514c26f142393bf8331f1b152f4f14af534d60a5a9202371ac6b50c  assets/art/sprites/human-female-cast.png
+9b63c10f04832c857b8942209541d76fd7c647fc4edbe711d398d7ff999c6239  assets/art/sprites/human-female-attack.png
+9630e4d6a18c7c33585bb5984ab2ee020b6e3d8ce6215be42fd9ed400c4de4a5  assets/art/sprites/human-female-bow.png
+0b86a023868e850c8dedce25d340501cc0c01ffbe60f165757cf57192e7177ff  assets/art/sprites/human-female-cast.png

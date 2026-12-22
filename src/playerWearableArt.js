@@ -11,6 +11,10 @@ for(const faction of ['Covenant','LastDawn'])for(const [row,part]of ['Helm','Che
  fittings[`enemy${faction}${part}`]={sheet:`player-wearables-${faction==='Covenant'?'covenant':'last-dawn'}`,row,part:part.includes('Helm')?0:part==='Legs'?2:1,rows:6,
   color:part==='ScoutChest'?'#66503b':faction==='Covenant'?'#b8b8ae':'#49373c'};
 }
+for(const [row,id] of ['orvaneMantle','ochreTine','lastTollLink','spanTooth','stillPitch'].entries()){
+ fittings[id]={sheet:'highland-wearables',row,rows:5,bodies:2,part:row===0?1:3,
+  ...(row===0?{color:'#85312b'}:{kind:'charm',accessoryRect:[26,24,12,16],anchorY:-21})};
+}
 Object.assign(fittings,WEARABLE_CATALOGUE_ART);
 Object.assign(fittings,ENDGAME_WEARABLE_ART);
 Object.assign(fittings,{
@@ -25,7 +29,7 @@ export const fittedWearable=id=>fittings[id];
 export const fittedChest=id=>fittings[id]?.part===1;
 export const fittedLegs=id=>fittings[id]?.part===2;
 export const fittedShirt=id=>fittings[id]?.color||'#775337';
-export const wearableId=ref=>typeof ref==='string'?ref:ref?.id;
+export const wearableId=ref=>typeof ref==='string'?ref:ref?.id||ref?.itemId;
 const pixels=new WeakMap();
 const rects=[[[20,8,24,22],[23,33,18,18],[19,48,26,30]],[[21,9,22,21],[24,33,16,18],[20,48,24,30]]];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));

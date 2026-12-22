@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
 import {getAbilityById} from '../src/data.js';
 import {assignAbilityToSlot} from '../src/abilityLoadoutSystem.js';
-import {getAbilityMastery,awardHotbarMasteryXp} from '../src/abilityMasterySystem.js';
+import {getAbilityMastery,awardHotbarMasteryXp,grantAbilityMasteryXp} from '../src/abilityMasterySystem.js';
 import {getAbilityMorphOptions,selectAbilityMorph} from '../src/abilityMorphSystem.js';
 import {resolveSubclassAbility} from '../src/subclassVariants.js';
 import {spendSkillTreeNode,canSpendSkillTreeNode,respecSkillTree} from '../src/skillTreeSystem.js';
@@ -19,7 +19,7 @@ const now=()=>performance.now()/1000;
 const world=()=>({mode:'dungeon',width:32,height:24,tiles:Array.from({length:24},()=>Array.from({length:32},()=>({passable:true,biome:'grass'}))),enemies:[],objects:[],effects:[],drops:[]});
 function player(learn=true,morph='base'){
  const p=createPlayer('Lich review');chooseClass(p,'gravecaller');Object.assign(p,{id:'lich-review',x:260,y:320,spiritAwakened:true,gold:20});
- p.skillTree.bloodlineBonusPoints=100;for(const skill of Object.values(p.skillState.skills))skill.level=50;
+ p.skillTree.bloodlineBonusPoints=100;p.skillState.combat.level=50;for(const skill of Object.values(p.skillState.skills))skill.level=50;
  if(learn)for(const node of ['spirit_root','spirit_harvest','spirit_minions','spirit_lich_ascension'])assert.ok(spendSkillTreeNode(p,node).ok,node);
  migratePlayer(p);p.maxSpirit=p.spirit=1000;
  if(learn){getAbilityMastery(p,id,true).level=20;assert.ok(assignAbilityToSlot(p,0,'summonLich').ok);assert.ok(assignAbilityToSlot(p,1,id).ok);assert.ok(selectAbilityMorph(p,id,morph).ok);}
@@ -110,9 +110,12 @@ test('Respec removes the tree-granted lich and its actor, preserves skeletons, m
  const p=player(true,'acolyte'),w=world();cast(p,w,0);cast(p,w);assert.ok(respecSkillTree(p).ok);
  assert.ok(!p.knownAbilities.includes(id)&&p.knownAbilities.includes('summonLich'));assert.equal(p.loadout.abilitySlots[1],null);assert.deepEqual(p.summons.map(s=>s.kind),['lich']);assert.equal(getAbilityMastery(p,id).level,20);assert.equal(p.abilityMorphs[id],'acolyte');
 });
-test('Hotbar XP trains Summon Lich without casting; owner death removes both groups with separate cooldowns',()=>{
- const p=player(),before=getAbilityMastery(p,id).xp;awardHotbarMasteryXp(p,10);assert.equal(getAbilityMastery(p,id).xp,before+10);
+test('Encounter mastery trains Summon Lich and owner death clears both groups with separate cooldowns',()=>{
+ const p=player(),entry=getAbilityMastery(p,id,true);
+ entry.level=5;entry.xp=0;
+ awardHotbarMasteryXp(p,10);assert.equal(entry.xp,0,'Hotbar compatibility hook must not double award');
+ grantAbilityMasteryXp(p,id,10);assert.equal(entry.xp,10);
  const w=world();cast(p,w,0);cast(p,w);p.hp=0;updateSummons(.01,p,w,()=>{},now());assert.equal(p.summons.length,0);assert.ok(Number.isFinite(p.cooldowns[id])&&Number.isFinite(p.cooldowns.summonLich));
 });
-fs.mkdirSync('docs/lich-summons',{recursive:true});fs.writeFileSync('docs/lich-summons/combat-verification.json',JSON.stringify({pass:true,checks},null,2)+'\n');
+if(process.env.RUNALIS_LICH_REPORT)fs.writeFileSync(process.env.RUNALIS_LICH_REPORT,JSON.stringify({pass:true,checks},null,2)+'\n');
 console.log(`Lich summon verification complete: ${checks.length} checks.`);

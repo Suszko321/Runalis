@@ -127,6 +127,17 @@ export function findCompanionRoom(s,p,w,desired,now,anchor=p){
   const angle=i*Math.PI/6+(s.companionIndex||0)*.17;
   inspect(desired.x+Math.cos(angle)*radius,desired.y+Math.sin(angle)*radius);
  }
+ // A wide formation can place the entire search ring beyond a wall.
+ // A summoned or returning companion needs a safe tile on the owner's
+ // side, even when its old position is in a different room.
+ if(!best&&anchor===p){
+  for(const radius of [48,32,64,16,0]){
+   for(let i=0;i<(radius?12:1);i++){
+    const angle=i*Math.PI/6+(s.companionIndex||0)*.17;
+    if(inspect(p.x+Math.cos(angle)*radius,p.y+Math.sin(angle)*radius))return best;
+   }
+  }
+ }
  return best||{x:s.x,y:s.y};
 }
 export function separateCompanions(p,w,dt,now){

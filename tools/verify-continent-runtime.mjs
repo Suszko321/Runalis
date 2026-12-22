@@ -14,6 +14,18 @@ const checks=[],report={};
 function check(name,fn){fn();checks.push(name);console.log('PASS '+name);}
 function fixture(){const player=createPlayer('Continental verification'),world=createWorld();setStoryFlag(player,'story.malakarDefeated');Object.assign(player,world.spawn);return {world,player,canvas:{width:960,height:600},camera:{x:0,y:0},log(){},save(){},shake(){}};}
 const game=fixture(),w=game.world,p=game.player;
+check('quest gates block the road before the crossing and fort are liberated',()=>{
+ w.continentRuntime.activate([p],p,true);
+ for(const [x,y] of [[251,100],[73,146],[79,176]]){
+  assert(!isActorPositionPassable(w,(x+.5)*32,(y+.5)*32,12),'closed gate at '+x+','+y);
+ }
+ p.story.flags.bellwade={bridgeOpen:true};
+ p.story.flags.lastwatch={southOpen:true};
+ w.continentRuntime.activate([p],p,true);
+ for(const [x,y] of [[251,100],[73,146],[79,176]]){
+  assert(isActorPositionPassable(w,(x+.5)*32,(y+.5)*32,12),'released gate at '+x+','+y);
+ }
+});
 check('every authored road supports a real walking footprint through its entire route',()=>{
  const blocked=[],results=[];
  for(const r of CONTINENT_ROADS){const a={x:(r.points[0][0]+.5)*32,y:(r.points[0][1]+.5)*32};let samples=0;

@@ -1,0 +1,17 @@
+{
+  "width": 64,
+  "height": 80,
+  "frames": 4,
+  "states": [
+    "male-orvaneMantle",
+    "male-ochreTine",
+    "male-lastTollLink",
+    "male-spanTooth",
+    "male-stillPitch",
+    "female-orvaneMantle",
+    "female-ochreTine",
+    "female-lastTollLink",
+    "female-spanTooth",
+    "female-stillPitch"
+  ]
+}

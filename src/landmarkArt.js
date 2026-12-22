@@ -1,4 +1,5 @@
 import {material,scenery,shade,surfaceRect,glow} from './highlandArt.js';
+import {asset} from './spriteArt.js';
 
 export const landmarkRects={
   crypt:[1,1,318,308],mine:[321,1,318,310],hollow:[641,1,318,309],
@@ -9,73 +10,106 @@ export const landmarkRects={
   pavilion:[1,1601,318,302],greenhouse:[321,1601,318,292],fishery:[641,1601,318,287]
 };
 
-// Small dressing sets flank a common straight approach. Keep the ground in
-// the terrain pass and sort the building and its foreground props separately.
-const surroundings={
- crypt:['ivy','pier'],mine:['cargo','slate'],hollow:['fern','snag'],
- fortress:['standard','standard'],chapel:['pier','pier'],mill:['wheat','cargo'],
- vault:['pier','pier'],spire:['slate','slate'],sanctuary:['roses','ivy'],
- observatory:['pier','ivy'],barn:['cargo','log'],cavern:['slate','slate'],
- watchtower:['ivy','standard'],lodge:['log','fern'],tavern:['cargo','roses'],
- pavilion:['cargo','standard'],greenhouse:['fern','roses'],fishery:['mooring','cargo']
+// Four kits of fitted masonry, log, outcrop and overgrown wall pieces.
+// Each row has a transverse course, a side course and an end post.
+const courses=[
+ [3,27,154,105],[220,3,40,154],[357,3,86,154],[484,28,153,104],
+ [3,203,154,73],[222,163,36,154],[353,163,93,154],[483,186,154,108],
+ [3,359,154,81],[205,323,69,154],[335,323,130,154],[490,323,140,154],
+ [3,513,154,93],[214,483,52,154],[323,490,154,140],[483,512,153,96]
+];
+const fittings={
+ crypt:[0,'votive','coffer'],mine:[8,'cargo','anvil'],hollow:[12,'fern','snag'],
+ fortress:[0,'weapons','standard'],chapel:[0,'votive','saint'],mill:[4,'wheat','cargo'],
+ vault:[0,'coffer','weapons'],spire:[0,'shelves','votive'],sanctuary:[12,'roses','saint'],
+ observatory:[0,'desk','shelves'],barn:[4,'cargo','log'],cavern:[8,'slate','coffer'],
+ watchtower:[0,'weapons','desk'],lodge:[4,'hearth','weapons'],tavern:[4,'hearth','seat'],
+ pavilion:[4,'produce','cargo'],greenhouse:[12,'fern','roses'],fishery:[4,'mooring','cargo']
 };
-const nature=new Set(['hollow','mine','cavern','lodge','barn','fishery','pavilion']);
 
-function apron(c,s,x,y){
- const natural=nature.has(s.type),image=material(natural?'road':'slabs');
- const w=s.width;
+function floor(c,s,x,y,kit){
+ const {half,back,front}=s.court;
+ const surface=s.id==='severedCausewayShrine'?null:material(kit===4||kit===8?'road':'slabs');
  c.save();
- if(image&&s.id==='aureatePurificationSite'){
-  surfaceRect(c,image,x-128,y-69,256,160,s.x-128,s.y-69);
-  for(const sign of [-1,1])scenery(c,'pier',x+sign*116,y+88,29,58);
- }
- if(image){
-  // Dress only the threshold, breaking the edge into short worn courses.
-  const rows=s.entrance?8:5;
-  for(let j=0;j<rows;j++){
-   const span=j<3?w*(.45-j*.03):Math.min(w*.26,53)+(j%3)*3;
-   const left=Math.round(-span),top=j*10-23;
-   c.globalAlpha=(natural?.61:.82)*(1-(j/rows)**2);
-   surfaceRect(c,image,x+left,y+top,-left*2,10,s.x+left,s.y+top);
+ c.imageSmoothingEnabled=false;
+ if(surface){
+  c.globalAlpha=kit===4?.85:.63;
+  surfaceRect(c,surface,x-half,y+back,half*2,front-back,s.x-half,s.y+back);
+  // Short courses wear away at the southern threshold.
+  for(let j=0;j<5;j++){
+   const span=Math.round(half*(1-j*.16)),top=front+j*8;
+   c.globalAlpha=.57-j*.11;
+   surfaceRect(c,surface,x-span,y+top,span*2,8,s.x-span,s.y+top);
   }
  }
  c.globalAlpha=1;
- shade(c,x+w*.09,y-10,w*.66,w*.22,.7);
- shade(c,x,y-5,w*.56,16,.79);
+ shade(c,x+6,y+back+14,half*1.24,35,.73);
+ for(const part of s.wings){
+  shade(c,x+part.cx-s.x+5,y+part.cy-s.y+4,part.rx+15,part.ry+6,.7);
+ }
  c.restore();
 }
 
+// Roofs open at the entrance to a field building. Underground destinations
+// instead keep their portal at the back of a walkable, open-air forecourt.
 export function queueLandmarks(c,world,camera,layers,actors){
  const plan=world.continentRuntime?.landmarks;
  if(!plan)return;
  for(const s of plan.sites){
   const x=Math.round(s.x-camera.x),y=Math.round(s.y-camera.y),w=s.width;
   const rect=landmarkRects[s.type],h=Math.round(w*rect[3]/rect[2]);
-  if(x+w<0||x-w>c.canvas.width||y+95<0||y-h>c.canvas.height)continue;
-  const image=material('landmarks');
+  if(x+w<0||x-w>c.canvas.width||y+95<0||y-h-90>c.canvas.height)continue;
+  const image=material('landmarks'),art=asset('highland-courts');
   if(!image)continue;
-  layers.push({sortY:-Infinity,drawActor:()=>apron(c,s,x,y)});
-  layers.push({sortY:s.y-6,drawActor:()=>{
-   c.save();
-   c.imageSmoothingEnabled=false;
-   if(actors.some(a=>a&&a.y+24<s.y&&a.y>s.y-h-9&&Math.abs(a.x-s.x)<w*.48))c.globalAlpha*=.26;
-   c.drawImage(image,...rect,Math.round(x-w/2),y-h,w,h);
-   if(s.entrance&&s.type!=='crypt')glow(c,x,y-h*.14,54,.19,false);
-   c.restore();
-  }});
-  const decor=surroundings[s.type];
-  for(const wing of s.wings){
-   const right=wing.cx>s.x,name=decor[right?1:0];
-   const px=x+Math.round((right?1:-1)*w*.48),py=y+(right?13:7);
-   const tall=name==='standard'||name==='pier'||name==='snag';
-   const height=Math.round(w*(tall?.42:.22)),width=Math.round(height*(tall?.51:1.12));
-   layers.push({sortY:s.y+py-y,drawActor:()=>{
+  const {half,back,front}=s.court,[kit,left,right]=fittings[s.type];
+  const inside=!s.entrance&&actors.some(a=>a&&Math.abs(a.x-s.x)<half&&a.y>=s.y+back-10&&a.y<=s.y+front-10);
+  layers.push({sortY:-Infinity,drawActor:()=>floor(c,s,x,y,kit)});
+  // Every piece is sorted by its own footprint. Only fade pieces that
+  // obscure a player beyond that footprint, including a co-op partner.
+  function layer(dx,dy,width,height,paint){
+   const px=x+Math.round(dx),py=y+Math.round(dy);
+   layers.push({sortY:s.y+dy-5,drawActor:()=>{
     c.save();
-    if(actors.some(a=>a&&Math.abs(a.x-camera.x-px)<width*.55&&a.y<=s.y+8&&a.y>s.y-height))c.globalAlpha*=.24;
-    shade(c,px+5,py,width*.76,15);
-    scenery(c,name,px,py,width,height);
+    c.imageSmoothingEnabled=false;
+    if(actors.some(a=>a&&a.y+18<s.y+dy&&a.y>s.y+dy-height-12&&Math.abs(a.x-s.x-dx)<width*.52+8))c.globalAlpha*=.23;
+    paint(px,py);
     c.restore();
    }});
+  }
+  if(!inside){
+   const sill=s.entrance?-39:0;
+   layer(0,sill,w,h,(px,py)=>{
+    shade(c,px,py-9,w*.52,19,.88);
+    c.drawImage(image,...rect,Math.round(px-w/2),py-h,w,h);
+    if(s.entrance&&s.type!=='crypt')glow(c,px,py-h*.14,54,.14,false);
+   });
+  }
+  if(!art?.ready)continue;
+  function piece(index,dx,dy,width,height){
+   layer(dx,dy,width,height,(px,py)=>{
+    c.drawImage(art.image,...courses[index],Math.round(px-width/2),py-height,width,height);
+   });
+  }
+  for(const p of s.wings){
+   const dx=p.cx-s.x,dy=p.cy-s.y;
+   if(p.edge==='rear'){
+    if(inside)piece(kit,dx,dy+9,Math.round(p.rx*2)+2,52);
+   }else if(p.edge==='side'){
+    if(inside||dy+p.ry>(s.entrance?-40:0))piece(kit+1,dx,dy+p.ry+4,kit===8?31:23,59);
+   }else{
+    piece(kit,dx,dy+8,Math.round(p.rx*2)+3,29);
+    const post=kit===12?36:kit===8?32:s.entrance?43:28;
+    piece(kit+2,Math.sign(dx)*half,dy+11,post,Math.round(post*(kit===12?1:kit===8?1.35:1.8)));
+   }
+  }
+  if(inside){
+   for(const sign of [-1,1]){
+    const name=sign<0?left:right;
+    layer(sign*(half-33),back+30,43,49,(px,py)=>{
+     shade(c,px,py,25,11);
+     scenery(c,name,px,py,43,49);
+    });
+   }
   }
  }
 }

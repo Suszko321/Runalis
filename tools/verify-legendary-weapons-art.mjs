@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const {createCanvas,Image}=createRequire(import.meta.url)(process.env.RUNALIS_CANVAS_MODULE);
-globalThis.document={createElement:()=>createCanvas(1,1)};
+globalThis.document={addEventListener(){},createElement:()=>createCanvas(1,1)};
 globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
 const {LEGENDARY_WEAPON_ITEMS:items,LEGENDARY_WEAPON_ART:art,LEGENDARY_FOCUS_STYLES:focus}=await import('../src/legendaryWeaponData.js');
 const {drawHumanActor}=await import('../src/humanRenderer.js');

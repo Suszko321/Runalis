@@ -119,8 +119,33 @@ export function drawFactionTrinket(ctx,id,facing,x,y,bob=0){
  }else if(facing!=='up'){pixel(ctx,s.accent,facing==='left'?-5:facing==='right'?4:-1,-20,2,2);}
  ctx.restore();return true;
 }
+const armoryRows={roadless:0,watcher:0,covenant:1,lastDawn:1,graveCult:2,veyr:2,emberVeil:3,mythical:3};
+const armoryColumns={sword:0,bow:1,staff:2,dagger:3};
+// Measured hilt and shaft centres in the four rows of 80 x 112 cells.
+const armoryGrips=[
+ [[39,87],[27,58],[40,74],[40,92]],
+ [[40,86],[32,58],[40,75],[40,92]],
+ [[40,85],[28,58],[40,75],[40,92]],
+ [[40,86],[27,58],[40,75],[40,92]]
+];
+export function factionWeaponCell(profile){
+ const row=armoryRows[profile?.faction],col=armoryColumns[profile?.weaponType];
+ return Number.isInteger(row)&&Number.isInteger(col)?4*row+col:null;
+}
 export function drawFactionWeapon(ctx,id,profile,x,y,side=1){
  if(!profile?.faction)return false;
+ const cell=factionWeaponCell(profile);
+ if(cell!==null){
+  const art=asset('highland-armory');
+  if(art?.ready){
+   const col=cell%4,row=Math.floor(cell/4),[gx,gy]=armoryGrips[row][col];
+   const scale=[.56,.58,.71,.46][col];
+   ctx.save();ctx.translate(x,y);ctx.scale(col===1?bowSourceSide(side):side,1);
+   ctx.imageSmoothingEnabled=false;
+   ctx.drawImage(art.image,col*80,row*112,80,112,-gx*scale,-gy*scale,80*scale,112*scale);
+   ctx.restore();return true;
+  }
+ }
  const s=(FACTION_STYLES[profile.faction] || getMythicalVisualStyle(profile)),ink='#17191b',type=profile.weaponType;
  const source=asset('weapons-equipped');
  const index={sword:0,dagger:1,axe:2,mace:3,hammer:4,spear:5,bow:6,staff:7,scythe:8,shield:9}[type];

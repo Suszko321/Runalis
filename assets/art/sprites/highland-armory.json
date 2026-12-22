@@ -1,0 +1,11 @@
+{
+  "width": 80,
+  "height": 112,
+  "frames": 4,
+  "states": [
+    "first",
+    "second",
+    "third",
+    "fourth"
+  ]
+}

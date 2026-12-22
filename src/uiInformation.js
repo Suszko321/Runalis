@@ -116,9 +116,8 @@ export function abilitySummary(ability,player=null) {
  if(ability.waveriderSummon)return ability.desc;
  if(ability.roseEruption)return ability.desc+' The impact pushes surviving enemies away; heavy enemies resist and bosses hold their ground.';
  if(ability.oathMorph&&ability.subclassId==='sinner')return ability.desc;
- if(supportProgression(ability)==='healing')return ability.summonType
-  ? 'Summoning and mastery (companion); Healing proficiency and Healing tree perks (recovery)'
-  : 'Healing proficiency · Healing tree perks · skill mastery · class support bonuses';
+ if(ability.summonType&&ability.desc)return ability.desc;
+ if(supportProgression(ability)==='healing')return 'Healing proficiency · Healing tree perks · skill mastery · class support bonuses';
  if(ability.oathBlades)return ability.desc;
  if(ability.spectralUrn)return ability.desc;
   if(ability.hunterMorph||ability.oathMorph)return ability.desc;
@@ -162,6 +161,8 @@ export function abilityRequirements(ability) {
 }
 export function abilityScaling(ability) {
  if(ability.faeSummon)return 'Summoning, mastery and Warding (companion) · Healing proficiency and support perks (mend)';
+ if(ability.summonType)return 'Level · Summoning · skill mastery'+(['wolf','miniDemon','greaterLich'].includes(ability.summonType)?' · Spirit · Spirit gear':ability.summonType==='lich'?' · skeleton gear (Commander)':'')
+  +(supportProgression(ability)==='healing'?' · Healing proficiency and support perks (recovery)':'');
  if(ability.id==='thornbinderRosebiteBurst'&&ability.subclassId==='fae')return 'Fixed bonuses to your movement speed and personal direct damage';
  if(ability.faeMending||ability.faeFlowerField)
   return 'Warding and mastery (damage) · Healing proficiency and support perks (mend)';
@@ -173,7 +174,6 @@ export function abilityScaling(ability) {
  if(ability.gardenSummon&&ability.subclassId==='petalknight')return 'Level · Summoning · mastery (companion damage and health); reflected damage is capped by the hit received and companion damage';
  if(ability.heldBlock)return 'Blocking perks and block-efficiency gear';
  if(ability.soulSiphonField)return 'Level · Spirit · mastery · Spirit gear (damage); maximum Health · mastery · support perks · Soul Fragments (healing)';
- if(ability.summonType)return 'Level · Summoning · skill mastery'+(['wolf','miniDemon','greaterLich'].includes(ability.summonType)?' · Spirit · Spirit gear':ability.summonType==='lich'?' · skeleton gear (Commander)':'');
  const defensive=['guard','briarWard','ironOath','hydromancerBubbleWard'].includes(ability.id)&&!ability.subclassId;
  if(['guard','briarWard','ironOath'].includes(ability.id)&&!ability.subclassId)return 'Level · Warding · Defence · mastery (protection and cost)';
  if(defensive)return 'Level · Warding · Defence · skill mastery · tree bonuses · Flow';

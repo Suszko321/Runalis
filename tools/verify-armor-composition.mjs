@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const {createCanvas,Image}=createRequire(import.meta.url)(process.env.RUNALIS_CANVAS_MODULE||'@napi-rs/canvas');
-globalThis.document={createElement:()=>createCanvas(1,1)};
+globalThis.document={addEventListener(){},createElement:()=>createCanvas(1,1)};
 globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
 const {drawHumanActor}=await import('../src/humanRenderer.js');
 const {createPlayer}=await import('../src/player.js');

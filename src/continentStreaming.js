@@ -3,6 +3,8 @@
 import {protectNavSanctuary,protectNavSanctuaries} from './navStoneSanctuary.js';
 import {inSteamhall,inSteamhallLanding} from './steamhallSite.js';
 import {insideBellwade} from './bellwadeLayout.js';
+import {projectLastwatchGates} from './lastwatchQuest.js';
+import {lastwatchState} from './lastwatchQuestData.js';
 import {lastwatchConstruction} from './lastwatchLayout.js';
 import {projectBellwadeGate} from './bellwadeQuest.js';
 import {riftAxis,riftRadius} from './easternTerrain.js';
@@ -114,7 +116,12 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
  }
  function activate(actors,player,force=false){
   world.eastwatchOpen=hasEastwatchPassage(player);
-  if(player)projectBellwadeGate(world,player);
+  if(player){
+   projectBellwadeGate(world,player);
+   // A returning party can approach from either side before the local
+   // quest update runs. Restore permanent passage on the first active frame.
+   if(lastwatchState(player).southOpen&&!world.lastwatchGates?.south)projectLastwatchGates(world,true,true);
+  }
   const centers=actors.filter(a=>a&&Number.isFinite(a.x)&&Number.isFinite(a.y)).map(a=>[Math.floor(a.x/ENTITY_CHUNK_SIZE),Math.floor(a.y/ENTITY_CHUNK_SIZE)]),next=centers.map(c=>c.join(',')).sort().join('|');
   if(!force&&next===signature&&player===playerRef)return false;
   signature=next;collectInjected();activeKeys.clear();

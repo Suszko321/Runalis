@@ -1,5 +1,14 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Equipment, walkable landmarks and companion recovery · 2026-12-22
+
+The straight camera and movement axes from `3db1d69` remain. The six refreshed player combat strips retain identical alpha masks to that release, checked pixel by pixel. Updated art covers melee arm parts, faction weapons, garments, charms and valuables. Existing named equipment keeps its authored models. Related items can share a base illustration. Inventory and loot now resolve the same sprite.
+
+- The item test rendered 438 drops and their matching inventory references. It checked the grip for 114 weapons in both orientations. The wardrobe test rendered 117,772 cases using 178 wearables, both bodies, up to four hair styles, four directions and thirteen poses. It also checked mixed kits, upgraded copies and free-hand shields. These are automated checks of registration, visibility and silhouette. Visual review sampled outfits and locations.
+- The landmark survey covers 21 entrances, 116 discoveries and 98 authored locations. Existing compounds keep their own geometry. The 111 additional buildings have 1,270 collision sections. Field structures reveal the interior when a player enters. Dungeon approaches lead through a forecourt to the existing travel interaction. The Severed Causeway shrine uses the bridge deck. Tests cover wall placement, roads, return points, entrances and 1,247 interaction targets across progression states.
+- Adjusted the Bellwade and Saltwell road bends, clinic entry and a blocked Thornwood resource. Earned Lastwatch passage is restored on activation. When an outer formation cannot find visible floor, companions search near the owner. Summon tooltips separate the creature description from healing and combat scaling. The Lich tests use the current combat unlock and encounter mastery rules.
+- An initial WebKit comparison reported a walking archer mismatch. A second WebKit run and a repeat of the unmodified Chromium and WebKit suite passed all 2,016 comparisons per engine. The first mismatch has no confirmed cause.
+
 ## Runalis 2D · Straight camera and overworld architecture · 2026-12-22
 
 The follow-up to `8e50f51` restores the original screen axes for play, touch and aiming. The perspective pass and its inverse input transform have been removed. The earlier terrain cache, lighting, smaller trees, Steamhall approach and dungeon relief remain. The angled camera entry below describes the earlier release.

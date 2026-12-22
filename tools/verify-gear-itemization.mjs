@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {ITEMS,RARITY} from '../src/data.js';
-import {GEAR_RARITIES,rarityWeights,rollGearRarity,gearDropChance,instanceGearItem,isGear} from '../src/gearRarity.js';
+import {BOSS_ARMORY_ITEMS} from '../src/bossArmoryData.js';
+import {gearGradeAllowed,GEAR_RARITIES,rarityWeights,rollGearRarity,gearDropChance,instanceGearItem,isGear} from '../src/gearRarity.js';
 import {rollUniversalGear,randomGearPool,gearBagCount,gearRewardReason} from '../src/gearItemization.js';
 import {createPlayer,chooseClass,addItem,getPower,getArmour} from '../src/player.js';
 import {equipGearEntry,unequipGearEntry,normalizeEquipmentProgression} from '../src/equipmentProgressionSystem.js';
@@ -25,13 +26,16 @@ for(const [level,expected]of [[1,{common:8000,uncommon:1700,rare:290,legendary:1
 assert.equal(rollGearRarity(49,()=>.999999),'legendary');assert.equal(rollGearRarity(50,()=>.999999),'primordial');
 for(const rarity of Object.keys(GEAR_RARITIES))assert.equal(RARITY[rarity].color,GEAR_RARITIES[rarity].color);
 console.log('PASS six colors, normalized level formulas, exact stratified rarity distribution, level49/50 gates');
-const pool=randomGearPool();assert(pool.length>150);
+// The level-one roll below requests common quality. Boss weapons and
+// higher-grade bases have independent sources.
+const pool=randomGearPool().filter(i=>gearGradeAllowed(i,'common')&&!BOSS_ARMORY_ITEMS[i.id]);
+assert(pool.length>150);
 for(let i=0;i<pool.length;i++){let n=0;const rng=()=>[0,(i+.5)/pool.length,0][n++];assert.equal(rollUniversalGear({kind:'rat'},actor(1),rng).item,pool[i].id);}
 for(const [enemy,expected]of [[{},150],[{elite:true},600],[{isBoss:true},3000]]){
  let count=0;for(let i=0;i<10000;i++){let n=0;if(rollUniversalGear(enemy,actor(1),()=>n++?.5:(i+.5)/10000))count++;}assert.equal(count,expected);
 }
 for(const enemy of [{rewardSuppressed:true},{summonedBy:'boss'},{summonedByBoss:true}])assert.equal(gearDropChance(enemy),0);
-console.log('PASS all '+pool.length+' gear bases reachable from an ordinary enemy; 1.5% / 6% / 30% gear odds and summon exclusions');
+console.log('PASS all '+pool.length+' common bases reachable from an ordinary enemy; 1.5% / 6% / 30% gear odds and summon exclusions');
 const p=actor(),base=structuredClone(ITEMS.blackIronSword),powers=[],armours=[],damage=[];
 for(const rarity of Object.keys(GEAR_RARITIES)){
  assert(addItem(p,'blackIronSword',1,metadata(rarity)));const index=p.inventory.length-1;assert(equipGearEntry(p,index));powers.push(getPower(p));damage.push(calculateWeaponDamage(p,ITEMS.blackIronSword));

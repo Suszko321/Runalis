@@ -12,9 +12,12 @@ const checks=[],test=(name,fn)=>{fn();checks.push(name);console.log('PASS '+name
 const world=()=>({mode:'dungeon',width:40,height:32,tiles:Array.from({length:32},()=>Array.from({length:40},()=>({passable:true,biome:'grass'}))),enemies:[],objects:[],effects:[],drops:[]});
 function player(commander=false){
  const p=createPlayer('Formation review');chooseClass(p,'gravecaller');Object.assign(p,{id:'formation-owner',x:400,y:400,dirX:1,dirY:0,spiritAwakened:true,gold:20});p.equipment.weapon='demonseedScythe';p.skillTree.bloodlineBonusPoints=100;
+ // Class core skills unlock from combat level, independently of gathering
+ // and weapon skill levels. Exercise the same unlock path a save uses.
+ p.skillState.combat.level=50;
  for(const skill of Object.values(p.skillState.skills))skill.level=50;
  for(const id of ['spirit_root','spirit_harvest','spirit_minions',commander?'spirit_bone_coterie':'spirit_lich_ascension'])assert.ok(spendSkillTreeNode(p,id).ok);
- migratePlayer(p);p.maxSpirit=p.spirit=1000;return p;
+ migratePlayer(p);assert.ok(p.knownAbilities.includes('summonLich'),'Gravecaller core summon missing after migration');p.maxSpirit=p.spirit=1000;return p;
 }
 function cast(p,w,id,morph='base',slot=0){
  assert.ok(assignAbilityToSlot(p,slot,id).ok);getAbilityMastery(p,id,true).level=20;assert.ok(selectAbilityMorph(p,id,morph).ok);assert.ok(useAbility(slot,p,w,()=>{},now()));return p.summons.filter(s=>s.sourceAbilityId===id&&s.alive!==false);
@@ -44,6 +47,14 @@ test('Eight mixed saved companions initially stacked on the owner spread into op
  const p=player(),w=world();p.summons=[actor(0,'lich'),actor(1,'greaterLich',{summonMorph:'acolyte',attackRange:245}),actor(2,'wolf'),actor(3,'miniDemon'),actor(4,'thornbeast'),actor(5,'thornbeast'),actor(6,'thornbeast'),actor(7,'eldritchHorror')];tick(p,w,240);
  assert.ok(p.summons.every(s=>dist(s,p)>=35&&dist(s,p)<170));for(let i=0;i<8;i++)for(let j=0;j<i;j++)assert.ok(dist(p.summons[i],p.summons[j])>=34,`${i}/${j}: mixed stack persists`);
  assert.ok(p.summons.every(s=>isActorPositionPassable(w,s.x,s.y,s.radius||12)));
+});
+test('A blocked outer formation slot falls back to visible floor beside its owner',()=>{
+ const p=player(),w=world(),s=actor(0,'thornbeast',{x:40,y:50});
+ for(const row of w.tiles)row[13].passable=false;
+ p.summons=[s];
+ const point=findCompanionRoom(s,p,w,{x:552,y:400},now());
+ assert.ok(dist(point,p)<=65&&dist(point,p)>=35);
+ assert.ok(isActorPositionPassable(w,point.x,point.y,12)&&hasLineOfSight(w,p.x,p.y,point.x,point.y));
 });
 test('Followers choose free rooms beside walls and adapt after passing through a narrow corridor',()=>{
  const p=player(),w=world();for(let y=0;y<w.height;y++)w.tiles[y][11].passable=false;w.tiles[12][11].passable=true;p.x=416;p.y=400;

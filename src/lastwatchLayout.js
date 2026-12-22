@@ -46,6 +46,11 @@ export function composeLastwatch(world){
   hideLabel:false,forceLabel:true,echorynEntrance:null
  });
 
+ // The old scatter point sits on the far side of a sealed retaining wall.
+ // Keep the herb's persistent ID and move it onto the accessible south verge.
+ const herb=world.objects.find(o=>o.id==='thornwoodHerb-3');
+ if(herb)Object.assign(herb,lastwatchPoint(86,180));
+
  // Tie the upper shelf to the western boundary. The gorge already closes
  // columns 39–67 and the eastern escarpment closes the far end of the pass.
  area(0,145,38,147,'retaining',false);

@@ -1,3 +1,5 @@
+import {itemSprite,drawItemSprite} from './itemSprite.js';
+import {getGearVisualProfile} from './gearVisualStyle.js';
 import {drawDressing,shade,glow,scenery,material} from './highlandArt.js';
 import {drawSeraphActor,drawSeraphFixture} from './seraphSprites.js';
 import {sampleEquipmentStance} from './weaponStance.js';
@@ -131,12 +133,12 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
     else if(world.continentRuntime?.landmarks?.replaced.has(object.id)&&material('landmarks')){
       if(object.lastwatchSecured){
         const p=screen(object,camera);
-        scenery(ctx,'oakDoors',p.x,p.y-14,36,63);
+        scenery(ctx,'oakDoors',p.x,p.y-53,36,63);
       }
       if((object.kind==='sideZoneEntrance'||object.kind==='dungeonEntrance')&&
         (!viewActor||Math.hypot(object.x-viewActor.x,object.y-viewActor.y)<170)){
         const p=screen(object,camera);
-        label(ctx,object.name,p.x,p.y-94,{priority:7});
+        label(ctx,object.name,p.x,p.y-134,{priority:7});
       }
     }
     else if(object.kind==='houseDoor')continue;
@@ -4353,6 +4355,15 @@ function drawMissingModel(ctx, object, x, y, visualStatus) {
 // DROPS
 // -----------------------------------------------------------------------------
 
+const dropArt=new Map();
+function dropSprite(id){
+  if(!dropArt.has(id)){
+    const item=ITEMS[id];
+    if(!item)return null;
+    dropArt.set(id,itemSprite(item,getGearVisualProfile(id,item)));
+  }
+  return dropArt.get(id);
+}
 function drawDrop(ctx, drop, x, y) {
   const dropTime = drop.age ?? performance.now() / 1000;
   const bob = steppedSine(dropTime, 4, 2, 8, drop.bobTimer || 0);
@@ -4378,13 +4389,14 @@ function drawDrop(ctx, drop, x, y) {
 
   ctx.fillStyle = color;
   ctx.globalAlpha = 1;
-  if(discovery?.kind==='scroll'){
-    ctx.fillStyle='#d4c8a8';rect(ctx,x-5,y-8+bob,10,12);ctx.strokeStyle=color;ctx.strokeRect(Math.round(x-5),Math.round(y-8+bob),10,12);line(ctx,x-2,y-4+bob,x+3,y-4+bob);line(ctx,x-2,y+bob,x+2,y+bob);
-  }else diamond(ctx, x, y - 2 + bob, important ? 9 : 7);
-
-  ctx.globalAlpha = important ? 0.55 : 0.35;
-  ctx.fillStyle = color;
-  circle(ctx, x, y - 2 + bob, important ? 15 : 11);
+  const sprite=dropSprite(drop.itemId||drop.item);
+  ctx.globalAlpha=important?.29:.14;
+  circle(ctx,x,y-2+bob,important?16:12);
+  ctx.globalAlpha=1;
+  if(!drawItemSprite(ctx,sprite,x,y-4+bob,important?31:25)){
+    // A compact pickup stays visible while a new sheet is decoding.
+    diamond(ctx,x,y-2+bob,important?9:7);
+  }
 
   if (important) {
     ctx.globalAlpha = 0.85;

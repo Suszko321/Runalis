@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const {createCanvas,Image}=createRequire(import.meta.url)(process.env.RUNALIS_CANVAS_MODULE);
-globalThis.document={createElement:()=>createCanvas(1,1)};
+globalThis.document={addEventListener(){},createElement:()=>createCanvas(1,1)};
 globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
 const {drawHumanActor}=await import('../src/humanRenderer.js');
 const {asset,spriteArtStatus}=await import('../src/spriteArt.js');
@@ -26,7 +26,7 @@ for(const bodyType of ['male','female'])for(const hairStyle of ['short','ponytai
  const base=render({});
  for(const kit of kits){
   for(const outfit of [{chest:kit.chest},{legs:kit.legs},{chest:kit.chest,legs:kit.legs},{chest:kit.chest,legs:kit.legs.includes('Covenant')?'enemyLastDawnLegs':'enemyCovenantLegs'}]){
-   const fitted=render(outfit);for(let i=3;i<base.length;i+=4)assert.equal(fitted[i],base[i],`Silhouette moved ${JSON.stringify({bodyType,hairStyle,dirX,dirY,pose,outfit})}`);comparisons++;
+   const fitted=render(outfit);for(let i=3;i<base.length;i+=4)if(fitted[i]!==base[i])assert.fail(`Silhouette moved ${JSON.stringify({bodyType,hairStyle,dirX,dirY,pose,outfit})}`);comparisons++;
   }
   render(kit);
  }

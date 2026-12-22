@@ -16,7 +16,7 @@ check('continental route signs neither move nor charge an unprepared beginner',(
  for(const route of ['pilgrimRoad','severedCauseway'])for(const fn of [startTravelRoute,completeTravelRoute,returnAlongRoute]){
   const game=fixture(),world=game.world,state=JSON.stringify({x:game.player.x,y:game.player.y,gold:game.player.gold,inventory:game.player.inventory,ally:game.player.coop.players,camera:game.camera});
   assert.ok(fn(game,route));assert.equal(game.world,world);assert.equal(JSON.stringify({x:game.player.x,y:game.player.y,gold:game.player.gold,inventory:game.player.inventory,ally:game.player.coop.players,camera:game.camera}),state);
-  assert.match(game.logLines.at(-1),fn===returnAlongRoute?/Follow the road west/:/Eastwatch Gate is sealed/);assert.equal(game.player.story.act,'act1');
+  assert.match(game.logLines.at(-1),fn===returnAlongRoute?/Follow the road west/:/Eastwatch Gate (?:is|stays) sealed/);assert.equal(game.player.story.act,'act1');
  }
 });
 check('Orrakai north gate points to Eastwatch after Malakar without charging or rebuilding',()=>{
@@ -38,7 +38,7 @@ check('physical story arrival requires both the previous quest and its completio
 check('explicit escorted expedition retains story and supply requirements without gating walking',()=>{
  const game=fixture(),world=game.world;
  startStoryExpedition(game,'pilgrimRoad');assert.equal(game.player.travel.activeRoute,null);assert.equal(game.player.gold,20);assert.equal(game.world,world);
- assert.match(game.logLines.at(-1),/Eastwatch Gate is sealed/);
+ assert.match(game.logLines.at(-1),/Eastwatch Gate (?:is|stays) sealed/);
  setStoryFlag(game.player,'story.malakarDefeated');startStoryExpedition(game,'pilgrimRoad');
  assert.match(game.logLines.at(-1),/escorted expedition needs/);
  game.player.quests.completed.act1HearthmereAshes={id:'act1HearthmereAshes'};setStoryFlag(game.player,'act1Complete');game.player.gold=1000;addItem(game.player,'fieldRations',400);addItem(game.player,'pilgrimRoadPermit',1);

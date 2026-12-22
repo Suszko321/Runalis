@@ -51,6 +51,9 @@ export function assignHouse(o,b,name,door=Math.floor((b.w-1)/2)){
  const dx=Math.max(door+.4,Math.min(door+1.6,b.w/2));
  const layout=/Ward|Apothecary/.test(name)?'clinic':/Dyer|Weaver|Grange/.test(name)?'workroom':'home';
  o.house={x:b.x,y:b.y,w:b.w,h:b.h,door,name,layout,doorX:(b.x+dx)*TILE,doorId:o.id+'-front-door'};
+ // A clinic's two-tile opening must admit a 24px actor approaching on
+ // either lane. Keep its jambs and the door's closed state authoritative.
+ if(layout==='clinic'&&o.bellwadeBuilding?.open)o.house.doorWidth=60;
  o.fadeBehind=false;
  return o.house;
 }

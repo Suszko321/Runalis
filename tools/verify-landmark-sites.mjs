@@ -19,6 +19,9 @@ for(const o of [...portals,...markers])assert(covered.has(o.id),'Missing structu
 for(const o of objects.filter(o=>replaced.has(o.id)&&!portals.includes(o))){
  assert(o.decorative&&!o.interactable&&!o.blocksMovement&&!o.house,'Hidden interaction '+o.id);
 }
+for(const o of objects.filter(o=>o.id==='land-saltwell-mill-0'||o.id==='land-rootbound-chapel-1')){
+ assert(replaced.has(o.id),'Scenery overlaps the new building at '+o.id);
+}
 for(const location of world.authoredLocations){
  // Eastwatch is the moving border gate rendered by eastwatchArt.
  if(location.id==='eastwatch-gate')continue;
@@ -30,6 +33,7 @@ for(const m of ACT1_WORLD_MAP.markers)assert(compounds.has(m.id)||covered.has(m.
  objects.some(o=>covered.has(o.id)&&Math.hypot(m.x-o.x/TILE,m.y-o.y/TILE)<9),m.id);
 for(const s of sites){
  assert(landmarkRects[s.type],s.id);
+ assert(s.wings.length>0,'No physical walls at '+s.id);
  for(const wing of s.wings){
   assert(blocksAt(wing.cx,wing.cy),s.id);
   for(const route of CONTINENT_ROADS){

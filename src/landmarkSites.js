@@ -139,19 +139,36 @@ export function planLandmarks(world,objects,enemies){
   // Retire only redundant, non-interactive scenery at the new foundation.
   for(const a of nearby){
    if(!a.decorative||a.poiStateCondition||a.interactable||a.blocksMovement||a.house||a.kind!=='worldDressing')continue;
+   // Keep the mill workers' cottage ID and the chapel's resource IDs
+   // stable. Only the continental view replaces this legacy dressing.
+   if(o.id==='landmark-saltwell-mill'&&a.id.startsWith('land-saltwell-mill-')&&a.propType==='ancientSluice')replaced.add(a.id);
+   if(o.id==='landmark-rootbound-chapel'&&a.propType==='pine'&&Math.abs(a.x-x)<width*.4&&a.y<y&&a.y>y-width)replaced.add(a.id);
    if(Math.abs(a.x-x)>width*.48||a.y>y+32||a.y<y-width*.6)continue;
    if(/^(avarranOathStone|blockedAlcove|ancientSluice|column|ruinWall|forestKit|townBuilding|brokenBellTower|continentGate|continentBellFrame|continentStarInstrument|continentSignalStandard|continentGranary)$/.test(a.propType))replaced.add(a.id);
   }
-  // The side walls have a real footprint. Leave the centre aisle open both
-  // ways and omit a wing wherever it would cut across a critical position.
-  for(const sign of [-1,1]){
-   const cx=x+sign*width*.365,cy=y-24,rx=Math.round(width*.115),ry=22;
-   // Authored road samples use tile centres. Protect the whole walking
-   // radius around each centreline, including diagonal and curved sections.
+  // Build in short courses. A road, return point or quest interaction
+  // punches a passage through that section without losing the whole wall.
+  const half=Math.round(width*.405),back=-76,front=entrance?44:14;
+  site.court={half,back,front};
+  for(const side of [-1,1]){
+   for(let top=back;top<front;top+=30)wall(side*half,top+15,11,15,'side');
+   // Flank the open southern threshold with two low returns.
+   if(half>=62)wall(side*(half+37)/2,front,(half-37)/2,9,'front');
+  }
+  const bays=Math.ceil(half/16),span=2*half/bays;
+  for(let i=0;i<bays;i++)wall(-half+span*(i+.5),back,span/2,10,'rear');
+
+  function wall(dx,dy,rx,ry,edge){
+   const cx=x+dx,cy=y+dy;
+   const tile=world.tiles[Math.floor(cy/TILE)]?.[Math.floor(cx/TILE)];
+   // The Severed Causeway shrine sits on the timber landing itself.
+   // Keep the through road open and seat its parapet on the outer deck.
+   const landing=o.id==='severedCausewayShrine'&&tile?.bridge;
+   if(!tile||tile.passable===false||!landing&&(tile.bridge||['cliff','water','wall'].includes(tile.biome)))return;
    const clearance=(Math.hypot(rx,ry)+18)/TILE;
-   if(CONTINENT_ROADS.some(r=>routeDistance(cx/TILE-.5,cy/TILE-.5,r)<clearance))continue;
-   if(width<150||protectedPoints.some(a=>Math.abs(a.x-cx)<rx+31&&Math.abs(a.y-cy)<ry+31))continue;
-   const wing={cx,cy,rx,ry};
+   if(CONTINENT_ROADS.some(r=>routeDistance(cx/TILE-.5,cy/TILE-.5,r)<clearance))return;
+   if(protectedPoints.some(a=>Math.abs(a.x-cx)<rx+31&&Math.abs(a.y-cy)<ry+31))return;
+   const wing={cx,cy,rx,ry,edge};
    site.wings.push(wing);
    for(let i=Math.floor((cx-rx)/TILE);i<=Math.floor((cx+rx)/TILE);i++)
     for(let j=Math.floor((cy-ry)/TILE);j<=Math.floor((cy+ry)/TILE);j++){
