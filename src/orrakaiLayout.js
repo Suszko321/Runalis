@@ -42,7 +42,7 @@ const placements = {
  covenantPhysician:[24,38],covenantReliefSister:[44,39],covenantPeacekeeper:[15,40],maskedOrrakaiChild:[18,40],
  orrakaiGraveTender:[9,13],covenantTeacher:[23,12],covenantHistorian:[21,12],covenantEnvoy:[21,14],
  orrakaiCaravanMemorial:[8,16],orrakaiBurnedLedger:[41,14],orrakaiGuildRunner:[38,24],orrakaiRoadPorter:[44,36],
- orrakaiBreadCarrier:[31,30],orrakaiLampTender:[44,28],orrakaiNorthSign:[32,6],orrakaiSouthSign:[41,43],
+ orrakaiBreadCarrier:[34,30],orrakaiLampTender:[45,30],orrakaiNorthSign:[32,6],orrakaiSouthSign:[41,43],
  'auth-orrakai-workyard-resource':[60,28],'auth-orrakai-garden-resource':[60,41],'auth-orrakai-refuge-hearth':[13,39]
 };
 const fixtures = ['capitalExit','travelRouteGate','guildClerk','marketStall','bankService','blacksmithService','alchemistService','classTrainerService','arenaGate','shrine'];

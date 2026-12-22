@@ -1,3 +1,4 @@
+import {material,surfacePattern,surfaceRect} from './highlandArt.js';
 import {drawDungeonAtmosphere} from './dungeonAtmosphere.js';
 // terrainRenderer.js
 // Runalis terrain renderer.
@@ -147,7 +148,7 @@ export function drawEnvironmentAtmosphere(ctx, world, camera, layer = 'back', vi
   const profile = getEnvironmentVisualProfile(world);
 
   if (layer === 'front') {
-    drawSubtleWorldVignette(ctx, profile.vignette);
+    drawSubtleWorldVignette(ctx, profile.vignette, viewport);
     if (world.mode === 'overworld' || world.mode === 'travelRoute') drawRoadLight(ctx,world,camera,viewport,true);
     return;
   }
@@ -210,9 +211,15 @@ function drawBaseWorld(ctx, world, camera, features) {
   ctx.fillStyle = baseColor;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
-  const grassPattern = terrainPattern(ctx, 0, camera);
-  if (grassPattern) {
-    ctx.save();ctx.globalAlpha=.42;ctx.fillStyle=grassPattern;
+  const ground = /ascension|waste/i.test(world.regionId||world.theme) ? 'crag' : 'heath';
+  const surface=material(ground);
+  const grassPattern=surface?null:terrainPattern(ctx,0,camera);
+  if(surface){
+    ctx.save();ctx.globalAlpha=.61;
+    surfaceRect(ctx,surface,0,0,ctx.canvas.width,ctx.canvas.height,camera.x,camera.y);
+    ctx.restore();
+  }else if (grassPattern) {
+    ctx.save();ctx.globalAlpha=.61;ctx.fillStyle=grassPattern;
     ctx.fillRect(0,0,ctx.canvas.width,ctx.canvas.height);ctx.restore();
   }
   drawBaseNoise(ctx, world, camera, base);
@@ -376,7 +383,7 @@ function drawSmoothRoad(ctx, camera, road) {
 
   // Main road body.
   ctx.globalAlpha = 0.92;
-  ctx.strokeStyle = terrainPattern(ctx, 1, camera) || road.color || '#4b392a';
+  ctx.strokeStyle = surfacePattern(ctx, 'road', camera.x, camera.y) || terrainPattern(ctx, 1, camera) || road.color || '#4b392a';
   ctx.lineWidth = width;
   drawSmoothPath(ctx, points);
   ctx.stroke();
@@ -531,7 +538,7 @@ function drawSmoothRiver(ctx, camera, river) {
 
   // Main water.
   ctx.globalAlpha = 0.98;
-  ctx.strokeStyle = river.color || '#10253b';
+  ctx.strokeStyle = surfacePattern(ctx, 'river', camera.x, camera.y) || river.color || '#10253b';
   ctx.lineWidth = width;
   drawSmoothPath(ctx, points);
   ctx.stroke();
@@ -590,7 +597,7 @@ function drawOrganicLake(ctx, camera, lake) {
 
   // Main water.
   ctx.globalAlpha = lake.alpha ?? 0.92;
-  ctx.fillStyle = lake.color || '#10253b';
+  ctx.fillStyle = surfacePattern(ctx, 'river', camera.x, camera.y) || lake.color || '#10253b';
   beginOrganicEllipsePath(ctx, x, y, rx, ry, `${lake.seed}-water`, 48, 0.13);
   ctx.fill();
 
@@ -1591,18 +1598,16 @@ function isOnScreen(ctx, x, y, margin = 60) {
   );
 }
 
-function drawSubtleWorldVignette(ctx, edgeColor = 'rgba(0,0,0,0.16)') {
+function drawSubtleWorldVignette(ctx, edgeColor = 'rgba(0,0,0,0.16)', viewport = null) {
+  const w=viewport?.width||ctx.canvas.width,h=viewport?.height||ctx.canvas.height;
   const gradient = ctx.createRadialGradient(
-    ctx.canvas.width / 2,
-    ctx.canvas.height / 2,
-    Math.min(ctx.canvas.width, ctx.canvas.height) * 0.25,
-    ctx.canvas.width / 2,
-    ctx.canvas.height / 2,
-    Math.max(ctx.canvas.width, ctx.canvas.height) * 0.75
+    w/2,h/2,Math.min(w,h)*.19,
+    w/2,h/2,Math.hypot(w,h)*.5
   );
 
   gradient.addColorStop(0, 'rgba(0,0,0,0)');
-  gradient.addColorStop(1, edgeColor);
+  gradient.addColorStop(.76, edgeColor);
+  gradient.addColorStop(1, 'rgba(10,12,24,.38)');
 
   ctx.save();
   ctx.fillStyle = gradient;

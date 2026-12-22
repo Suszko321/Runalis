@@ -1,3 +1,4 @@
+import {scenery,surfacePattern,materialKey,shade,glow} from './highlandArt.js';
 import {TILE} from './data.js';
 import {BELLWADE,BELLWADE_DRAIN,PILGRIM_CROSSING,insideBellwade} from './bellwadeLayout.js';
 import {isBellwadeMill,BELLWADE_ROOM} from './bellwadeQuestData.js';
@@ -32,11 +33,47 @@ const floors={
  river:['#34585a','#365e5e','#375b5c'],race:['#53736c','#506e67','#52766e'],
  berm:['#6c7457','#656d52','#697052']
 };
+// Bake a continuous reed bank over the stepped shoreline. Keep the wet
+// stones on the blocked side of the channel. The headrace stays visible
+// between the mill wheel and the low strip of reeds in the main river.
+function riverBanks(c,world){
+ const ground=(x,y)=>world.tiles[y]?.[x]?.bellwadeGround;
+ for(let j=0;j<BELLWADE.h;j++)for(let i=0;i<BELLWADE.w;i++){
+  const tx=BELLWADE.x+i,ty=BELLWADE.y+j;
+  const g=ground(tx,ty),x=i*TILE,y=j*TILE;
+  if(g==='berm'){
+   for(let k=0;k<4;k++){
+    const px=x+13+Math.round(hash(tx*3+k,ty)*9-k*3);
+    const py=y+8+k*8;
+    shade(c,px,py,29,12,.64);
+    scenery(c,k%3?'fern':'slate',px,py+7,41,26);
+   }
+   continue;
+  }
+  if(g!=='race'&&g!=='river')continue;
+  for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+   const edge=ground(tx+dx,ty+dy);
+   if(!edge||['river','berm','race','deck'].includes(edge))continue;
+   for(let step=0;step<3;step++){
+    const n=hash(tx*3+step+dx,ty*7+dy);
+    const px=x+(dx?16+dx*(15+n*4):5+step*11);
+    const py=y+(dy?16+dy*(15+n*5):4+step*11);
+    const size=15+Math.round(n*21);
+    shade(c,px+3,py+4,24,12,.58);
+    scenery(c,n>.61?'fern':'slate',px,py+9,size,size*.62);
+    box(c,'rgba(151,188,169,.44)',px-dx*11-4,py-dy*11+4,4+n*5,1);
+   }
+  }
+ }
+}
 const surfaces=new WeakMap();
 function bake(world){
  const layer=document.createElement('canvas');
  layer.width=BELLWADE.w*TILE;layer.height=BELLWADE.h*TILE;
  const c=layer.getContext('2d');
+ const river=surfacePattern(c,'river',BELLWADE.x*TILE,BELLWADE.y*TILE);
+ const stonework=surfacePattern(c,'slabs',BELLWADE.x*TILE,BELLWADE.y*TILE);
+ const paving=surfacePattern(c,'road',BELLWADE.x*TILE,BELLWADE.y*TILE);
  for(let dy=0;dy<BELLWADE.h;dy++)for(let dx=0;dx<BELLWADE.w;dx++){
   const tx=BELLWADE.x+dx,ty=BELLWADE.y+dy;
   const g=world.tiles[ty]?.[tx]?.bellwadeGround,p=floors[g];if(!p)continue;
@@ -77,6 +114,15 @@ function bake(world){
    const px=hash(tx*6+i,ty),py=hash(tx,ty*6+i);
    box(c,px<.45?'#aa9874':'#73664f',x+px*30,y+py*30,i%4+1,1);
   }
+  if(river&&(g==='river'||g==='race')){
+   c.fillStyle=river;c.globalAlpha=.68;c.fillRect(x,y,32,32);c.globalAlpha=1;
+  }
+  if(g==='deck'&&stonework){
+   c.fillStyle=stonework;c.globalAlpha=.59;c.fillRect(x,y,32,32);c.globalAlpha=1;
+  }
+  if(paving&&['street','lane','square','yard','foundation'].includes(g)){
+   c.globalAlpha=g==='square' ? .9 : .73;c.fillStyle=paving;c.fillRect(x,y,TILE,TILE);c.globalAlpha=1;
+  }
   if(['street','lane','square','yard'].includes(g))for(const [sx,sy]of [[0,-1],[0,1],[-1,0],[1,0]]){
    if(world.tiles[ty+sy]?.[tx+sx]?.bellwadeGround!=='meadow')continue;
    c.save();c.globalCompositeOperation='destination-out';
@@ -87,6 +133,7 @@ function bake(world){
    c.restore();
   }
  }
+ riverBanks(c,world);
  const south=PILGRIM_CROSSING.y+PILGRIM_CROSSING.h;
  const faceY=(south-BELLWADE.y)*TILE;
  for(let x=PILGRIM_CROSSING.x;x<PILGRIM_CROSSING.x+PILGRIM_CROSSING.w;x++){
@@ -98,6 +145,20 @@ function bake(world){
    stone(c,px,faceY+11,TILE-4,29,'#666b60','#454e48','#8b8b74');
    box(c,'#78938a',px-4,faceY+39,38,2);
   }
+ }
+ // Recess the arched spans below the deck. Their feet stay over river
+ // cells, leaving the sluice and the walkable approaches unobstructed.
+ const span=PILGRIM_CROSSING;
+ const start=(span.x-BELLWADE.x)*TILE,end=start+span.w*TILE;
+ for(let x=start+80;x<end-60;x+=128){
+  const tx=BELLWADE.x+Math.floor(x/TILE);
+  if(world.tiles[south]?.[tx]?.biome!=='water'||world.tiles[south+2]?.[tx]?.biome!=='water')continue;
+  shade(c,x,faceY+55,93,30,.77);
+  scenery(c,'ivy',x,faceY+85,145,92);
+ }
+ for(const dy of [faceY-span.h*TILE,faceY-9]){
+  stone(c,start,dy,end-start,12,'#766a58','#372f29','#b59671');
+  for(let x=start+12;x<end;x+=96)stone(c,x,dy-8,16,24);
  }
  // Dither the outer lip into the regional ground texture.
  c.save();c.globalCompositeOperation='destination-out';
@@ -120,7 +181,8 @@ export function drawBellwadeGround(c,world,camera,bounds){
  if(world.mode!=='overworld'||bounds.endX<BELLWADE.x||bounds.startX>=BELLWADE.x+BELLWADE.w||
     bounds.endY<BELLWADE.y||bounds.startY>=BELLWADE.y+BELLWADE.h)return;
  if(!world.tiles[BELLWADE.y]?.[BELLWADE.x]?.bellwadeAuthored)return;
- let layer=surfaces.get(world);if(!layer){layer=bake(world);surfaces.set(world,layer);}
+ let layer=surfaces.get(world);const art=materialKey('road','river','slabs','scenery');
+ if(!layer||layer.art!==art){layer=bake(world);layer.art=art;surfaces.set(world,layer);}
  c.drawImage(layer,Math.round(BELLWADE.x*TILE-camera.x),Math.round(BELLWADE.y*TILE-camera.y));
  if(world.bellwadeDrainClosed){
   c.save();c.beginPath();c.strokeStyle='#655d4d';c.lineWidth=3;
@@ -179,6 +241,18 @@ function building(c,o,actor){
  }
  const covering=actor&&Math.abs(actor.x-o.x)<w/2&&actor.y<o.y+4&&actor.y>o.y+(back-tall-16);
  if(covering)c.globalAlpha*=.31;
+ const house={clay:'inn',reed:'cottage',moss:'manor',mill:'smith',slate:'chapel'}[b.roof];
+ if(house&&b.id!=='toll'&&!b.open){
+  shade(c,0,front,w*.73,29,.79);
+  if(scenery(c,house,0,front+4,w+12,front-back+tall+9)){
+   glow(c,-w*.24,front-32,72,.42);
+   if(b.id==='mill'){
+    box(c,'#181718',-11,front-37,22,36);
+    box(c,'#ad9367',-11,front-3,22,3);
+   }
+   return;
+  }
+ }
  const facadeY=front-tall;
  box(c,'rgba(22,22,17,.32)',left-5,front-3,w+12,13);
  stone(c,left,front-26,w,26);
@@ -253,6 +327,10 @@ function props(c,o,world){
    c.font='bold 12px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#2f3025';c.fillText(o.name,0,-19);break;
   }
   case 'stall':{
+   if(scenery(c,o.trade==='produce'?'produce':'trade',0,9,91,81)){
+    if(o.trade!=='produce')produce(o.trade,-24,-14);
+    glow(c,26,-38,55,.36);break;
+   }
    shadow(70);const colors={bread:['#826031','#d0a75f'],produce:['#893f38','#c68658'],fish:['#456b64','#92a590']}[o.trade];
    for(const x of [-31,26])box(c,'#513d29',x,-41,4,49);
    plank(-30,-10,60);produce(o.trade,-24,-17);

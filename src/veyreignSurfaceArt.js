@@ -1,5 +1,6 @@
 import {TILE} from './data.js';
 import {terrainPattern} from './spriteArt.js';
+import {brazier,surfaceRect,material} from './highlandArt.js';
 import {drawOrrakaiCliffFace,drawOrrakaiStairRun,orrakaiArchitectureReady,orrakaiShinglePattern} from './orrakaiRenderer.js';
 import {drawNarrativeProp} from './propArt.js';
 import {
@@ -134,12 +135,15 @@ export function drawVeyreignSurfaceGround(c,world,camera){
   const p=view(c,world,camera);if(!p)return;
   // The context below is in castle-local coordinates. Sample textures at the
   // constant world origin of those coordinates, independent of the camera.
-  const paving=terrainPattern(c,2,materialOrigin);
+  const paving=material('slabs');
   const flagstone=terrainPattern(c,4,materialOrigin);
   c.save();c.translate(p.x,p.y);
   for(const rect of VEYREIGN_MESA){
     const [x,y,w,h]=px(rect);if(!visible(p,x,y,w,h))continue;
-    pavers(c,paving,'#454047','rgba(39,30,46,.66)',x,y,w,h);
+    if(paving){
+      surfaceRect(c,paving,x,y,w,h,x+materialOrigin.x,y+materialOrigin.y);
+      box(c,'rgba(39,30,46,.66)',x,y,w,h);
+    }else pavers(c,terrainPattern(c,2,materialOrigin),'#454047','rgba(39,30,46,.66)',x,y,w,h);
   }
   for(const {tx,ty} of cliffCells){
     const x=tx*TILE,y=ty*TILE;if(visible(p,x,y,32,32))rock(c,x,y,tx,ty);
@@ -419,7 +423,7 @@ function lamp(c,x,y){
   glow.addColorStop(0,'rgba(203,70,77,.35)');glow.addColorStop(1,'rgba(151,36,57,0)');
   box(c,glow,x-50,y-70,100,100);
   c.save();c.filter='hue-rotate(-37deg) saturate(.92)';
-  const drawn=drawNarrativeProp(c,{propType:'purificationBrazier',scale:1.02},x,y-7);
+  const drawn=brazier(c,x,y,72)||drawNarrativeProp(c,{propType:'purificationBrazier',scale:1.02},x,y-7);
   c.restore();
   if(!drawn){
     box(c,'#51434c',x-9,y-23,18,21);

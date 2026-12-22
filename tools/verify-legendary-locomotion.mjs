@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const require=createRequire(import.meta.url);
 const {createCanvas,Image}=require(process.env.RUNALIS_CANVAS_MODULE);
-globalThis.document={createElement:()=>createCanvas(1,1)};
+globalThis.document={createElement:()=>createCanvas(1,1),addEventListener(){}};
 globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
 const {drawHumanActor}=await import('../src/humanRenderer.js');
 const {spriteArtStatus,humanSpriteReady}=await import('../src/spriteArt.js');

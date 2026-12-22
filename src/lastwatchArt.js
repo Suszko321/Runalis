@@ -1,3 +1,4 @@
+import {surfaceRect,material,scenery,glow as firelight,shade} from './highlandArt.js';
 import {TILE} from './data.js';
 import {LASTWATCH_CRYPTS_ID,LASTWATCH_GATES} from './lastwatchLayout.js';
 import {drawGarrisonDead,drawLastwatchDevice,drawSepulchralFigure,lastwatchStill} from './lastwatchFigures.js';
@@ -59,6 +60,8 @@ export function drawLastwatchGround(c,world,camera,bounds){
  const crypt=world.mode==='dungeon'&&world.dungeonId===LASTWATCH_CRYPTS_ID;
  if(!crypt&&(world.mode!=='overworld'||bounds.startX>99||bounds.startY>180||bounds.endY<139))return;
  c.save();
+ const street=crypt?null:material('road');
+ const grass=crypt?null:material('heath');
  for(let ty=bounds.startY;ty<bounds.endY;ty++)for(let tx=bounds.startX;tx<bounds.endX;tx++){
   const cell=world.tiles[ty]?.[tx],kind=crypt?cell?.lastwatchCrypt:cell?.lastwatchSurface;
   if(!kind)continue;
@@ -121,6 +124,10 @@ export function drawLastwatchGround(c,world,camera,bounds){
     }
    }
    if(n===2)fill(c,'#a59677',x+10,y+7,7,2);
+  }
+  if(cell.passable&&kind!=='threshold'){
+   const layer=kind==='yard'?grass:street;
+   if(layer){c.globalAlpha=.67;surfaceRect(c,layer,x,y,TILE,TILE,tx*TILE,ty*TILE);c.globalAlpha=1;}
   }
   if(siegeEdges.has(tx+','+ty)){
    fill(c,'#48433b',x+1,y+21,19,3);fill(c,'#635044',x+3,y+18,21,3);
@@ -327,13 +334,23 @@ export function drawLastwatchObject(c,o,camera,view,world){
  c.save();
  switch(o.lastwatchArt){
  case 'gate':gatehouse(c,o,x,y,view,world);break;
- case 'tower':tower(c,x-34,y+17,68,142);flag(c,x,y-53);break;
+ case 'tower':
+  if(scenery(c,'keep',x,y+17,104,159)){firelight(c,x-14,y-109,94,.6);break;}
+  tower(c,x-34,y+17,68,142);flag(c,x,y-53);break;
  case 'rampart':
   masonry(c,x-28,y-58,56,38);
   for(let i=0;i<4;i++){fill(c,stone[2],x-19+i*4,y-19+i*5,36-i*4,4);fill(c,stone[0],x-19+i*4,y-15+i*5,36-i*4,1);}break;
  case 'barracks':case 'stores':{
   const barracks=o.lastwatchArt==='barracks',w=o.artWidth,h=o.artHeight;
   const top=y-h+16,front=y+16;
+  shade(c,x+14,front,w*.87,33);
+  if(scenery(c,barracks?'manor':'cottage',x,front,w+16,barracks?149:117)){
+   if(barracks){
+    scenery(c,'manor',x,front-129,w+16,171);
+    scenery(c,'standard',x-40,front-6,37,86);
+   }
+   firelight(c,x+22,y-26,80,.49);break;
+  }
   masonry(c,x-w/2,top,w,h+2);
   const roof=barracks?'#54524a':'#635449';
   polygon(c,roof,[[x-w/2-7,top+10],[x,top-19],[x+w/2+7,top+10],[x+w/2+7,front-40],[x,front-51],[x-w/2-7,front-40]]);

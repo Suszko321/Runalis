@@ -27,9 +27,10 @@ const origin = 'http://orrakai.test';
       const {draw} = await import('/src/render.js');
       const {asset} = await import('/src/spriteArt.js');
       const {orrakaiArtReady} = await import('/src/orrakaiRenderer.js');
+      const {material} = await import('/src/highlandArt.js');
       const canvas = document.querySelector('canvas');
       window.review = {canvas, draw, world: createCapitalHubWorld(), player: createPlayer('Street review'),
-        artReady: () => orrakaiArtReady() && asset('props-core').ready && asset('terrain-core').ready};
+        artReady: () => !!material('scenery') && orrakaiArtReady() && asset('props-core').ready && asset('terrain-core').ready};
     });
     await page.waitForFunction(() => review.artReady());
     const evidence = await page.evaluate(async () => {
@@ -58,16 +59,25 @@ const origin = 'http://orrakai.test';
       const pixel = x => Array.from(ctx.getImageData(x - camera.x + 3, 1357 - camera.y, 1, 1).data);
       const depth = {behindPier: pixel(1060), behindOpening: pixel(1160), inFront: pixel(1270)};
 
-      const {sprites: {gate}} = await (await fetch('/assets/environment/orrakai/manifest.json')).json();
-      const drawImage = ctx.drawImage.bind(ctx);
+      // The party cutaway draws the gate in a scratch buffer before compositing.
+      const gate = [257,257,254,237];
+      const prototype = CanvasRenderingContext2D.prototype;
+      const drawImage = prototype.drawImage;
       let gateDraws = 0;
-      ctx.drawImage = (image, ...args) => {
-        if (image.src?.endsWith('/orrakai/architecture.png') && gate.every((value, i) => value === args[i])) gateDraws++;
-        drawImage(image, ...args);
+      prototype.drawImage = function(image, ...args) {
+        if (image.src?.endsWith('/highlands/scenery.png') && gate.every((value, i) => value === args[i])) gateDraws++;
+        drawImage.call(this,image, ...args);
       };
       Object.assign(player, {x: 1060, y: 1360});
-      draw(ctx, world, player, camera);
-      ctx.drawImage = drawImage;
+      try { draw(ctx, world, player, camera); }
+      finally { prototype.drawImage = drawImage; }
+      const arrival = [];
+      queueOrrakaiPerimeterLayers(ctx,world,camera,arrival,[world.spawn]);
+      ctx.fillStyle='#00ff00';
+      ctx.fillRect(world.spawn.x-camera.x-4,world.spawn.y-camera.y-30,8,8);
+      drawObjects(ctx,{...world,objects:[]},camera,null,arrival);
+      const visible=Array.from(ctx.getImageData(world.spawn.x-camera.x,world.spawn.y-camera.y-26,1,1).data);
+      if(visible.join(',')!=='0,255,0,255')throw Error('South gate covered the arriving player');
 
       const canWalk = (x, y) => isActorPositionPassable(world, x, y, 12);
       const canCross = (x, y, dy) => {

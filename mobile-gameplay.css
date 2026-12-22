@@ -5,7 +5,7 @@ body.mobile-input {
  --mobile-stick-size:clamp(104px,28dvh,136px);--mobile-skill-size:clamp(40px,10dvh,48px);
  --mobile-attack-size:calc(var(--mobile-skill-size) * 1.65);--mobile-utility-size:40px;
  --mobile-skill-radius:calc(var(--mobile-skill-size) * 1.65);
- --mobile-attack-right:calc(var(--mobile-skill-radius) * .77 + var(--mobile-skill-size) / 2 + var(--mobile-utility-size) + 6px);
+ --mobile-attack-right:calc(var(--mobile-skill-radius) * .77 + var(--mobile-skill-size) / 2 + var(--mobile-utility-size) + 10px);
  --mobile-attack-bottom:calc(var(--mobile-attack-size) / 2 + 20px);
  --mobile-status-width:min(210px,calc(100vw - var(--mobile-safe-left) - var(--mobile-safe-right) - 148px));
  --mobile-map-size:clamp(64px,20dvh,96px);

@@ -2662,6 +2662,7 @@ function renderUnitFrames(player,world,notice) {
     ...activeSummons.map(summon => summonUnitFrame(summon,player))
   ];
 
+  frame.classList.toggle('solo-vitals',!partyEntries.length && world?.mode!=='act1Opening');
   const tutorial = frame.querySelector('#trackedQuestHud');
   frame.innerHTML = `
     ${playerUnitFrame(player,notice)}
@@ -2683,9 +2684,11 @@ function playerUnitFrame(player,notice) {
   const progression = getProgressionSummary(player);
   const combatLevel = progression.combatLevel || player.combatLevel || 1;
   const sin = getSinMeter(player);
+  const hpPercent=Math.min(100,Math.max(0,100*(player.hp||0)/Math.max(1,player.maxHp||1)));
 
   return `
     <div class="unit-frame player-unit-frame ${notice ? 'level-glow' : ''}">
+      <div class="vitality-glass" aria-hidden="true" style="--health:${hpPercent}%"></div>
       <div class="unit-portrait ${escapeHtml(portraitClass)}">
         ${hudPortraitMarkup(player)}
       </div>

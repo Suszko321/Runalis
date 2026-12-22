@@ -250,6 +250,19 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   if(equippedShield&&!shieldStowed&&rearShield)drawShield();
   const spriteUsesClassicHead = customHeadReady() || !['short', 'ponytail'].includes(hairStyle);
   if (useSprite) {
+    // The replacement layers mask the baked collar and belt. Back the seams
+    // under the clothing, in the same integer pose as the replacement crops.
+    if(armoredArms||replacementLegs){
+      ctx.save();
+      ctx.fillStyle='#241d20';
+      const dy=Math.round(bob);
+      if(armoredArms){
+        ctx.fillRect(-4,dy-28,8,9);
+        ctx.fillRect(-6,dy-23,12,20);
+      }
+      ctx.fillRect(-6,dy-9,12,9);
+      ctx.restore();
+    }
     ctx.save();
     // Keep the generated head, torso and legs; replace baked arms with jointed sprites.
     if(armoredArms){

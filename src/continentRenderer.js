@@ -1,10 +1,12 @@
 // Pixel ground follows exactly the same cell geometry used by collision.
 // Cached surfaces are bounded and rebuilt after source art becomes ready.
+import {materialKey,gorge} from './highlandArt.js';
 import {drawEasternCell} from './easternTerrainArt.js';
 import {TILE} from './data.js';
 import {terrainPattern,asset} from './spriteArt.js';
 import {drawEchorynGround} from './echorynRenderer.js';
 import {continentGroundColor,continentEcologyAt,CONTINENT_ESCARPMENTS} from './continentDefinition.js';
+import {dressTerrain} from './landscapeRelief.js';
 import {drawRoadSurface} from './roadSurfaceArt.js';
 import {EASTWATCH} from './eastwatchBorder.js';
 // Native player-density ground; twelve native chunks have the same maximum
@@ -109,6 +111,7 @@ function surface(world,cx,cy){
   }
   if(t.bridge){box(c,t.roadClass==='imperial'?'#726e59':'#3d362c',x,y,32,32);for(let j=0;j<32;j+=8){box(c,t.roadClass==='imperial'?'#b8aa83':'#99835d',x,y+j,32,6);box(c,'#443f31',x,y+j+6,32,2);}if(!world.tiles[ty-1]?.[tx]?.bridge)box(c,'#c9b688',x,y,32,4);}
  }
+ dressTerrain(c,world,ox,oy,SIZE);
  drawRoadSurface(c,world,ox,oy,SIZE);
  // Cliff faces are visible below their collision ridge, with passable steps
  // cut out of the same authored band rather than decorative impassable pixels.
@@ -121,9 +124,17 @@ export function drawContinentalGround(ctx,world,camera){
  const right=camera.x+ctx.canvas.width,bottom=camera.y+ctx.canvas.height;
  const west=world.echorynPresentation;
  if(west&&camera.x>=0&&camera.y>=0&&right<=east&&bottom<=south)return drawEchorynGround(ctx,west,camera);
- const ready=!!asset('terrain-core')?.ready;let state=caches.get(world);if(!state||state.ready!==ready){state={ready,chunks:new Map()};caches.set(world,state);}
+ const maxX=world.width*TILE,maxY=world.height*TILE;
+ const edge=camera.x<0||camera.y<0||right>maxX||bottom>maxY;
+ if(edge){
+  gorge(ctx,camera);
+  ctx.save();ctx.beginPath();
+  ctx.rect(-Math.round(camera.x),-Math.round(camera.y),maxX,maxY);ctx.clip();
+ }
+ const ready=String(!!asset('terrain-core')?.ready)+materialKey('heath','road','crag','scenery','river');let state=caches.get(world);if(!state||state.ready!==ready){state={ready,chunks:new Map()};caches.set(world,state);}
  for(let y=Math.floor(camera.y/SIZE);y<Math.ceil(bottom/SIZE);y++)for(let x=Math.floor(camera.x/SIZE);x<Math.ceil(right/SIZE);x++){
-  if(west&&x>=0&&y>=0&&(x+1)*SIZE<=east&&(y+1)*SIZE<=south)continue;
+  if(x<0||y<0||x*SIZE>=maxX||y*SIZE>=maxY)continue;
+  if(west&&(x+1)*SIZE<=east&&(y+1)*SIZE<=south)continue;
   const key=`${x},${y}`;let image=state.chunks.get(key);if(!image){image=surface(world,x,y);state.chunks.set(key,image);if(state.chunks.size>MAX_GROUND)state.chunks.delete(state.chunks.keys().next().value);}else{state.chunks.delete(key);state.chunks.set(key,image);}
   ctx.drawImage(image,Math.round(x*SIZE-camera.x),Math.round(y*SIZE-camera.y),SIZE,SIZE);
  }
@@ -134,6 +145,7 @@ export function drawContinentalGround(ctx,world,camera){
   ctx.rect(left,top,Math.round(area.right-camera.x)-left,Math.round(area.bottom-camera.y)-top);
   ctx.clip();drawEchorynGround(ctx,west,camera,area);ctx.restore();
  }
+ if(edge)ctx.restore();
  return true;
 }
 export function continentalGroundStats(world){return {cachedGround:caches.get(world)?.chunks.size||0,maxGround:MAX_GROUND};}

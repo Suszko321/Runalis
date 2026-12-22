@@ -92,6 +92,12 @@ for path in sorted(SPRITES.glob('*.json')):
                 local_rects=path.stem.startswith('petalknight-rose-'))
     elif {'width', 'height', 'states', 'frames'} <= meta.keys():
         inspect(path.stem, meta['width'], meta['height'], meta['frames'], len(meta['states']))
+    elif path.stem.startswith('boss-armory-') and meta.get('sheet') == path.stem:
+        inspect(path.stem, meta['width'], meta['height'], 1, 1, rects=[meta['rect']])
+    elif path.stem == 'focus-projectiles' or (path.stem.startswith('veyreign-') and path.stem.endswith('-compact')):
+        # Compact bats hold each source pose across several animation ticks.
+        inspect(path.stem, meta['width'], meta['height'], meta['columns'], meta['rows'],
+                frames=meta.get('identityCount'))
     else:
         errors.append(f'{path.name}: unrecognized atlas metadata; add an explicit adapter')
 
@@ -100,6 +106,12 @@ for name, width, height, columns, rows in [
     ('human-identity', 48, 48, 8, 13),
     ('terrain-core', 64, 64, 4, 2),
     ('tideglass-rapier', 64, 96, 1, 1),
+    ('bellwade-drowned-bloom', 112, 100, 5, 2),
+    ('bellwade-impact-debris', 16, 16, 4, 1),
+    ('bellwade-ritual-kit', 24, 24, 3, 1),
+    *((f'fae-spirit-{kind}', 128, 112, 6, 5) for kind in ('fairy', 'golem', 'hunter')),
+    *((f'waverider-{kind}-{form}', 128, 144, 6 if kind == 'nymph' else 8, 5)
+      for kind in ('nymph', 'reef', 'fragment') for form in ('base', 'cryomancer', 'sunken')),
 ]:
     inspect(name, width, height, columns, rows)
 

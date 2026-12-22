@@ -77,3 +77,71 @@ html body #unitFramesHud #trackedQuestHud.orrakai-opening-objective .tracked-que
 html body #unitFramesHud #trackedQuestHud.orrakai-opening-objective .orrakai-opening-lead {
   border-top:1px solid #8d784f66;margin-top:3px;padding-top:3px;color:#e2cc9e;
 }
+
+/* Keep tutorial objectives and the expandable party column in their existing
+   layout. Only the short solo frame fits below the collection feed. */
+.vitality-glass { display:none }
+@media (min-width:1120px) and (min-height:640px) {
+  html body:not(.mobile-input) #unitFramesHud.solo-vitals:not(:has(#trackedQuestHud,.unit-bloodline-row,.skill-points-ready,.level-glow,.sunken-depth,.unit-bar.sin)) {
+    top:auto!important;
+    bottom:7px!important;
+    left:10px!important;
+    width:374px!important;
+    gap:0!important;
+  }
+  html body:not(.mobile-input) #unitFramesHud.solo-vitals:not(:has(#trackedQuestHud,.unit-bloodline-row,.skill-points-ready,.level-glow,.sunken-depth,.unit-bar.sin)) .player-unit-frame {
+    position:relative;
+    margin-left:57px;
+    grid-template-columns:1fr!important;
+    background:linear-gradient(180deg,#211b18ed,#0f0e10f7 60%,#09090bed)!important;
+    border:1px solid #6c563a!important;
+    box-shadow:inset 0 0 0 2px #0d0907,inset 0 0 0 3px #594330,0 3px 12px #000b!important;
+    padding:7px 12px 7px 43px!important;
+    overflow:visible!important;
+    & .unit-portrait {
+      position:absolute!important;
+      top:7px;left:41px;
+      width:30px!important;height:30px!important;
+      border-radius:50%!important;
+    }
+    & .unit-title-row, & .unit-level-row {margin:0 0 0 35px!important;line-height:14px!important}
+    & .unit-title-row b {font-size:13px!important}
+    & .unit-bar-row {margin:1px 0!important;line-height:12px!important}
+    & .unit-bar {height:9px!important;border-color:#785d41!important}
+    & .unit-bar.hp>div {background:linear-gradient(#f07c63,#9b2222 55%,#59161c)!important}
+    & .unit-bar.spirit>div {background:linear-gradient(#8cb7ef,#346394 55%,#142b59)!important}
+    & .vitality-glass {
+      display:block;position:absolute;left:-62px;bottom:-7px;
+      width:104px;height:104px;
+      background:url("assets/ui/iron-vitality.png") center/contain no-repeat;
+      filter:drop-shadow(1px 3px 4px #000a);
+    }
+    & .vitality-glass::before {
+      content:"";position:absolute;inset:18% 13% 10%;border-radius:50%;
+      background:radial-gradient(ellipse at 27% 25%,#fff9,transparent 7%),
+        radial-gradient(ellipse at 40% 33%,transparent 34%,#13051194 74%,#000),
+        linear-gradient(to top,#610919,#bf1726 var(--health),#19161a var(--health),#352933);
+      box-shadow:inset 0 0 7px 2px #090409, inset 1px 2px 4px #fff6;
+    }
+  }
+  html body:not(.mobile-input) #combatSkillHud .combat-hud-title {
+    display:block!important;
+    position:absolute;
+    bottom:100%;right:8px;
+    background:#150f0eee;
+    border:1px solid #786043;
+    color:#ebd6a1;
+    font: bold 12px/18px Georgia,serif;
+    padding:0 8px;
+  }
+  html body:not(.mobile-input) #combatSkillHud .combat-hud-title b {display:none}
+  html body:not(.mobile-input) #combatSkillHud .twilight-actionbar {
+    background:linear-gradient(#231e1ce8,#100e10e8);
+    border:1px solid #786043;
+    box-shadow:inset 0 0 0 2px #0a0808,0 2px 8px #0008;
+  }
+  html body:not(.mobile-input) #combatSkillHud .combat-hud-slot {
+    background:radial-gradient(ellipse at center,#2b2321,#080809)!important;
+    box-shadow:inset 0 0 0 2px #100c09,inset 0 0 0 3px #453426!important;
+  }
+}

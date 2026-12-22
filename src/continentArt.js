@@ -1,6 +1,7 @@
 // A modular, explicitly pixelated scenery kit. Every new silhouette is built
 // from native world-pixel drawings and drawn without image
 // smoothing. Art caches do not contain gameplay or alter collision.
+import {scenery,shade,gate,brazier,glow,surfaceRect,material} from './highlandArt.js';
 import {drawTownBuildingArt} from './environmentArt.js';
 import {drawOrrakaiWallArt,drawOrrakaiWallCap} from './orrakaiRenderer.js';
 import {drawForestKit} from './echorynRenderer.js';
@@ -20,6 +21,10 @@ const PALETTES={
  cosmic:{ink:'#272631',dark:'#45414e',stone:'#c0c1b3',light:'#e8e3cf',roof:'#767089',roofLight:'#b9afc8',gold:'#c8b978',glass:'#8a89b4',wood:'#656368',green:'#656f68'},
  blackglass:{ink:'#151d25',dark:'#273041',stone:'#4a5764',light:'#889caa',roof:'#3d4557',roofLight:'#778095',gold:'#9cacbd',glass:'#918db5',wood:'#5b6570',green:'#465563'}
 };
+const SCENERY={
+ Tower:'tower',Pollard:'oak',Granary:'cottage',Abbey:'chapel',Market:'trade',Wagon:'cart',
+ Fountain:'fountain',Cairn:'slate',Ruin:'ruins',House:'inn'
+};
 const KNOWN=new Set(['Court','Wall','House','Granary','Abbey','Tower','Gate','Pine','Willow','Farm','Market','Ruin','Aqueduct','CausewayPier','Spire','Sign','InscribedWall','TimberStack','Wagon','Fountain','Scales','Stairs','Boardwalk','FishRack','ReedBed','WardStakes','Bell','Brazier','Sluice','Cairn','SignalStandard','BellFrame','StarInstrument','Waterwheel','DyeLine','StormHarp','GlassBloom','MadderBed','Pollard','SailMill','FerryHull']);
 
 export function drawContinentalObject(ctx,o,camera,player=null){
@@ -31,6 +36,51 @@ export function drawContinentalObject(ctx,o,camera,player=null){
  // Roof/pier fading follows proximity behind their own silhouette, and is
  // presentation-only. It cannot remove walls or change traversable space.
  if(o.fadeBehind&&player&&Math.abs(player.x-o.x)<w*.44&&player.y<o.y+8&&player.y>o.y-h)ctx.globalAlpha*=.3;
+ if(type==='Wall'&&o.style==='orrakai'){
+  // Exterior objects are specified around the centre of the wall footprint.
+  const vertical=h>w;
+  drawOrrakaiWallArt(ctx,x-w/2,y-h/2,w,h,vertical,{x:o.x-x,y:o.y-y});
+  ctx.restore();return true;
+ }
+ if(type==='Farm'){
+  const cols=Math.ceil(w/145),rows=Math.ceil(h/100);
+  const sw=w/cols,sh=h/rows;
+  const name=o.style==='wheat'||o.style==='aureate'?'wheat':'crop';
+  let drawn=false;
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+   drawn=scenery(ctx,name,x-w/2+sw*(i+.5),y-h+sh*(j+1),sw,sh);
+  }
+  if(drawn){ctx.restore();return true;}
+ }
+ if(type==='Gate'&&gate(ctx,x,y+10,w,h)){ctx.restore();return true;}
+ if(type==='Brazier'&&brazier(ctx,x,y,h)){ctx.restore();return true;}
+ if(SCENERY[type]){
+  const tall=type==='Tower',tree=type==='Pollard';
+  const nw=tall?Math.max(w,h*.62):w,nh=tree?Math.max(h,w):h;
+  if(!o.fadeBehind&&player&&player.y+18<o.y&&player.y>o.y-nh&&Math.abs(player.x-o.x)<nw*.48)ctx.globalAlpha*=.3;
+  const variant=Number(o.variant||0);
+  let name=SCENERY[type];
+  if(type==='Ruin'||o.ruined)name=['vault','ruins','rubble','ivy'][variant%4];
+  else if(type==='Tower'&&o.style!=='orrakai')name='keep';
+  else if(type==='House')name=({aureate:'manor',fen:'cottage',pass:'smith'})[o.style]||'inn';
+  else if(type==='Market')name=o.style==='cosmic'?'tent':variant%2?'produce':'forge';
+  shade(ctx,x+nw*.15,y,nw*.72,Math.min(48,nh*.23));
+  if(scenery(ctx,name,x,y,nw,nh)){
+   if(tall)glow(ctx,x-nw*(name==='keep' ? .13 : 0),y-nh*.84,99,.63);
+   if(type==='House'||type==='Market')glow(ctx,x+nw*.21,y-nh*.35,86,.33);
+   ctx.restore();return true;
+  }
+ }
+ if(type==='Wall'&&o.style!=='frontier'){
+  const surface=material('slabs');
+  if(surface){
+   surfaceRect(ctx,surface,x-w/2,y-h,w,h,o.x-w/2,o.y-h);
+   ctx.fillStyle='rgba(12,11,18,.35)';ctx.fillRect(x-w/2,y-h+6,w,h-6);
+   ctx.fillStyle='#897d69';ctx.fillRect(x-w/2,y-h,w,2);
+   ctx.fillStyle='#1c191d';ctx.fillRect(x-w/2,y-4,w,4);
+   ctx.restore();return true;
+  }
+ }
  if(type==='Wall'&&o.style==='frontier'){
   const cameraOrigin={x:o.x-x,y:o.y-y};
   if(o.stoneCap)drawOrrakaiWallCap(ctx,x-w/2,y-h,w,h,cameraOrigin);
@@ -54,9 +104,15 @@ export function drawContinentalObject(ctx,o,camera,player=null){
   if(bytes<=WORLD_ART_STANDARD.sceneryCacheBytes){pieces.set(key,bitmap);cacheBytes+=bytes;}
  }}else {pieces.delete(key);pieces.set(key,bitmap);}
  if(bitmap&&type==='Court'){
+  const road=material('road');
+  if(road){
+   surfaceRect(ctx,road,x-w/2,y-h,w,h,o.x-w/2,o.y-h);
+   ctx.restore();return true;
+  }
   let patterns=floorPatterns.get(ctx);if(!patterns){patterns=new WeakMap();floorPatterns.set(ctx,patterns);}
   let pattern=patterns.get(bitmap);if(!pattern){pattern=ctx.createPattern(bitmap,'repeat');patterns.set(bitmap,pattern);}
   ctx.translate(Math.round(x-w/2),y-h);ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
+
  }else if(bitmap)ctx.drawImage(bitmap,Math.round(x-w/2),y-h,w,h);
  if(bitmap&&type==='SailMill'){
   ctx.save();ctx.translate(x,y-h*.61);ctx.rotate(performance.now()*.00016);

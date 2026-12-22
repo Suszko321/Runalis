@@ -213,7 +213,13 @@ async function seeForkLabels(page, labels) {
     assert.match(await talk(page,'orrakaiRoadScout'),/glowing Nav Stone.*broken wagon/);
     await choices(page,[]);
     await walkRoad(page,[[14.5,13.5],[20,20],[26.5,28.5],[31,32]]);
-    await seeForkLabels(page,['↓ Old Well · Lower Road','Tower Vigil → Danger']);
+    await seeForkLabels(page,['↓ Old Well · Lower Road']);
+    // The eastern warning is now an authored watchfire, not a second sign.
+    assert.ok(await page.evaluate(()=>{
+      const {world,camera,canvas}=openingGame();
+      const fire=world.objects.find(o=>o.id==='act1TowerRoadWatchfire'&&o.propType==='campfire');
+      return fire&&fire.x>camera.x&&fire.x<camera.x+canvas.width&&fire.y>camera.y&&fire.y<camera.y+canvas.height;
+    }),'The watchfire is in view at the lower road fork');
     if (process.env.RUNALIS_FORK_SCREENSHOT) await page.screenshot({path:process.env.RUNALIS_FORK_SCREENSHOT});
     await walkRoad(page,[[32,34],[32,42],[37,52]]);
     await seeForkLabels(page,['↘ Old Well','Patrols →']);

@@ -45,6 +45,30 @@ export function drawMinimapLineArt(ctx,world,{centerWorld,worldRadius,scale,r,is
  const inRange=s=>Math.max(s.x1,s.x2)>=centerWorld.x-worldRadius&&Math.min(s.x1,s.x2)<=centerWorld.x+worldRadius&&Math.max(s.y1,s.y2)>=centerWorld.y-worldRadius&&Math.min(s.y1,s.y2)<=centerWorld.y+worldRadius;
  const line=s=>{ctx.moveTo(r+(s.x1-centerWorld.x)*scale,r+(s.y1-centerWorld.y)*scale);ctx.lineTo(r+(s.x2-centerWorld.x)*scale,r+(s.y2-centerWorld.y)*scale);};
  ctx.save();ctx.lineWidth=1.25;ctx.lineCap='round';ctx.strokeStyle=MINIMAP_LINE_COLORS.road;ctx.beginPath();
+ if(world.orrakaiRevision&&world.buildings){
+  // Project the capital's actual footprint and open terrace crossings. The
+  // radar owns clipping and draws all party, service and quest markers last.
+  const unit=(world.tileSize||32)*scale;
+  const ox=r-centerWorld.x*scale,oy=r-centerWorld.y*scale;
+  const block=(x,y,w,h,color)=>{
+   ctx.fillStyle=color;
+   ctx.fillRect(ox+x*unit,oy+y*unit,w*unit,h*unit);
+  };
+  block(4,5,64,40,'#594635');
+  block(5,6,62,38,'#3b342d');
+  for(const t of world.terraces||[]){
+   block(5,t.y,62,t.h,'#1c181b');
+   block(5,t.y,62,.45,'#927754');
+   for(const [a,b] of t.stairs)block(a,t.y,b-a+1,t.h,'#866d4b');
+  }
+  for(const b of world.buildings){
+   block(b.x,b.y,b.w,b.h,'#78624a');
+   block(b.x+.5,b.y+.5,b.w-1,b.h-1,'#211c20');
+   block(b.x+b.door,b.y+b.h-1,2,1,'#d4a761');
+  }
+  block(35,44,3,3,'#816b51');
+  block(35,4,3,2,'#816b51');
+ }
  if(world.continentId==='runalis'){
   const unit=world.tileSize||32;
   // Project the same river segments and basins beneath the road strokes.

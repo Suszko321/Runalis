@@ -1,11 +1,13 @@
 // A bounded, viewport-driven terrain cache and reusable forest kit.
 // Physical footprints come from echorynLayout; canopy fading never changes collision.
+import {materialKey,shade,scenery,material} from './highlandArt.js';
 import {TILE} from './data.js';
 import {asset,terrainPattern} from './spriteArt.js';
 import {echorynGroundColor,echorynRegionAt} from './echorynGeography.js';
 import {textureHash} from './echorynLayout.js';
 import {drawOrrakaiWallArt,drawOrrakaiStairArt,orrakaiArtReady,orrakaiArtKey} from './orrakaiRenderer.js';
 import {watchArtLoad} from './worldArtLoading.js';
+import {dressTerrain} from './landscapeRelief.js';
 import {drawRoadSurface} from './roadSurfaceArt.js';
 
 const CHUNK=512,MAX_CHUNKS=48,groundCaches=new WeakMap(),visibleTrees=new WeakMap(),treeArt=new Map();
@@ -20,6 +22,10 @@ export function drawEchorynLandmark(c,index,x,y,w,h){
  c.drawImage(landmarkKit.image,...landmarkRects[index],Math.round(x-w/2),Math.round(y-h),Math.round(w),Math.round(h));return true;
 }
 export function drawForestKit(c,index,x,y,w,h){
+ if(index>=0&&index<=7&&material('scenery')){
+  const name=['oak','oak','oak','thorn','pine','pine','snag','gallows'][index];
+  return scenery(c,name,x,y+5,w*(index===4?.72:index===5?.82:1),h*(index===4?1.06:.96));
+ }
  if(NATIVE_CANOPIES.has(index)&&nativeCanopies?.ready){c.drawImage(nativeCanopies.image,index%4*256,Math.floor(index/4)*304,256,304,Math.round(x-w/2),Math.round(y-h*295/304),Math.round(w),Math.round(h));return true;}
  if(!forestKit?.ready)return false;c.drawImage(forestKit.image,index%4*160,Math.floor(index/4)*192,160,192,Math.round(x-w/2),Math.round(y-h*186/192),Math.round(w),Math.round(h));return true;
 }
@@ -93,6 +99,7 @@ function groundChunk(world,bx,by){
   }
   if(t.echorynInterior){c.fillStyle=terrainPattern(c,3)||'#69513a';c.fillRect(px,py,32,32);}
  }
+ dressTerrain(c,world,ox,oy,CHUNK);
  drawRoadSurface(c,world,ox,oy,CHUNK);
  // Cliff and stair pixels follow the actual solid cells after POI construction.
  for(let y=by*16;y<(by+1)*16;y++)for(let x=bx*16;x<(bx+1)*16;x++){
@@ -140,7 +147,7 @@ function groundChunk(world,bx,by){
 export function drawEchorynGround(c,world,cam,area=null){
  if(!world.terrainFeatures?.echorynRevision)return false;
  watchLandmarkRects();
- const loaded=[asset('terrain-core')?.ready,landmarkKit?.ready,!!landmarkRects,orrakaiArtKey()].join(':');
+ const loaded=[asset('terrain-core')?.ready,landmarkKit?.ready,!!landmarkRects,orrakaiArtKey(),materialKey('heath','road','crag','scenery','river')].join(':');
  let state=groundCaches.get(world);
  if(!state||state.loaded!==loaded){state={loaded,chunks:new Map()};groundCaches.set(world,state);}
  const ax=Math.floor((area?.left??cam.x)/CHUNK),ay=Math.floor((area?.top??cam.y)/CHUNK),
@@ -184,10 +191,12 @@ function localTrees(c,world,cam){
 function overlaps(t,a){return a&&!a.dead&&a.alive!==false&&!a.remove&&a.y+18<t.y&&a.y>t.y-180*t.size&&Math.abs(a.x-t.x)<58*t.size;}
 function drawTree(c,t,cam,alpha=1){
  const size=t.size,x=Math.round(t.x-cam.x),y=Math.round(t.y-cam.y);
- c.save();c.globalAlpha=.28;c.fillStyle='#10211a';c.beginPath();c.ellipse(x+size*10,y+8,44*size,14*size,0,0,Math.PI*2);c.fill();c.globalAlpha=alpha;
+ shade(c,x+32*size,y+10*size,98*size,40*size,.64);
+ shade(c,x,y,48*size,14*size,.9);
+ c.save();c.globalAlpha=alpha;
  const index=t.kind==='pine'?4+t.seed%2:t.kind==='dead'?6+t.seed%2:t.seed%4;
  if(!drawForestKit(c,index,x,y,160*size,192*size))c.drawImage(treeSurface(t),x-64*size,y-152*size,128*size,160*size);
- if(alpha<.7){box(c,'#302f24',x-4*size,y-28*size,8*size,34*size);box(c,'#7a6746',x-2*size,y-27*size,2*size,31*size);}
+ if(alpha<.7&&!material('scenery')){box(c,'#302f24',x-4*size,y-28*size,8*size,34*size);box(c,'#7a6746',x-2*size,y-27*size,2*size,31*size);}
  c.restore();
 }
 export function drawEchorynForest(c,world,cam,player,layers=null,actors=[player]){

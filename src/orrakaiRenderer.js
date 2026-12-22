@@ -1,3 +1,4 @@
+import {scenery,material,materialKey,surfacePattern,shade,brazier,gate,gorge,glow} from './highlandArt.js';
 import {TILE} from './data.js';
 import {ORRAKAI_SOUTH_WALL_ROW,partitionGap} from './orrakaiLayout.js';
 import {insideHouse,houseDoor} from './houseLayout.js';
@@ -61,13 +62,24 @@ function wall(c,x,y,w,h=62,timber=false,camera={x:0,y:0}){
  for(let i=0;i<count;i++)sprite(c,timber?5:4,x+i*width,y,width+1,h);
 }
 function cobbles(c,x,y,w,h){
- const texture=terrainPattern(c,2);if(texture){c.fillStyle=texture;c.fillRect(x,y,w,h);box(c,'rgba(96,67,34,.2)',x,y,w,h);return;}
+ const texture=surfacePattern(c,'road')||terrainPattern(c,2);if(texture){c.fillStyle=texture;c.fillRect(x,y,w,h);box(c,'rgba(96,67,34,.2)',x,y,w,h);return;}
  box(c,'#494537',x,y,w,h);
  for(let row=0;row<h;row+=13)for(let col=-12;col<w;col+=25){const px=col+(row/13%2)*12,n=noise(px+x,row+y);c.fillStyle=['#716652','#756b57','#655e4d','#807159','#5d594b'][Math.floor(n*5)];c.beginPath();c.roundRect(x+px+1,y+row+1,22,10,3);c.fill();if(n>.7)box(c,'#948164',x+px+4,y+row+2,12,1);}
 }
 // Shared material kit for the same surviving architecture in the frontier.
 export function drawOrrakaiWallArt(c,x,y,w,h=72,vertical=false,camera={x:0,y:0}){
- if(vertical)masonry(c,x,y,w,h,false,camera);else wall(c,x,y,w,h,false,camera);
+ if(!vertical)return wall(c,x,y,w,h,false,camera);
+ if(!ready||w<18)return masonry(c,x,y,w,h,false,camera);
+ // Continue the same masonry course around north/south curtain walls.
+ const [sx,sy,sw,sh]=rects[4],rows=Math.ceil(h/108);
+ c.save();c.translate(x+w,y);c.rotate(Math.PI/2);
+ for(let row=0;row<rows;row++){
+  const begin=Math.floor(row*h/rows),end=Math.floor((row+1)*h/rows);
+  c.drawImage(atlas,sx+12,sy,sw-24,sh,begin,0,end-begin,w);
+ }
+ c.restore();
+ box(c,'rgba(12,11,16,.35)',x+w-6,y,6,h);
+ box(c,'rgba(231,198,148,.39)',x,y,2,h);
 }
 export function drawOrrakaiWallCap(c,x,y,w,h,camera){
  masonry(c,x+3,y+5,w-3,h-5,false,camera);
@@ -103,19 +115,19 @@ function drawTownStairs(c,x,y,w,h,overhang=true){
 function groundCanvas(world){
  const surface=document.createElement('canvas');surface.width=world.width*TILE;surface.height=world.height*TILE;
  const c=surface.getContext('2d');c.imageSmoothingEnabled=false;
- box(c,'#171f20',0,0,surface.width,surface.height);
+ if(!civicReady)box(c,'#171f20',0,0,surface.width,surface.height);
  // Bounded authored cliff faces frame the playable plateau.
  for(let y=0;y<surface.height;y+=155)for(const x of [0,60,2150,2220])civicSprite(c,2+(y%2),x,y,155,210);
  for(let x=0;x<surface.width;x+=140)for(const y of [0,1420])civicSprite(c,2+(x%3?1:0),x,y,170,220);
  c.save();c.beginPath();c.rect(5*TILE,6*TILE,62*TILE,39*TILE);c.clip();cobbles(c,5*TILE,6*TILE,62*TILE,39*TILE);c.restore();
  // Green edge gardens and earthen cart aprons are broad authored surfaces.
  for(const [x,y,w,h] of [[5,6,5,12],[5,21,2,10],[5,35,10,9],[59,35,8,9],[47,6,19,11]]){
-  c.fillStyle=terrainPattern(c,0)||'#434c34';c.fillRect(x*TILE,y*TILE,w*TILE,h*TILE);
+  c.fillStyle=surfacePattern(c,'heath')||terrainPattern(c,0)||'#434c34';c.fillRect(x*TILE,y*TILE,w*TILE,h*TILE);
   box(c,'rgba(21,24,14,.22)',x*TILE,y*TILE,w*TILE,h*TILE);
  }
  // Worn cart routes and irregular garden verges break up the broad paving.
  for(const [cx,cy,rx,ry,index] of [[36,39,4,4,1],[43,40,3,3,1],[11,38,5,4,1],[54,11,6,4,1],[63,25,2,5,0],[31,25,1.2,3,1]]){
-  c.save();c.beginPath();for(let i=0;i<18;i++){const a=i*Math.PI/9,r=.87+noise(i,cx)*.13;const x=(cx+Math.cos(a)*rx*r)*TILE,y=(cy+Math.sin(a)*ry*r)*TILE;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.clip();c.fillStyle=terrainPattern(c,index)||'#61543c';c.fill();c.restore();
+  c.save();c.beginPath();for(let i=0;i<18;i++){const a=i*Math.PI/9,r=.87+noise(i,cx)*.13;const x=(cx+Math.cos(a)*rx*r)*TILE,y=(cy+Math.sin(a)*ry*r)*TILE;i?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.clip();c.globalAlpha=index ? .38 : .65;c.fillStyle=(!index&&surfacePattern(c,'heath'))||terrainPattern(c,index)||'#61543c';c.fill();c.restore();
  }
  // A continuous paved walk gives the south doorways a landing inside the wall.
  const southWalk=(ORRAKAI_SOUTH_WALL_ROW-1)*TILE;
@@ -137,9 +149,17 @@ function groundCanvas(world){
  for(const [x,y] of [[5,18],[10,18],[46,32],[51,32],[56,32],[61,32]])civicSprite(c,2+(x%2),x*TILE,y*TILE-7,5*TILE,3*TILE+18);
  civicSprite(c,6,5*TILE,6*TILE-20,5*TILE,3*TILE+20);
  // Pine silhouettes are rooted only in inaccessible margins, never across streets.
- for(const [x,y,s] of [[2,10,1.7],[2,24,1.9],[1,36,1.8],[70,16,1.5],[70,30,1.8],[69,44,1.5]])drawPropSprite(c,9,x*TILE,y*TILE,s);
+ for(const [x,y,s] of [[2,10,1.7],[2,24,1.9],[1,36,1.8],[70,16,1.5],[70,30,1.8],[69,44,1.5]]){
+  if(!scenery(c,'pine',x*TILE,y*TILE,100*s,167*s))drawPropSprite(c,9,x*TILE,y*TILE,s);
+ }
+ for(const [x,y] of [[5,16],[6,17],[9,17],[5,28],[6,30],[6,43],[13,43],[61,9],[65,14],[66,17],[66,26],[64,29],[66,42]]){
+  shade(c,x*TILE,y*TILE,43,13);
+  scenery(c,'fern',x*TILE,y*TILE,45,38);
+ }
  for(const b of world.buildings){
   const x=b.x*TILE,y=b.y*TILE,w=b.w*TILE,h=b.h*TILE;
+  shade(c,x+w*.56,y+h+6,w*.86,67,.86);
+  shade(c,x+w,y+h*.6,77,h*.8,.66);
   box(c,'rgba(12,12,10,.3)',x+14,y+16,w+16,h+10);
   box(c,'#352b22',x,y,w,h);
   c.fillStyle=terrainPattern(c,b.id==='shrine'?4:3)||'#67503b';c.fillRect(x,y,w,h);
@@ -157,25 +177,100 @@ function groundCanvas(world){
     c.strokeStyle='#796343';c.lineWidth=17;c.stroke();
     c.restore();
   }
+  // The roof disappears indoors. Keep the room's corners in shadow and
+  // let a short band of warmer light fall across the floor from the door.
+  const light=c.createRadialGradient(x+w*.5,y+h*.58,0,x+w*.5,y+h*.58,Math.hypot(w,h)*.52);
+  light.addColorStop(0,'rgba(249,169,77,.08)');
+  light.addColorStop(.72,'rgba(17,10,9,.23)');
+  light.addColorStop(1,'rgba(5,5,11,.8)');
+  c.fillStyle=light;c.fillRect(x,y,w,h);
+  c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+  glow(c,(b.x+b.door+1)*TILE,y+h-10,130,.4,false);
+  c.restore();
   const dx=(b.x+b.door)*TILE,dy=(b.y+b.h-1)*TILE;
   box(c,'#b3a080',dx,dy,64,32);box(c,'#e0c08c',dx+2,dy+25,60,3);
  }
  return surface;
 }
+function cliffSkirt(c,world,cam){
+ const lip=world.height*TILE;
+ if(cam.y+c.canvas.height<lip-132)return;
+ // The southern road continues over a stone viaduct into the valley.
+ const dx=36.5*TILE-cam.x,dy=lip-cam.y;
+ if(dx>-96&&dx<c.canvas.width+96){
+  for(let row=1;row>=0;row--)scenery(c,'ivy',dx,dy+119+row*128,146,156);
+  c.save();
+  c.translate(Math.round(dx),Math.round(dy));
+  const road=material('road');
+  if(road){
+   // A fixed crop avoids making the main framebuffer a pattern target.
+   c.drawImage(road,214,102,96,70,-48,-32,96,70);
+   for(const side of [-1,1])wall(c,side*48-7,-32,14,71);
+   box(c,'#312b29',-55,35,110,5);
+  }
+  c.restore();
+ }
+ const start=Math.max(0,Math.floor(cam.x/83)-1);
+ const end=Math.min(Math.ceil(world.width*TILE/83),Math.ceil((cam.x+c.canvas.width)/83)+1);
+ for(let i=start;i<=end;i++){
+  const x=i*83-cam.x,n=noise(i,91);
+  if(i===14)continue;
+  const base=lip-cam.y;
+  // Extend the crags beyond the surface cache so its straight bottom never
+  // cuts off the rock silhouettes. The exit remains clear in the middle.
+  c.save();
+  c.beginPath();c.rect(i<14?dx-1500:dx+54,base-130,1446,319);c.clip();
+  civicSprite(c,2+i%2,x-71,base-96+n*14,166,151+n*71);
+  c.restore();
+  if(n>.69)scenery(c,'pine',x,base+28,89,157);
+ }
+}
 export function drawOrrakaiGround(c,world,camera){
  if(!world.orrakaiRevision)return false;
- const loaded=[orrakaiArtKey(),asset('terrain-core')?.ready,asset('props-core')?.ready].join(':');
+ if(camera.y<200||camera.y+c.canvas.height>1390||camera.x<200||camera.x+c.canvas.width>2100)gorge(c,camera);
+ const loaded=[materialKey('road','heath','scenery'),orrakaiArtKey(),asset('terrain-core')?.ready,asset('props-core')?.ready].join(':');
  let record=cache.get(world);if(!record||record.ready!==loaded){record={ready:loaded,surface:groundCanvas(world)};cache.set(world,record);}
  // One immutable 13.5 MiB surface per live capital, released with the world.
  const sx=Math.max(0,Math.floor(camera.x)),sy=Math.max(0,Math.floor(camera.y));
  const w=Math.min(c.canvas.width+2,record.surface.width-sx),h=Math.min(c.canvas.height+2,record.surface.height-sy);
  if(w>0&&h>0)c.drawImage(record.surface,sx,sy,w,h,sx-camera.x,sy-camera.y,w,h);
+ cliffSkirt(c,world,camera);
  return true;
 }
 function frontSegments(b){const x=b.x*TILE,y=(b.y+b.h)*TILE,w=b.w*TILE;return [[x,y,b.door*TILE],[(b.x+b.door+2)*TILE,y,w-(b.door+2)*TILE]];}
 function visible(c,b,cam){return (b.x+b.w)*TILE>cam.x-100&&b.x*TILE<cam.x+c.canvas.width+100&&(b.y+b.h)*TILE>cam.y-100&&b.y*TILE<cam.y+c.canvas.height+150;}
 function side(c,x,y,h,camera){c.fillStyle=terrainPattern(c,5,camera)||'#484339';c.fillRect(x,y-55,18,h+55);box(c,'rgba(21,18,14,.26)',x,y-55,18,h+55);box(c,'#81735b',x,y-55,4,h+55);for(let j=0;j<h+55;j+=20)box(c,'#9e8d6e',x,y-55+j,10,2);}
-export function queueOrrakaiPerimeterLayers(c,world,cam,layers){
+// Preserve the opening and opaque stone piers. Feather a small window in
+// the roof directly over each party member, including split-screen players.
+let archSurface;
+function drawGateLayer(c,foot,cam,party){
+ const width=288,height=208,left=32*TILE,top=foot-height;
+ const x=left-cam.x,y=top-cam.y;
+ const covered=party.filter(a=>Math.abs(a.x-left-width/2)<width/2+16&&a.y+18<foot&&a.y>top-24);
+ function draw(target,dx,dy){
+  if(!gate(target,dx+width/2,dy+height,width,height))sprite(target,6,dx,dy,width,height);
+ }
+ if(!covered.length){draw(c,x,y);return;}
+ if(!archSurface){
+  archSurface=document.createElement('canvas');
+  archSurface.width=width+160;archSurface.height=height+160;
+ }
+ const g=archSurface.getContext('2d');
+ g.clearRect(0,0,archSurface.width,archSurface.height);
+ g.imageSmoothingEnabled=false;
+ draw(g,80,80);
+ g.save();
+ g.globalCompositeOperation='destination-out';
+ for(const a of covered){
+  const u=80+Math.round(a.x-left),v=80+Math.round(a.y-top)-13;
+  const mask=g.createRadialGradient(u,v,32,u,v,80);
+  mask.addColorStop(0,'#000');mask.addColorStop(1,'transparent');
+  g.fillStyle=mask;g.fillRect(u-80,v-80,160,160);
+ }
+ g.restore();
+ c.drawImage(archSurface,Math.round(x-80),Math.round(y-80));
+}
+export function queueOrrakaiPerimeterLayers(c,world,cam,layers,party=[]){
  if(!world.orrakaiRevision)return;
  const x=Math.round(cam.x),y=Math.round(cam.y);
  if(southWallFoot>=y&&southWallTop<y+c.canvas.height){
@@ -187,15 +282,23 @@ export function queueOrrakaiPerimeterLayers(c,world,cam,layers){
  // The sprite's open arch reveals the actors behind it. Near-side actors, NPCs
  // and party members are drawn over the same masonry by the normal foot sort.
  for(const foot of [6*TILE,southWallFoot]){
-  if(foot<y||foot-190>y+c.canvas.height||41*TILE<x||32*TILE>x+c.canvas.width)continue;
-  layers.push({sortY:foot,drawActor:()=>sprite(c,6,32*TILE-x,foot-190-y,9*TILE,190)});
+  if(foot<y||foot-223>y+c.canvas.height||41*TILE<x||32*TILE>x+c.canvas.width)continue;
+  layers.push({sortY:foot,drawActor:()=>drawGateLayer(c,foot,cam,party)});
+ }
+ // Set the fire bowls on the solid cheeks at each stair landing.
+ for(const t of world.terraces)for(const [a,b] of t.stairs){
+  const foot=(t.y+t.h)*TILE;
+  for(const px of [a*TILE-58,(b+1)*TILE+58]){
+   if(px<x-120||px>x+c.canvas.width+120||foot<y-100||foot>y+c.canvas.height+170)continue;
+   layers.push({sortY:foot,drawActor:()=>brazier(c,px-x,foot-y,83)});
+  }
  }
  const pineFoot=47*TILE;
  if(pineFoot>=y&&pineFoot-225<y+c.canvas.height){
   for(const [tileX,scale] of [[5,1.7],[18,1.4],[57,1.8]]){
    const px=tileX*TILE-x;
    if(px<-115||px>c.canvas.width+115)continue;
-   layers.push({sortY:pineFoot,drawActor:()=>drawPropSprite(c,9,px,pineFoot-y,scale)});
+   layers.push({sortY:pineFoot,drawActor:()=>scenery(c,'pine',px,pineFoot-y,104*scale,156*scale)||drawPropSprite(c,9,px,pineFoot-y,scale)});
   }
  }
 }
@@ -243,11 +346,12 @@ export function drawOrrakaiOverhead(c,world,player,cam,actors=[]){
   }
   // Warm threshold lamps and restrained pools of light identify open doorways.
   const dx=(b.x+b.door+1)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
-  const glow=c.createRadialGradient(dx,dy-12,2,dx,dy-12,67);glow.addColorStop(0,'rgba(245,162,64,.19)');glow.addColorStop(1,'rgba(245,162,64,0)');c.fillStyle=glow;c.fillRect(dx-67,dy-79,134,134);
+  glow(c,dx,dy-12,67,.19);
+  glow(c,dx-37,dy-26,107,.5);
   box(c,'#2b251c',dx-41,dy-35,9,16);box(c,'#ffd18b',dx-39,dy-33,5,10);
  }
  for(const o of world.objects){
-  if(o.kind==='marketStall'&&player.y<o.y&&overlap(player,o.x-70,o.y-115,140,124)){c.save();c.globalAlpha=.2;civicSprite(c,o.id==='orrakaiFoodStall'?1:0,o.x-70-cam.x,o.y-115-cam.y,140,124);c.restore();}
+
   if(o.propType==='forge'||o.propType==='candleCluster'||o.propType==='purificationBrazier'){
     const x=o.x-cam.x,y=o.y-cam.y-15;if(x<-100||x>c.canvas.width+100||y<-100||y>c.canvas.height+100)continue;
     const radius=o.propType==='forge'?100:42,g=c.createRadialGradient(x,y,2,x,y,radius);g.addColorStop(0,o.propType==='forge'?'rgba(255,113,36,.25)':'rgba(255,211,117,.17)');g.addColorStop(1,'rgba(255,158,64,0)');c.fillStyle=g;c.fillRect(x-radius,y-radius,radius*2,radius*2);
@@ -272,7 +376,13 @@ export function drawOrrakaiFixture(c,o,cam,player){
  case 'shrine':drawEnvironmentProp(c,'runestone',x,y,{scale:1.4});drawTownDetailArt(c,10,x-28,y,25,37);break;
  case 'bankService':drawPropSprite(c,14,x,y+8,.45);break;
  case 'marketStall':{
-  if(civicSprite(c,o.id==='orrakaiFoodStall'?1:0,x-70,y-115,140,124))break;
+  c.save();
+  if(player&&player.y+18<o.y&&overlap(player,o.x-76,o.y-125,152,132))c.globalAlpha*=.26;
+  const name=o.id==='orrakaiFoodStall'?'produce':o.id==='orrakaiPactStall'?'trade':'forge';
+  const drawn=scenery(c,name,x,y+9,149,134)||civicSprite(c,o.id==='orrakaiFoodStall'?1:0,x-70,y-115,140,124);
+  if(drawn)glow(c,x+(name==='forge'?28:54),y-69,80,.39);
+  c.restore();
+  if(drawn)break;
   box(c,'#38281e',x-43,y-65,5,71);box(c,'#38281e',x+38,y-65,5,71);box(c,'#6b3433',x-48,y-72,96,29);for(let i=0;i<6;i++)box(c,i%2?'#ad7750':'#804742',x-48+i*16,y-72,16,5);box(c,'#33251d',x-43,y-22,86,29);box(c,'#916640',x-45,y-26,90,9);for(let i=0;i<7;i++)box(c,['#d0a565','#668451','#a96549'][i%3],x-33+i*10,y-31,7,7);break;
  }
  default:drawEnvironmentProp(c,'signpost',x+38,y,{scale:.8});break;

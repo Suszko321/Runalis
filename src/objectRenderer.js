@@ -1,3 +1,4 @@
+import {drawDressing,shade,glow,scenery} from './highlandArt.js';
 import {drawSeraphActor,drawSeraphFixture} from './seraphSprites.js';
 import {sampleEquipmentStance} from './weaponStance.js';
 import {drawAuthoredObject} from './worldAtmosphereRenderer.js';
@@ -100,6 +101,16 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
 
   // Actors and world objects share one foot-depth order. Presentation callbacks
   // keep simulation objects untouched and preserve NPC interaction identities.
+  // Grounding precedes loot and attack tells. Project away from the key light.
+  for (const o of objects){
+    const type=o.propType||o.kind;
+    const {x,y}=screen(o,camera);
+    if (o.house) shade(ctx,x+25,y+8,o.house.w*21,46,.78);
+    if (type==='marketStall'||o.bellwadeArt==='stall') shade(ctx,x+13,y+6,type==='marketStall'?112:65,30,.87);
+    if (type==='campfire'||type==='lantern'||type==='forge'||type==='purificationBrazier'||type==='marketStall'){
+      glow(ctx,x,y-9,type==='lantern'?110:152,type==='marketStall' ? .32 : .39);
+    }
+  }
   if(world.mode==='overworld' || world.mode==='travelRoute'){
     ctx.save();
     for(const object of objects){
@@ -218,6 +229,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
   if (drawContinentalObject(ctx, object, camera, questActor)) return;
   if (drawOrrakaiFixture(ctx, object, camera, questActor)) return;
 
+  if (drawDressing(ctx,object,object.x-camera.x,object.y-camera.y,questActor))return;
   if (drawAuthoredObject(ctx, object, camera, questActor)) return;
   const visualStatus = getVisualStatus(object, 'objects');
   const developerArtMode = isDeveloperArtMode();
@@ -3772,6 +3784,10 @@ function drawTownHerbPlanter(ctx, object, x, y) {
 // -----------------------------------------------------------------------------
 
 function drawCampfire(ctx, x, y) {
+  if(scenery(ctx,'camp',x,y+8,52,46)){
+    glow(ctx,x,y-15,90,.78);
+    return;
+  }
   if(drawEnvironmentProp(ctx,'campfire',x,y))return;
   drawShadow(ctx, x, y + 8, 14, 5);
 

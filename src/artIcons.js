@@ -79,7 +79,7 @@ function baseHudArtIcon(abilityId,fallback) {
   const extra=/hydro|water|tidal|current|riptide|deluge|wellspring|bubble/i.test(text)?1:/lightbringer|sunrise|gleam|dawn|solar/i.test(text)?2:/eldritch|void|rift|blackstar|crimson/i.test(text)?3:/bomb|flam|hellfire/i.test(text)&&!/smoke/i.test(text)?4:/smoke/i.test(text)?5:/trap|caltrop/i.test(text)?6:/grappl/i.test(text)?7:/guard|oath|bastion|judgment|consecrat|bulwark|lastrite|aegis/i.test(text)?0:null;
   if(extra!==null)return sheetIconMarkup('icons-extra',extra);
   if(/arrow|shot/i.test(text))return artIconMarkup(6);
-  if(/slash|cleave|strike/i.test(text))return artIconMarkup(0);
+  if(/basicAttack|slash|cleave|strike/i.test(text))return artIconMarkup(0);
   if(/necro|grave|lich|skeleton/i.test(text))return artIconMarkup(8);
   if(/thorn|briar|vine|root/i.test(text))return artIconMarkup(12);
   return fallback;

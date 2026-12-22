@@ -1,5 +1,42 @@
 # RUNALIS living visual audit and improvement register
 
+## 2D highland art pass · December 2026
+
+The root Canvas game now uses original raster scenery and materials created
+for Runalis from a supplied mountain-market reference. The player-scale
+pixel art, camera projection, map cells and foot sorting remain the basis
+of the scene. The new art is composed in the renderer, so actors can walk
+behind individual stalls, through the gateway and into buildings.
+
+| Location | Review points |
+| --- | --- |
+| Orrakai | South Gate opening and party cutaway, approach viaduct, terrace fires, market canopies, shop thresholds, forge furniture, solo vitals and street plan |
+| Echoryn and the continent | Road seams, roadside foliage, clear paths beneath trees, farms, marshes, crags, scattered ruins and eastern settlements |
+| Bellwade, Lastwatch, Eastwatch and Castle Veyr | Millrace and reed banks, bridge deck, building scale, open gate passage, fortress masonry, stairs and lamps |
+| Dungeons and side zones | Solid headroom above passages, contact shadows, stone courses, mines, wild growth, chapel and abyss fixtures, themed floors, unchanged gameplay markings |
+| Characters | Shirt, cuirass and leg combinations, collar and belt joins, four directions, changing feet, sprint and sampled attacks |
+
+### Art maintenance
+
+- The 46 tightly cropped props in `assets/environment/highlands/scenery.png`
+  are addressed by `sceneryRects` in `src/highlandArt.js`. Keep pixels outside
+  the silhouette transparent. The anchor is the horizontal center at the
+  bottom of each cutout. Seven WebP images supply tiling surfaces and one
+  distant view. The orb trim lives in `assets/ui/iron-vitality.png`.
+- Use the scene loader when introducing materials. Keep the native fallback
+  playable while a sheet is missing. Bake ground decoration at world
+  coordinates. Do not bake player masks, combat indicators or moving light.
+- In `world-lab.html`, compare Orrakai, its market, Hollow Road and the grave
+  and mine dungeons with the same camera and save. For edge cases use
+  `world-rebuild-lab.html` and the actual opening and south exit.
+- With the root server at port 8768 and `RUNALIS_NODE_MODULES` pointing
+  to a Playwright installation, run `node tools/verify-actor-seams.cjs`
+  and `node tools/verify-landscape-art.cjs`. The former checks rendered
+  poses. The latter checks atlas bounds, empty and overlapping cutouts,
+  cross-chunk pans with reduced motion and a wall changing back to floor.
+  The separate Pillow inventory covers the existing character and prop
+  sheets in `assets/art/sprites`.
+
 Initial assessment: 2026-10-31. Scope: architecture, repository-wide asset
 inventory, representative production renders and preservation safeguards.
 This is the foundation stage requested by the director; no graphical replacement

@@ -32,7 +32,8 @@ export function armorMotionFamily(profile,part){
 export function drawArmorMotionArt(ctx,profile,part,facing,x,y,bob,pose){
   const family=armorMotionFamily(profile,part);if(!family)return false;
   const a=asset(`armor-motion-${family}`);if(!a?.ready)return false;
-  const image=humanArmorImage(profile,family,pose?.bodyType)||factionArmorImage(a.image,profile);
+  const fitted=humanArmorImage(profile,family,pose?.bodyType);
+  const image=fitted||factionArmorImage(a.image,profile);
   const row={down:0,right:1,up:2,left:3}[facing]??0;
   // Generated gait cells vary the chest's volume. Use one fitted chest for
   // locomotion, with movement supplied by the shared body rig instead.
@@ -68,7 +69,9 @@ export function drawArmorMotionArt(ctx,profile,part,facing,x,y,bob,pose){
     drawSideLegArt(ctx,image,pose,facing,bob,true);
     ctx.restore();return true;
   }
-  if(part==='legs'&&['walk','run'].includes(pose?.state)){
+  // Only the legacy fallback has planted feet in all cells. The fitted
+  // sheet is built from the four live body poses, including both passing feet.
+  if(!fitted&&part==='legs'&&['walk','run'].includes(pose?.state)){
     // The atlas's first four poses keep the greaves planted. Articulate each
     // leg from the neutral pose instead of covering the gait with a rigid pair.
     const side=facing==='left'?-1:1,profile=facing==='left'||facing==='right';

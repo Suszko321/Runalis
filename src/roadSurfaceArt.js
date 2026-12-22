@@ -1,5 +1,6 @@
 // Ground chunks sample the same world-space road surface. The verge belongs to
 // the union of the roads, so a spur cannot draw an outline across another road.
+import {surfacePattern} from './highlandArt.js';
 import {TILE} from './data.js';
 
 const PIXEL=4, VERGE=12;
@@ -48,6 +49,7 @@ export function drawRoadSurface(ctx,world,originX,originY,size){
  const endX=originX+size,endY=originY+size;
  const segments=segmentsFor(features).filter(s=>intersects(s,originX,originY,endX,endY));
  if(!segments.length)return;
+ const paving=surfacePattern(ctx,'road',originX,originY);
  for(let y=originY;y<endY;y+=TILE)for(let x=originX;x<endX;x+=TILE){
   const tile=world.tiles[y/TILE]?.[x/TILE];
   if(!tile||tile.passable===false||tile.bridge||tile.causeway||tile.connector||tile.structureId||tile.echorynInterior||tile.biome==='water')continue;
@@ -92,6 +94,12 @@ export function drawRoadSurface(ctx,world,originX,originY,size){
    }
    if(stone>.28&&edge>9)drawPaver(ctx,px,py,lx,ly,stone);
    if(edge>7)drawCrack(ctx,px,py,lx,ly);
+   if(paving){
+    ctx.globalAlpha=clamp((edge+grain*8)/18,.12,1)*(.72+stone*.23);
+    ctx.fillStyle=paving;
+    ctx.fillRect(lx,ly,PIXEL,PIXEL);
+    ctx.globalAlpha=1;
+   }
   }
  }
 }

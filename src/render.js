@@ -1,3 +1,4 @@
+import {drawDungeonRelief} from './dungeonRelief.js';
 import {drawAct2Ground,drawAct2Enemy,drawAct2Tells,drawAct2Impacts} from './act2Art.js';
 import {drawVampireBat} from './vampireArt.js';
 import {drawEnemyNameplate,enemyPlateLayout} from './enemyNameplateArt.js';
@@ -136,6 +137,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawVeyreignGround(ctx,world,camera);
   drawIronMireGround(ctx,world,camera);
   drawAct2Ground(ctx,world,camera);
+  drawDungeonRelief(ctx,world,camera,viewport);
   drawHouseInteriors(ctx,world,camera,viewActor);
   drawSteamhallInteriorGround(ctx,world,camera,viewActor);
   drawSceneArtBack(ctx, world, camera);
@@ -145,7 +147,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawOrrakaiWalls(ctx, world, camera, viewActor);
   const depthActors = getDepthActors(world, player);
   const actorLayers = [];
-  queueOrrakaiPerimeterLayers(ctx, world, camera, actorLayers);
+  queueOrrakaiPerimeterLayers(ctx, world, camera, actorLayers, [player,...getActiveCoopPlayers(player)]);
   queueEastwatchLayers(ctx,world,camera,actorLayers);
   queueLastDawnKeepLayers(ctx,world,viewActor,camera,actorLayers,viewport);
   queueVeyreignSurfaceLayers(ctx,world,player,camera,actorLayers);

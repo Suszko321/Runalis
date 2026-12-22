@@ -1,4 +1,5 @@
 import {TILE} from './data.js';
+import {scenery,glow} from './highlandArt.js';
 import {drawOrrakaiWallArt} from './orrakaiRenderer.js';
 import {EASTWATCH} from './eastwatchBorder.js';
 
@@ -64,6 +65,10 @@ function drawGateTower(ctx,x,y,w,h,camera){
   ctx.fillStyle='#756e61';
   for(let merlon=6;merlon<w-10;merlon+=25)ctx.fillRect(x+merlon,y-65,15,4);
   const pole=x+w*.58;
+  if(scenery(ctx,'standard',pole,y+37,40,83)){
+    glow(ctx,x+13,y+6,70,.35);
+    return;
+  }
   ctx.fillStyle='#231e1c';ctx.fillRect(pole-16,y-10,34,5);
   ctx.fillStyle='#512f35';ctx.fillRect(pole-13,y-5,28,39);
   ctx.fillStyle='#926751';ctx.fillRect(pole-12,y-5,2,35);
