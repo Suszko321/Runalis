@@ -101,7 +101,11 @@ assert(minion>0);
 assert.equal(minionDamage(true),minion,'Wings cannot buff companions');
 const weaponDamage=wings=>{
   const f=setup([wildshape],'dullUtilityDagger');
-  if(wings)assert(cast(f,0));
+  if(wings){
+    assert(cast(f,0));
+    assert(!attack(f.p,f.w,log,now,aim),'a weapon cannot swing during the Wings cast');
+    step(f,.8);
+  }
   const e=enemy(f.w,f.p.x+22,f.p.y);
   assert(attack(f.p,f.w,log,now,aim));
   assert.equal(f.p.combatState.attackMove.weaponType,'dagger');
@@ -176,6 +180,8 @@ console.log('PASS Wings movement, direct damage, 17-second duration, 7-second po
   step(f,.65);assert(onLane.hp<onLane.maxHp);assert.equal(offLane.hp,offLane.maxHp);
   assert(cast(f,0));
   const distantHp=onLane.hp;
+  assert(!attack(p,f.w,log,now,aim),'finish the cast before the dagger combo');
+  step(f,.8);
   for(let i=0;i<3;i++){
     assert(attack(p,f.w,log,now,aim));p.y+=1;
     assert.equal(p.combatState.attackMove.weaponType,'dagger');

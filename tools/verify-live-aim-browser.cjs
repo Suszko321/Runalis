@@ -8,6 +8,8 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768',out=process.env.RUNA
    await page.addInitScript(()=>{Element.prototype.requestFullscreen=async()=>{throw Error('Unsupported in test');};});
    await page.route('**/src/main.js*',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/main.js','utf8')+'\nwindow.aimGame=()=>currentGame;'}));
    await launch(page,base);await page.waitForFunction(()=>window.aimGame?.()?.started&&!document.querySelector('#loadingScreen')?.classList.contains('active'));
+   // These checks intentionally use a world-space cursor in the classic view.
+   await page.keyboard.press('F6');
    await page.evaluate(async()=>{
     const g=aimGame(),{createPlayer,chooseClass,migratePlayer}=await import('/src/player.js'),{unlockActiveAbility}=await import('/src/abilityLoadoutSystem.js');
     const {x,y,story}=g.player;Object.assign(g.player,createPlayer('Live aim review'),{x,y,story,characterCreationComplete:true,act1OpeningPending:false});

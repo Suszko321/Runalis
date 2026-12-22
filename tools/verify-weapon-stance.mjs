@@ -28,7 +28,7 @@ const ally={...player,id:'ally',combatState:{}};assert.equal(sampleWeaponStance(
 let covered=0;
 for(const [id,item] of Object.entries(ITEMS))if(item.slot==='weapon'){
  const type=getGearVisualProfile(id,item).weaponType;
- if(['sword','dagger','axe','mace','hammer','spear','staff','scythe','spiritFocus'].includes(type)){
+ if(['sword','dagger','axe','mace','hammer','spear','staff','scythe','spiritFocus','grimoire'].includes(type)){
   assert.equal(canSheatheWeapon({equipment:{weapon:id}}),true,id);covered++;
  }else assert.equal(canSheatheWeapon({equipment:{weapon:id}}),false,id);
 }

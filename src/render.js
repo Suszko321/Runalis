@@ -160,9 +160,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   actorLayers.push({sortY:-Number.MAX_SAFE_INTEGER,
     drawActor:()=>{
       drawWorldEffects(ctx, world, camera, 'behind');
-      drawAct2Impacts(ctx,world,camera);
-      drawBellwadeHazards(ctx,world,camera,true);
-      drawBellwadeEndings(ctx,world,camera,player);
+      drawEncounterGround(ctx,world,camera,player);
     }});
   actorLayers.push({sortY:-Number.MAX_SAFE_INTEGER+1,
     drawActor:()=>drawWorldDrops(ctx, world, camera)});
@@ -171,11 +169,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   for (const enemy of world.enemies || []) if (enemy && enemy.alive !== false && !enemy.remove) {
     const p = screen(enemy, camera);
     if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({y: enemy.y+WORLD_ART_STANDARD.actorFootOffset,
-      drawActor: () => drawBellwadeBoss(ctx,enemy,camera,
-        ()=>drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,
-          ()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,
-            ()=>drawMalakarActor(ctx,enemy,world,()=>drawEnemy(ctx,enemy,camera,{hideNameplate:!nameplates.has(enemy)})))))),
-        world)});
+      drawActor: () => drawEncounterEnemy(ctx,enemy,world,camera,{hideNameplate:!nameplates.has(enemy)})});
   }
   const allies=getActiveCoopPlayers(player);
   const summonViewport=options.woundedSummonBars ? viewport : null;
@@ -205,13 +199,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawLastDawnKeepRoof(ctx,world,viewActor,camera,viewport);
 
   drawWorldEffects(ctx, world, camera, 'front');
-  drawMalakarTelegraphs(ctx,world,camera);
-  drawGroveTells(ctx,world,camera);
-  drawOrchardTells(ctx,world,camera);
-  drawIronMireTells(ctx,world,camera);
-  drawAct2Tells(ctx,world,camera);
-  drawBellwadeTells(ctx,world,camera);
-  drawVeyreignEffects(ctx,world,camera);
+  drawEncounterTells(ctx,world,camera);
   drawEnvironmentAtmosphere(ctx, world, camera, 'front', viewport);
   drawPresentationFront(ctx, world, player, camera, options);
   drawSceneArtFront(ctx, world, player, camera);
@@ -222,6 +210,30 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawWorldInteractionIndicators(ctx, world, camera, options.interactionActors || [player]);
 
   ctx.restore();
+}
+
+export function drawEncounterEnemy(ctx,enemy,world,camera,options){
+  drawBellwadeBoss(ctx,enemy,camera,
+        ()=>drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,
+          ()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,
+            ()=>drawMalakarActor(ctx,enemy,world,()=>drawEnemy(ctx,enemy,camera,options)))))),
+        world);
+}
+
+export function drawEncounterGround(ctx,world,camera,player){
+  drawAct2Impacts(ctx,world,camera);
+  drawBellwadeHazards(ctx,world,camera,true);
+  drawBellwadeEndings(ctx,world,camera,player);
+}
+
+export function drawEncounterTells(ctx,world,camera){
+  drawMalakarTelegraphs(ctx,world,camera);
+  drawGroveTells(ctx,world,camera);
+  drawOrchardTells(ctx,world,camera);
+  drawIronMireTells(ctx,world,camera);
+  drawAct2Tells(ctx,world,camera);
+  drawBellwadeTells(ctx,world,camera);
+  drawVeyreignEffects(ctx,world,camera);
 }
 
 function getDepthActors(world, player) {
@@ -353,7 +365,7 @@ function drawDownedIndicator(ctx, actor, camera) {
   ctx.restore();
 }
 
-function drawSummons(ctx, player, camera, summons = player.summons || [], viewport = null, now = 0) {
+export function drawSummons(ctx, player, camera, summons = player.summons || [], viewport = null, now = 0) {
   for (const summon of summons) {
     if (!summon || summon.alive === false) continue;
 
@@ -444,7 +456,7 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
   if (lastwatchArt||drawVeyreignBat(ctx,enemy,p.x,p.y)) {
     // Native 60x80 Bat Beast atlas shares normal health/status layers below.
   } else if (humanoid) {
-    drawHumanActor(ctx, getHumanoidEnemyActor(enemy), camera, {scale:1});
+    drawHumanActor(ctx, options.human||getHumanoidEnemyActor(enemy), camera, {scale:1});
   } else if (rasterEnemy) {
     // Preserve the authoritative reaction transform and status/tell layers.
   } else if (bossType === 'veyrWarden') {
@@ -491,7 +503,7 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
   drawEnemyStatus(ctx, enemy, p.x, p.y);
   drawFloatingTexts(ctx,enemy,camera);
 
-  if (!enemy.dead && enemy.hp > 0 && !enemy.veyreignFeral&&!enemy.lastwatchLantern) {
+  if (!options.perspective && !enemy.dead && enemy.hp > 0 && !enemy.veyreignFeral&&!enemy.lastwatchLantern) {
     const hpOffset = getEnemyHpOffset(enemy,ctx.canvas.height,ctx.canvas.width);
     drawEnemyNameplate(ctx,enemy,p.x,p.y-hpOffset,{hideLabel:!!enemy.hideEnemyNameplate||!!options.hideNameplate});
   }

@@ -126,6 +126,7 @@ import {
   requestBasicAttack,
   consumeAttackPressed,
   consumeAttackReleased,
+  castingAbility,
   updateBasicAttackInput,
   updateWeaponCombat,
   cancelHeavyAttackCharge,
@@ -379,7 +380,13 @@ export function updateCombat(player, world, input, dt, now, log) {
 
   const dedicatedGuard=safeInput.blockHeld&&player.actionState?.blocking;
   if (dedicatedGuard) cancelHeavyAttackCharge(player,world);
-  const abilityInput = player.activeChannel || vampireActionCommitted(player) || dedicatedGuard
+  const casting=castingAbility(player,now);
+  if(casting){
+    cancelHeavyAttackCharge(player,world);
+    safeInput.attackPressed=false;
+    safeInput.attackReleased=false;
+  }
+  const abilityInput = casting || vampireActionCommitted(player) || dedicatedGuard
     ? {...safeInput,attackPressed:false,attackHeld:false,attackReleased:false} : safeInput;
   if (hasWildshape(player,world,now)) {
     const pressed=consumeAttackPressed(abilityInput);
@@ -1065,6 +1072,7 @@ export function updateAbilityInput(player, world, input, dt, now, log) {
 
       const began = beginAbilityCharge(player, slot, ability, now);
       if (began) {
+        cancelHeavyAttackCharge(player,world);
         if(ability.id===IRONROOT_SLAM)player.abilityCharge.range=effectiveCombatAbility(player,ability).range;
         if(ability.centeredSinBlast)player.abilityCharge.blastRadius=readyAbility.range*(ability.subclassId?1:1+Math.max(0,getSkillTreeBonuses(player).judgmentSmiteRadiusPct||0)/160);
         updateActiveChargeAim(player, input, now);
@@ -1312,6 +1320,7 @@ export function useAbility(index, player, world, log, now = performance.now() / 
   }
 
   if (used) {
+    cancelHeavyAttackCharge(player,world);
     if (aimIntent && player.activeChannel?.abilityId === ability.id) player.activeChannel.aimIntent = aimIntent;
     if(!ability.tauntOnImpact)tauntWithAbility(player,world,ability,now);
     if(ability.sunkenBase)for(const fx of (world.effects||[]).slice(effectStart)){
@@ -1436,6 +1445,10 @@ function resolveAbilityId(index, player) {
 }
 
 export function canUseAbility(player, ability, log, now) {
+  if (player.combatState?.attacking&&!ability.heldBlock) {
+    log?.('Finish your weapon swing first.');
+    return false;
+  }
   if(ability.vampireMode==='form'&&player.vampireForm?.active)return true;
   if(vampireActionCommitted(player)){log?.('Finish the execution windup first.');return false;}
   if (player.activeChannel) { log?.('Finish or release your channel first.'); return false; }

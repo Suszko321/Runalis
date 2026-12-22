@@ -4763,7 +4763,8 @@ function shouldDrawObjectLabel(object, kind) {
 }
 
 function label(ctx, text, x, y, options = {}) {
-  if (!text) return;
+  // Perspective renders captions separately at a fixed screen size.
+  if (!text || ctx.runalisPoseAtlas) return;
 
   const safeText = String(text);
   const font = options.font || 'bold 12px sans-serif';

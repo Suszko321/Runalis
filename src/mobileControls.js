@@ -1,3 +1,4 @@
+import {orbitActive,turnOrbit} from './orbitCamera.js';
 import {HOTBAR_SLOT_COUNT} from './hotbarConfig.js';
 import {hudArtIcon} from './artIcons.js';
 import {mobileSkillSlotStyle,MOBILE_ATTACK_ICON} from './mobileHudLayout.js';
@@ -172,7 +173,9 @@ export function createMobileControls(game, actions) {
   });
   listen(game.canvas, 'pointermove', event => {
     if (event.pointerId !== aimPointerId) return;
-    event.preventDefault(); aimPoint = {x:event.clientX,y:event.clientY};
+    event.preventDefault();
+    if(aimPoint&&orbitActive(game))turnOrbit(game.orbit,(event.clientX-aimPoint.x)*.008,(event.clientY-aimPoint.y)*.005);
+    aimPoint = {x:event.clientX,y:event.clientY};
   });
   for (const type of ['pointerup','pointercancel','lostpointercapture']) listen(game.canvas,type,event => {
     if (event.pointerId !== aimPointerId) return;
@@ -196,7 +199,7 @@ export function createMobileControls(game, actions) {
       const locked = !!blocked() || game.primaryControllerActive;
       if (locked && !wasBlocked) {reset(); actions.cancelCharge();}
       wasBlocked = locked;
-      input.mouseAimActive = !locked && !!aimPoint;
+      input.mouseAimActive = !locked && !!aimPoint && !orbitActive(game);
       reticle.hidden = !input.mouseAimActive;
       if (input.mouseAimActive) {
         const rect = game.canvas.getBoundingClientRect();

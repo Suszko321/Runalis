@@ -98,6 +98,9 @@ import {
 } from './combat.js';
 
 import { draw } from './render.js';
+import {createOrbit,orbitActive,steerOrbit,toggleLock,turnOrbit} from './orbitCamera.js';
+import {drawThirdPerson} from './perspectiveView.js';
+import {shoulderActions,shoulderStride} from './shoulderCombat.js';
 import { drawSplitScreenHud } from './splitScreenHud.js';
 import {drawLootCollectionFeed} from './lootCollectionFeed.js';
 
@@ -419,6 +422,7 @@ class RunalisGame {
     this.musicCombatUntil = 0;
     this.musicBossUntil = 0;
 
+    this.orbit = createOrbit();
     this.keys = new Set();
     this.controllers = createControllerManager();
 
@@ -683,7 +687,7 @@ class RunalisGame {
       if(handleMalakarKeyboard(this,event))return;
       if (this.developerEditor?.handleKeyDown(event)) return;
       const key = event.key.toLowerCase();
-      if (this.getPrimaryControllerInput()?.connected && !isEditableTextTarget(event.target)) {
+      if (key !== 'f6' && this.getPrimaryControllerInput()?.connected && !isEditableTextTarget(event.target)) {
         return;
       }
 
@@ -757,6 +761,30 @@ class RunalisGame {
         return;
       }
 
+      if(key==='f6'){
+        event.preventDefault();
+        if(!event.repeat){
+          this.orbit.classic=!this.orbit.classic;this.orbit.lock=null;
+          this.orbit.evade=null;this.orbit.focus=null;this.orbit.heading=null;
+          this.mouseAimPosition=null;this.orbit.hint=null;
+          if(document.pointerLockElement===this.canvas)document.exitPointerLock();
+        }
+        return;
+      }
+      if(orbitActive(this)){
+        if(key==='l'&&getKeyboardAbilitySlot(key,this.player)<0){
+          if(!event.repeat)toggleLock(this);
+          return;
+        }
+        if(key==='f4'){
+          event.preventDefault();
+          if(!event.repeat){
+            if(document.pointerLockElement===this.canvas)document.exitPointerLock();
+            else this.canvas.requestPointerLock?.()?.catch(()=>this.log('Mouse capture unavailable. Use the arrow keys to look.'));
+          }
+          return;
+        }
+      }
       this.keys.add(key);
 
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
@@ -844,6 +872,12 @@ class RunalisGame {
       if (this.mobileControls) return;
       if (event.target.closest?.('#mobileControls,#mobileRotate') || event.sourceCapabilities?.firesTouchEvents) return;
       if (this.developerEditor?.handlePointerMove(event)) return;
+      if(orbitActive(this)&&!this.dialogue?.active&&!this.paused&&!isBlockingDomOverlayActive()&&!document.querySelector('.panel.open')){
+        if(document.pointerLockElement===this.canvas||event.buttons&2){
+          turnOrbit(this.orbit,event.movementX*.004,event.movementY*.003);
+        }
+        return;
+      }
       this.updateMousePosition(event);
     };
 
@@ -904,6 +938,9 @@ class RunalisGame {
         this.input.attackHeld = true;
       }
 
+      if(event.button===1&&orbitActive(this)&&getGuardBinding(this.player,'guardMouse')[0]!==1){
+        event.preventDefault();toggleLock(this);return;
+      }
       if (event.button === getGuardBinding(this.player,'guardMouse')[0]) {
         event.preventDefault();
         this.pointerBlockHeld = true;
@@ -931,6 +968,10 @@ class RunalisGame {
     };
 
     this.wheel = event => {
+      if(orbitActive(this)&&!this.dialogue?.active&&!this.paused&&event.target===this.canvas&&!document.querySelector('.panel.open')){
+        event.preventDefault();
+        this.orbit.zoom=Math.max(115,Math.min(255,this.orbit.zoom+Math.sign(event.deltaY)*15));return;
+      }
       this.developerEditor?.handleWheel(event);
     };
 
@@ -979,6 +1020,8 @@ class RunalisGame {
     closeWorkshopService(this);
     if (this.destroyed) return;
     this.destroyed = true;
+    if(document.pointerLockElement===this.canvas)document.exitPointerLock();
+    this.orbit.renderer?.pass.destroy();
     document.getElementById('mobileDialogue')?.remove();
     cancelPartyEntry(this,'',false);
     this.started = false;
@@ -1745,7 +1788,7 @@ class RunalisGame {
     updateCoopReviveTimers(this, dt, now);
     if(this.deathScreen?.active||caravanCinematicScene(this))return;
 
-    this.updateInputMovement();
+    this.updateInputMovement(dt);
     this.handleGameplayControllerInput(now, dt);
     updatePvpArena(this, dt, now);
 
@@ -1785,6 +1828,7 @@ class RunalisGame {
     }
 
     if (!hostControlLocked) {
+      if(orbitActive(this))shoulderActions(this,now);
       updateAbilityInput(this.player, this.world, this.input, dt, now, this.log);
       updateCombat(this.player, this.world, this.input, dt, now, this.log);
 
@@ -1988,6 +2032,8 @@ class RunalisGame {
   // ---------------------------------------------------------------------------
 
   drawWorld() {
+    const third=orbitActive(this);
+    if(document.pointerLockElement===this.canvas&&(!third||this.paused||this.dialogue?.active||isBlockingDomOverlayActive()||document.querySelector('.panel.open')))document.exitPointerLock();
     const climax=this.world?.dungeonState?.malakar;
     if(['ritual','introduction','handoff','dying'].includes(climax?.mode)){
       const zoom=Math.min(this.canvas.width/1180,this.canvas.height/1100);
@@ -2012,7 +2058,7 @@ class RunalisGame {
         draw(surface.getContext('2d'),this.world,this.player,this.renderCamera,{hideHud:true,interactionActors:members});
         this.ctx.imageSmoothingEnabled=false;
         this.ctx.drawImage(surface,0,0,this.canvas.width,this.canvas.height);
-      } else draw(this.ctx, this.world, this.player, this.renderCamera, {hideHud:false});
+      } else if(!third||!drawThirdPerson(this))draw(this.ctx, this.world, this.player, this.renderCamera, {hideHud:false});
       if(!sharedPartyHud)this.drawPartyDirectionIndicators(
         this.player,
         members,
@@ -2486,13 +2532,16 @@ class RunalisGame {
     }
   }
 
-  updateInputMovement() {
+  updateInputMovement(dt=1/60) {
+    const third=orbitActive(this);
+    this.input.shoulderView=third;
     const primary = this.getPrimaryControllerInput();
     let dx = 0;
     let dy = 0;
     // A fresh mouse move can steer a charge even with an idle gamepad plugged
     // in. Moving either stick returns aim to the controller immediately.
     if (primary?.connected && !primary.mobile && primary.hasAim) this.mouseAimPosition = null;
+    if(third)this.mouseAimPosition=null;
     if (this.mouseAimPosition) {
       const rect = this.canvas.getBoundingClientRect();
       this.input.mouseWorldX = (this.mouseAimPosition.x-rect.left)*this.canvas.width/rect.width/(this.coopCameraZoom||1) + this.renderCamera.x;
@@ -2514,10 +2563,10 @@ class RunalisGame {
       writeCombatAimToInput(this.input, this.player, aim, 160);
       applyCombatAimFacing(this.player, aim, { onlyRightStick: !this.input.attackHeld });
     } else {
-      if (this.keys.has('w') || this.keys.has('arrowup')) dy -= 1;
-      if (this.keys.has('s') || this.keys.has('arrowdown')) dy += 1;
-      if (this.keys.has('a') || this.keys.has('arrowleft')) dx -= 1;
-      if (this.keys.has('d') || this.keys.has('arrowright')) dx += 1;
+      if (this.keys.has('w') || !third&&this.keys.has('arrowup')) dy -= 1;
+      if (this.keys.has('s') || !third&&this.keys.has('arrowdown')) dy += 1;
+      if (this.keys.has('a') || !third&&this.keys.has('arrowleft')) dx -= 1;
+      if (this.keys.has('d') || !third&&this.keys.has('arrowright')) dx += 1;
 
       // Keep the cursor attached to its screen position as the camera moves.
       const aim = resolveActorCombatAim(this.player, {
@@ -2540,6 +2589,11 @@ class RunalisGame {
       dy /= magnitude;
     }
 
+    if(third){
+      const move=steerOrbit(this,primary,dt,dx,dy);
+      this.input.moveX=move.x;this.input.moveY=move.y;
+      return;
+    }
     this.input.moveX = dx;
     this.input.moveY = dy;
     this.input.pointerSteering=!!this.mouseAimPosition&&performance.now()-(this.lastPointerSteeringAt??-Infinity)<300;
@@ -2873,7 +2927,7 @@ class RunalisGame {
     this.player.walkTime = (this.player.walkTime || 0) + dt * 9;
 
     const speedMultiplier = getPlayerMovementMultiplier(this.player);
-    const speed = 205 * speedMultiplier;
+    const speed = 205 * speedMultiplier * (orbitActive(this)?shoulderStride(this.player):1);
 
     const next = applyDungeonPartyTether(
       this,

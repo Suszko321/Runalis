@@ -42,6 +42,12 @@ test('every melee weapon in the item catalogue executes its complete light chain
  for(const [id,item] of Object.entries(ITEMS)){
   if(item.slot!=='weapon'||id.startsWith('combo-test-'))continue;
   const f=fixture('sword');f.p.equipment.weapon=id;const type=getWeaponTypeFromPlayer(f.p);
+  if(type==='grimoire'){
+   f.p.spirit=100;
+   assert.ok(requestBasicAttack(f.p,f.w,aim,()=>{},f.time),id);
+   assert.equal(f.p.combatState.attackMove.kind,'projectile',id);
+   continue;
+  }
   if(['bow','crossbow','spiritFocus','eldritch'].includes(type))continue;
   assert.ok(MELEE_LIGHT_COMBOS[type],'Missing melee style for '+id);
   for(let stepIndex=0;stepIndex<3;stepIndex++){assert.ok(requestBasicAttack(f.p,f.w,aim,()=>{},f.time),id);assert.equal(f.p.combatState.attackMove.lightComboStep,stepIndex+1,id);finish(f);}

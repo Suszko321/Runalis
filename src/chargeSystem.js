@@ -11,7 +11,7 @@ export function canChargeAbility(ability) {
 }
 
 export function beginAbilityCharge(player, slotIndex, ability, now = performance.now() / 1000) {
-  if (!player || !ability || !canChargeAbility(ability)) return false;
+  if (!player || player.combatState?.attacking || !ability || !canChargeAbility(ability)) return false;
 
   player.abilityCharge = {
     active: true,

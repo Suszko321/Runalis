@@ -248,7 +248,7 @@ function drawTechniqueEffect(ctx,fx,camera) {
   ctx.restore();
 }
 
-export function drawCombatProjectiles(ctx, player, camera, now=performance.now()/1000) {
+export function drawCombatProjectiles(ctx, player, camera, now=performance.now()/1000, paintShot=null) {
   drawTechniqueEntities(ctx,player,camera,now);
   drawSubclassEntities(ctx,player,camera);
   if (!ctx || !player || !camera) return;
@@ -263,20 +263,25 @@ export function drawCombatProjectiles(ctx, player, camera, now=performance.now()
 
     if (!isOnScreen(ctx, x, y, 100)) continue;
 
-    if(drawFocusProjectile(ctx,projectile,x,y))continue;
+    if(paintShot){paintShot(projectile);continue;}
+    drawProjectilePose(ctx,projectile,x,y);
+  }
+}
+
+export function drawProjectilePose(ctx,projectile,x,y){
+    if(drawFocusProjectile(ctx,projectile,x,y))return;
 
     if (projectile.kind === 'necroticBolt') {
       drawNecroticBoltProjectile(ctx, projectile, x, y);
-      continue;
+      return;
     }
 
     if (projectile.kind === 'arrow' || projectile.kind === 'powerArrow') {
       drawArrowProjectile(ctx, projectile, x, y);
-      continue;
+      return;
     }
 
     drawGenericProjectile(ctx, projectile, x, y);
-  }
 }
 
 export function drawAttackVisual(ctx, player, camera) {
@@ -318,12 +323,16 @@ export function drawAttackVisual(ctx, player, camera) {
 
 export function drawActionStateVisuals(ctx, player, camera) {
   if (!ctx || !player || !camera) return;
+  if(camera.groundOnly){
+    drawAbilityChargeVisual(ctx,player,player.x-camera.x,player.y-camera.y);
+    return;
+  }
   drawTechniqueChannelPose(ctx,player,camera);
 
   const p = screen(player, camera);
   const reclaim=getSubclassCombatState(player)?.oath?.reclaim;
   if(reclaim?.remaining>0&&player.hp>0&&(!player.lifeState||player.lifeState==='alive'))drawOathReclaimAura(ctx,p.x,p.y,reclaim.remaining);
-  if(player.activeChannel?.ability?.frostBeam)drawCryoBeam(ctx,player.activeChannel,p.x,p.y);
+  if(!camera.perspective&&player.activeChannel?.ability?.frostBeam)drawCryoBeam(ctx,player.activeChannel,p.x,p.y);
   drawFaeSpiritWard(ctx,player,p.x,p.y);
   const state = player.actionState || {};
 
@@ -352,7 +361,7 @@ export function drawActionStateVisuals(ctx, player, camera) {
     drawLightbringerShieldVisual(ctx, player, p.x, p.y);
   }
 
-  if (hasActiveDawncarverChannel(player)) {
+  if (!camera.perspective&&hasActiveDawncarverChannel(player)) {
     drawDawncarverChannelVisual(ctx, player, camera);
   }
 
@@ -361,7 +370,12 @@ export function drawActionStateVisuals(ctx, player, camera) {
   }
 
   drawCastBuildupVisual(ctx, player, p.x, p.y);
-  drawAbilityChargeVisual(ctx, player, p.x, p.y);
+  if(!camera.perspective)drawAbilityChargeVisual(ctx, player, p.x, p.y);
+}
+
+export function drawChannelBeams(ctx,player,camera){
+  if(player.activeChannel?.ability?.frostBeam)drawCryoBeam(ctx,player.activeChannel,player.x-camera.x,player.y-camera.y);
+  if(hasActiveDawncarverChannel(player))drawDawncarverChannelVisual(ctx,player,camera);
 }
 
 export function drawWorldEffects(ctx, world, camera, layer) {
@@ -413,7 +427,7 @@ function drawNecroticBoltProjectile(ctx, projectile, x, y) {
   const profile = getProjectileVisualProfile(projectile);
   const t = projectile.age || performance.now() / 1000;
   const pulse = 1 + steppedSine(t, 18, 0.12, 12);
-  const angle = Math.atan2(projectile.dirY || 0, projectile.dirX || 1);
+  const angle = Math.atan2(projectile.dirY || 0, projectile.dirX ?? 1);
 
   ctx.save();
   ctx.translate(x, y);
@@ -448,7 +462,7 @@ function drawNecroticBoltProjectile(ctx, projectile, x, y) {
 
 function drawArrowProjectile(ctx, projectile, x, y) {
   const profile = getProjectileVisualProfile(projectile);
-  const angle = Math.atan2(projectile.dirY || 0, projectile.dirX || 1);
+  const angle = Math.atan2(projectile.dirY || 0, projectile.dirX ?? 1);
   const power = projectile.kind === 'powerArrow';
   const pulse = 0.82 + Math.sin((projectile.age || 0) * 24) * 0.18;
 
@@ -477,7 +491,7 @@ function drawArrowProjectile(ctx, projectile, x, y) {
 
 function drawGenericProjectile(ctx, projectile, x, y) {
   const profile = getProjectileVisualProfile(projectile);
-  const angle = Math.atan2(projectile.dirY || 0, projectile.dirX || 1);
+  const angle = Math.atan2(projectile.dirY || 0, projectile.dirX ?? 1);
   const size = Number(profile.size || 1);
   ctx.save();
   ctx.translate(x, y);
@@ -1940,7 +1954,7 @@ function drawVineWhipEffect(ctx, fx, camera, alpha, t) {
   const ex = fx.endX - camera.x;
   const ey = fx.endY - camera.y;
 
-  const dirX = fx.dirX || 1;
+  const dirX = fx.dirX ?? 1;
   const dirY = fx.dirY || 0;
   const sideX = -dirY;
   const sideY = dirX;
@@ -2580,7 +2594,7 @@ function drawThornbinderVerdantWoundEffect(ctx, x, y, fx, alpha, t) {
 }
 
 function drawSlashEffect(ctx, x, y, fx, alpha, t) {
-  const dirX = fx.dirX || 1;
+  const dirX = fx.dirX ?? 1;
   const dirY = fx.dirY || 0;
 
   const sideX = -dirY;
@@ -2632,7 +2646,7 @@ function drawSlashEffect(ctx, x, y, fx, alpha, t) {
 }
 
 function drawWeaponWindupEffect(ctx, x, y, fx, alpha, t) {
-  const dirX = fx.dirX || 1;
+  const dirX = fx.dirX ?? 1;
   const dirY = fx.dirY || 0;
   const angle = Math.atan2(dirY, dirX);
   const radius = (fx.radius || 28) * (0.86 + t * 0.14);
@@ -3151,7 +3165,7 @@ function drawMercenaryShotEffect(ctx, fx, camera, alpha, t, marked) {
 }
 
 function drawArrowVolleyEffect(ctx, x, y, fx, alpha, t) {
-  const baseAngle = Math.atan2(fx.dirY || 0, fx.dirX || 1);
+  const baseAngle = Math.atan2(fx.dirY || 0, fx.dirX ?? 1);
   const range = (fx.range || 220) * (0.25 + easeOutCubic(t) * 0.75);
   const arrows = 5;
 
@@ -3228,7 +3242,7 @@ function drawFellhunterShotEffect(ctx, fx, camera, alpha, t, marked) {
 }
 
 function drawFellhunterFlamingArrowVolleyEffect(ctx, x, y, fx, alpha, t) {
-  const baseAngle = Math.atan2(fx.dirY || 0, fx.dirX || 1);
+  const baseAngle = Math.atan2(fx.dirY || 0, fx.dirX ?? 1);
   const range = (fx.range || 240) * (0.2 + easeOutCubic(t) * 0.82);
   const arrows = 6;
 
@@ -3269,7 +3283,7 @@ function drawFellhunterGadgetEffect(ctx, fx, camera, alpha, t) {
   ctx.save();
 
   if (fx.kind === 'fellhunterPracticalStrike') {
-    const angle = Math.atan2(fx.dirY || 0, fx.dirX || 1);
+    const angle = Math.atan2(fx.dirY || 0, fx.dirX ?? 1);
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.globalAlpha = alpha * 0.78;

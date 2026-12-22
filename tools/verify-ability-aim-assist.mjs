@@ -37,6 +37,9 @@ for(const id of ['hydromancerWaterTorrent','waveriderPressureSpear','lightbringe
 for(let slot=0;slot<4;slot++) {
   const c=tempoFixture('lightbringerGleamBolt'),enemy=c.w.enemies[0];
   Object.assign(enemy,target(c.p,180,8));
+  // This legacy class is no longer selectable in character creation.
+  // Exercise its projectile using the saved class, with normal use checks.
+  c.p.classId='lightbringer';
   c.p.slot=slot+1;
   const aim=slot%2?{...facing,rightStickAimX:1,rightStickAimY:0}:{...facing,mouseAimActive:true,mouseWorldX:c.p.x+150,mouseWorldY:c.p.y};
   assert.ok(useAbility(0,c.p,c.w,()=>{},c.now(),aim));

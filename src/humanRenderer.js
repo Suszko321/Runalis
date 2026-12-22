@@ -1,3 +1,4 @@
+import {shoulderPose} from './shoulderAnimation.js';
 import {gearDye,DYE_SLOTS} from './gearDye.js';
 import {drawRoyalVampire} from './vampireArt.js';
 import {drawFaeWings} from './faeWingsArt.js';
@@ -79,7 +80,7 @@ const APPEARANCE_EYE_COLORS = {
 
 import {figureShadow} from './figureLight.js';
 export function drawHumanActor(ctx, actor, camera, options = {}) {
-  figureShadow(ctx,actor.x-camera.x,actor.y-camera.y+18);
+  if(!camera.perspective)figureShadow(ctx,actor.x-camera.x,actor.y-camera.y+18);
   if(drawRoyalVampire(ctx,actor,camera))return;
   const scale = options.scale ?? actor.scale ?? 1;
 
@@ -107,6 +108,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
     animationPose.rootRotation=0;
     animationPose.rootScaleX=1;animationPose.rootScaleY=1;
   }
+  if(camera.perspective&&options.isPlayer)shoulderPose(animationPose,actor);
   const {
     bob,
     step,
@@ -146,7 +148,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(scale, scale);
 
-  drawActorShadow(ctx, 0, 18, 16, 5);
+  if(!camera.perspective)drawActorShadow(ctx, 0, 18, 16, 5);
 
   ctx.translate(animationPose.rootOffsetX || 0, animationPose.rootOffsetY || 0);
   if (animationPose.rootRotation) ctx.rotate(animationPose.rootRotation);

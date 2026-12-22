@@ -631,13 +631,21 @@ export function requestHeavyAttack(player, world, input, log, now) {
   return requestWeaponAttack(player, world, input, log, now, { heavy: true });
 }
 
+// Only the actor performing the cast is occupied. Existing projectiles,
+// summons, persistent ground spells and other party members keep updating.
+export function castingAbility(player,now=performance.now()/1000){
+  const pose=player?.visualAction;
+  return !!(player?.activeChannel||player?.abilityCharge?.active||
+    (pose?.abilityId&&pose.startedAt<=now&&now<pose.startedAt+pose.duration));
+}
+
 export function updateBasicAttackInput(player, world, input, dt, now, log) {
   const state = ensureCombatState(player);
   const pressed = consumeAttackPressed(input);
   const released = consumeAttackReleased(input);
   const held = !!input?.attackHeld;
 
-  if (!player || Number(player.hp ?? 1) <= 0 || input?.suppressAttackInput) {
+  if (!player || Number(player.hp ?? 1) <= 0 || input?.suppressAttackInput || castingAbility(player,now)) {
     cancelHeavyAttackCharge(player, world);
     return false;
   }
@@ -704,8 +712,8 @@ export function cancelHeavyAttackCharge(player, world = null) {
 
   const x = Number(player?.x || 0);
   const y = Number(player?.y || 0);
-  const dirX = Number(state.heavyChargeAimX || player?.dirX || 0);
-  const dirY = Number(state.heavyChargeAimY || player?.dirY || 1);
+  const dirX = Number(state.heavyChargeAimX ?? player?.dirX ?? 0);
+  const dirY = Number(state.heavyChargeAimY ?? player?.dirY ?? 1);
   const ready = !!state.heavyChargeReady;
 
   resetHeavyChargeState(state);
@@ -731,7 +739,7 @@ function requestWeaponAttack(player, world, input, log, now, options = {}) {
   const state = ensureCombatState(player);
   const heavyRequested = !!options.heavy;
 
-  if (!canStartAttack(player)) return false;
+  if (!canStartAttack(player)||castingAbility(player,now)) return false;
 
   if (state.attacking) {
     if (canQueueCombo(state)) {
@@ -770,6 +778,12 @@ function requestWeaponAttack(player, world, input, log, now, options = {}) {
   let move = heavyRequested ? buildUniversalHeavyMove(player, modifiedBaseMove, weapon, weaponType) : modifiedBaseMove;
   move = applyMythicalMeleeModifiers(player,applyCombinationFinisher(move,weaponType,sequence),weaponType);
   move={...move,weaponType};
+  // A short planted step puts the weapon into the cut. Reuse the same
+  // collision and target separation as heavy lunges. Keep authored thrusts.
+  if(input?.shoulderView&&move.lightCombo&&!move.lungeDistance){
+    move.lungeDistance=move.finisher?14:move.kind==='line'?11:8;
+    move.lungeStart=move.activeStart*.45;
+  }
 
   if(weaponType==='grimoire'){
     move={...move,spiritCost:grimoireAttackManaCost(move.staminaCost),staminaCost:heavyRequested?0:GRIMOIRE_LIGHT_STAMINA_COST};
@@ -1349,7 +1363,7 @@ function updateAttackLunge(player, world, move, state, dt) {
   if (step <= 0) return;
 
   const dirX = Number(state.attackDirX || 0);
-  const dirY = Number(state.attackDirY || 1);
+  const dirY = Number(state.attackDirY ?? 1);
   const nextX = Number(player.x || 0) + dirX * step;
   const nextY = Number(player.y || 0) + dirY * step;
 
@@ -1996,7 +2010,7 @@ function spawnHeavyChargeEffect(world, player, state, options = {}) {
     radius: Math.max(14, Number(options.radius || 22)),
     color: options.ready ? state.heavyChargeColor || '#ffcc66' : '#b8c0ca',
     dirX: state.heavyChargeAimX || player.dirX || 0,
-    dirY: state.heavyChargeAimY || player.dirY || 1
+    dirY: state.heavyChargeAimY ?? player.dirY ?? 1
   });
 }
 

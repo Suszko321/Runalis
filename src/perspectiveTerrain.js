@@ -1,0 +1,331 @@
+import {TILE} from './data.js';
+import {floorHeight} from './orbitCamera.js';
+import {material,sceneryRects,estateRects} from './highlandArt.js';
+import {landmarkRects} from './landmarkArt.js';
+import {houseDoor} from './houseLayout.js';
+
+// The cached patch contains only terrain references and material choices.
+// Sampling is bounded even on the streamed 4,680-column continent.
+const span=32;
+function surface(t,inside){
+ if(t.bridge||['hullDeck','deck','gangwayUpgrade'].includes(t.steamhallSurface))return 'oak-frame';
+ if(t.biome==='water'||t.biome==='deepWater')return 'river';
+ if(t.connector||t.interiorId||t.houseId||inside||t.biome==='ruin')return 'slabs';
+ if(t.biome==='path'||t.biome==='road'||t.roadId||t.biome==='town')return 'road';
+ return /cliff|mountain|ash|waste|volcan|rock|cave/.test(t.biome)?'crag':'heath';
+}
+function patch(w,p,c){
+ const x=Math.floor(p.x/TILE),y=Math.floor(p.y/TILE),cells=[],roads=new Uint8Array(64*64);
+ const counters=new Set();
+ if(w.mode==='capital')for(const o of w.objects||[]){
+  if(o.kind!=='marketStall')continue;
+  for(let i=-1;i<=1;i++)counters.add((Math.floor(o.y/TILE)-1)*w.width+Math.floor(o.x/TILE)+i);
+ }
+ for(let j=Math.max(0,y-span);j<Math.min(y+span,w.height);j++){
+  const row=w.tiles[j];
+  for(let i=Math.max(0,x-span);i<Math.min(x+span,w.width);i++){
+   const t=row?.[i];if(!t)continue;
+   const a=i*TILE,b=j*TILE;
+   // Beyond the southern threshold the path continues visually to the
+   // highlands. The original exit object still controls travel.
+   if(w.mode==='capital'&&j>44&&i>=35&&i<=37){
+    cells.push({a,b,z:0,z1:0,t,ground:'road',wall:0});continue;
+   }
+   const z=floorHeight(w,a,b),z1=floorHeight(w,a,b+TILE);
+   const rock=t.biome==='mountain'||t.biome==='cliff';
+   const terrace=w.mode==='capital'&&w.terraces?.some(r=>j>=r.y&&j<r.y+r.h);
+   const counter=counters.has(j*w.width+i);
+   const blocked=!counter&&t.steamhallSurface!=='estateBackdrop'&&!t.furniture&&(t.biome==='wall'||t.biome==='blocked'||rock||
+    (t.passable===false&&t.authoredBlocker&&!t.houseId&&t.biome!=='water'&&!t.bridge));
+   const exterior=w.mode==='capital'&&(j<=5||j>=43||i<5||i>66);
+   const high=t.steamhallSurface==='foundation'?19:t.steamhallSurface==='curtain'?111:rock?42+Math.abs((i*7+j*3)%5)*13:c.indoor?134:exterior?147:terrace?23:t.biome==='wall'?98:26;
+   const ground=counter?'road':surface(t,c.indoor);
+   roads[(j-y+span)*64+i-x+span]=ground==='road'?255:0;
+   cells.push({a,b,z,z1,t,ground,wall:blocked?high:0,rock,exterior,terrace});
+  }
+ }
+ return {w,x,y,cells,roads,expires:performance.now()+850};
+}
+export function sceneGeometry(renderer,c,game){
+ const {world:w,player:p}=game,pass=renderer.pass;
+ let m=renderer.patch;
+ if(!m||m.w!==w||performance.now()>m.expires||Math.abs(p.x/TILE-m.x)>4||Math.abs(p.y/TILE-m.y)>4)m=renderer.patch=patch(w,p,c);
+ const textures={};
+ function texture(key){
+  if(!(key in textures))textures[key]=pass.batch(material(key),true);
+  return textures[key];
+ }
+ const kit=material('facades'),stone=c.indoor?'crypt-stone':'keep-stone';
+ const row=pass.batch(kit),town=w.mode==='capital';
+ const verge=material('verge'),leaves=pass.batch(verge);
+ const natural=!town&&!c.indoor&&texture('heath')&&texture('road');
+ if(natural)pass.paths(m,texture('heath'));
+ const bulbs=[],labels=[];
+ function light(x,y,z,intensity=1){
+  bulbs.push({x,y,z,intensity,d:(x-p.x)**2+(y-p.y)**2});
+ }
+ function visible(x,y,r=48){
+  const dx=x-c.x,dy=y-c.y,d=dx*c.sin-dy*c.cos;
+  return d>-r&&d<1120+r&&Math.abs(dx*c.cos+dy*c.sin)<d*game.canvas.width/(2*c.f)+r*1.8;
+ }
+ function floor(key,x,y,z,l,b,lum=1,end=z){
+  const tile=key==='heath'?202:key==='road'?178:key==='slabs'?152:134;
+  texture(key)?.face([x,y,z],[x+l,y,z],[x+l,y+b,end],[x,y+b,end],x/tile,y/tile,(x+l)/tile,(y+b)/tile,lum);
+ }
+ function face(key,x,y,a,b,z,h,lum=1,cover=-1){
+  const u=(x===a?y:x)/86,du=(x===a?b-y:a-x)/86;
+  texture(key)?.face([x,y,z+h],[a,b,z+h],[a,b,z],[x,y,z],u,-(z+h)/86,u+du,-z/86,lum,cover);
+ }
+ function block(key,x,y,z,l,d,h,lum=1,cap=true){
+  if(c.x<x)face(key,x,y,x,y+d,z,h,lum*.76);
+  if(c.x>x+l)face(key,x+l,y,x+l,y+d,z,h,lum*.88);
+  if(c.y<y)face(key,x,y,x+l,y,z,h,lum*.84);
+  if(c.y>y+d)face(key,x,y+d,x+l,y+d,z,h,lum);
+  if(cap&&z+h<c.z)floor(key,x,y,z+h,l,d,lum*1.08);
+ }
+ function panel(index,x,y,z,width,height,axis=0,lum=1){
+  const uv=facadeRects[index];
+  if(!row||!uv)return;
+  const [u,v,s,t]=uv;
+  const a=axis?0:width/2,b=axis?width/2:0;
+  row.face([x-a,y-b,z+height],[x+a,y+b,z+height],[x+a,y+b,z],[x-a,y-b,z],
+   u/kit.width,v/kit.height,(u+s)/kit.width,(v+t)/kit.height,lum,-2);
+ }
+ function cutout(image,rect,x,y,z,width,height,lum=1,opacity=1){
+  if(!image||!rect)return;
+  const [u,v,s,t]=rect,dx=c.cos*width/2,dy=c.sin*width/2;
+  pass.batch(image).face([x-dx,y-dy,z+height],[x+dx,y+dy,z+height],[x+dx,y+dy,z],[x-dx,y-dy,z],
+   u/image.width,v/image.height,(u+s)/image.width,(v+t)/image.height,lum,opacity);
+ }
+ function prop(name,x,y,z,width,height,lum=1){
+  const estate=estateRects[name];
+  cutout(material(estate?'estate':'scenery'),estate||sceneryRects[name],x,y,z,width,height,lum,-2);
+ }
+ // Only scatter ground cover outside paths, furnished yards and foundations.
+ const plan=w.continentRuntime?.landmarks;
+ const courts=(plan?.sites||[]).filter(s=>visible(s.x,s.y,s.width));
+ for(const {a,b,z,z1,t,ground,wall,rock,exterior,terrace} of m.cells){
+  if(!visible(a+16,b+16,32))continue;
+  // Exposed road verges get sparse ground cover. Seed it in world space.
+  if(!wall&&ground==='heath'&&!town&&!t.structureId&&!t.steamhallSurface&&
+     !courts.some(s=>Math.abs(a+16-s.x)<s.court.half+18&&b+32>s.y+s.court.back&&b<s.y+s.court.front+6)){
+   let seed=(Math.imul(a/32,73856093)^Math.imul(b/32,19349663))>>>0;
+   seed=Math.imul(seed^(seed>>>13),1274126177)>>>0;
+   const index=seed%12,ox=(seed>>>7)%28,oy=(seed>>>12)%27;
+   if(verge&&seed%5<2){
+    const size=13+(seed>>>19)%15;
+    const rect=[index%4*76+3,Math.floor(index/4)*76+2,70,70];
+    cutout(verge,rect,a+ox,b+oy,z-1,size,size*(index===0 ? .61 : .85),.96,-2);
+   }
+  }
+  if(t.connector&&town){
+   for(let k=0;k<4;k++){
+    const up=z+(z1-z)*k/4;
+    floor('slabs',a,b+k*8,up,32,8,1.22);
+    face(stone,a,b+k*8+8,a+32,b+k*8+8,up-3.1,3.1,.65,1);
+   }
+  }else{
+   if(natural&&(ground==='heath'||ground==='road'))floor('road',a,b,z,32,32,-1,z1);
+   else floor(ground,a,b,z,32,32,ground==='river' ? .95 : 1,z1);
+  }
+  if(wall){
+   // Cull complete perimeter blocks between the boom and its anchor. A
+   // fragment cut through the parapet would leave spurs in the foreground.
+   const behind=(a+16-p.x)*c.sin-(b+16-p.y)*c.cos;
+   if((exterior||t.steamhallSurface==='curtain')&&behind< -20)continue;
+   const base=Math.min(z,z1)-.6;
+   if(w.mode==='act1Opening'){
+    if((a+b)%64===0)prop('pine',a+15,b+15,z,116,214);
+    continue;
+   }
+   block(rock?'crag':stone,a,b,base,32,32,wall+Math.abs(z1-z),terrace ? .83 : 1);
+   if(leaves&&(exterior||terrace)&&((a/32+b/32)%3===0)&&c.y>b+32){
+    const n=Math.abs(a/32-b/32)%3,top=base+wall+1;
+    const low=top-(terrace?22:45);
+    leaves.face([a-7,b+34,top],[a+39,b+34,top],[a+39,b+34,low],[a-7,b+34,low],
+     (n*76+3)/304,.757,(n*76+73)/304,.987,.84,-2);
+   }
+   if(exterior||terrace){
+    const top=Math.max(z,z1)+wall-1;
+    block(stone,a-1,b-1,top,34,34,4,1.22);
+    if((a+b)%64===0)block(stone,a+2,b+2,top+4,28,28,exterior?17:7,.96);
+   }
+   if(c.indoor&&((a/32*3+b/32)%9===0)&&Math.abs(a-p.x)+Math.abs(b-p.y)<600){
+    const dir=c.y>b+32?1:-1,py=b+16+dir*17;
+    if(w.tiles[Math.floor(py/32)]?.[a/32]?.biome!=='wall'){
+     panel(6,a+16,py,42,18,37,0,1.6);light(a+16,py+dir*12,71,1.5);
+    }
+   }
+  }else if(c.indoor)floor('crypt-stone',a,b,133,32,32,.55);
+ }
+ // Continue the lane beyond the north edge behind Steamhall's gateway.
+ // This scenery stays outside navigation and the existing travel trigger.
+ if(w.mode==='overworld'&&p.y<740&&Math.abs(p.x-281*32)<850){
+  const x=281.5*32;
+  floor('heath',x-672,-640,0,1344,640);
+  floor('road',x-48,-365,.5,96,365);
+  for(const side of [-1,1])for(let j=0;j<7;j++){
+   prop('pine',x+side*(120+(j%3)*55),-40-j*72,0,148,238);
+  }
+  block('keep-stone',x-157,-455,0,314,117,125,.82);
+  block('keep-stone',x-173,-464,125,346,139,9,1.18);
+  panel(8,x,-337,0,72,78);
+  for(const side of [-1,1]){
+   panel(1,x+side*94,-337,43,44,54,0,1.28);
+   prop('tower',x+side*178,-346,0,121,192);
+  }
+ }
+ // Wall and doorway coordinates come from the existing walkable interiors.
+ const houses=[...(w.buildings||[]),...(w.objects||[]).filter(o=>o.house).map(o=>o.house)];
+ for(const house of houses){
+  const {x,y,w:cols,h:rows}=house,L=x*TILE,R=(x+cols)*TILE,B=y*TILE,F=(y+rows)*TILE;
+  const mid=(L+R)/2,door=L+(house.door+1)*TILE;
+  if(!visible(mid,(B+F)/2,Math.max(R-L,F-B)))continue;
+  const z=floorHeight(w,L,B),eave=z+139,top=eave+Math.min(117,(R-L)*.32);
+  const hall=house.id==='shrine'||house.id==='guild'||house.name==='Steamhall',wall=hall?stone:'oak-frame';
+  const occupied=p.x>L&&p.x<R&&p.y>B&&p.y<F;
+  // A timber sill and tied uprights wrap the same footprint as the wall
+  // cells. Never take space out of the walkable door or the stair landing.
+  for(const edge of [L-3,R-5]){
+   for(const end of [B-3,F-5])block(wall,edge,end,z,8,8,139,.84);
+   block(stone,edge,B,z,8,F-B,9,.91);
+  }
+  for(const [left,right] of [[L,door-32],[door+32,R]]){
+   if(right<=left)continue;
+   block(stone,left,F-1,z,right-left,4,9,.92);
+   block(wall,left,F-1,z+78,right-left,4,7,.75);
+  }
+  if(hall){
+   for(const x of [L+14,R-33]){
+    block(stone,x,F-8,z,19,18,143,.91);
+    block(stone,x-3,F-11,z+140,25,24,7,1.15);
+    panel(4,x+10,F+11,z+54,23,65);
+   }
+  }
+  const doorOpen=!house.doorId||houseDoor(w,house.doorId)?.opened;
+  block(stone,door-32,F-32,z+70,64,32,28);
+  panel(doorOpen?(hall?9:10):8,door,F+1,z,85,86);
+  if(!doorOpen)panel(8,door,F-33,z,85,86);
+  for(const sign of [-1,1]){
+   panel(7,door+sign*53,F+2,z+40,32,37,0,1.36);
+   light(door+sign*53,F+12,z+58,.83);
+  }
+  if(house.name)labels.push({x:door,y:F+4,h:z+91,text:house.name});
+  block(wall,L,B,z+97,R-L,F-B,42,1);
+  block(stone,L-4,B-4,z+92,R-L+8,F-B+8,7,1.14);
+  block(stone,L-6,B-6,eave-4,R-L+12,F-B+12,5,.73);
+  for(let k=L+37;k<R-25;k+=72){
+   if(leaves&&!hall&&Math.abs(k-door)>100&&k===L+37){
+    leaves.face([L,F+2,z+93],[L+48,F+2,z+93],[L+48,F+2,z+36],[L,F+2,z+36],.01,.758,.24,.99,.93,-2);
+   }
+   if(Math.abs(k-door)>72)panel(hall?1:0,k,F+1,z+24,42,54,0,1.27);
+   panel(hall?1:2,k,F+2,z+104,28,26,0,1.29);
+   panel(0,k,B-1,z+22,30,55,0,1.24);
+  }
+  for(let k=B+39;k<F-22;k+=72){
+   for(const side of [L-1,R+1]){
+    panel(hall?1:0,side,k,z+28,36,49,1,1.21);
+    if(k===B+39)panel(hall?4:5,side,k+35,z+37,29,79,1);
+   }
+  }
+  if(house.id==='smith')panel(15,door+86,F+4,z+50,44,51);
+  // Pitch both roof planes toward a common ridge. Interior ceilings
+  // stop at their own footprint, leaving the street open to the sky.
+  const roof=texture('roof-tiles');
+  for(const side of [L-10,R+10]){
+   roof?.face([mid,B-12,top],[mid,F+12,top],[side,F+12,eave],[side,B-12,eave],0,0,(F-B+24)/88,(R-L)/150,side<L ? .82 : 1,-1);
+  }
+  for(const edge of [F+6,B-6]){
+   texture(wall)?.face([mid,edge,top],[mid,edge,top],[R+6,edge,eave],[L-6,edge,eave],1,0,2,1,.9,-1);
+   panel(hall?13:12,mid,edge+(edge>F?1:-1),eave-2,R-L+15,top-eave+3);
+  }
+  block('crypt-stone',R-69,B+47,eave,32,39,top-eave+12);
+  if(occupied){
+   floor('oak-frame',L,B,z+96,R-L,F-B,.47);
+   // Door-facing light, recessed windows and overhead joists give each
+   // room a usable reference for its entrance and depth.
+   for(let k=B+58;k<F-28;k+=94)block('oak-frame',L+31,k,z+86,R-L-62,7,10,.59);
+   for(let k=L+57;k<R-47;k+=86){
+    panel(hall?1:0,k,B+33,z+29,31,47,0,1.29);
+    light(k,B+47,z+51,.55);
+   }
+   if(house.layout&&house.layout!=='clinic'&&cols>=5&&rows>=5){
+    prop(house.layout==='workroom'?'desk':'cot',L+48,B+48,z,38,46);
+    prop(house.layout==='workroom'?'cargo':'shelves',R-48,B+48,z,39,41);
+   }
+   light(door,F-56,z+58,.67);
+  }
+ }
+ if(town){
+  // Terrace piers carry the gate standards and light the two edges of each stair.
+  for(const terrace of w.terraces)for(const [lo,hi] of terrace.stairs){
+   const y=(terrace.y+terrace.h)*32,z=floorHeight(w,lo*32,y);
+   for(const x of [lo*32-17,hi*32+49]){
+    if(!visible(x,y,60))continue;
+    block(stone,x-18,y-38,z,36,38,101);
+    block(stone,x-21,y-40,z+99,42,42,8,1.18);
+    panel(4,x,y+2,z+23,44,74);
+    prop('fire',x,y-14,z+103,27,48,1.52);light(x,y+4,z+105,1.4);
+   }
+  }
+ }
+ for(const s of courts){
+  const {half,front,back}=s.court;
+  const inside=Math.abs(p.x-s.x)<half&&p.y<s.y+front&&p.y>s.y+back;
+  if(s.id!=='severedCausewayShrine')floor('slabs',s.x-half,s.y+back,.4,2*half,front-back);
+  const timber=/barn|lodge|pavilion|tavern|mill|fishery/.test(s.type);
+  for(const part of s.wings){
+   const h=part.edge==='front'?26:part.edge==='rear'?84:50;
+   block(timber?'oak-frame':stone,part.cx-part.rx,part.cy-part.ry,0,part.rx*2,part.ry*2,h);
+  }
+  if(s.entrance||!inside){
+   const rect=landmarkRects[s.type],height=s.width*rect[3]/rect[2];
+   const b=s.y+back+26;
+   // The authored face sits on the rear course with depth behind it.
+   const w2=s.width/2;
+   const image=material('landmarks');
+   if(image){
+    const [u,v,a,d]=rect;
+    for(const y of [b,b-22])pass.batch(image).face([s.x-w2,y,height],[s.x+w2,y,height],[s.x+w2,y,0],[s.x-w2,y,0],
+     u/image.width,v/image.height,(u+a)/image.width,(v+d)/image.height,1,-1);
+   }
+   block(timber?'oak-frame':stone,s.x-half*.74,b-21,0,half*1.48,20,height*.53);
+  }else{
+   prop(timber?'desk':'votive',s.x-half*.55,s.y-53,0,40,47);
+   prop(timber?'cargo':'coffer',s.x+half*.55,s.y-54,0,45,37);
+  }
+  for(const dx of [-half,half]){
+   block(stone,s.x+dx-10,s.y+front-10,0,20,20,23,.86);
+   block(stone,s.x+dx-12,s.y+front-12,21,24,24,5,1.16);
+   prop('fire',s.x+dx,s.y+front,25,19,40,1.4);
+   light(s.x+dx,s.y+front,55,.84);
+  }
+ }
+ for(let j=Math.floor((p.y-980)/512);j<=Math.floor((p.y+980)/512);j++)
+  for(let i=Math.floor((p.x-980)/512);i<=Math.floor((p.x+980)/512);i++)
+   for(const t of w.echorynTreeBuckets?.get(`${i},${j}`)||[]){
+    if(!visible(t.x,t.y,110))continue;
+    const z=floorHeight(w,t.x,t.y);
+    if(plan?.stumps.has(t)){prop('log',t.x,t.y,z,25,19);continue;}
+    prop(t.kind==='pine'?'pine':t.kind==='dead'?'snag':'oak',t.x,t.y,z,(t.kind==='pine'?128:189)*t.size,218*t.size,.94);
+   }
+ function stall(o){
+  // The interactive point sits on the customer side of a three-cell
+  // collision strip. Align the frontage, counter, posts and canopy to it.
+  const x=o.x,y=o.y-32,z=floorHeight(w,x,y);
+  const image=material('scenery'),awning=texture('roof-tiles');
+  block('oak-frame',x-46,y-16,z,92,31,23,.77);
+  for(const dx of [-44,38])for(const dy of [-16,10])block('oak-frame',x+dx,y+dy,z,6,6,75,.85);
+  const peak=z+88;
+  for(const edge of [-30,30])awning?.face([x-55,y,peak],[x+55,y,peak],[x+55,y+edge,z+71],[x-55,y+edge,z+71],0,0,1.5,.47,edge>0?1:.73,-1);
+  if(image){
+   const [u,v,b,h]=sceneryRects[o.id==='orrakaiFoodStall'?'produce':'trade'];
+   pass.batch(image).face([x-51,y+17,z+83],[x+51,y+17,z+83],[x+51,y+17,z],[x-51,y+17,z],
+    u/image.width,v/image.height,(u+b)/image.width,(v+h)/image.height,1.08,-1);
+  }
+  light(x-27,y+26,z+48,.63);
+ }
+ return {visible,cutout,prop,light,labels,bulbs,panel,block,stall};
+}
+
+const facadeRects=Array.from({length:16},(_,i)=>[2+i%4*80,2+Math.floor(i/4)*80,76,76]);

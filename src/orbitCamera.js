@@ -1,0 +1,155 @@
+import {hasLineOfSight,isPassable} from './world.js';
+import {orrakaiWalkLevel} from './orrakaiLayout.js';
+import {resolveActorCombatAim,writeCombatAimToInput,applyCombatAimFacing} from './combatAim.js';
+
+const bound=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+export function createOrbit(){
+ return {yaw:0,pitch:.239,zoom:180,range:180,classic:false,lock:null,world:null};
+}
+export function orbitActive(game){
+ const view=game.orbit;
+ return !!view&&!view.classic&&!view.unavailable&&!game.developerModeOptions&&
+  !game.caravanCinema&&game.world?.mode!=='pvpArena'&&
+  !game.player?.coop?.players?.some(p=>p.active!==false)&&!game.onlineSession?.role;
+}
+export function floorHeight(w,x,y){
+ return w.mode==='capital'&&w.terraces?orrakaiWalkLevel(x,y)*35:0;
+}
+function viable(game,e,range){
+ const p=game.player;
+ return e&&!e.dead&&!e.remove&&!e.friendly&&!e.arenaDormant&&!e.invulnerable&&!e.dormant&&e.veyreignTransform==null&&e.disposition!=='friendly'&&e.alive!==false&&e.hp>0&&
+   Math.hypot(e.x-p.x,e.y-p.y)<range&&hasLineOfSight(game.world,p.x,p.y,e.x,e.y);
+}
+export function toggleLock(game){
+ const v=game.orbit,p=game.player;
+ if(v.lock){v.lock=null;return;}
+ let best=Infinity;
+ for(const e of game.world.enemies||[]){
+  if(!viable(game,e,540))continue;
+  const dx=e.x-p.x,dy=e.y-p.y;
+  const angle=Math.abs(wrap(Math.atan2(dx,-dy)-v.yaw));
+  if(angle>1.28&&Math.hypot(dx,dy)>96)continue;
+  const score=Math.hypot(dx,dy)+angle*230;
+  if(score<best){v.lock=e;best=score;}
+ }
+ if(!v.lock)v.missed=performance.now()+950;
+}
+export function turnOrbit(v,dx,dy){
+ if(!v.lock&&dx){
+  v.yaw=wrap(v.yaw+dx);
+  v.manual=performance.now()+670;
+  v.heading=null;
+ }
+ v.pitch=bound(v.pitch+dy,-.065,.59);
+}
+export function localToWorld(yaw,x,y){
+ return {x:x*Math.cos(yaw)-y*Math.sin(yaw),y:x*Math.sin(yaw)+y*Math.cos(yaw)};
+}
+function resetWorld(game){
+ const v=game.orbit;
+ if(v.world===game.world)return;
+ v.world=game.world;v.lock=null;v.range=v.zoom;v.heroLook=null;
+ v.heading=null;v.focus=null;v.steps=null;v.fightPitch=0;v.last=null;
+ if(game.world.mode==='act1Opening')v.yaw=Math.PI/2;
+ if(game.world.mode==='capital')v.yaw=0;
+ if(game.world.mode==='dungeon'){
+  // Look out of a narrow entry rather than into its back wall.
+  const p=game.player;
+  let best=0;
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4;let d=12;
+   while(d<310&&isPassable(game.world,p.x+Math.sin(a)*d,p.y-Math.cos(a)*d))d+=12;
+   if(d>best){best=d;v.yaw=a;}
+  }
+ }
+}
+
+// Capture a travel bearing when movement starts. Recentring the camera
+// must not feed back into the movement vector and turn a straight run into
+// a circle. Manual orbit and target strafing always remain camera-relative.
+export function steerOrbit(game,primary,dt,dx,dy){
+ resetWorld(game);
+ const v=game.orbit,p=game.player,keys=game.keys;
+ if(v.lock&&(!game.world.enemies?.includes(v.lock)||!viable(game,v.lock,650)))v.lock=null;
+ const pad=primary?.rightStickActive&&!primary.mobile;
+ const turn=pad?primary.rawRightStickX:Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
+ const tilt=pad?primary.rawRightStickY:Number(keys.has('arrowdown'))-Number(keys.has('arrowup'));
+ turnOrbit(v,dt*turn*2.48,dt*tilt*.95);
+ const target=v.lock,angle=Math.atan2(dx,-dy);
+ const moving=!!(dx||dy),now=performance.now();
+ let movement=localToWorld(v.yaw,dx,dy);
+ const fighting=game.input.attackHeld||game.input.attackPressed||game.input.blockHeld||p.combatState?.attacking||now/1000<p.visualAction?.startedAt+p.visualAction?.duration||
+  p.abilityCharge?.active||p.activeChannel||p.actionState?.dashing||p.combatState?.heavyChargeActive;
+ const auto=moving&&!target&&!fighting&&now>=(v.manual||0)&&dy<=.05;
+ if(target){
+  const desired=Math.atan2(target.x-p.x,p.y-target.y);
+  v.yaw=wrap(v.yaw+wrap(desired-v.yaw)*(1-Math.exp(-dt*12)));
+  movement=localToWorld(v.yaw,dx,dy);
+ }
+ if(auto){
+  if(v.heading==null||Math.abs(wrap(angle-v.lastAngle))>.09){
+   v.heading=wrap(v.yaw+angle);v.lastAngle=angle;v.started=now;
+  }
+  const speed=Math.hypot(dx,dy);
+  movement={x:speed*Math.sin(v.heading),y:-speed*Math.cos(v.heading)};
+  // Brief taps remain strafes. Sustained movement brings the view behind the player.
+  if(now-v.started>190)v.yaw=wrap(v.yaw+wrap(v.heading-v.yaw)*(1-Math.exp(-dt*3.4)));
+ }else v.heading=null;
+ const aim=resolveActorCombatAim(p,{mouseAimActive:true,mobile:!!primary?.mobile,
+  mouseWorldX:target?.x??p.x+Math.sin(v.yaw)*200,mouseWorldY:target?.y??p.y-Math.cos(v.yaw)*200});
+ writeCombatAimToInput(game.input,p,aim,200);
+ game.input.pointerSteering=true;
+ applyCombatAimFacing(p,aim);
+ return movement;
+}
+
+// Damped shoulder boom. Shorten it immediately at a blocking wall and ease
+// out afterwards. Interpolate step heights independently of horizontal lag.
+export function cameraFrame(game){
+ resetWorld(game);
+ const v=game.orbit,p=game.player,w=game.world;
+ const now=performance.now(),dt=Math.min(.1,(now-(v.last??now))/1000);
+ v.last=now;
+ const cos=Math.cos(v.yaw),sin=Math.sin(v.yaw),heightAt=floorHeight(w,p.x,p.y);
+ if(!v.focus||Math.hypot(v.focus.x-p.x,v.focus.y-p.y)>64){
+  v.focus={x:p.x,y:p.y,z:heightAt};v.range=v.zoom;
+ }
+ const focus=v.focus,follow=1-Math.exp(-dt*(v.lock?21:14));
+ focus.x+=(p.x-focus.x)*follow;focus.y+=(p.y-focus.y)*follow;
+ focus.z+=(heightAt-focus.z)*(1-Math.exp(-dt*12));
+ const width=game.canvas.width,height=game.canvas.height;
+ const strike=p.combatState,heavy=strike?.attackMove?.comboType==='heavy';
+ const impact=strike?.hitStopTimer>0;
+ // Tighten on the wind-up, ease back on a heavy hit. Keep aim independent
+ // of camera motion, including when the target moves during hit stop.
+ const desired=v.zoom+(v.lock?12:0)+(impact?(heavy?10:5):0);
+ const tilt=strike?.heavyChargeActive ? .018 : 0;
+ v.lift=(v.lift||0)+(tilt-(v.lift||0))*(1-Math.exp(-dt*9));
+ const clearance=Math.min(31,desired*.16);
+ let range=desired;
+ for(let d=14;d<desired;d+=9){
+  const shift=clearance*d/desired;
+  const x=focus.x-sin*d+cos*shift,y=focus.y+cos*d+sin*shift;
+  if(!isPassable(w,x,y)||!isPassable(w,x+cos*8,y+sin*8)||!isPassable(w,x-cos*8,y-sin*8)){
+   range=Math.max(111,d-10);break;
+  }
+ }
+ v.range=range<v.range?range:v.range+(range-v.range)*(1-Math.exp(-dt*6));
+ const targetPitch=v.lock?.hp>0 ? .115 : 0;
+ v.fightPitch+=(targetPitch-v.fightPitch)*(1-Math.exp(-dt*8));
+ const pitch=bound(v.pitch+v.fightPitch+v.lift,-.055,.61);
+ const dist=v.range,cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const offset=Math.min(dist*.18,v.lock?35:28);
+ const f=Math.min(width*.79,height*.97);
+ const z=focus.z+Math.min(44,dist*.29)+dist*sp;
+ const c={x:focus.x-sin*dist*cp+cos*offset,y:focus.y+cos*dist*cp+sin*offset,z,
+  yaw:v.yaw,cos,sin,cp,sp,f,cut:dist-4,indoor:['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode)};
+ c.project=(x,y,h=0)=>{
+  const a=x-c.x,b=y-c.y,d=a*sin-b*cos,up=h-z,depth=d*cp-up*sp;
+  return {x:width/2+(a*cos+b*sin)*f/depth,y:height/2-(d*sp+up*cp)*f/depth,scale:f/depth,depth};
+ };
+ c.cut=c.project(p.x,p.y,heightAt+28).depth-9;
+ c.foreground=(p.x-c.x)*sin-(p.y-c.y)*cos-12;
+ return c;
+}

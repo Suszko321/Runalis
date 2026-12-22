@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import {createOrbit,orbitActive,turnOrbit,steerOrbit,toggleLock,cameraFrame,localToWorld} from '../src/orbitCamera.js';
+
+let t=1000;
+Object.defineProperty(globalThis,'performance',{value:{now:()=>t},configurable:true});
+const room=()=>({mode:'overworld',objects:[],enemies:[],width:48,height:48,
+ tiles:Array.from({length:48},()=>Array.from({length:48},()=>({biome:'grass',passable:true})))});
+const player={x:672,y:672,hp:100,dirX:0,dirY:-1};
+const g={player,world:room(),keys:new Set(),input:{},orbit:createOrbit(),canvas:{width:1280,height:720}};
+const tick=(x=0,y=0)=>{t+=1000/60;return steerOrbit(g,null,1/60,x,y);};
+const close=(actual,expected)=>assert(Math.abs(actual-expected)<.0001,[actual,expected]);
+assert(orbitActive(g));
+const start=cameraFrame(g);
+assert(start.x>player.x&&start.z>60&&start.y>player.y);
+const screen=start.project(player.x,player.y,0);
+assert(screen.x<640&&screen.x>460&&screen.y>460&&screen.y<590);
+for(const angle of [0,.33,-.7,Math.PI/2,Math.PI]){
+ const aim=localToWorld(angle,0,-1);
+ close(aim.x,Math.sin(angle));close(aim.y,-Math.cos(angle));
+}
+turnOrbit(g.orbit,Math.PI/2,0);
+const east=tick(0,-1);
+close(east.x,1);close(east.y,0);close(g.input.combatAimX,1);
+const before=cameraFrame(g);player.x+=20;tick();
+const follow=cameraFrame(g);
+assert(follow.x>before.x&&follow.x<before.x+20);
+for(let i=0;i<120;i++) {tick();cameraFrame(g);}
+close(cameraFrame(g).x,before.x+20);
+g.world.tiles[21][19]={biome:'wall',passable:false};
+const blocked=cameraFrame(g);
+assert(g.orbit.range<150&&blocked.x>follow.x);
+g.world.tiles[21][19]={biome:'grass',passable:true};tick();cameraFrame(g);
+assert(g.orbit.range>111&&g.orbit.range<180);
+g.orbit.yaw=0;
+for(let i=0;i<110;i++){
+ const m=tick(1,0);close(m.x,1);close(m.y,0);
+}
+assert(g.orbit.yaw>1.45);
+const foe={x:player.x+160,y:player.y+10,hp:100};
+g.world.enemies=[{...foe,friendly:true},foe];toggleLock(g);assert.equal(g.orbit.lock,foe);
+tick();close(g.input.mouseWorldX,foe.x);close(g.input.mouseWorldY,foe.y);
+foe.y+=90;
+for(let i=0;i<80;i++)tick();
+close(g.orbit.yaw,Math.atan2(160,-100));foe.hp=0;tick();assert.equal(g.orbit.lock,null);
+foe.hp=100;foe.y=player.y;g.world.tiles[21][23]={biome:'wall',passable:false};
+toggleLock(g);assert.equal(g.orbit.lock,null);
+g.world=room();player.x=200;player.y=240;cameraFrame(g);close(g.orbit.focus.x,200);
+g.orbit.classic=true;assert(!orbitActive(g));g.orbit.classic=false;
+player.coop={players:[{active:true}]};assert(!orbitActive(g));
+console.log('PASS shoulder framing, input rotation, follow damping, wall recovery, bearing, lock-on, obstruction and world transfer');
+import {shoulderStride,shoulderActions,summonOpacity} from '../src/shoulderCombat.js';
+import {createPlayer} from '../src/player.js';
+import {ITEMS} from '../src/data.js';
+import {requestBasicAttack,updateWeaponCombat} from '../src/combatMoves.js';
+
+g.world=room();
+g.orbit=createOrbit();
+player.coop=null;player.hp=100;
+const cam=cameraFrame(g),point=(x,y)=>({x:player.x+x,y:player.y+y});
+assert.equal(summonOpacity(cam,player,point(0,42)),0);
+assert.equal(summonOpacity(cam,player,point(0,-70)),0);
+assert.equal(summonOpacity(cam,player,point(55,-70)),1);
+assert.equal(summonOpacity(cam,player,point(35,-70),point(70,-140)),0);
+const attackMove={kind:'arc',comboType:'heavy',duration:.8,activeStart:.2,activeEnd:.37};
+player.combatState={attacking:true,attackMove,attackElapsed:.24,comboQueued:true};
+g.input={dashPressed:true,moveX:1,moveY:0,blockHeld:true};
+shoulderActions(g,10);
+assert(!g.input.dashPressed&&!g.input.blockHeld&&!g.orbit.evade);
+assert(shoulderStride(player)<.1);
+player.combatState.attackElapsed=.48;
+Object.assign(g.input,{dashPressed:true,moveX:0,moveY:-1});
+shoulderActions(g,10.24);
+assert(g.orbit.evade&&!g.input.dashPressed&&!player.combatState.comboQueued);
+player.combatState.attackElapsed=.62;
+g.input.moveY=0;
+shoulderActions(g,10.38);
+assert(g.input.dashPressed&&g.input.moveY===-1&&!g.orbit.evade);
+assert(shoulderStride(player)>.2);
+player.combatState.attacking=false;
+Object.assign(g.input,{dashPressed:true,moveX:0,moveY:0,combatAimX:0,combatAimY:-1});
+shoulderActions(g,11);
+assert.equal(g.input.moveY,1);
+const sword=Object.keys(ITEMS).find(id=>ITEMS[id].slot==='weapon'&&ITEMS[id].weaponType==='sword');
+for(const [x,y] of [[0,1],[1,0],[-1,0],[0,-1]]){
+ const p=createPlayer('Lunge');p.equipment.weapon=sword;
+ Object.assign(p,{x:400,y:400,stamina:500,maxStamina:500});
+ const world={...room(),effects:[]},input={combatAimX:x,combatAimY:y,shoulderView:true};
+ assert(requestBasicAttack(p,world,input,()=>{},3));
+ for(let i=0;i<60;i++)updateWeaponCombat(p,world,input,1/60,3+i/60,()=>{});
+ close((p.x-400)*y-(p.y-400)*x,0);
+ assert((p.x-400)*x+(p.y-400)*y>0);
+}
+console.log('PASS summon sightlines, swing commitment, buffered evade, backstep and cardinal lunges');

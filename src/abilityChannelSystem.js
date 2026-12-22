@@ -5,7 +5,7 @@ import {assistAbilityAim} from './abilityAimAssist.js';
 
 // Channel lifecycle and payments only. Damage and visuals are supplied by combat.
 export function startAbilityChannel(player, ability, slot, now, aim, extra = {}) {
-  if (player.activeChannel) return false;
+  if (player.activeChannel || player.combatState?.attacking) return false;
   const profile = ability.channelProfile || {};
   player.activeChannel = {
     abilityId:ability.id, sourceAbilityId:ability.id, slot, startedAt:now,
