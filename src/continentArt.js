@@ -1,7 +1,7 @@
 // A modular, explicitly pixelated scenery kit. Every new silhouette is built
 // from native world-pixel drawings and drawn without image
 // smoothing. Art caches do not contain gameplay or alter collision.
-import {scenery,shade,gate,brazier,glow,surfaceRect,material} from './highlandArt.js';
+import {provinceRects,scenery,shade,gate,brazier,glow,surfaceRect,material} from './highlandArt.js';
 import {drawTownBuildingArt} from './environmentArt.js';
 import {drawOrrakaiWallArt,drawOrrakaiWallCap} from './orrakaiRenderer.js';
 import {drawForestKit} from './echorynRenderer.js';
@@ -95,7 +95,8 @@ export function drawContinentalObject(ctx,o,camera,player=null){
  // court used 14 MiB by itself and could evict nearby buildings every frame.
  const artW=type==='Court'?140:w,artH=type==='Court'?120:h;
  const key=[type,o.style||'frontier',o.variant||0,artW,artH,!!o.ruined,!!o.openFront,!!o.damaged,!!o.vertical].join(':');
- let bitmap=pieces.get(key);
+ const frame=provinceRects[type],sheet=frame&&material('province');
+ let bitmap=sheet||pieces.get(key);
  if(!bitmap){bitmap=makeNativeScenery(type,{...o,artWidth:artW,artHeight:artH},PALETTES[o.style]||PALETTES.frontier);if(bitmap){
   const bytes=bitmap.width*bitmap.height*4;
   while(pieces.size&&(pieces.size>=MAX_ASSETS||cacheBytes+bytes>WORLD_ART_STANDARD.sceneryCacheBytes)){
@@ -103,7 +104,7 @@ export function drawContinentalObject(ctx,o,camera,player=null){
   }
   // Oversized authored pieces can draw without permanently occupying the cache.
   if(bytes<=WORLD_ART_STANDARD.sceneryCacheBytes){pieces.set(key,bitmap);cacheBytes+=bytes;}
- }}else {pieces.delete(key);pieces.set(key,bitmap);}
+ }}else if(!sheet){pieces.delete(key);pieces.set(key,bitmap);}
  if(bitmap&&type==='Court'){
   const road=material('road');
   if(road){
@@ -114,6 +115,11 @@ export function drawContinentalObject(ctx,o,camera,player=null){
   let pattern=patterns.get(bitmap);if(!pattern){pattern=ctx.createPattern(bitmap,'repeat');patterns.set(bitmap,pattern);}
   ctx.translate(Math.round(x-w/2),y-h);ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);
 
+ }else if(sheet){
+  const height=Math.round(Math.min(h,w*frame[3]/frame[2]*1.22));
+  if(player&&!o.fadeBehind&&player.y<o.y&&player.y>o.y-height&&Math.abs(player.x-o.x)<w*.46)ctx.globalAlpha*=.25;
+  shade(ctx,x+w*.08,y-3,w*.6,Math.min(39,height*.18));
+  ctx.drawImage(sheet,...frame,Math.round(x-w/2),y-height,w,height);
  }else if(bitmap)ctx.drawImage(bitmap,Math.round(x-w/2),y-h,w,h);
  if(bitmap&&type==='SailMill'){
   ctx.save();ctx.translate(x,y-h*.61);ctx.rotate(performance.now()*.00016);

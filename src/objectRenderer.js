@@ -1,5 +1,4 @@
-import {upright,isProjected,inView} from './worldView.js';
-import {drawDressing,shade,glow,scenery} from './highlandArt.js';
+import {drawDressing,shade,glow,scenery,material} from './highlandArt.js';
 import {drawSeraphActor,drawSeraphFixture} from './seraphSprites.js';
 import {sampleEquipmentStance} from './weaponStance.js';
 import {drawAuthoredObject} from './worldAtmosphereRenderer.js';
@@ -87,11 +86,6 @@ let activeEnvironmentProfile = getEnvironmentVisualProfile(null);
 // PUBLIC API
 // -----------------------------------------------------------------------------
 
-const standingProps=new Set(['marketStall','brazier','campfire','lantern','banner','well','supplyWagon','pine','willow','crateStack','quarantineTent','statue',
-  'continentPine','continentWillow','continentPollard','continentTower','continentMarket','continentHouse','continentWagon','continentFountain','continentAbbey']);
-const standingKinds=new Set(['npc','signpost','marketStall','noticeBoard','chest','merchant','tree','pineTree']);
-const flatEstate=new Set(['hall','ship','gangway','partition','pipe','ironFence']);
-
 export function drawObjects(ctx, world, camera, questActor = null, actorLayers = [], viewActor = questActor) {
   if (!ctx || !world || !camera) return;
 
@@ -123,18 +117,29 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
   });
 
   for (const object of objects) {
-    const anchor=object.figure||object.anchor||object;
-    const stand=object.figure||object.anchor||standingKinds.has(object.kind)||standingProps.has(object.propType)||
-      object.steamhallArt&&!flatEstate.has(object.steamhallArt);
-    if(object.figure&&!inView(ctx,anchor.x-camera.x-160,anchor.y-camera.y-240,320,380))continue;
-    if(stand&&isProjected(ctx)){
-      upright(ctx,anchor.x-camera.x,anchor.y-camera.y+(object.figure||object.kind==='npc'?17:0),()=>paint(object));
-    }else paint(object);
-  }
-
-  function paint(object) {
     if (typeof object.drawActor === 'function') object.drawActor();
-    else if(object.kind==='houseDoor')return;
+    else if(world.continentRuntime&&['orchardAfterBurnMemorial','orchardAfterLivingTree','orchardAfterLitSluice'].includes(object.id)){
+      // Keep the outcome memorial beside the cellar whatever the quest state.
+      drawObject(ctx,{...object,x:object.x+104},camera,questActor);
+    }
+    else if(object.id==='oldHollowShrine'&&world.continentRuntime?.landmarks?.covered.has('oldHollowDungeonEntrance')&&material('landmarks')){
+      // The altar and doorway share an interaction point. Set the altar on
+      // the left of the steps and leave the opening and its title visible.
+      const p=screen(object,camera);
+      drawArchitectureArt(ctx,3,p.x-42,p.y+9,41);
+    }
+    else if(world.continentRuntime?.landmarks?.replaced.has(object.id)&&material('landmarks')){
+      if(object.lastwatchSecured){
+        const p=screen(object,camera);
+        scenery(ctx,'oakDoors',p.x,p.y-14,36,63);
+      }
+      if((object.kind==='sideZoneEntrance'||object.kind==='dungeonEntrance')&&
+        (!viewActor||Math.hypot(object.x-viewActor.x,object.y-viewActor.y)<170)){
+        const p=screen(object,camera);
+        label(ctx,object.name,p.x,p.y-94,{priority:7});
+      }
+    }
+    else if(object.kind==='houseDoor')continue;
     else if(object.house&&object.steamhallArt==='hall')drawSteamhallObject(ctx,object,camera,viewActor,world);
     else if(object.house)drawHouseObject(ctx,object,camera,world,viewActor,()=>{
       if(!drawBellwadeObject(ctx,object,camera,null,world))drawObject(ctx,object,camera,questActor);
@@ -463,7 +468,9 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
 
   if (object.kind === 'poiInvestigation') {
     const near=!questActor||Math.hypot(questActor.x-object.x,questActor.y-object.y)<105;
-    drawQuestEvidence(ctx,object,p.x,p.y);
+    if(object.id!=='missingFoundation'||!scenery(ctx,'fieldstone',p.x,p.y+10,47,23)){
+      drawQuestEvidence(ctx,object,p.x,p.y);
+    }
     if(near){ctx.save();ctx.strokeStyle=object.inspected?'#7c8876':'#c9b483';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y+10,25,8,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
     if (!object.hideLabel || object.echorynEvidence&&near) {
       label(ctx, object.name || 'Investigate', p.x, p.y - 28, {
@@ -873,7 +880,7 @@ function drawNpc(ctx, npc, camera, questActor = null) {
 export function drawWorldInteractionIndicators(ctx, world, camera, actors) {
   const targets = new Set(actors.map(actor => selectInteractionTarget(world, actor)));
   for (const target of targets) {
-    if (target) upright(ctx,target.x-camera.x,target.y-camera.y,()=>drawWorldInteractionIndicator(ctx, world, camera, target));
+    if (target) drawWorldInteractionIndicator(ctx, world, camera, target);
   }
 }
 

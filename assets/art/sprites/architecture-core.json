@@ -1,6 +1,6 @@
 {
   "name": "architecture-core",
-  "source": "C:\\Users\\austi\\Documents\\Runalis\\assets\\art\\source\\architecture-core.png",
+  "source": "assets/art/source/architecture-core-highland.png",
   "rows": 2,
   "columns": 3,
   "cellWidth": 160,
@@ -11,40 +11,41 @@
   ],
   "sourceBounds": [
     [
-      76,
-      55,
-      475,
-      453
+      12,
+      46,
+      306,
+      340
     ],
     [
-      566,
-      55,
-      964,
-      467
+      332,
+      36,
+      626,
+      340
     ],
     [
-      1066,
-      129,
-      1465,
-      474
+      652,
+      86,
+      946,
+      340
     ],
     [
-      67,
-      539,
-      481,
-      964
+      12,
+      388,
+      308,
+      692
     ],
     [
-      589,
-      574,
-      949,
-      967
+      350,
+      410,
+      608,
+      692
     ],
     [
-      1073,
-      560,
-      1475,
-      966
+      656,
+      402,
+      944,
+      692
     ]
-  ]
+  ],
+  "mode": "Highland pixel art, registered to legacy pivots, binary alpha"
 }

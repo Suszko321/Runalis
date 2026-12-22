@@ -1,5 +1,4 @@
 // Shared lighting for customized humans, enemy sheets and layered summons.
-import {isProjected} from './worldView.js';
 import {shade} from './highlandArt.js';
 
 // The character customizer already creates a sheet for each combination of
@@ -34,7 +33,6 @@ export function litSheet(source,w,h){
 }
 
 export function figureShadow(ctx,x,y){
- if(!isProjected(ctx))return;
  shade(ctx,x+9,y+2,28,8,.83);
  shade(ctx,x+21,y+7,20,5,.56);
 }
@@ -58,7 +56,7 @@ function frame(size){
 }
 
 export function lightFigure(ctx,x,y,paint,size=192){
- if(!isProjected(ctx))return paint(ctx);
+ if(typeof document==='undefined')return paint(ctx);
  const {c,foot,wash}=frame(size);
  const left=Math.round(x)-size/2,top=Math.round(y)-foot;
  c.clearRect(0,0,size,size);

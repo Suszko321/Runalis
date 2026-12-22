@@ -79,24 +79,6 @@ const origin = 'http://orrakai.test';
       const visible=Array.from(ctx.getImageData(world.spawn.x-camera.x,world.spawn.y-camera.y-26,1,1).data);
       if(visible.join(',')!=='0,255,0,255')throw Error('South gate covered the arriving player');
 
-      // The inclined street and the vertical arch have different transforms.
-      // Check a full standing silhouette through each side of the opening.
-      const {paintWorld,upright,projectPoint}=await import('/src/worldView.js');
-      for(const offset of [-65,0,65]){
-        const actor={x:world.spawn.x+offset,y:world.spawn.y};
-        paintWorld(ctx,world,actor,camera,{},(c,w,a,cam)=>{
-          const queue=[];
-          queueOrrakaiPerimeterLayers(c,w,cam,queue,[a]);
-          const x=a.x-cam.x,y=a.y-cam.y+18;
-          upright(c,x,y,()=>{c.fillStyle='#00ff00';c.fillRect(x-10,y-64,20,64);});
-          drawObjects(c,{...w,objects:[]},cam,null,queue);
-        });
-        const foot=projectPoint({x:actor.x,y:actor.y+18},camera,480,420);
-        for(const h of [5,30,60]){
-          const [r,g,b]=ctx.getImageData(Math.round(foot.x),Math.round(foot.y)-h,1,1).data;
-          if(g<250||r>5||b>5)throw Error('Projected South Gate hid the player at '+offset+', '+h);
-        }
-      }
       const canWalk = (x, y) => isActorPositionPassable(world, x, y, 12);
       const canCross = (x, y, dy) => {
         const actor = {x, y};

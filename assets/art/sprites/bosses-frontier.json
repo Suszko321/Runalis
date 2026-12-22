@@ -1,6 +1,6 @@
 {
-  "source": "assets/art/source/bosses-frontier-cohesion-master.png",
-  "mode": "reviewed built-in redraw; nearest-neighbour registration; binary alpha",
+  "source": "assets/art/source/bosses-frontier-highland.png",
+  "mode": "Highland pixel art, registered to legacy pivots, binary alpha",
   "rows": 3,
   "columns": 4,
   "cellWidth": 160,
@@ -11,76 +11,76 @@
   ],
   "sourceBounds": [
     [
-      18,
-      45,
-      141,
-      170
+      36,
+      90,
+      282,
+      340
     ],
     [
-      179,
-      45,
-      300,
-      170
+      358,
+      90,
+      600,
+      340
     ],
     [
-      336,
-      44,
-      463,
-      170
+      672,
+      88,
+      926,
+      340
     ],
     [
-      503,
-      16,
-      616,
-      170
+      1006,
+      32,
+      1232,
+      340
     ],
     [
-      14,
-      242,
-      146,
-      346
+      28,
+      484,
+      292,
+      692
     ],
     [
-      172,
-      242,
-      307,
-      346
+      344,
+      484,
+      614,
+      692
     ],
     [
-      330,
-      243,
-      469,
-      346
+      660,
+      486,
+      938,
+      692
     ],
     [
-      487,
-      230,
-      633,
-      346
+      974,
+      460,
+      1266,
+      692
     ],
     [
-      24,
-      379,
-      136,
-      522
+      48,
+      758,
+      272,
+      1044
     ],
     [
-      181,
-      379,
-      299,
-      522
+      362,
+      758,
+      598,
+      1044
     ],
     [
-      342,
-      378,
-      457,
-      522
+      684,
+      756,
+      914,
+      1044
     ],
     [
-      501,
-      371,
-      619,
-      522
+      1002,
+      742,
+      1238,
+      1044
     ]
   ],
   "spriteRects": [

@@ -1,6 +1,5 @@
 // Small shared material library. Coordinates are tight, bottom-centred cutouts.
 // Delay each request until a scene needs it, including the first-frame loader.
-import {upright} from './worldView.js';
 import {loadArtImage} from './worldArtLoading.js';
 
 export const sceneryRects = {produce:[1,1,254,239],
@@ -59,11 +58,19 @@ export const estateRects = {
   crane:[1,2049,239,254], beacon:[257,2049,108,254],
   mooring:[1,2305,254,223], boiler:[257,2305,246,254]
 };
+export const provinceRects={
+ StarInstrument:[1,1,191,254],Spire:[257,1,146,254],BellFrame:[513,1,223,254],
+ Aqueduct:[1,257,254,197],CausewayPier:[257,257,254,232],InscribedWall:[513,257,254,202],
+ Waterwheel:[1,513,254,250],FerryHull:[257,513,254,234],Sluice:[513,513,254,234],
+ Scales:[1,769,252,254],TimberStack:[257,769,254,146],FishRack:[513,769,254,250],
+ DyeLine:[1,1025,254,239],MadderBed:[257,1025,254,248],ReedBed:[513,1025,251,254],
+ WardStakes:[1,1281,254,247],StormHarp:[257,1281,200,254],GlassBloom:[513,1281,247,254]
+};
 const images = new Map();
 export function material(name) {
   if (typeof Image==='undefined') return null;
   if (!images.has(name)) {
-    const file=name+(name==='scenery'||name==='estate'?'.png':'.webp');
+    const file=name+(name==='scenery'||name==='estate'||name==='landmarks'||name==='province'?'.png':'.webp');
     images.set(name,loadArtImage(new URL('../assets/environment/highlands/'+file,import.meta.url).href));
   }
   const entry=images.get(name);
@@ -222,5 +229,5 @@ export function gorge(c,cam) {
   const w=Math.max(view.width,c.canvas.width+280),h=Math.max(view.height,c.canvas.height+190);
   const x=Math.round(-Math.min(w-c.canvas.width,Math.max(0,cam.x*.17)));
   const y=Math.round(-Math.min(h-c.canvas.height,Math.max(0,cam.y*.16)));
-  upright(c,c.canvas.width/2,c.canvas.height/2,()=>c.drawImage(view,x,y,w,h));
+  c.drawImage(view,x,y,w,h);
 }

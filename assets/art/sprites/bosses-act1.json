@@ -1,6 +1,6 @@
 {
   "name": "bosses-act1",
-  "source": "assets/art/source/bosses-act1-cohesion-master.png",
+  "source": "assets/art/source/bosses-act1-highland.png",
   "rows": 4,
   "columns": 3,
   "cellWidth": 160,
@@ -11,79 +11,79 @@
   ],
   "sourceBounds": [
     [
-      11,
-      46,
-      149,
-      170
+      22,
+      92,
+      298,
+      340
     ],
     [
-      173,
-      49,
-      306,
-      170
+      346,
+      98,
+      612,
+      340
     ],
     [
-      329,
-      12,
-      471,
-      170
+      658,
+      24,
+      942,
+      340
     ],
     [
-      11,
-      205,
-      149,
-      346
+      22,
+      410,
+      298,
+      692
     ],
     [
-      173,
-      209,
-      307,
-      346
+      346,
+      418,
+      614,
+      692
     ],
     [
-      327,
-      214,
-      472,
-      346
+      654,
+      428,
+      944,
+      692
     ],
     [
-      4,
-      399,
-      156,
-      522
+      8,
+      798,
+      312,
+      1044
     ],
     [
-      166,
-      407,
-      314,
-      522
+      332,
+      814,
+      628,
+      1044
     ],
     [
-      337,
-      371,
-      463,
-      522
+      674,
+      742,
+      926,
+      1044
     ],
     [
-      12,
-      558,
-      147,
-      698
+      24,
+      1116,
+      294,
+      1396
     ],
     [
-      174,
-      565,
-      306,
-      698
+      348,
+      1130,
+      612,
+      1396
     ],
     [
-      336,
-      552,
-      464,
-      698
+      672,
+      1104,
+      928,
+      1396
     ]
   ],
-  "mode": "reviewed built-in redraw; nearest-neighbour registration; binary alpha",
+  "mode": "Highland pixel art, registered to legacy pivots, binary alpha",
   "spriteRects": [
     [
       11,

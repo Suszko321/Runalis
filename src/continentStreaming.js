@@ -6,6 +6,7 @@ import {insideBellwade} from './bellwadeLayout.js';
 import {lastwatchConstruction} from './lastwatchLayout.js';
 import {projectBellwadeGate} from './bellwadeQuest.js';
 import {riftAxis,riftRadius} from './easternTerrain.js';
+import {planLandmarks} from './landmarkSites.js';
 import {TILE} from './data.js';
 import {continentRegionAt,continentEcologyAt,continentRoadAt,CONTINENT_WIDTH,CONTINENT_HEIGHT} from './continentDefinition.js';
 import {captureContinentalState,restoreContinentalState,applyContinentalEntityState,continentalGeneratedEntities,continentalDrops} from './continentPersistence.js';
@@ -19,6 +20,7 @@ const keyOf=(x,y)=>`${Math.floor(x/ENTITY_CHUNK_SIZE)},${Math.floor(y/ENTITY_CHU
 export function createContinentalRuntime(world,{objects,enemies,terrain}){
  const chunks=new Map(),decoration=new Map(),byId=new Map(),activeKeys=new Set();let playerRef=null,totalLoads=0,timer=0,signature='';
  const allObjects=objects,allEnemies=enemies;
+ const landmarks=planLandmarks(world,objects,enemies);
  const treeBlocks=(o,x,y)=>['continentPine','continentWillow'].includes(o.propType)&&Math.hypot(x-o.x,y-o.y)<Math.max(7,Math.min(15,(o.artWidth||100)/10));
  const chunkAt=(x,y)=>{const key=keyOf(x,y);let chunk=chunks.get(key);if(!chunk){const [cx,cy]=key.split(',').map(Number);chunk={id:key,cx,cy,objects:[],enemies:[],drops:[],treeColliders:[]};chunks.set(key,chunk);}return chunk;};
  function register(entity,kind='objects'){
@@ -175,6 +177,7 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   updateRegion(game);
  }
  function blocksAt(x,y){
+  if(landmarks.blocksAt(x,y))return true;
   const open=world.networkGuest?world.eastwatchOpen:hasEastwatchPassage(playerRef);
   if(!open){
    if(playerRef||world.networkGuest){if(!insideActOne(x,y))return true;}
@@ -184,6 +187,6 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const key=`${cx+dx},${cy+dy}`,c=chunks.get(key);if(c?.treeColliders.some(o=>!o.remove&&treeBlocks(o,x,y))||decoration.get(key)?.some(o=>treeBlocks(o,x,y)))return true;}
   return false;
  }
- return {chunks,allObjects,allEnemies,terrain,activate,previewAt,refresh,update,blocksAt,findObject:id=>byId.get(id),register,stats:()=>({activeEntityChunks:activeKeys.size,logicalChunks:chunks.size,registeredEntities:byId.size,decorationChunks:decoration.size,maxDecorationChunks:MAX_DECORATION_CHUNKS,activeObjects:world.objects.length,activeEnemies:world.enemies.length,totalAuthoredObjects:allObjects.length,totalAuthoredEnemies:allEnemies.length,detailLoads:totalLoads,...terrain.stats()})};
+ return {chunks,allObjects,allEnemies,landmarks,terrain,activate,previewAt,refresh,update,blocksAt,findObject:id=>byId.get(id),register,stats:()=>({activeEntityChunks:activeKeys.size,logicalChunks:chunks.size,registeredEntities:byId.size,decorationChunks:decoration.size,maxDecorationChunks:MAX_DECORATION_CHUNKS,activeObjects:world.objects.length,activeEnemies:world.enemies.length,totalAuthoredObjects:allObjects.length,totalAuthoredEnemies:allEnemies.length,detailLoads:totalLoads,...terrain.stats()})};
 }
 export function updateContinentalWorld(game,dt=0){game?.world?.continentRuntime?.update(game,dt);}

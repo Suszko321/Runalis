@@ -200,8 +200,8 @@ export function createMobileControls(game, actions) {
       reticle.hidden = !input.mouseAimActive;
       if (input.mouseAimActive) {
         const rect = game.canvas.getBoundingClientRect();
-        game.updateWorldPointer((aimPoint.x-rect.left)*game.canvas.width/rect.width,
-          (aimPoint.y-rect.top)*game.canvas.height/rect.height,input);
+        input.mouseWorldX = (aimPoint.x-rect.left)*game.canvas.width/rect.width + game.camera.x;
+        input.mouseWorldY = (aimPoint.y-rect.top)*game.canvas.height/rect.height + game.camera.y;
         reticle.style.left = `${aimPoint.x}px`;
         reticle.style.top = `${aimPoint.y}px`;
       }

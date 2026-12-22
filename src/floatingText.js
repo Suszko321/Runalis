@@ -342,7 +342,6 @@ export function drawFloatingTextList(ctx, texts, camera) {
 // DRAWING
 // -----------------------------------------------------------------------------
 
-import {upright} from './worldView.js';
 function drawFloatingText(ctx, item, camera) {
   if (!item || !camera) return;
 
@@ -361,7 +360,6 @@ function drawFloatingText(ctx, item, camera) {
   const x = item.x - camera.x + wobble + shakeX;
   const y = item.y - camera.y + shakeY;
 
-  upright(ctx,x,y,()=>{
   ctx.save();
 
   ctx.globalAlpha = alpha;
@@ -397,7 +395,6 @@ function drawFloatingText(ctx, item, camera) {
   }
 
   ctx.restore();
-  });
 }
 
 // -----------------------------------------------------------------------------

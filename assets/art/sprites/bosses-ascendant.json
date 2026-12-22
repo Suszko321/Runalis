@@ -1,6 +1,6 @@
 {
   "name": "bosses-ascendant",
-  "source": "assets/art/source/bosses-ascendant-cohesion-master.png",
+  "source": "assets/art/source/bosses-ascendant-highland.png",
   "rows": 4,
   "columns": 3,
   "cellWidth": 160,
@@ -11,79 +11,79 @@
   ],
   "sourceBounds": [
     [
-      5,
-      44,
-      155,
-      170
+      10,
+      88,
+      310,
+      340
     ],
     [
-      177,
-      25,
-      303,
-      170
+      354,
+      50,
+      606,
+      340
     ],
     [
-      324,
-      25,
-      476,
-      170
+      648,
+      50,
+      952,
+      340
     ],
     [
-      4,
-      226,
-      156,
-      346
+      8,
+      452,
+      312,
+      692
     ],
     [
-      176,
-      202,
-      303,
-      346
+      352,
+      404,
+      606,
+      692
     ],
     [
-      326,
-      202,
-      473,
-      346
+      652,
+      404,
+      946,
+      692
     ],
     [
-      13,
-      385,
-      146,
-      522
+      26,
+      772,
+      292,
+      1042
     ],
     [
-      173,
-      373,
-      307,
-      522
+      346,
+      746,
+      614,
+      1044
     ],
     [
-      336,
-      374,
-      464,
-      522
+      672,
+      748,
+      928,
+      1044
     ],
     [
-      15,
-      552,
-      145,
-      698
+      30,
+      1104,
+      290,
+      1396
     ],
     [
-      174,
-      554,
-      306,
-      698
+      348,
+      1108,
+      612,
+      1396
     ],
     [
-      334,
-      550,
-      465,
-      698
+      668,
+      1100,
+      930,
+      1396
     ]
   ],
-  "mode": "reviewed built-in redraw; nearest-neighbour registration; binary alpha",
+  "mode": "Highland pixel art, registered to legacy pivots, binary alpha",
   "spriteRects": [
     [
       5,

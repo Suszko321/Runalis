@@ -1,5 +1,14 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Straight camera and overworld architecture · 2026-12-22
+
+The follow-up to `8e50f51` restores the original screen axes for play, touch and aiming. The perspective pass and its inverse input transform have been removed. The earlier terrain cache, lighting, smaller trees, Steamhall approach and dungeon relief remain. The angled camera entry below describes the earlier release.
+
+- The new sheets cover 18 building designs and 18 regional props. The 19 revised sprite sheets include base clothing, custom heads, enemies, bosses, summons and common items. The two locomotion sheets have identical alpha masks to `8e50f51`. The collar pixels are still registered to the original neck. Attack, bow, cast and equipment rigs retain their registration. The player reference file records the new reviewed clothing hashes.
+- `node tools/verify-landmark-sites.mjs` checks the continental plan against 21 entrances, 116 discovery markers and 98 named locations. It checks footprints, approach clearance and existing entrance IDs. The plan adds 111 structures with 191 solid side sections. Authored compounds, staffed landings and working entrances such as Bellwade keep their own presentation. The western workyard location now follows its relocated discovery marker. The Gilded Granary leaves the purification landing and river free of farm buildings.
+- The art audit found no structural errors in 3,947 cells. Pose, head fit, landscape, Orrakai, Steamhall, aim, return and persistence checks passed. Local browser review caught buildings on water and doorway conflicts at Mirror Grove, Iron Mire and the orchard. Existing map features and road lines now constrain the new foundations.
+- Separate checks reproduced the same failures on the unmodified `8e50f51` tree. The continent walking test flags Pilgrim Road, Grave Road and Thornwood Trail. The access test flags 15 interactions in the Lastwatch, Thornwood, Bellwade and Steamhall areas. These checks include gated content. The roads check expects older Eastwatch notice wording and the summon positioning test fails a loadout assignment. The landmark coverage check does not establish end-to-end quest reachability.
+
 ## Runalis 2D · Angled camera, visibility and the Steamhall road · 2026-12-22
 
 The second art pass started from `392f013` on `main`. The playable camera projects the ground and anchors upright figures at their feet. Movement, combat and the map retain world coordinates. The editor still uses its straight grid while editing.

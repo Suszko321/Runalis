@@ -1,5 +1,4 @@
 import {material,surfacePattern,surfaceRect} from './highlandArt.js';
-import {inView} from './worldView.js';
 import {drawDungeonAtmosphere} from './dungeonAtmosphere.js';
 // terrainRenderer.js
 // Runalis terrain renderer.
@@ -24,8 +23,7 @@ import {
 const BRIDGE_LAYOUT_CACHE = new WeakMap();
 const FALLBACK_GROUND_CACHE = new WeakMap();
 const FALLBACK_CHUNK_TILES = 8;
-// The angled view can cover more than 32 chunks even while stationary.
-// Cull off-panel corners first and cap the live bitmap pool at 28.125 MiB.
+// The underlay can retain a full wide-screen view within 28.125 MiB.
 const MAX_FALLBACK_CHUNKS = 72;
 
 // -----------------------------------------------------------------------------
@@ -911,7 +909,6 @@ function drawCachedFallbackTerrain(ctx, world, camera, bounds) {
   const worldWidth = world.tiles[0]?.length || 0, worldHeight = world.tiles.length;
   for (let cy = Math.floor(bounds.startY / FALLBACK_CHUNK_TILES); cy < Math.ceil(bounds.endY / FALLBACK_CHUNK_TILES); cy++) {
     for (let cx = Math.floor(bounds.startX / FALLBACK_CHUNK_TILES); cx < Math.ceil(bounds.endX / FALLBACK_CHUNK_TILES); cx++) {
-      if(!inView(ctx,cx*size-camera.x-1,cy*size-camera.y-1,size+2,size+2))continue;
       const startX = Math.max(0, cx * FALLBACK_CHUNK_TILES - 1), startY = Math.max(0, cy * FALLBACK_CHUNK_TILES - 1);
       const endX = Math.min(worldWidth, (cx + 1) * FALLBACK_CHUNK_TILES + 1), endY = Math.min(worldHeight, (cy + 1) * FALLBACK_CHUNK_TILES + 1);
       let signature = '';

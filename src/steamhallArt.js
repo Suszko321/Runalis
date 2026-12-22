@@ -4,7 +4,6 @@ import {houseDoor,insideHouse,HOUSE_DOOR_WIDTH} from './houseLayout.js';
 import {gorge,material,estateRects,scenery,shade,glow,surfaceRect} from './highlandArt.js';
 import {terrainPattern} from './spriteArt.js';
 import {drawOrrakaiWallArt} from './orrakaiRenderer.js';
-import {facePlane} from './worldView.js';
 import {drawTownDetailProp} from './environmentArt.js';
 import {drawForestKit} from './echorynRenderer.js';
 import {drawSteamSprite} from './steamhallSprites.js';
@@ -217,7 +216,7 @@ function hall(c,o,camera,view,world){
  // centre of the painted doorway so the roof stays within the footprint.
  const image=material('estate');
  shade(c,l+w*.54,front-4,w*.64,65,.9);
- facePlane(c,front);
+
  if(image){
   const [sx,sy,sw,sh]=estateRects.lodge;
   const seam=Math.round(sw*.514),height=h+70;
@@ -353,7 +352,7 @@ export function drawSteamhallObject(c,o,camera,view,world){
   if(view&&Math.abs(view.x-o.x)<65&&view.y<o.y+14&&view.y>o.y-120)c.globalAlpha*=.14;
   drawForestKit(c,o.variant,x,y+9,109,144);break;
  case 'pipe':pipe(c,x,y,o.pipeStyle);break;
- case 'ironFence':facePlane(c,y);scenery(c,'ironFence',x,y+10,150,93);break;
+ case 'ironFence':scenery(c,'ironFence',x,y+10,150,93);break;
  case 'marker':{
   shade(c,x+4,y+4,35,10);
   scenery(c,'waypost',x,y+5,52,79);

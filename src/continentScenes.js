@@ -124,9 +124,9 @@ export function createContinentalScenes(){
 
  s=site('gilded-granary','The Gilded Granary',1085,246,'aureateMarches','Raised granaries face the canal. Sealed stores stand above fields still being worked by pilgrim families.',17);
  building(s,'granary-a',1073,232,9,7,'aureate',{type:'Granary'});
- building(s,'granary-b',1090,237,8,6,'aureate',{type:'Granary'});
+ building(s,'granary-b',1083,229,8,6,'aureate',{type:'Granary'});
  art(s,'wheat-a','Farm',1065,245,{style:'wheat',artWidth:320,artHeight:200});
- art(s,'wheat-b','Farm',1104,252,{style:'wheat',artWidth:288,artHeight:160});
+ art(s,'wheat-b','Farm',1076,251,{style:'wheat',artWidth:288,artHeight:160});
  art(s,'stores','TimberStack',1083,245,{style:'grain',artWidth:100,artHeight:60});
  resource(s,'dawnsage','forage','dawnsage',1083,253,'Canal Dawnsage');
  resource(s,'wheat','forage','fieldRations',1090,253,'Pilgrim Grain Stores');

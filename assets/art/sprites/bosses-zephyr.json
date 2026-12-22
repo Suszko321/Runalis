@@ -1,6 +1,6 @@
 {
   "name": "bosses-zephyr",
-  "source": "assets/art/source/bosses-zephyr-cohesion-master.png",
+  "source": "assets/art/source/bosses-zephyr-highland.png",
   "rows": 3,
   "columns": 3,
   "cellWidth": 160,
@@ -11,61 +11,61 @@
   ],
   "sourceBounds": [
     [
-      21,
-      23,
-      139,
-      170
+      42,
+      46,
+      278,
+      340
     ],
     [
-      179,
+      358,
+      44,
+      600,
+      340
+    ],
+    [
+      658,
+      50,
+      940,
+      340
+    ],
+    [
+      40,
+      400,
+      278,
+      692
+    ],
+    [
+      356,
+      396,
+      604,
+      692
+    ],
+    [
+      672,
+      396,
+      926,
+      692
+    ],
+    [
       22,
-      300,
-      170
+      750,
+      298,
+      1044
     ],
     [
-      329,
-      25,
-      470,
-      170
+      346,
+      750,
+      612,
+      1044
     ],
     [
-      20,
-      200,
-      139,
-      346
-    ],
-    [
-      178,
-      198,
-      302,
-      346
-    ],
-    [
-      336,
-      198,
-      463,
-      346
-    ],
-    [
-      11,
-      375,
-      149,
-      522
-    ],
-    [
-      173,
-      375,
-      306,
-      522
-    ],
-    [
-      329,
-      375,
-      470,
-      522
+      658,
+      750,
+      940,
+      1044
     ]
   ],
-  "mode": "reviewed built-in redraw; nearest-neighbour registration; binary alpha",
+  "mode": "Highland pixel art, registered to legacy pivots, binary alpha",
   "spriteRects": [
     [
       21,

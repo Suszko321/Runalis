@@ -1,4 +1,3 @@
-import {facePlane,isProjected,gatePoint} from './worldView.js';
 import {scenery,material,materialKey,surfacePattern,shade,brazier,gate,gorge,glow} from './highlandArt.js';
 import {TILE} from './data.js';
 import {ORRAKAI_SOUTH_WALL_ROW,partitionGap} from './orrakaiLayout.js';
@@ -251,7 +250,7 @@ let archSurface;
 function drawGateLayer(c,foot,cam,party){
  const width=288,height=208,left=32*TILE,top=foot-height;
  const x=left-cam.x,y=top-cam.y;
- const covered=party.map(actor=>gatePoint(c,actor,foot)).filter(a=>Math.abs(a.x-left-width/2)<width/2+16&&a.y+18<foot&&a.y>top-24);
+ const covered=party.filter(a=>Math.abs(a.x-left-width/2)<width/2+16&&a.y+18<foot&&a.y>top-24);
  function draw(target,dx,dy){
   if(!gate(target,dx+width/2,dy+height,width,height))sprite(target,6,dx,dy,width,height);
  }
@@ -273,7 +272,6 @@ function drawGateLayer(c,foot,cam,party){
   g.fillStyle=mask;g.fillRect(u-80,v-80,160,160);
  }
  g.restore();
- if(isProjected(c))c.globalAlpha*=.52;
  c.drawImage(archSurface,Math.round(x-80),Math.round(y-80));
 }
 export function queueOrrakaiPerimeterLayers(c,world,cam,layers,party=[]){
@@ -290,7 +288,7 @@ export function queueOrrakaiPerimeterLayers(c,world,cam,layers,party=[]){
  for(const foot of [6*TILE,southWallFoot]){
   if(foot<y||foot-223>y+c.canvas.height||41*TILE<x||32*TILE>x+c.canvas.width)continue;
   layers.push({sortY:foot,drawActor:()=>{
-   c.save();facePlane(c,foot-y);drawGateLayer(c,foot,cam,party);c.restore();
+   c.save();drawGateLayer(c,foot,cam,party);c.restore();
   }});
  }
  // Set the fire bowls on the solid cheeks at each stair landing.
@@ -318,7 +316,7 @@ export function drawOrrakaiWalls(c,world,cam,player){
  for(const b of world.buildings){if(!visible(c,b,cam))continue;const x=b.x*TILE-cam.x,y=b.y*TILE-cam.y,w=b.w*TILE,h=b.h*TILE;
   wall(c,x,y-48,w,74,b.id!=='shrine',cam);side(c,x,y,h-14,cam);side(c,x+w-18,y,h-14,cam);
   if(b.id==='shrine')for(const dx of [56,144,280,384])civicSprite(c,5,x+dx,y-40,22,61);
-  c.save();facePlane(c,y+h);
+  c.save();
   const face=insideHouse(b,player)?16:62;
   for(const [sx,sy,sw] of frontSegments(b))wall(c,sx-cam.x,sy-cam.y-face,sw,face+6,true,cam);
   const dx=(b.x+b.door)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
@@ -354,26 +352,15 @@ export function drawOrrakaiOverhead(c,world,player,cam,actors=[]){
   const alpha=insideHouse(b,player)?0:1;state.values[b.id]=alpha;
   // Each front wall sorts at its own feet; do not redraw it over actors standing in front.
   for(const [sx,sy,sw] of frontSegments(b))if(depthActors.some(a=>a.y<sy&&overlap(a,sx,sy-62,sw,68))){
-    c.save();facePlane(c,sy-cam.y);c.globalAlpha=Math.min(.16+.84*alpha,overlap(player,sx,sy-62,sw,68)&&player.y<sy ? .13 : 1);wall(c,sx-cam.x,sy-cam.y-62,sw,68,true);c.restore();
+    c.save();c.globalAlpha=Math.min(.16+.84*alpha,overlap(player,sx,sy-62,sw,68)&&player.y<sy ? .13 : 1);wall(c,sx-cam.x,sy-cam.y-62,sw,68,true);c.restore();
   }
   if(alpha>.008){c.save();c.globalAlpha=alpha;
-    if(isProjected(c)){
-      // Keep the roof on its pitched plane, registered to the vertical eave.
-      const m=c.getTransform();
-      const right=x+w-cam.x,base=y+h-cam.y;
-      c.save();
-      c.setTransform(-m.c,-m.d,0,1,m.e+m.a*right+m.c*base,m.f+m.b*right+m.d*base);
-      wall(c,0,-62,h,63,true,cam);
-      box(c,'rgba(19,15,18,.38)',0,-62,h,63);
-      c.restore();
-      c.setTransform(m.a,m.b,m.c,m.d,m.e+m.c*58,m.f+(m.d-1)*58);
-    }
     if(!sprite(c,b.roof,x-12-cam.x,y-66-cam.y,w+24,h+8)){box(c,'#583f37',x-12-cam.x,y-66-cam.y,w+24,h+8);}
     c.restore();if(roofOverlap&&alpha>.2)obstructed=true;
   }
   // Warm threshold lamps and restrained pools of light identify open doorways.
   const dx=(b.x+b.door+1)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
-  c.save();facePlane(c,dy);
+  c.save();
   glow(c,dx,dy-12,67,.19);
   glow(c,dx-37,dy-26,107,.5);
   box(c,'#2b251c',dx-41,dy-35,9,16);box(c,'#ffd18b',dx-39,dy-33,5,10);c.restore();

@@ -1,6 +1,6 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {fileURLToPath} from 'node:url';
 const {createCanvas,Image}=createRequire(import.meta.url)(process.env.RUNALIS_CANVAS_MODULE);
-globalThis.document={createElement:()=>createCanvas(1,1)};globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
+globalThis.document={addEventListener(){},createElement:()=>createCanvas(1,1)};globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
 const {drawCustomHead}=await import('../src/headArt.js');
 const {humanHeadLayout}=await import('../src/humanHeadLayout.js');const {drawWearableArt}=await import('../src/equipmentArt.js');const {asset,spriteArtStatus}=await import('../src/spriteArt.js');const {ITEMS}=await import('../src/data.js');const {getGearVisualProfile}=await import('../src/gearVisualStyle.js');const {armorMotionFamily}=await import('../src/armorMotionArt.js');
 const canvas=createCanvas(120,120),ctx=canvas.getContext('2d');

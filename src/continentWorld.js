@@ -77,6 +77,13 @@ export function createContinentalWorld(options={}){
  for(const o of objects.filter(critical))for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
   const x=Math.floor(o.x/TILE)+dx,y=Math.floor(o.y/TILE)+dy,t=terrain.get(x,y);if(t?.passable===false&&!t.authoredBlocker&&!t.bellwadeAuthored)terrain.set(x,y,{...t,biome:t.biome==='water'?'path':'grass',passable:true,bridge:t.biome==='water',interactionLanding:o.id});
  }
+ // The purification site is on a canal bank. Extend the stone landing to
+ // the shore, matching the footprint drawn under the sanctuary.
+ const landing=objects.find(o=>o.id==='aureatePurificationSite');
+ if(landing)for(let dy=-2;dy<=2;dy++)for(let dx=-4;dx<4;dx++){
+  const x=Math.floor(landing.x/TILE)+dx,y=Math.floor(landing.y/TILE)+dy,t=terrain.get(x,y);
+  if(!t.authoredBlocker&&(t.bridge||t.biome==='water'))terrain.set(x,y,{...t,biome:'path',passable:true,bridge:false,interactionLanding:landing.id});
+ }
  // Some legacy gathering spots were authored in the middle of solid rivers or
  // ore outcrops. Preserve their saved identities and yields, but put unreachable
  // targets within interaction range of a real bank or walking surface.

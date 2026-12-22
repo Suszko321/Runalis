@@ -11,15 +11,16 @@ const url=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
     await page.route(url+'/relief',r=>r.fulfill({contentType:'text/html',body:'<canvas width="832" height="704"></canvas>'}));
     await page.goto(url+'/relief');
     const report=await page.evaluate(async()=>{
-      const {sceneryRects,estateRects,material}=await import('/src/highlandArt.js');
+      const {sceneryRects,estateRects,provinceRects,material}=await import('/src/highlandArt.js');
+      const {landmarkRects}=await import('/src/landmarkArt.js');
       const {prepareWorldArt}=await import('/src/worldArtLoading.js');
       const {drawDungeonRelief}=await import('/src/dungeonRelief.js');
       const canvas=document.querySelector('canvas'),c=canvas.getContext('2d',{willReadFrequently:true});
-      const set=['scenery','estate','road','heath','slabs','river','gorge','arcade','crag'];
+      const set=['scenery','estate','landmarks','province','road','heath','slabs','river','gorge','arcade','crag'];
       await prepareWorldArt(()=>set.forEach(material));
       for(const name of set)if(!material(name))throw Error('Missing '+name);
       let cutouts=0;
-      for(const [key,layout] of [['scenery',sceneryRects],['estate',estateRects]]){
+      for(const [key,layout] of [['scenery',sceneryRects],['estate',estateRects],['landmarks',landmarkRects],['province',provinceRects]]){
        const sheet=material(key),seen=[];
        for(const [name,[x,y,w,h]] of Object.entries(layout)){
         if(x<0||y<0||x+w>sheet.width||y+h>sheet.height)throw Error('Out of bounds '+name);
@@ -52,14 +53,12 @@ const url=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
         tiles[16][16].biome='ruin';
         if(render(113,75).some((value,i)=>value!==pan[i]))throw Error('Stale floor in '+theme);
       }
-      // Keep the full projected working set between fixed-camera frames.
-      const {paintWorld}=await import('/src/worldView.js');
+      // Keep wide-screen terrain between fixed-camera frames.
       const {drawTiles,fallbackGroundStats}=await import('/src/terrainRenderer.js');
       const room={mode:'dungeon',theme:'grave',width:96,height:80,tiles:Array.from({length:80},(_,j)=>
         Array.from({length:96},(_,i)=>({biome:(i+j)%13?'ruin':'wall',variant:1})))};
       canvas.width=1366;canvas.height=768;
-      const drawGround=()=>paintWorld(c,room,{}, {x:730,y:763},{},
-        (ctx,w,actor,camera)=>drawTiles(ctx,w,camera));
+      const drawGround=()=>drawTiles(c,room,{x:730,y:763});
       await prepareWorldArt(drawGround);
       const warm=fallbackGroundStats(room).builds;
       drawGround();

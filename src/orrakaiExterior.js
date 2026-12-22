@@ -10,7 +10,7 @@ export function configureOrrakaiApproach(objects,locations){
   orrakaiSouthGateGuard:[13.5,6.5],orrakaiRoadScout:[10.5,11.5],outpostCampfire:[7.5,14.5],outpostShrine:[18.5,11.5],
   'signpost-outpost-1':[12.5,8.5],roadCookMira:[7.5,17.5],covenantRoadPhysician:[21.5,15.5],
   act1ReliefWagonNearRoad:[23.5,13.5],act1MedicineNearRoad:[23.5,16.5],act1RoadPurificationBrazier:[21.5,18.5],
-  'site-outpost-workyard':[22.5,9.5],'auth-outpost-workyard-0':[23.5,7.5],'auth-outpost-workyard-1':[23.5,9.5],
+  'outpost-workyard':[22.5,9.5],'site-outpost-workyard':[22.5,9.5],'auth-outpost-workyard-0':[23.5,7.5],'auth-outpost-workyard-1':[23.5,9.5],
   'auth-outpost-workyard-3':[25.5,7.5],'auth-outpost-workyard-4':[25.5,10.5],outpostHerb1:[5.5,17.5],outpostHerb2:[23.5,21.5],outpostReed1:[26.5,23.5]
  };
  for(let i=objects.length-1;i>=0;i--){

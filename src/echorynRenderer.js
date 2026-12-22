@@ -1,5 +1,6 @@
 // A bounded, viewport-driven terrain cache and reusable forest kit.
 // Physical footprints come from echorynLayout; canopy fading never changes collision.
+import {drawEnvironmentProp} from './environmentArt.js';
 import {materialKey,shade,scenery,material,surfaceRect} from './highlandArt.js';
 import {TILE} from './data.js';
 import {asset,terrainPattern} from './spriteArt.js';
@@ -201,6 +202,12 @@ export function drawEchorynForest(c,world,cam,player,layers=null,actors=[player]
  if(!world.echorynRevision)return;
  const trees=localTrees(c,world,cam);visibleTrees.set(c,trees);
  for(const t of trees){
+  if(world.continentRuntime?.landmarks?.stumps.has(t)){
+   const x=Math.round(t.x-cam.x),y=Math.round(t.y-cam.y);
+   shade(c,x+4,y,26,10,.7);
+   drawEnvironmentProp(c,'stump',x,y,t);
+   continue;
+  }
   const alpha=actors.some(a=>overlaps(t,a))?.12:1;
   if(layers)layers.push({anchor:t,y:t.y,drawActor:()=>drawTree(c,t,cam,alpha)});
   else drawTree(c,t,cam,alpha);
@@ -208,7 +215,7 @@ export function drawEchorynForest(c,world,cam,player,layers=null,actors=[player]
 }
 export function drawEchorynCanopies(c,world,cam,actors){
  if(!world.echorynRevision)return;
- for(const t of visibleTrees.get(c)||[])if(actors.some(a=>overlaps(t,a)))drawTree(c,t,cam,.12);
+ for(const t of visibleTrees.get(c)||[])if(!world.continentRuntime?.landmarks?.stumps.has(t)&&actors.some(a=>overlaps(t,a)))drawTree(c,t,cam,.12);
 }
 export function echorynRenderStats(c,world){return {visibleTrees:(visibleTrees.get(c)||[]).length,cachedChunks:groundCaches.get(world)?.chunks.size||0,maxChunks:MAX_CHUNKS,kitVariants:treeArt.size};}
 export function drawEchorynDebug(c,world,cam){

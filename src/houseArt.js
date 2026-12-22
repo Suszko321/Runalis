@@ -1,5 +1,4 @@
 import {scenery} from './highlandArt.js';
-import {facePlane} from './worldView.js';
 import {TILE} from './data.js';
 import {houseDoor,insideHouse,HOUSE_DOOR_WIDTH} from './houseLayout.js';
 
@@ -101,7 +100,7 @@ export function drawHouseObject(c,o,cam,world,actor,drawExterior){
   drawExterior();c.restore();
   drawHouseLeaf(c,door,base-cam.y,opened,24,true);
  }else{
-  c.save();facePlane(c,base-cam.y);
+  c.save();
   drawExterior();
   const height=o.bellwadeBuilding?38:o.propType==='townBuilding'?
    Math.round((o.buildingHeight||160)*.24):Math.min(68,Math.round((o.artHeight||128)*.61)-11);

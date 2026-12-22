@@ -15,6 +15,7 @@ import {drawEchorynForest,drawEchorynDebug} from './echorynRenderer.js';
 import {drawOrrakaiWalls,drawOrrakaiOverhead,queueOrrakaiPerimeterLayers} from './orrakaiRenderer.js';
 import {drawLastDawnKeepGround,queueLastDawnKeepLayers,drawLastDawnKeepRoof} from './lastDawnKeepArt.js';
 import {drawVeyreignSurfaceGround,queueVeyreignSurfaceLayers} from './veyreignSurfaceArt.js';
+import {queueLandmarks} from './landmarkArt.js';
 import {queueEastwatchLayers} from './eastwatchArt.js';
 import {drawAuthoredGround} from './authoredLandscapes.js';
 import {drawHouseInteriors} from './houseArt.js';
@@ -101,20 +102,6 @@ import {drawPlayerGroundIndicator} from './playerGroundIndicator.js';
 // MAIN DRAW
 // -----------------------------------------------------------------------------
 
-import {paintWorld} from './worldView.js';
-
-export function drawPlayView(ctx,world,player,camera,options={}){
-  paintWorld(ctx,world,player,camera,{...options,projected:true},draw);
-  // Screen-space arrival cards and boss banners use the actual panel bounds.
-  ctx.save();
-  if(options.viewport){
-    const {x,y,width,height}=options.viewport;
-    ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();ctx.translate(x,y);
-  }
-  drawPresentationFront(ctx,world,player,camera,options);
-  ctx.restore();
-}
-
 export function draw(ctx, world, player, camera, options = {}) {
   if (!ctx || !world || !player || !camera) return;
 
@@ -163,6 +150,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   const actorLayers = [];
   queueOrrakaiPerimeterLayers(ctx, world, camera, actorLayers, [player,...getActiveCoopPlayers(player)]);
   queueEastwatchLayers(ctx,world,camera,actorLayers);
+  queueLandmarks(ctx,world,camera,actorLayers,[viewActor,...getActiveCoopPlayers(player)]);
   queueLastDawnKeepLayers(ctx,world,viewActor,camera,actorLayers,viewport);
   queueVeyreignSurfaceLayers(ctx,world,player,camera,actorLayers);
   drawEchorynForest(ctx, world, camera, player, actorLayers, depthActors);
@@ -179,10 +167,10 @@ export function draw(ctx, world, player, camera, options = {}) {
   actorLayers.push({sortY:-Number.MAX_SAFE_INTEGER+1,
     drawActor:()=>drawWorldDrops(ctx, world, camera)});
   const nameplates = selectEnemyNameplates(ctx, world.enemies || [], camera);
-  actorLayers.push({figure:player,y: player.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawPlayer(ctx, player, camera, world)});
+  actorLayers.push({y: player.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawPlayer(ctx, player, camera, world)});
   for (const enemy of world.enemies || []) if (enemy && enemy.alive !== false && !enemy.remove) {
     const p = screen(enemy, camera);
-    if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({figure:enemy,y: enemy.y+WORLD_ART_STANDARD.actorFootOffset,
+    if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({y: enemy.y+WORLD_ART_STANDARD.actorFootOffset,
       drawActor: () => drawBellwadeBoss(ctx,enemy,camera,
         ()=>drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,
           ()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,
@@ -201,11 +189,11 @@ export function draw(ctx, world, player, camera, options = {}) {
       const p=screen(summon,camera);
       if(!isOnScreen(ctx,p.x,p.y,260))continue;
       drawnSummons?.add(summon);
-      actorLayers.push({figure:summon,y:summon.y+16,drawActor:()=>drawSummons(ctx,owner,camera,[summon],summonViewport,summonNow)});
+      actorLayers.push({y:summon.y+16,drawActor:()=>drawSummons(ctx,owner,camera,[summon],summonViewport,summonNow)});
     }
   }
   for (const ally of allies) {
-    actorLayers.push({figure:ally,y: ally.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawCoopPlayers(ctx, player, camera, world, [ally], !summonViewport)});
+    actorLayers.push({y: ally.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawCoopPlayers(ctx, player, camera, world, [ally], !summonViewport)});
   }
   drawObjects(ctx, world, camera, player, actorLayers,viewActor);
   drawCombatProjectiles(ctx, player, camera);
@@ -225,7 +213,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   drawBellwadeTells(ctx,world,camera);
   drawVeyreignEffects(ctx,world,camera);
   drawEnvironmentAtmosphere(ctx, world, camera, 'front', viewport);
-  if(!options.projected)drawPresentationFront(ctx, world, player, camera, options);
+  drawPresentationFront(ctx, world, player, camera, options);
   drawSceneArtFront(ctx, world, player, camera);
 
   drawLivingWorld(ctx, world, player, camera);

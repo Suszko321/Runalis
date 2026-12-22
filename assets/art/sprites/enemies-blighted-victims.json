@@ -1,6 +1,6 @@
 {
-  "source": "assets/art/source/enemies-blighted-victims-cohesion-master.png",
-  "mode": "reviewed built-in redraw; nearest-neighbour registration; binary alpha",
+  "source": "assets/art/source/enemies-blighted-victims-highland.png",
+  "mode": "Highland pixel art, registered to legacy pivots, binary alpha",
   "rows": 2,
   "columns": 4,
   "cellWidth": 96,
@@ -11,52 +11,52 @@
   ],
   "sourceBounds": [
     [
-      25,
-      17,
-      71,
-      106
+      50,
+      34,
+      142,
+      212
     ],
     [
-      112,
-      18,
-      175,
-      106
+      224,
+      36,
+      350,
+      212
     ],
     [
-      208,
-      18,
-      272,
-      106
+      416,
+      36,
+      544,
+      212
     ],
     [
-      292,
-      21,
-      380,
-      106
+      584,
+      42,
+      760,
+      212
     ],
     [
-      20,
-      129,
-      76,
-      218
+      40,
+      258,
+      152,
+      436
     ],
     [
-      110,
-      129,
-      178,
-      218
+      220,
+      258,
+      356,
+      436
     ],
     [
-      206,
-      129,
-      274,
-      218
+      412,
+      258,
+      548,
+      436
     ],
     [
-      292,
-      129,
-      380,
-      218
+      584,
+      258,
+      760,
+      436
     ]
   ],
   "spriteRects": [

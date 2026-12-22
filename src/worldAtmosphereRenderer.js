@@ -32,6 +32,7 @@ export function drawAuthoredObject(ctx,o,camera,player) {
   if(o.propType==='statue'){drawLandmarkArt(ctx,8,x,y,48*o.scale,72*o.scale);return true;}
   if(['pine','willow'].includes(o.propType)){ctx.save();if(o.propType==='willow')ctx.filter='hue-rotate(18deg) saturate(.7)';drawPropSprite(ctx,o.propType==='pine'?9:8,x,y+12,.8*o.scale);ctx.restore();return true;}
   if(o.propType==='timberSupport'){
+    if(scenery(ctx,'crane',x,y,76,86))return true;
     ctx.save();ctx.fillStyle='#221c15';ctx.fillRect(x-25,y-65,7,69);ctx.fillRect(x+18,y-65,7,69);ctx.fillRect(x-28,y-69,56,9);ctx.fillStyle='#69543b';ctx.fillRect(x-23,y-61,3,61);ctx.fillRect(x+20,y-61,3,61);ctx.fillRect(x-26,y-68,52,4);ctx.restore();return true;
   }
   if(o.propType==='tower'){drawLandmarkArt(ctx,2,x,y,82*o.scale,116*o.scale);return true;}
