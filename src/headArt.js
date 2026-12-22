@@ -1,4 +1,3 @@
-import {finishPixels} from './figureLight.js';
 import {asset} from './spriteArt.js';
 import {humanHeadLayout} from './humanHeadLayout.js';
 import {ITEMS} from './data.js';
@@ -56,7 +55,6 @@ export function drawCustomHead(ctx,parts){
     if(sourcePixels[i+3]&&Math.max(sourcePixels[i],sourcePixels[i+1],sourcePixels[i+2])<115){for(let k=0;k<3;k++)d[i+k]=Math.round(iris[k]*.65);}
    }
   }
-  finishPixels(pixels,48,48);
   c.putImageData(pixels,0,0);if(variants.size>=32)variants.delete(variants.keys().next().value);variants.set(key,image);
  }
  const {row,col,scale,originX,originY,eyeY}=humanHeadLayout(parts);

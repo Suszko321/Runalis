@@ -1,3 +1,4 @@
+import {applyShoulderMotion} from './shoulderMotion.js';
 import {castingAbility} from './combatMoves.js';
 import {STAMINA_ACTIONS} from './combatActions.js';
 
@@ -44,6 +45,7 @@ export function shoulderPose(pose,actor){
  }else if(pose.state==='idle'){
   pose.rootRotation=0;pose.rootScaleX=pose.rootScaleY=1;
  }
+ applyShoulderMotion(pose,actor,performance.now()/1000);
  // Rotate around the planted foot instead of the centre of the coat.
  if(pose.state!=='death'&&pose.state!=='dead'){
   pose.rootOffsetX=Math.round((pose.rootOffsetX||0)+18*Math.sin(pose.rootRotation||0));

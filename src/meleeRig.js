@@ -1,9 +1,11 @@
 // Shared wrist and elbow coordinates for the body and held weapon. Visual only.
+import {strikeWrist} from './shoulderMotion.js';
 import {weaponShoulderSide} from './handedness.js';
 const TYPES = new Set(['sword','dagger','axe','mace','hammer','spear','scythe','staff']);
 export function usesMeleeRig(pose={}) {
   // Rest and locomotion use the original authored arms. Articulation belongs
   // only to combat actions, never to the character's everyday stance.
+  if(pose.strike&&TYPES.has(pose.weaponType))return true;
   if(pose.weaponType==='staff'&&pose.state!=='attack')return false;
   return TYPES.has(pose.weaponType) && ['attack','abilityAttack','heavyCharge','charge','signature'].includes(pose.state);
 }
@@ -59,6 +61,10 @@ export function sampleMeleeRig(pose={},facing='down',bob=0) {
     // chest. Rotating the wrist around the shoulder sent half the west-facing
     // swing behind the character, even when the blade pointed forward.
     target[0]=restingWristX-Math.abs(Math.sin(angle))*15;
+  }
+  if(pose.strike){
+    const wrist=strikeWrist(pose,facing,side,bob);
+    target[0]=wrist.x;target[1]=wrist.y;weaponAngle=wrist.angle;
   }
   if(twoHanded){
     // Keep the shared handle in reach of both shoulders, including the pommel hand.

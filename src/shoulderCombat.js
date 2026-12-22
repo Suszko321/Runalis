@@ -42,18 +42,3 @@ export function shoulderStride(p){
  const t=Math.min(1,(s.attackElapsed-m.activeEnd)/Math.max(.01,m.duration-m.activeEnd));
  return (heavy ? .12 : .29)+(heavy ? .88 : .71)*t*t;
 }
-
-// The protected line extends past the player to the focus of the shot.
-// Fade near the centre, then omit fully occluding followers. Simulation,
-// pathing, damage and targeting never depend on this visibility check.
-export function summonOpacity(c,p,o,lock){
- const dx=o.x-p.x,dy=o.y-p.y;
- const front=dx*c.sin-dy*c.cos;
- if(front< -5)return 0;
- const reach=lock?Math.hypot(lock.x-p.x,lock.y-p.y):170;
- if(front>reach+26)return 1;
- const lateral=dx*c.cos+dy*c.sin;
- const line=lock?((lock.x-p.x)*c.cos+(lock.y-p.y)*c.sin)*front/Math.max(1,reach):0;
- const gap=Math.abs(lateral-line)-Math.max(22,o.radius||o.r||16);
- return Math.min(1,Math.max(0,gap/29));
-}

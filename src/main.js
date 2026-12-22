@@ -70,6 +70,7 @@ import {prepareWorldArt} from './worldArtLoading.js';
 import {
   createWorld,
   isPassable,
+  isActorPositionPassable,
   hasLineOfSight,
   moveActorWithCollision,
   findNearestActorPassablePoint,
@@ -99,6 +100,8 @@ import {
 
 import { draw } from './render.js';
 import {createOrbit,orbitActive,steerOrbit,toggleLock,turnOrbit} from './orbitCamera.js';
+import {prepareContacts,settleContacts} from './worldContacts.js';
+import {isQuestObjectVisible} from './questInteractables.js';
 import {drawThirdPerson} from './perspectiveView.js';
 import {shoulderActions,shoulderStride} from './shoulderCombat.js';
 import { drawSplitScreenHud } from './splitScreenHud.js';
@@ -898,7 +901,7 @@ class RunalisGame {
           this.ctx,
           this.dialogue,
           { x: this.input.mouseX, y: this.input.mouseY },
-          { viewport: this.getDialogueViewport(this.dialogue.actor || this.player) }
+          { inWorld:orbitActive(this)&&this.orbit.dialogueShot, viewport: this.getDialogueViewport(this.dialogue.actor || this.player) }
         );
 
         if (target) {
@@ -912,6 +915,8 @@ class RunalisGame {
             this.dialogue,
             {
               inputDevice: 'mouse',
+              upPressed: target.direction===-1,
+              downPressed: target.direction===1,
               pointerConfirm: target.type === 'confirm',
               pointerChoiceIndex: target.type === 'choice' && !target.disabled ? target.index : null
             },
@@ -1646,6 +1651,7 @@ class RunalisGame {
     const mobileDialogue=renderMobileDialogue(this);
     if (this.dialogue?.active && !this.dialogue.actor?.networkRemote && !mobileDialogue) {
       drawDialogueUI(this.ctx, this.dialogue, {
+        inWorld:orbitActive(this)&&this.orbit.dialogueShot,
         touchControls: !!this.mobileControls && !this.primaryControllerActive,
         viewport: this.getDialogueViewport(this.dialogue.actor || this.player)
       });
@@ -1789,6 +1795,7 @@ class RunalisGame {
     if(this.deathScreen?.active||caravanCinematicScene(this))return;
 
     this.updateInputMovement(dt);
+    prepareContacts(this,isQuestObjectVisible);
     this.handleGameplayControllerInput(now, dt);
     updatePvpArena(this, dt, now);
 
@@ -1851,6 +1858,7 @@ class RunalisGame {
       this.updateAmbientNpcs(dt);
     }
     updateSummons(dt, this.player, this.world, this.log, now);
+    settleContacts(this.world,isActorPositionPassable,hasLineOfSight);
     updateWorldLootPickups(this.world, this.player, dt, this.log);
     updateSideZoneState(this);
     this.refreshPoiWorldState();

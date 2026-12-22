@@ -1,7 +1,9 @@
 import {shoulderActor} from './shoulderAnimation.js';
 import {drawSteamSprite} from './steamhallSprites.js';
-import {summonOpacity} from './shoulderCombat.js';
-import {material,provinceRects,estateRects} from './highlandArt.js';
+import {spellMeshes} from './spellMeshes.js';
+import {crossed} from './worldMesh.js';
+import {ferry,gateDepth} from './sceneryModels.js';
+import {material,estateRects} from './highlandArt.js';
 import {createPerspectiveSurface} from './perspectiveSurface.js';
 import {sceneGeometry} from './perspectiveTerrain.js';
 import {cameraFrame,floorHeight} from './orbitCamera.js';
@@ -10,7 +12,7 @@ import {drawEncounterEnemy,drawSummons} from './render.js';
 import {drawHumanActor} from './humanRenderer.js';
 import {drawObjects,drawWorldDrops} from './objectRenderer.js';
 import {paintCombat} from './perspectiveCombat.js';
-import {drawProjectilePose,drawActionStateVisuals} from './combatVisualsRenderer.js';
+import {drawActionStateVisuals} from './combatVisualsRenderer.js';
 import {sampleEquipmentStance} from './weaponStance.js';
 import {drawFloatingTexts} from './floatingText.js';
 import {selectInteractionTarget} from './interactionTargets.js';
@@ -91,13 +93,15 @@ function populate(game,r,c,g){
  // Reserve the upper left for the existing spell and danger-zone artwork.
  // Project it as a horizontal decal underneath the upright sprite poses.
  let left=512,top=0,row=0;
- function stamp(o,size,foot,scale,draw,alpha=1,lift=0){
+ function stamp(o,size,foot,scale,draw,alpha=1,lift=0,fixed=false){
   if(left+size>1024){top+=row;left=top<548?512:0;row=0;}
   if(top+size>1024)return;
   ctx.save();ctx.translate(left,top);ctx.beginPath();ctx.rect(1,1,size-2,size-2);ctx.clip();
   draw(aligned(o,size/2,foot));ctx.restore();
   const h=size*scale;
-  g.cutout(sheet,[left,top,size,size],o.x,o.y,z(o)+lift+(foot-size)*scale,h,h,1.17,alpha);
+  const bottom=z(o)+lift+(foot-size)*scale;
+  if(fixed)crossed(pass,sheet,[left,top,size,size],o.x,o.y,bottom,h,h,.36,1.17,alpha);
+  else g.cutout(sheet,[left,top,size,size],o.x,o.y,bottom,h,h,1.17,alpha);
   left+=size;row=Math.max(row,size);
  }
  function shadow(o,radius,solid=false){
@@ -112,33 +116,29 @@ function populate(game,r,c,g){
  // face the reticle, while unlocked running follows the movement vector.
  const v=game.orbit;
  const hero=turnActor(shoulderActor(game,c),c);
- shadow(p,18,true);
- stamp(p,160,114,1,cam=>{
+ if(c.blend<.35)shadow(p,18,true);
+ if(c.blend<.35)stamp(p,160,114,1,cam=>{
   const {ready,...stance}=sampleEquipmentStance(p,w);
   const pose={x:cam.x,y:cam.y+18,perspective:true};
   drawHumanActor(ctx,hero,pose,{...stance,isPlayer:true,scale:1,classId:p.classId});
   drawActionStateVisuals(ctx,hero,pose);
  });
- paintCombat(game,r,shot=>{
-  if(!g.visible(shot.x,shot.y,39))return;
-  const unit=turnActor(shot,c);
-  // Preserve the flight bearing and compress the receding axis.
-  const angle=Math.atan2(unit.dirY*Math.max(.22,c.sp),unit.dirX);
-  unit.dirX=Math.cos(angle);unit.dirY=Math.sin(angle);
-  stamp(shot,72,36,1,()=>drawProjectilePose(ctx,unit,36,36),.89,31);
- });
+ paintCombat(game,r);
+ spellMeshes(game,pass,g);
  if(c.indoor)g.light(p.x,p.y,z(p)+54,1.03);
  const d=o=>(o.x-p.x)**2+(o.y-p.y)**2;
  const objects=[],actors=[],plan=w.continentRuntime?.landmarks;
  for(const o of w.objects||[]){
   if(!o||o.depleted||o.presentationRetired||o.serviceMarkerOnly||o.house||o.kind==='houseDoor'||o.kind==='poiMarker'||
      !g.visible(o.x,o.y,145)||plan?.replaced.has(o.id)||!isQuestObjectVisible(o,p))continue;
+  if(w.dungeonState?.veyreign&&!o.veyreignAuthored&&o.kind!=='npc'&&(o.decorative||o.id?.startsWith?.('room-')))continue;
+  if(o.veyreignSeal||o.veyreignAuthored&&o.kind==='townProp'&&o.decorative)continue;
   if(o.kind==='npc'){actors.push({o,type:'npc'});continue;}
   if(o.kind==='marketStall'&&w.mode==='capital'){g.stall(o);continue;}
   const type=o.steamhallArt||o.propType||o.kind;
   if(type==='ship'){
    if(!!w.steamhallView?.atLanding!==!!o.landingShip)continue;
-   g.cutout(material('province'),provinceRects.FerryHull,o.x,o.y,z(o),230,175,1,-1);
+   ferry(pass,o,z(o));
    continue;
   }
   if(type==='dungeonDoor'&&(o.opened||o.open))continue;
@@ -147,6 +147,7 @@ function populate(game,r,c,g){
    const [name,width,height]=item;
    if(o.kind==='capitalExit'||o.kind==='travelRouteGate'){
     // Leave the actual road opening clear between the gate posts.
+    gateDepth(pass,o.x,o.y,z(o),179,143);
     g.panel(9,o.x,o.y,z(o),172,141);
     for(const sign of [-1,1])g.panel(4,o.x+sign*86,o.y-2,z(o)+41,40,94);
    }else if(type==='estateGate'||type==='ironFence'){
@@ -154,6 +155,7 @@ function populate(game,r,c,g){
     if(!image)continue;
     const [x,y]=[o.x,o.y],base=z(o),half=width/2;
     const [u,v,b,h]=rect;
+    gateDepth(pass,x,y,base,width,height,type==='ironFence');
     // The estate threshold stays in the plane of its perimeter fence.
     pass.batch(image).face([x-half,y,base+height],[x+half,y,base+height],[x+half,y,base],[x-half,y,base],
      u/image.width,v/image.height,(u+b)/image.width,(v+h)/image.height,1,-1);
@@ -168,18 +170,20 @@ function populate(game,r,c,g){
  }
  for(const o of p.summons||[])if(o&&o.alive!==false&&g.visible(o.x,o.y))actors.push({o,type:'summon'});
  for(const o of w.enemies||[])if(o&&o.alive!==false&&!o.remove&&g.visible(o.x,o.y,154))actors.push({o,type:'enemy'});
- // Keep the foreground around the shoulder open even with a full party.
- // The lock target and close opponents have first claim on atlas space.
- const byDistance=(a,b)=>Number(v.lock===b.o)-Number(v.lock===a.o)||d(a.o)-d(b.o);
+ // Keep the actual speaker in the atlas, followed by the lock target and
+ // close opponents. Companions use the same opaque poses as other actors.
+ const byDistance=(a,b)=>Number(b.o===c.speaker)-Number(a.o===c.speaker)||Number(v.lock===b.o)-Number(v.lock===a.o)||d(a.o)-d(b.o);
  actors.sort(byDistance);
  const fixtureWorld=Object.create(w);
  for(const {o,type} of actors){
   const mid=c.project(o.x,o.y,z(o)+28);
-  if(mid.depth<c.cut-17||mid.x< -64*mid.scale||mid.x>game.canvas.width+64*mid.scale)continue;
-  const opacity=type==='summon'?summonOpacity(c,p,o,v.lock):1;
-  if(opacity<.04)continue;
+  if(mid.depth<(type==='summon'?9:c.cut-17)||mid.x< -64*mid.scale||mid.x>game.canvas.width+64*mid.scale)continue;
   const near=d(o)<140000;
   const unit=turnActor(o,c);
+  if(o===c.speaker){
+   unit.dirX=0;unit.dirY=1;unit.isMoving=false;
+   g.light(o.x-c.sin*24,o.y+c.cos*24,z(o)+49,.67);
+  }
   const boss=o.isBoss||o.worldBoss||o.bossType;
   const size=boss?254:near?124:96,foot=boss?188:near?91:73;
   const h=z(o);
@@ -202,10 +206,10 @@ function populate(game,r,c,g){
     fixtureWorld.objects=[{...unit,hideLabel:true}];
     drawObjects(ctx,fixtureWorld,pose,p);
    }
-  },type==='summon'?opacity:type==='enemy'?1:-2);
+  },type==='npc'&&o!==c.speaker?-2:1);
  }
  for(const o of (w.drops||[]).filter(a=>!a.collected&&d(a)<230400)){
-  stamp(o,64,44,1,cam=>drawWorldDrops(ctx,{drops:[o]},cam),-1);
+  stamp(o,64,44,1,cam=>drawWorldDrops(ctx,{drops:[o]},cam),-1,3,true);
  }
  objects.sort((a,b)=>d(a)-d(b));
  for(const o of objects){
@@ -213,7 +217,7 @@ function populate(game,r,c,g){
   stamp(o,110,84,1,cam=>{
    fixtureWorld.objects=[o];
    drawObjects(ctx,fixtureWorld,cam,p);
-  },-1);
+  },-1,3,true);
  }
  g.bulbs.sort((a,b)=>a.d-b.d);
  r.lights.fill(0);
@@ -297,6 +301,7 @@ export function drawThirdPerson(game){
  const g=sceneGeometry(r,c,game);
  populate(game,r,c,g);
  r.pass.finish(game.ctx,c,r.lights,r.sheet,material('horizon'),r.flight?.canvas);
- overlay(game,c,g);
+ v.dialogueShot=!!c.speaker;
+ if(!c.speaker)overlay(game,c,g);
  return true;
 }

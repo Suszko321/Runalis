@@ -30,3 +30,24 @@ body.mobile-input #mobileDialogue {display:flex;flex-direction:column;position:f
 #mobileDialogue footer {flex:none;display:flex;flex-wrap:wrap;gap:12px;padding-top:8px;border-top:1px solid #776342}
 #mobileDialogue footer button {flex:1}
 #mobileDialogue [hidden] {display:none!important}
+
+/* Keep the stage open around the live speaker. Each scroll area has
+   independent touch movement so long captions never displace the replies. */
+body.mobile-input #mobileDialogue.world-dialogue {
+ background:linear-gradient(transparent 48%,#100d10e8 69%,#100d10 100%);
+ border:0;justify-content:flex-end;
+}
+#mobileDialogue.world-dialogue header {border:0;padding:0 0 5px}
+#mobileDialogue.world-dialogue header button {position:absolute;right:12px;top:max(6px,env(safe-area-inset-top))}
+#mobileDialogue.world-dialogue canvas {display:none}
+#mobileDialogue.world-dialogue .mobile-dialogue-scroll {display:contents}
+#mobileDialogue.world-dialogue .mobile-dialogue-text {
+ flex:0 1 auto;max-height:24%;overflow:auto;touch-action:pan-y;margin:0;
+}
+#mobileDialogue.world-dialogue .mobile-dialogue-choices {
+ position:absolute;left:52%;right:3%;top:36%;transform:translateY(-50%);
+ max-height:42%;overflow:auto;touch-action:pan-y;padding:4px;
+}
+#mobileDialogue.world-dialogue footer {border:0;padding:3px 0}
+#mobileDialogue.world-dialogue button {background:#1a1414ed}
+#mobileDialogue.world-dialogue button.selected {background:#593721f5}

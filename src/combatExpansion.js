@@ -8,6 +8,7 @@ import { getAbilityById } from './data.js';
 import { CLASS_COMBAT_PALETTES } from './combatExpansionData.js';
 import { startAbilityChannel, stopAbilityChannel, updateAbilityChannel } from './abilityChannelSystem.js';
 import { getMasteryBonuses, rewardMobilityMastery, rewardCombatPurpose } from './abilityMasterySystem.js';
+import {fixtureAt} from './worldContacts.js';
 import { hasLineOfSight, moveActorWithCollision, isPassable } from './world.js';
 import {presentClassMobility} from './classMovement.js';
 
@@ -306,7 +307,7 @@ function updateShots(p,w,s,dt,now,h) {
     const distance=Math.min(.1,dt)*shot.speed,steps=Math.max(1,Math.ceil(distance/6));
     for(let i=0;i<steps&&shot.until>now;i++) {
       shot.x+=shot.dirX*distance/steps;shot.y+=shot.dirY*distance/steps;shot.travelled+=distance/steps;
-      if((w.tiles?.length&&!isPassable(w,shot.x,shot.y)) || shot.travelled>shot.range){shot.until=now;break;}
+      if(fixtureAt(w,shot.x,shot.y)||(w.tiles?.length&&!isPassable(w,shot.x,shot.y)) || shot.travelled>shot.range){shot.until=now;break;}
       const e=(w.enemies||[]).find(e=>valid(e)&&!shot.hit.has(e)&&Math.hypot(e.x-shot.x,e.y-shot.y)<(e.radius||14)+6);
       if(!e)continue;
       shot.hit.add(e);const a=shot.ability||getAbilityById(shot.abilityId);hit(h,p,a,e,shot.damage,{projectile:true,ranged:true,quiet:false});

@@ -1,3 +1,4 @@
+import {hitsCover} from './worldContacts.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {isBossEnemy} from './enemyControl.js';
 import {onVampireMelee} from './vampireSystem.js';
@@ -1550,7 +1551,7 @@ function updateProjectiles(player, world, dt, log) {
     projectile.x += projectile.dirX * projectile.speed * dt;
     projectile.y += projectile.dirY * projectile.speed * dt;
 
-    if (world?.tiles?.length && (!isPassable(world, projectile.x, projectile.y)||!hasLineOfSight(world,previousX,previousY,projectile.x,projectile.y))) {
+    if (world?.tiles?.length && (!isPassable(world, projectile.x, projectile.y)||hitsCover(world,previousX,previousY,projectile.x,projectile.y)||!hasLineOfSight(world,previousX,previousY,projectile.x,projectile.y))) {
       projectile.alive = false;
       spawnWorldEffect(world, {
         kind: 'projectileDissipate',

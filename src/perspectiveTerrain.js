@@ -1,7 +1,10 @@
+import {courtTile,renderCourt} from './veyreignInterior.js';
+import {crossed} from './worldMesh.js';
+import {sceneProp} from './sceneryModels.js';
 import {TILE} from './data.js';
 import {floorHeight} from './orbitCamera.js';
 import {material,sceneryRects,estateRects} from './highlandArt.js';
-import {landmarkRects} from './landmarkArt.js';
+import {landmarkBuilding} from './landmarkModels.js';
 import {houseDoor} from './houseLayout.js';
 
 // The cached patch contains only terrain references and material choices.
@@ -38,8 +41,8 @@ function patch(w,p,c){
    const blocked=!counter&&t.steamhallSurface!=='estateBackdrop'&&!t.furniture&&(t.biome==='wall'||t.biome==='blocked'||rock||
     (t.passable===false&&t.authoredBlocker&&!t.houseId&&t.biome!=='water'&&!t.bridge));
    const exterior=w.mode==='capital'&&(j<=5||j>=43||i<5||i>66);
-   const high=t.steamhallSurface==='foundation'?19:t.steamhallSurface==='curtain'?111:rock?42+Math.abs((i*7+j*3)%5)*13:c.indoor?134:exterior?147:terrace?23:t.biome==='wall'?98:26;
-   const ground=counter?'road':surface(t,c.indoor);
+   const high=w.dungeonState?.veyreign?215:t.steamhallSurface==='foundation'?19:t.steamhallSurface==='curtain'?111:rock?42+Math.abs((i*7+j*3)%5)*13:c.indoor?134:exterior?147:terrace?23:t.biome==='wall'?98:26;
+   const ground=w.dungeonState?.veyreign?([2,3].includes(w.floor)?'slate':'marble'):counter?'road':surface(t,c.indoor);
    roads[(j-y+span)*64+i-x+span]=ground==='road'?255:0;
    cells.push({a,b,z,z1,t,ground,wall:blocked?high:0,rock,exterior,terrace});
   }
@@ -50,9 +53,9 @@ export function sceneGeometry(renderer,c,game){
  const {world:w,player:p}=game,pass=renderer.pass;
  let m=renderer.patch;
  if(!m||m.w!==w||performance.now()>m.expires||Math.abs(p.x/TILE-m.x)>4||Math.abs(p.y/TILE-m.y)>4)m=renderer.patch=patch(w,p,c);
- const textures={};
+ const textures={},court=!!w.dungeonState?.veyreign;
  function texture(key){
-  if(!(key in textures))textures[key]=pass.batch(material(key),true);
+  if(!(key in textures))textures[key]=pass.batch(['marble','slate','damask'].includes(key)?courtTile(key):material(key),true);
   return textures[key];
  }
  const kit=material('facades'),stone=c.indoor?'crypt-stone':'keep-stone';
@@ -68,9 +71,10 @@ export function sceneGeometry(renderer,c,game){
   const dx=x-c.x,dy=y-c.y,d=dx*c.sin-dy*c.cos;
   return d>-r&&d<1120+r&&Math.abs(dx*c.cos+dy*c.sin)<d*game.canvas.width/(2*c.f)+r*1.8;
  }
- function floor(key,x,y,z,l,b,lum=1,end=z){
-  const tile=key==='heath'?202:key==='road'?178:key==='slabs'?152:134;
-  texture(key)?.face([x,y,z],[x+l,y,z],[x+l,y+b,end],[x,y+b,end],x/tile,y/tile,(x+l)/tile,(y+b)/tile,lum);
+ function floor(key,x,y,z,l,b,lum=1,end=z,cover=1){
+  const tile=key==='damask'?l:key==='marble'||key==='slate'?72:key==='heath'?202:key==='road'?178:key==='slabs'?152:134;
+  if(key==='damask'){texture(key)?.face([x,y,z],[x+l,y,z],[x+l,y+b,end],[x,y+b,end],0,0,1,b/l,lum);return;}
+  texture(key)?.face([x,y,z],[x+l,y,z],[x+l,y+b,end],[x,y+b,end],x/tile,y/tile,(x+l)/tile,(y+b)/tile,lum,cover);
  }
  function face(key,x,y,a,b,z,h,lum=1,cover=-1){
   const u=(x===a?y:x)/86,du=(x===a?b-y:a-x)/86;
@@ -81,7 +85,7 @@ export function sceneGeometry(renderer,c,game){
   if(c.x>x+l)face(key,x+l,y,x+l,y+d,z,h,lum*.88);
   if(c.y<y)face(key,x,y,x+l,y,z,h,lum*.84);
   if(c.y>y+d)face(key,x,y+d,x+l,y+d,z,h,lum);
-  if(cap&&z+h<c.z)floor(key,x,y,z+h,l,d,lum*1.08);
+  if(cap&&z+h<c.z)floor(key,x,y,z+h,l,d,lum*1.08,z+h,-1);
  }
  function panel(index,x,y,z,width,height,axis=0,lum=1){
   const uv=facadeRects[index];
@@ -98,8 +102,12 @@ export function sceneGeometry(renderer,c,game){
    u/image.width,v/image.height,(u+s)/image.width,(v+t)/image.height,lum,opacity);
  }
  function prop(name,x,y,z,width,height,lum=1){
+  const dx=x-p.x,dy=y-p.y;
+  if(c.speaker&&((x-c.speaker.x)*c.sin-(y-c.speaker.y)*c.cos)< -8&&Math.abs((x-c.speaker.x)*c.cos+(y-c.speaker.y)*c.sin)<width*.56+28)return;
+  if(dx*c.sin-dy*c.cos< -9&&Math.abs(dx*c.cos+dy*c.sin)<width*.51+38)return;
+  if(sceneProp(pass,name,x,y,z,width,height,lum,dx*dx+dy*dy<390*390)!==false)return;
   const estate=estateRects[name];
-  cutout(material(estate?'estate':'scenery'),estate||sceneryRects[name],x,y,z,width,height,lum,-2);
+  crossed(pass,material(estate?'estate':'scenery'),estate||sceneryRects[name],x,y,z,width,height,0,lum);
  }
  // Only scatter ground cover outside paths, furnished yards and foundations.
  const plan=w.continentRuntime?.landmarks;
@@ -115,7 +123,7 @@ export function sceneGeometry(renderer,c,game){
    if(verge&&seed%5<2){
     const size=13+(seed>>>19)%15;
     const rect=[index%4*76+3,Math.floor(index/4)*76+2,70,70];
-    cutout(verge,rect,a+ox,b+oy,z-1,size,size*(index===0 ? .61 : .85),.96,-2);
+    crossed(pass,verge,rect,a+ox,b+oy,z-1,size,size*(index===0 ? .61 : .85),seed%10,.96);
    }
   }
   if(t.connector&&town){
@@ -150,14 +158,15 @@ export function sceneGeometry(renderer,c,game){
     block(stone,a-1,b-1,top,34,34,4,1.22);
     if((a+b)%64===0)block(stone,a+2,b+2,top+4,28,28,exterior?17:7,.96);
    }
-   if(c.indoor&&((a/32*3+b/32)%9===0)&&Math.abs(a-p.x)+Math.abs(b-p.y)<600){
+   if(c.indoor&&!court&&((a/32*3+b/32)%9===0)&&Math.abs(a-p.x)+Math.abs(b-p.y)<600){
     const dir=c.y>b+32?1:-1,py=b+16+dir*17;
     if(w.tiles[Math.floor(py/32)]?.[a/32]?.biome!=='wall'){
      panel(6,a+16,py,42,18,37,0,1.6);light(a+16,py+dir*12,71,1.5);
     }
    }
-  }else if(c.indoor)floor('crypt-stone',a,b,133,32,32,.55);
+  }else if(c.indoor)floor('crypt-stone',a,b,court?214:133,32,32,.55);
  }
+ if(court)renderCourt(w,pass,{visible,light,floor,player:p});
  // Continue the lane beyond the north edge behind Steamhall's gateway.
  // This scenery stays outside navigation and the existing travel trigger.
  if(w.mode==='overworld'&&p.y<740&&Math.abs(p.x-281*32)<850){
@@ -275,22 +284,11 @@ export function sceneGeometry(renderer,c,game){
   if(s.id!=='severedCausewayShrine')floor('slabs',s.x-half,s.y+back,.4,2*half,front-back);
   const timber=/barn|lodge|pavilion|tavern|mill|fishery/.test(s.type);
   for(const part of s.wings){
-   const h=part.edge==='front'?26:part.edge==='rear'?84:50;
+   const h=part.edge==='front'?26:part.edge==='rear'?5:50;
    block(timber?'oak-frame':stone,part.cx-part.rx,part.cy-part.ry,0,part.rx*2,part.ry*2,h);
   }
-  if(s.entrance||!inside){
-   const rect=landmarkRects[s.type],height=s.width*rect[3]/rect[2];
-   const b=s.y+back+26;
-   // The authored face sits on the rear course with depth behind it.
-   const w2=s.width/2;
-   const image=material('landmarks');
-   if(image){
-    const [u,v,a,d]=rect;
-    for(const y of [b,b-22])pass.batch(image).face([s.x-w2,y,height],[s.x+w2,y,height],[s.x+w2,y,0],[s.x-w2,y,0],
-     u/image.width,v/image.height,(u+a)/image.width,(v+d)/image.height,1,-1);
-   }
-   block(timber?'oak-frame':stone,s.x-half*.74,b-21,0,half*1.48,20,height*.53);
-  }else{
+  landmarkBuilding(pass,s,{panel,texture,block,stone});
+  if(!s.entrance&&inside){
    prop(timber?'desk':'votive',s.x-half*.55,s.y-53,0,40,47);
    prop(timber?'cargo':'coffer',s.x+half*.55,s.y-54,0,45,37);
   }

@@ -6,7 +6,7 @@ import {playSfx} from './audioSystem.js';
 import {damageNearbyParty} from './bossSystem.js';
 import {malakarShapeHits} from './malakarCombat.js';
 import {beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
-import {isActorPositionPassable,hasLineOfSight} from './world.js';
+import {moveActorWithCollision,hasLineOfSight} from './world.js';
 import {veyreignParty} from './veyreignRules.js';
 export const VEYREIGN_MOVES={cleave:{name:'The King’s Due',tell:1.15,recovery:1.6},hunt:{name:'A Name in the Dark',tell:1.5,recovery:1.7},hearts:{name:'Every Heartbeat Answered',tell:1.65,recovery:1.6},eclipse:{name:'The Mercy of Midnight',tell:2,recovery:2},cross:{name:'The Bloodline Severed',tell:1.6,recovery:1.8}};
 export function beginVeyreignMove(e,w,p,key){
@@ -29,9 +29,9 @@ export function updateVeyreignCombat(e,w,p,dt,now,game){
   if(!e.batAttack&&distance<260&&e.batCooldown<=0){e.batAttack={elapsed:0,tell:1,origin:{x:e.x,y:e.y},target:{x:t.x,y:t.y},released:false};beginEnemyAttackPresentation(e,{kind:'bat-dive',pose:'bite',maxTime:1,time:1,recovery:1,x:t.x,y:t.y});}
   const a=e.batAttack;if(a){a.elapsed+=dt;syncEnemyAttackPresentation(e,{kind:'bat-dive',maxTime:1,time:Math.max(0,1-a.elapsed)},now);
    if(!a.released&&a.elapsed>=a.tell){a.released=true;releaseEnemyAttackPresentation(e,now);damageNearbyParty(e,p,w,500,e.damage,t=>Math.hypot(t.x-a.target.x,t.y-a.target.y)<75+(t.r||12),'Bat Beast: Diving Hunger',now);playSfx('hit',{volume:.35});}
-   if(a.released){const f=Math.min(1,(a.elapsed-1)/.3),x=a.origin.x+(a.target.x-a.origin.x)*f,y=a.origin.y+(a.target.y-a.origin.y)*f;if(isActorPositionPassable(w,x,y,e.r||12)){e.x=x;e.y=y;}}
+   if(a.released){const f=Math.min(1,(a.elapsed-1)/.3),x=a.origin.x+(a.target.x-a.origin.x)*f,y=a.origin.y+(a.target.y-a.origin.y)*f;moveActorWithCollision(e,w,x-e.x,y-e.y,e.r||12);}
    if(a.elapsed>=1.4){e.batAttack=null;e.batCooldown=2.5;cancelEnemyAttackPresentation(e);}
-  }else if(distance>120){const x=e.x+e.dirX*e.speed*dt,y=e.y+e.dirY*e.speed*dt;if(isActorPositionPassable(w,x,y,e.r||12)){e.x=x;e.y=y;}}
+  }else if(distance>120){const x=e.x+e.dirX*e.speed*dt,y=e.y+e.dirY*e.speed*dt;moveActorWithCollision(e,w,x-e.x,y-e.y,e.r||12);}
   return true;
  }
  if(e.veyreignLord)prepareVeyreignTransformation(w,e);
@@ -49,6 +49,6 @@ export function updateVeyreignCombat(e,w,p,dt,now,game){
  const cycle=phase===1?['cleave','hunt','hearts','cross']:['hearts','hunt','cross','cleave','eclipse'];
  const a=e.veyreignAttack||beginVeyreignMove(e,w,p,cycle[(e.veyreignTurn||0)%cycle.length]);a.elapsed+=dt;syncEnemyAttackPresentation(e,{kind:'veyreign-'+a.key,maxTime:a.tell,time:Math.max(0,a.tell-a.elapsed)},now);
  if(!a.released&&a.elapsed>=a.tell){damageNearbyParty(e,p,w,2200,e.damage*(phase===3?1.3:phase===2?1.15:1),t=>a.shapes.some(s=>malakarShapeHits(s,t)),a.name,now);playSfx(a.key==='hunt'?'bossSlam':'cast',{volume:.65});a.released=true;releaseEnemyAttackPresentation(e,now);game?.shake?.(4,.15);}
- if(a.released&&a.destination){const t=Math.min(1,(a.elapsed-a.tell)/.35),x=a.origin.x+(a.destination.x-a.origin.x)*t,y=a.origin.y+(a.destination.y-a.origin.y)*t;if(isActorPositionPassable(w,x,y,e.r||18)){e.x=x;e.y=y;}}
+ if(a.released&&a.destination){const t=Math.min(1,(a.elapsed-a.tell)/.35),x=a.origin.x+(a.destination.x-a.origin.x)*t,y=a.origin.y+(a.destination.y-a.origin.y)*t;moveActorWithCollision(e,w,x-e.x,y-e.y,e.r||18);}
  if(a.elapsed>=a.tell+.4){e.veyreignAttack=null;e.veyreignRecovery=a.recovery-(phase-1)*.2;cancelEnemyAttackPresentation(e);}return true;
 }

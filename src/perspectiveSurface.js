@@ -41,6 +41,7 @@ uniform float gloom;
 uniform float reach;
 uniform float cut;
 uniform float foreground;
+uniform float dialogue;
 uniform vec3 eye;
 uniform vec4 turn;
 varying vec2 tex;
@@ -56,6 +57,7 @@ void main(){
  }
  // Billboard centres share one horizontal depth. Remove an intervening
  // tree or vendor as a whole so its feet never remain after its crown.
+ if(dialogue>.5 && tint.y<0. && dot(place.xy-eye.xy,vec2(turn.y,-turn.x))<foreground)discard;
  if(tint.y< -1.1){
   if(dot(place.xy-eye.xy,vec2(turn.y,-turn.x))<foreground)discard;
  }else if(tint.y<0.0 && distanceZ<cut){
@@ -115,7 +117,7 @@ function pipeline(gl){
   gl.enableVertexAttribArray(idx);
  }
  const uniforms={};
- for(const name of ['eye','turn','lens','mist','lights[0]','gloom','reach','cut','foreground','centre','sunPass','shadeMap','trail','meadow','origin'])uniforms[name]=gl.getUniformLocation(program,name);
+ for(const name of ['eye','turn','lens','mist','lights[0]','gloom','reach','cut','foreground','dialogue','centre','sunPass','shadeMap','trail','meadow','origin'])uniforms[name]=gl.getUniformLocation(program,name);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  return uniforms;
@@ -209,10 +211,12 @@ export function createPerspectiveSurface(){
   gl.uniform3f(u.eye,c.x,c.y,c.z);
   gl.uniform4f(u.turn,c.cos,c.sin,c.cp,c.sp);
   gl.uniform2f(u.lens,2*c.f/w,2*c.f/h);
-  if(c.indoor)gl.uniform3f(u.mist,.055,.061,.092);
+  if(c.court)gl.uniform3f(u.mist,.094,.047,.092);
+  else if(c.indoor)gl.uniform3f(u.mist,.055,.061,.092);
   else gl.uniform3f(u.mist,.43,.465,.55);
   gl.uniform1f(u.gloom,c.indoor ? .85 : .13);
-  gl.uniform1f(u.reach,c.indoor?630:1230);
+  gl.uniform1f(u.reach,c.court?1010:c.indoor?630:1230);
+  gl.uniform1f(u.dialogue,c.blend||0);
   gl.uniform1f(u.cut,c.cut);gl.uniform1f(u.foreground,c.foreground);
   gl.uniform4fv(u['lights[0]'],lights);
   gl.uniform2f(u.centre,Math.round(c.x+260*c.sin),Math.round(c.y-260*c.cos));
@@ -234,9 +238,14 @@ export function createPerspectiveSurface(){
   }
   gl.uniform1i(u.sunPass,cast?2:0);
   paint(false);
-  function paint(depthOnly){
+  // Spell facets test against the world and characters, without writing
+  // opaque depth into a translucent shield or covering a second spell.
+  gl.depthMask(false);
+  paint(false,true);
+  gl.depthMask(true);
+  function paint(depthOnly,effects=false){
    for(const [source,b] of batches){
-   if(!b.used)continue;
+   if(!b.used||!!b.effects!==effects)continue;
    gl.bindTexture(gl.TEXTURE_2D,b.texture);
    if((source===dynamic||source===flight)&&(!cast||depthOnly))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
    gl.bufferData(gl.ARRAY_BUFFER,b.data.subarray(0,b.used),gl.DYNAMIC_DRAW);

@@ -14,6 +14,18 @@ const start=cameraFrame(g);
 assert(start.x>player.x&&start.z>60&&start.y>player.y);
 const screen=start.project(player.x,player.y,0);
 assert(screen.x<640&&screen.x>460&&screen.y>460&&screen.y<590);
+const npc={id:'speaker',x:player.x+35,y:player.y-16,kind:'npc'};
+g.world.objects.push(npc);
+g.dialogue={active:true,npcObjectId:npc.id,settings:{}};
+const yaw=g.orbit.yaw;
+for(let i=0;i<25;i++){t+=1000/60;cameraFrame(g);}
+const shot=cameraFrame(g),face=shot.project(npc.x,npc.y,47);
+assert.equal(shot.speaker,npc);assert(face.scale>screen.scale&&face.x<560&&face.x>310);
+assert.equal(g.orbit.yaw,yaw);
+g.dialogue.active=false;
+for(let i=0;i<25;i++){t+=1000/60;cameraFrame(g);}
+const returned=cameraFrame(g);assert(!returned.speaker);
+close(returned.x,start.x);close(returned.y,start.y);close(returned.z,start.z);
 for(const angle of [0,.33,-.7,Math.PI/2,Math.PI]){
  const aim=localToWorld(angle,0,-1);
  close(aim.x,Math.sin(angle));close(aim.y,-Math.cos(angle));
@@ -48,7 +60,7 @@ g.world=room();player.x=200;player.y=240;cameraFrame(g);close(g.orbit.focus.x,20
 g.orbit.classic=true;assert(!orbitActive(g));g.orbit.classic=false;
 player.coop={players:[{active:true}]};assert(!orbitActive(g));
 console.log('PASS shoulder framing, input rotation, follow damping, wall recovery, bearing, lock-on, obstruction and world transfer');
-import {shoulderStride,shoulderActions,summonOpacity} from '../src/shoulderCombat.js';
+import {shoulderStride,shoulderActions} from '../src/shoulderCombat.js';
 import {createPlayer} from '../src/player.js';
 import {ITEMS} from '../src/data.js';
 import {requestBasicAttack,updateWeaponCombat} from '../src/combatMoves.js';
@@ -56,11 +68,6 @@ import {requestBasicAttack,updateWeaponCombat} from '../src/combatMoves.js';
 g.world=room();
 g.orbit=createOrbit();
 player.coop=null;player.hp=100;
-const cam=cameraFrame(g),point=(x,y)=>({x:player.x+x,y:player.y+y});
-assert.equal(summonOpacity(cam,player,point(0,42)),0);
-assert.equal(summonOpacity(cam,player,point(0,-70)),0);
-assert.equal(summonOpacity(cam,player,point(55,-70)),1);
-assert.equal(summonOpacity(cam,player,point(35,-70),point(70,-140)),0);
 const attackMove={kind:'arc',comboType:'heavy',duration:.8,activeStart:.2,activeEnd:.37};
 player.combatState={attacking:true,attackMove,attackElapsed:.24,comboQueued:true};
 g.input={dashPressed:true,moveX:1,moveY:0,blockHeld:true};
@@ -90,4 +97,4 @@ for(const [x,y] of [[0,1],[1,0],[-1,0],[0,-1]]){
  close((p.x-400)*y-(p.y-400)*x,0);
  assert((p.x-400)*x+(p.y-400)*y>0);
 }
-console.log('PASS summon sightlines, swing commitment, buffered evade, backstep and cardinal lunges');
+console.log('PASS swing commitment, buffered evade, backstep and cardinal lunges');

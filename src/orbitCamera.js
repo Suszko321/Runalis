@@ -50,7 +50,7 @@ function resetWorld(game){
  const v=game.orbit;
  if(v.world===game.world)return;
  v.world=game.world;v.lock=null;v.range=v.zoom;v.heroLook=null;
- v.heading=null;v.focus=null;v.steps=null;v.fightPitch=0;v.last=null;
+ v.heading=null;v.focus=null;v.conversation=null;v.steps=null;v.fightPitch=0;v.last=null;
  if(game.world.mode==='act1Opening')v.yaw=Math.PI/2;
  if(game.world.mode==='capital')v.yaw=0;
  if(game.world.mode==='dungeon'){
@@ -111,7 +111,21 @@ export function cameraFrame(game){
  const v=game.orbit,p=game.player,w=game.world;
  const now=performance.now(),dt=Math.min(.1,(now-(v.last??now))/1000);
  v.last=now;
- const cos=Math.cos(v.yaw),sin=Math.sin(v.yaw),heightAt=floorHeight(w,p.x,p.y);
+ const talk=game.dialogue;
+ const npc=talk?.active&&!talk.actor?.networkRemote&&talk.npcObjectId&&
+  w.objects?.find(o=>o.kind==='npc'&&o.id===talk.npcObjectId&&Math.hypot(o.x-p.x,o.y-p.y)<205);
+ if(npc&&v.conversation?.npc!==npc){
+  const bearing=Math.atan2(npc.x-p.x,p.y-npc.y);
+  v.conversation={npc,t:0,yaw:bearing+.43};
+ }
+ const shot=v.conversation;
+ if(shot){
+  shot.t=talk?.settings?.reducedMotion?(npc?1:0):bound(shot.t+(npc?1:-1)*dt*3.6,0,1);
+  if(!npc&&shot.t===0)v.conversation=null;
+ }
+ const blend=shot?shot.t*shot.t*(3-2*shot.t):0;
+ const yaw=v.yaw+(shot?wrap(shot.yaw-v.yaw)*blend:0);
+ const cos=Math.cos(yaw),sin=Math.sin(yaw),heightAt=floorHeight(w,p.x,p.y);
  if(!v.focus||Math.hypot(v.focus.x-p.x,v.focus.y-p.y)>64){
   v.focus={x:p.x,y:p.y,z:heightAt};v.range=v.zoom;
  }
@@ -138,18 +152,20 @@ export function cameraFrame(game){
  v.range=range<v.range?range:v.range+(range-v.range)*(1-Math.exp(-dt*6));
  const targetPitch=v.lock?.hp>0 ? .115 : 0;
  v.fightPitch+=(targetPitch-v.fightPitch)*(1-Math.exp(-dt*8));
- const pitch=bound(v.pitch+v.fightPitch+v.lift,-.055,.61);
- const dist=v.range,cp=Math.cos(pitch),sp=Math.sin(pitch);
- const offset=Math.min(dist*.18,v.lock?35:28);
+ const pitch=bound(v.pitch+v.fightPitch+v.lift,-.055,.61)*(1-blend)+.066*blend;
+ const dist=v.range*(1-blend)+104*blend,cp=Math.cos(pitch),sp=Math.sin(pitch);
  const f=Math.min(width*.79,height*.97);
- const z=focus.z+Math.min(44,dist*.29)+dist*sp;
- const c={x:focus.x-sin*dist*cp+cos*offset,y:focus.y+cos*dist*cp+sin*offset,z,
-  yaw:v.yaw,cos,sin,cp,sp,f,cut:dist-4,indoor:['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode)};
+ const offset=Math.min(dist*.18,v.lock?35:28)*(1-blend)+width*.16*dist/f*blend;
+ const target=shot?.npc||focus;
+ const ax=focus.x+(target.x-focus.x)*blend,ay=focus.y+(target.y-focus.y)*blend;
+ const z=(focus.z+Math.min(44,dist*.29))*(1-blend)+(floorHeight(w,target.x,target.y)+32)*blend+dist*sp;
+ const c={x:ax-sin*dist*cp+cos*offset,y:ay+cos*dist*cp+sin*offset,z,
+  court:!!w.dungeonState?.veyreign,speaker:npc||null,blend,yaw,cos,sin,cp,sp,f,cut:dist-4,indoor:['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode)};
  c.project=(x,y,h=0)=>{
   const a=x-c.x,b=y-c.y,d=a*sin-b*cos,up=h-z,depth=d*cp-up*sp;
   return {x:width/2+(a*cos+b*sin)*f/depth,y:height/2-(d*sp+up*cp)*f/depth,scale:f/depth,depth};
  };
- c.cut=c.project(p.x,p.y,heightAt+28).depth-9;
- c.foreground=(p.x-c.x)*sin-(p.y-c.y)*cos-12;
+ c.cut=c.project(ax,ay,heightAt+28).depth-9;
+ c.foreground=(ax-c.x)*sin-(ay-c.y)*cos-12;
  return c;
 }

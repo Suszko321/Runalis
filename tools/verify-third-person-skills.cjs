@@ -16,6 +16,7 @@ const assert=require('node:assert/strict');
    const {ABILITIES,ITEMS}=await import('/src/data.js');
    const {unlockActiveAbility}=await import('/src/abilityLoadoutSystem.js');
    const {useAbility,updateCombat}=await import('/src/combat.js');
+   const {spellMeshes}=await import('/src/spellMeshes.js');
    const {drawThirdPerson}=await import('/src/perspectiveView.js');
    const {applyBloodline}=await import('/src/bloodlineSystem.js');
    const {spendSkillTreeNode,selectWaveriderCorePact}=await import('/src/skillTreeSystem.js');
@@ -58,14 +59,25 @@ const assert=require('node:assert/strict');
      const log=[];
      const used=useAbility(0,p,w,s=>log.push(s),now,input);
      if(!used){report.gated[a.id]=log.at(-1)||'no cast';continue;}
+     const axes=[new Set(),new Set(),new Set()];
+     const mesh={face(...args){
+      for(const pt of args.slice(0,4))pt.forEach((n,i)=>{
+       if(!Number.isFinite(n))throw Error('nonfinite skill geometry');
+       axes[i].add(n);
+      });
+     }};
+     const checkMesh=()=>spellMeshes(game,{batch:()=>mesh},{light(){}});
+     checkMesh();
      if(!report.casts.length)await prepareWorldArt(()=>drawThirdPerson(game));
      for(let frame=1;frame<=10;frame++){
       steerOrbit(game,null,1/60,1,0);
       updateCombat(p,w,input,1/60,now+frame/60,()=>{});
       if(frame===1||frame===10){
+       checkMesh();
        if(!drawThirdPerson(game)||!Number.isFinite(p.x+p.y+input.combatAimX+input.combatAimY))throw Error('invalid frame');
       }
      }
+     if(axes.some(values=>values.size<2))throw Error('missing 3D geometry');
      report.casts.push(a.id);
     }catch(e){report.errors.push([a.id,e.stack?.slice(0,220)]);}
    }

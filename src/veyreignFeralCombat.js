@@ -3,7 +3,7 @@ import {updateBossPressure,updateBossBasicAttack} from './bossPressure.js';
 import {damageNearbyParty} from './bossSystem.js';
 import {malakarShapeHits} from './malakarCombat.js';
 import {beginEnemyAttackPresentation,syncEnemyAttackPresentation,releaseEnemyAttackPresentation,cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
-import {isActorPositionPassable} from './world.js';
+import {moveActorWithCollision} from './world.js';
 import {veyreignParty,veyreignActorKey} from './veyreignRules.js';
 import {playSfx} from './audioSystem.js';
 export const VEYREIGN_FERAL_MOVES={surge:{name:'Tides of the Crimson Crown',tell:1.3,recovery:.85,duration:3.1},talons:{name:'The Royal Butchery',tell:.95,recovery:1,duration:.35},rain:{name:'Blood Calls to Blood',tell:1.15,recovery:.9,duration:.35},dive:{name:'The Sovereign Descends',tell:1.05,recovery:.85,duration:.4},eclipse:{name:'An Empire of Hunger',tell:1.6,recovery:1.2,duration:.4}};
@@ -32,6 +32,6 @@ export function updateFeralVeyreign(e,w,p,dt,now,game){
    damageNearbyParty(e,p,w,2400,e.damage*(phase===3?1.2:1),t=>{const key=`${i}:${veyreignActorKey(t)}`;if(a.hits[key]||angleDistance(Math.atan2(t.y-s.y,t.x-s.x),gap)<.5||!malakarShapeHits(s,t))return false;a.hits[key]=true;return true;},a.name,now);
   }
  }else if(!a.struck){a.struck=true;damageNearbyParty(e,p,w,2400,e.damage*(a.key==='eclipse'?1.45:phase===3?1.25:1.1),t=>a.shapes.some(s=>malakarShapeHits(s,t)),a.name,now);}
- if(a.destination){const f=Math.min(1,(a.elapsed-a.tell)/.35),x=a.origin.x+(a.destination.x-a.origin.x)*f,y=a.origin.y+(a.destination.y-a.origin.y)*f;if(isActorPositionPassable(w,x,y,34)){e.x=x;e.y=y;}}
+ if(a.destination){const f=Math.min(1,(a.elapsed-a.tell)/.35),x=a.origin.x+(a.destination.x-a.origin.x)*f,y=a.origin.y+(a.destination.y-a.origin.y)*f;moveActorWithCollision(e,w,x-e.x,y-e.y,34);}
  if(a.elapsed>=a.tell+a.duration){e.veyreignAttack=null;e.veyreignRecovery=Math.max(.5,a.recovery-(phase-1)*.1);cancelEnemyAttackPresentation(e);}return true;
 }

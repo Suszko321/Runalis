@@ -33,6 +33,7 @@ export function litSheet(source,w,h){
 }
 
 export function figureShadow(ctx,x,y){
+ if(ctx.runalisPoseAtlas)return;
  shade(ctx,x+9,y+2,28,8,.83);
  shade(ctx,x+21,y+7,20,5,.56);
 }
@@ -66,11 +67,12 @@ export function lightFigure(ctx,x,y,paint,size=192){
  if(drawn===false)return false;
  // A short cast shadow is made from the actual pose. All three passes
  // share a small reusable surface, with no pixel readback or CSS filters.
- shade(ctx,x+9,y+1,31,8,.8);
+ if(!ctx.runalisPoseAtlas)shade(ctx,x+9,y+1,31,8,.8);
  c.save();
  c.globalCompositeOperation='source-atop';
  c.fillStyle=wash;c.fillRect(0,0,size,size);
  ctx.drawImage(c.canvas,left,top);
+ if(ctx.runalisPoseAtlas){c.restore();return drawn;}
  c.globalCompositeOperation='source-in';
  c.fillStyle='#120f16';c.fillRect(0,0,size,size);
  ctx.save();

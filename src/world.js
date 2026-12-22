@@ -1,3 +1,4 @@
+import {clearStep,notePosition} from './worldContacts.js';
 import {dressWorld} from './worldAuthorship.js';
 import {createContinentalWorld} from './continentWorld.js';
 import {bellwadeGateBlocks} from './bellwadeQuestData.js';
@@ -204,6 +205,7 @@ export function moveActorWithCollision(actor, world, deltaX, deltaY, radius = nu
   for (let i = 0; i < steps; i++) {
     movedAny = moveActorCollisionStep(actor, world, totalDx / steps, totalDy / steps, safeRadius) || movedAny;
   }
+  notePosition(world,actor);
   if (world.orrakaiRevision) actor.walkLevel = orrakaiWalkLevel(actor.x, actor.y);
   else if (world.echorynRevision) actor.walkLevel=getTileAtWorld(world,actor.x,actor.y)?.elevation||0;
 
@@ -225,21 +227,21 @@ function moveActorCollisionStep(actor, world, deltaX, deltaY, safeRadius) {
   const nextY = start.y + Number(deltaY || 0);
   const clampedFull = clampToWorld(world, nextX, nextY, safeRadius);
 
-  if (isActorPositionPassable(world, clampedFull.x, clampedFull.y, safeRadius)) {
+  if (isActorPositionPassable(world, clampedFull.x, clampedFull.y, safeRadius) && clearStep(world,actor,clampedFull.x,clampedFull.y,isActorPositionPassable)) {
     actor.x = clampedFull.x;
     actor.y = clampedFull.y;
     return true;
   }
 
   const clampedX = clampToWorld(world, nextX, start.y, safeRadius);
-  if (isActorPositionPassable(world, clampedX.x, clampedX.y, safeRadius)) {
+  if (isActorPositionPassable(world, clampedX.x, clampedX.y, safeRadius) && clearStep(world,actor,clampedX.x,clampedX.y,isActorPositionPassable)) {
     actor.x = clampedX.x;
     actor.y = clampedX.y;
     moved = true;
   }
 
   const clampedY = clampToWorld(world, actor.x, nextY, safeRadius);
-  if (isActorPositionPassable(world, clampedY.x, clampedY.y, safeRadius)) {
+  if (isActorPositionPassable(world, clampedY.x, clampedY.y, safeRadius) && clearStep(world,actor,actor.x,clampedY.y,isActorPositionPassable)) {
     actor.x = clampedY.x;
     actor.y = clampedY.y;
     moved = true;

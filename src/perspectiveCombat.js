@@ -24,7 +24,7 @@ function plane(batch,w,p,radius,lift,atlasSize){
    0,v*uv,uv,t*uv,1.46,.89);
  }
 }
-export function paintCombat(game,r,stamp){
+export function paintCombat(game,r){
  const {world:w,player:p}=game,{pen,sheet,pass}=r;
  const radius=416,cam={x:p.x-radius,y:p.y-radius,perspective:true};
  const sky=[],ground=Object.create(w);
@@ -51,7 +51,7 @@ export function paintCombat(game,r,stamp){
  begin(air);
  drawAttackVisual(air,p,cam);
  drawChannelBeams(air,p,cam);
- drawCombatProjectiles(air,p,cam,performance.now()/1000,stamp);
+ drawCombatProjectiles(air,p,cam);
  drawWorldEffects(air,{effects:sky},cam,'front');
  drawWorldEffects(air,{effects:sky},cam,'behind');
  air.restore();

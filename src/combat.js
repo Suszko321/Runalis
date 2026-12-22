@@ -1,3 +1,4 @@
+import {hitsCover,fixtureAt,companionSlot} from './worldContacts.js';
 import {recordCaravanKill} from './caravanAssault.js';
 import {WAVERIDER_SUMMONS,waveriderSummonSlots} from './waveriderSummonData.js';
 import {configureWaveriderSummon,splitDefeatedReefs,supportSeaNymph,onWaveriderSummonHit} from './waveriderSummonCombat.js';
@@ -4224,7 +4225,7 @@ function getDawncarverBeamReach(world, originX, originY, dirX, dirY, range) {
   for (let distance = DAWNCARVER_BEAM_STEP; distance <= safeRange; distance += DAWNCARVER_BEAM_STEP) {
     const x = originX + dirX * distance;
     const y = originY + dirY * distance;
-    if (!isPassable(world, x, y)) return Math.max(0, lastPassable);
+    if (!isPassable(world, x, y)||fixtureAt(world,x,y)) return Math.max(0, lastPassable);
     lastPassable = distance;
   }
 
@@ -4773,7 +4774,7 @@ function updateAbilityProjectiles(player, world, dt, now, log) {
     projectile.y += projectile.dirY * move;
     projectile.travelled = (projectile.travelled || 0) + move;
 
-    if (world?.tiles?.length && (!isPassable(world, projectile.x, projectile.y)||!hasLineOfSight(world,previousX,previousY,projectile.x,projectile.y))) {
+    if (world?.tiles?.length && (!isPassable(world, projectile.x, projectile.y)||hitsCover(world,previousX,previousY,projectile.x,projectile.y)||!hasLineOfSight(world,previousX,previousY,projectile.x,projectile.y))) {
       projectile.alive = false;
       spawnWorldEffect(world, {
         kind: projectile.kind === 'gleamBolt' ? 'gleamImpact' : 'necroticFade',
@@ -6499,7 +6500,8 @@ function moveSummonToward(summon,player,world,dx,dy,dt,remaining=Infinity) {
 }
 
 function followPlayer(summon, player, world, dt, now) {
-  const room=findCompanionRoom(summon,player,world,companionFollowPoint(summon,player),now);
+  const slot=companionSlot(world,player,summon)??companionFollowPoint(summon,player);
+  const room=findCompanionRoom(summon,player,world,slot,now);
   const point=companionNavigationPoint(summon,world,room,now);
   const desiredX=point.x,desiredY=point.y;
 

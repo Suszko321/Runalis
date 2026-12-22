@@ -17,6 +17,7 @@ export function renderMobileDialogue(game){
   text.onclick=()=>{if([DIALOGUE_PHASES.TYPING,DIALOGUE_PHASES.AWAITING_CONTINUE].includes(game.dialogue.phase))route({pointerConfirm:true});};
   next.onclick=()=>route({pointerConfirm:true,confirmPressed:true});footer.append(next);el.append(header,scroll,footer);document.body.append(el);
  }
+ el.classList.toggle('world-dialogue',!!game.orbit?.dialogueShot&&!game.orbit.classic);
  el.querySelector('#mobileDialogueSpeaker').textContent=d.speakerName||d.npcName||'Unknown';
  el.style.setProperty('--mobile-dialogue-size',`${20*Math.max(.8,Math.min(1.5,d.settings?.dialogueFontScale||1))}px`);
  const portrait=el.querySelector('canvas'),actor=resolveDialoguePortrait(d),target=d.currentNode?.guildTarget;
@@ -28,7 +29,7 @@ export function renderMobileDialogue(game){
   else drawDialoguePortrait(ctx,rect,actor,{...d,portraitZoom:1.25});
  }
  const text=el.querySelector('.mobile-dialogue-text'),choices=el.querySelector('.mobile-dialogue-choices'),next=el.querySelector('[data-mobile-dialogue-next]');
- const value=d.visibleText||'';
+ const value=d.visibleText||(d.lineComplete?d.fullText:d.fullText?.trim().split(/\s/)[0])||'';
  if(text.textContent!==value)text.textContent=value;
  const showChoices=d.phase===DIALOGUE_PHASES.AWAITING_CHOICE;
  const signature=JSON.stringify([showChoices,(d.options||[]).map(o=>[o.label,o.text,o.disabled,o.requirementText])]);

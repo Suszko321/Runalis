@@ -7,6 +7,7 @@ import { DIALOGUE_PHASES } from './dialogueRuntime.js';
 
 export function drawDialogueUI(ctx, dialogueState, options = {}) {
   if (!ctx || !dialogueState?.active) return;
+  if(options.inWorld&&!dialogueState.historyOpen){inWorldDialogue(ctx,dialogueState);return;}
 
   const viewport = normalizeViewport(ctx, options.viewport);
   const box = getDialogueBox(viewport, dialogueState, ctx);
@@ -44,6 +45,7 @@ export function drawDialogueUI(ctx, dialogueState, options = {}) {
 
 export function getDialoguePointerTarget(ctx, dialogueState, point, options = {}) {
   if (!ctx || !dialogueState?.active || !point) return null;
+  if(options.inWorld&&!dialogueState.historyOpen)return inWorldDialogue(ctx,dialogueState,point);
 
   const viewport = normalizeViewport(ctx, options.viewport);
   const box = getDialogueBox(viewport, dialogueState, ctx);
@@ -64,6 +66,90 @@ export function getDialoguePointerTarget(ctx, dialogueState, point, options = {}
   }
 
   return { type: 'confirm' };
+}
+
+// Measure once for both painting and pointer selection. A reply cannot
+// become clickable before the dialogue runtime makes it available.
+function inWorldDialogue(ctx,d,pointer){
+ const W=ctx.canvas.width,H=ctx.canvas.height;
+ const size=Math.round(clamp(H/34,14,24)*clamp(d.settings?.dialogueFontScale||1,.8,1.5));
+ const width=Math.min(W*.87,1060),cx=W/2;
+ const leave={x:W-100,y:16,w:83,h:35};
+ const choices=d.phase===DIALOGUE_PHASES.AWAITING_CHOICE?d.options||[]:[];
+ const line=d.fullText||d.text||d.currentNode?.text||'';
+ const shown=d.visibleText||(d.lineComplete?line:String(line).trim().split(/\s/)[0]);
+ ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';
+ let fs=size,lines;
+ do{
+  ctx.font=fs+'px Georgia';
+  lines=wrapText(ctx,line,width);
+  if(lines.length*fs*1.34<H*.31||fs<=12)break;
+  fs--;
+ }while(fs>0);
+ const base=H-34-lines.length*fs*1.34;
+ const top=Math.round(base-size-14);
+ if(!pointer){
+  const fade=ctx.createLinearGradient(0,top-54,0,H);
+  fade.addColorStop(0,'rgba(7,6,9,0)');fade.addColorStop(.42,'rgba(7,6,9,.84)');fade.addColorStop(1,'rgba(7,6,9,.95)');
+  ctx.fillStyle=fade;ctx.fillRect(0,top-54,W,H-top+54);
+  ctx.shadowColor='#060406';ctx.shadowBlur=4;
+  ctx.fillStyle='#fff4df';
+  // Break the full line in advance, so a word stays on the same row
+  // throughout speech. Full text also covers instantaneous/loaded nodes.
+  let count=String(shown).replace(/\s/g,'').length;
+  for(let i=0;i<lines.length&&count>0;i++){
+   const text=lines[i];let end=0;
+   while(end<text.length&&count>0)if(!/\s/.test(text[end++]))count--;
+   ctx.fillText(text.slice(0,end),cx-(ctx.measureText(text).width-ctx.measureText(text.slice(0,end)).width)/2,base+(i+.5)*fs*1.34,width);
+  }
+  ctx.font='bold '+size+'px Georgia';ctx.fillStyle='#ffd49a';
+  ctx.fillText(d.speakerName||d.npcName||'',cx,top+size/2,width);
+  ctx.fillStyle='#cbbda8';ctx.font=Math.max(12,Math.round(size*.68))+'px Georgia';
+  ctx.fillText(getFooterText(d),cx,H-17,width);
+  ctx.fillStyle='rgba(17,13,15,.82)';ctx.fillRect(leave.x,leave.y,leave.w,leave.h);
+  ctx.fillStyle='#efd9b4';ctx.font='bold 15px Georgia';
+  ctx.fillText('Leave',leave.x+leave.w/2,leave.y+leave.h/2);
+ }
+ let hit=pointer&&contains(leave,pointer.x,pointer.y)?{type:'close'}:{type:'confirm'};
+ if(choices.length){
+  const x=Math.round(.524*W),w=Math.round(.44*W),s=Math.max(13,Math.round(size*.88));
+  ctx.font=s+'px Georgia';ctx.textAlign='left';
+  const rows=choices.map((o,i)=>{
+   const text=(o.label||o.text||'…')+(o.disabled&&o.requirementText?' — '+o.requirementText:'');
+   const lines=wrapText(ctx,text,w-48);
+   return {i,o,lines,h:Math.max(37,Math.ceil(lines.length*s*1.25+16))};
+  });
+  const current=clamp(d.selectedIndex||0,0,rows.length-1);
+  let first=current,last=current,h=rows[current].h;
+  const room=Math.max(51,top-110);
+  while(first>0&&h+rows[first-1].h+5<=room){first--;h+=rows[first].h+5;}
+  while(last+1<rows.length&&h+rows[last+1].h+5<=room){last++;h+=rows[last].h+5;}
+  let y=Math.max(68,Math.min(top-h-24,Math.round(.44*H-h*.5)));
+  function cue(label,cy,direction){
+   if(pointer&&contains({x,y:cy-12,w,h:24},pointer.x,pointer.y))hit={type:'scroll',direction};
+   if(!pointer){ctx.fillStyle='#ffda97';ctx.fillText(label,x+18,cy);}
+  }
+  if(first)cue('▲  More',y-13,-1);
+  for(const {i,o,lines,h} of rows.slice(first,last+1)){
+   const selected=i===current;
+   if(pointer){
+    if(contains({x,y,w,h},pointer.x,pointer.y))hit={type:'choice',index:i,disabled:!!o.disabled};
+   }else{
+    ctx.fillStyle=selected?'rgba(79,49,27,.96)':'rgba(12,10,13,.85)';
+    ctx.fillRect(x,y,w,h);
+    if(selected){
+     ctx.strokeStyle=d.settings?.highContrastChoices?'#fff':'#e5b76d';ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+     ctx.fillStyle='#ffd389';ctx.fillText('◆',x+10,y+h/2);
+    }
+    ctx.fillStyle=o.disabled?'#aca29b':selected?'#fff4d7':'#ebe0d0';
+    lines.forEach((l,j)=>ctx.fillText(l,x+34,y+h/2+(j-(lines.length-1)*.5)*s*1.25,w-44));
+   }
+   y+=h+5;
+  }
+  if(last<rows.length-1)cue('▼  More',y+10,1);
+ }
+ ctx.restore();
+ return hit;
 }
 
 function getDialogueBox(viewport, dialogueState, ctx) {

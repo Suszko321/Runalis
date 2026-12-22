@@ -18,6 +18,13 @@ export function installVeyreign(w){
  const carve=(x,y)=>{if(w.tiles[y]?.[x])w.tiles[y][x]={biome:'stone',passable:true};};
  const specs=w.floor===5?[['vestibule',38,67,20,16],['boss',26,12,44,40]]:[['entry',62,116,20,14],['reception',57,91,30,18],['westApproach',12,90,27,20],['westVault',8,48,31,24],['crossing',53,48,32,22],['eastCourt',104,80,31,23],['eastVault',104,32,30,24],['heart',54,12,34,22],['treasury',8,10,30,23]];
  for(const[id,x,y,width,height]of specs){const r={id,role:id==='boss'?'boss':'combat',x,y,w:width,h:height,cx:x+width/2,cy:y+height/2};w.rooms.push(r);for(let yy=y;yy<y+height;yy++)for(let xx=x;xx<x+width;xx++)carve(xx,yy);}
+ // Replace the generated dungeon's discovery labels with the actual
+ // court locations. A return visit uses the same room keys.
+ const labels={entry:'Hall of Invitations',reception:'The Long Table',westApproach:'Household Guard',
+  westVault:'Archive of Tithes',crossing:'Gallery of Vows',eastCourt:'Court of the Indebted',
+  eastVault:'Blood Chapel',heart:'The Blood Stair',treasury:'Confiscated Wealth',
+  vestibule:'The Last Threshold',boss:'Court of the Last Heartbeat'};
+ w.authoredLocations=w.rooms.map(r=>({id:'veyreign-'+w.floor+'-'+r.id,name:labels[r.id],x:r.cx*32,y:r.cy*32}));
  const line=(a,b)=>{let[x,y]=a;while(x!==b[0]||y!==b[1]){for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)carve(x+dx,y+dy);if(x!==b[0])x+=Math.sign(b[0]-x);else y+=Math.sign(b[1]-y);}};
  const route=points=>{for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];line(a,[b[0],a[1]]);line([b[0],a[1]],b);}};
  if(w.floor===5)route([[48,75],[48,32]]);
