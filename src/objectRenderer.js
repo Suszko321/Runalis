@@ -847,6 +847,7 @@ function drawNpc(ctx, npc, camera, questActor = null) {
   const watch=lastwatchCrewPalette(npc);
   if(npc.lastwatchNpc==='undead')drawGarrisonDead(ctx,npc,Math.round(p.x),Math.round(p.y),{friendly:true});
   else if (!drawSeraphActor(ctx,npc,camera,{guardianOnly:true,showLabel:false})) drawHumanActor(ctx, npcActor, camera, {
+    source:npc.livingAdventurer?(npc.motionSource||npc):undefined,
     ...equipmentStance,
     scale: npcStyle.scale,
     skin: watch?.skin||npcStyle.skin,

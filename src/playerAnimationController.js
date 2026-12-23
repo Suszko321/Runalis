@@ -1,3 +1,4 @@
+import {vitalityPose} from './actorReactions.js';
 // Visual-only key-pose animation for code-drawn humanoids.
 //
 // This module reads authoritative movement/combat state but never changes it.
@@ -156,8 +157,7 @@ export function getHumanAnimationPose(actor, options = {}) {
   const sprinting = moving && !!actionState.sprinting;
   const attacking = !!combatState.attacking && !!combatState.attackMove;
   const visualAction = getActiveVisualAction(actor, now);
-  const hit = (actor?.visualHitUntil || 0) > now;
-  const dead = !!actor?.dead || Number(actor?.hp ?? 1) <= 0;
+  const impact = actor && vitalityPose(options.source || actor,now);
 
   const pose = createBasePose({
     now,
@@ -168,8 +168,8 @@ export function getHumanAnimationPose(actor, options = {}) {
     walkTime
   });
 
-  if (dead) return applyDeathPose(pose, direction);
-  if (hit) return applyHitPose(pose, direction, classId, now);
+  if (impact?.death != null) return applyDeathPose(pose, direction,impact.death);
+  if (impact?.hurt) return applyHitPose(pose,direction,classId,impact);
   if (actionState.dashing) return applyDashPose(pose, direction, classId);
   if (attacking) return applyAttackPose(pose, combatState, direction, classMotion, weaponMotion, classId);
   if (combatState.heavyChargeActive) return applyHeavyAttackChargePose(pose, combatState, direction, classId);
@@ -491,38 +491,44 @@ function applyDashPose(pose, direction, classId) {
   return pose;
 }
 
-function applyHitPose(pose, direction, classId, now) {
-  pose.state = 'hit';
-  pose.phase = 'impact';
-  pose.bob = 1;
-  pose.step = -1;
-  pose.armSwing = 2.5;
-  pose.rootOffsetX = -direction.x * 2.5;
-  pose.rootOffsetY = -direction.y + 1;
-  pose.rootRotation = -direction.x * 0.09 + steppedSine(now, 20, 0.015, 12);
-  pose.rootScaleX = 1.025;
-  pose.rootScaleY = 0.975;
-  pose.weaponOffsetX = -direction.x * 1.5;
-  pose.weaponRotation = -direction.x * 0.12;
-  pose.cloakSway = 2;
-  pose.auraPulse = classId === 'eldritch' ? 0.7 : 0;
+function applyHitPose(pose,direction,classId,{progress,recoil}){
+  const side=direction.x<0?-1:1;
+  pose.state='hit';
+  pose.phase=progress<.36?'impact':'recovery';
+  pose.bob=Math.round(recoil*2);
+  pose.step=-recoil;
+  pose.armSwing=3*recoil;
+  pose.headLift=-Math.round(2*recoil);
+  pose.frontHandOffsetX=-side*Math.round(3*recoil);
+  pose.backHandOffsetY=-Math.round(3*recoil);
+  pose.rootOffsetX=-side*3*recoil;
+  pose.rootOffsetY=-direction.y*recoil;
+  pose.rootRotation=-side*.135*recoil;
+  pose.weaponOffsetX=-side*3*recoil;
+  pose.weaponRotation=-side*.32*recoil;
+  pose.cloakSway=3*recoil;
+  pose.auraPulse=classId==='eldritch'?.7*recoil:0;
   return pose;
 }
 
-function applyDeathPose(pose, direction) {
-  pose.state = 'death';
-  pose.phase = 'hold';
-  pose.bob = 4;
-  pose.step = 2;
-  pose.armSwing = 4;
-  pose.rootOffsetX = -direction.x * 5;
-  pose.rootOffsetY = 9;
-  pose.rootRotation = direction.x >= 0 ? Math.PI * 0.42 : -Math.PI * 0.42;
-  pose.rootScaleX = 1.04;
-  pose.rootScaleY = 0.9;
-  pose.weaponOffsetY = 3;
-  pose.weaponRotation = -direction.x * 0.2;
-  pose.cloakSway = 2;
+function applyDeathPose(pose,direction,age){
+  const side=direction.x<0?-1:1,k=Math.min(11,Math.floor(age*15+1e-8));
+  const turn=[-.04,-.13,-.15,-.09,.04,.25,.54,.91,1.3,1.51,1.41,1.48][k];
+  const drop=[0,0,1,3,5,7,9,11,12,11,10,11][k];
+  const reach=Math.min(1,k/6);
+  pose.state='death';
+  pose.phase=k<3?'impact':k<11?'fall':'hold';
+  pose.bob=0;
+  pose.step=reach*2;
+  pose.armSwing=reach*4;
+  pose.frontHandOffsetY=Math.round(reach*5);
+  pose.backHandOffsetY=Math.round(reach*3);
+  pose.rootOffsetX=side*Math.round(4*Math.sin(turn)-8*reach);
+  pose.rootOffsetY=drop;
+  pose.rootRotation=side*turn;
+  pose.weaponOffsetY=reach*5;
+  pose.weaponRotation=side*reach*.42;
+  pose.cloakSway=reach*2;
   return pose;
 }
 

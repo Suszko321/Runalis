@@ -1,3 +1,6 @@
+import {encounterTravel} from './creatureMotion.js';
+import {isFallen,rememberFall,worldFalls,observeLivingActor,vitalityPose,nativeFallDuration} from './actorReactions.js';
+import {drawFall} from './defeatArt.js';
 import {drawDungeonRelief} from './dungeonRelief.js';
 import {drawAct2Ground,drawAct2Enemy,drawAct2Tells,drawAct2Impacts} from './act2Art.js';
 import {drawVampireBat} from './vampireArt.js';
@@ -167,6 +170,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   const nameplates = selectEnemyNameplates(ctx, world.enemies || [], camera);
   actorLayers.push({y: player.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawPlayer(ctx, player, camera, world)});
   for (const enemy of world.enemies || []) if (enemy && enemy.alive !== false && !enemy.remove) {
+    if(isFallen(enemy)){rememberFall(world,enemy);continue;}
     const p = screen(enemy, camera);
     if (isOnScreen(ctx, p.x, p.y, 260)) actorLayers.push({y: enemy.y+WORLD_ART_STANDARD.actorFootOffset,
       drawActor: () => drawEncounterEnemy(ctx,enemy,world,camera,{hideNameplate:!nameplates.has(enemy)})});
@@ -179,6 +183,7 @@ export function draw(ctx, world, player, camera, options = {}) {
   // queue. A partner's camera position must not decide if their summon draws.
   for(const owner of summonViewport ? [player,...allies] : [player]){
     for(const summon of owner.summons||[]){
+      if(summon&&isFallen(summon)){rememberFall(world,summon,owner);continue;}
       if(!summon||summon.alive===false||drawnSummons?.has(summon))continue;
       const p=screen(summon,camera);
       if(!isOnScreen(ctx,p.x,p.y,260))continue;
@@ -188,6 +193,10 @@ export function draw(ctx, world, player, camera, options = {}) {
   }
   for (const ally of allies) {
     actorLayers.push({y: ally.y+WORLD_ART_STANDARD.actorFootOffset, drawActor: () => drawCoopPlayers(ctx, player, camera, world, [ally], !summonViewport)});
+  }
+  for(const fall of worldFalls(world)){
+    const a=fall.actor,p=screen(a,camera);
+    if(isOnScreen(ctx,p.x,p.y,320))actorLayers.push({y:a.y+15,drawActor:()=>drawDefeatedActor(ctx,fall,a,world,camera)});
   }
   drawObjects(ctx, world, camera, player, actorLayers,viewActor);
   drawCombatProjectiles(ctx, player, camera);
@@ -212,7 +221,49 @@ export function draw(ctx, world, player, camera, options = {}) {
   ctx.restore();
 }
 
-export function drawEncounterEnemy(ctx,enemy,world,camera,options){
+export function drawDefeatedActor(ctx,fall,a,world,camera){
+  const p=screen(a,camera);
+  if(fall.native){
+    if(fall.owner)drawVampireBat(ctx,a,fall.owner,p.x,p.y);
+    else drawEncounterEnemy(ctx,a,world,camera,{bodyOnly:true,perspective:true});
+    return;
+  }
+  drawFall(ctx,fall,a,p.x,p.y,(ink,x,y)=>{
+    // Some bespoke renderers early-out on zero HP. Sample their unlabelled,
+    // resting art on a disposable view, never the simulated enemy.
+    const pose={...a,fallPose:true,hp:1,alive:true,remove:false,dead:false,hitFlash:0,visualReaction:null,visualDeath:null,
+      visualHitUntil:0,attackAnimationUntil:0,lastHitAt:null,telegraph:null,bossTell:null,moving:false,isMoving:false,reviewAnimation:'idle'};
+    if(fall.owner)drawSummonAsset(ink,pose,fall.owner,x,y);
+    else drawEncounterEnemy(ink,pose,world,{x:a.x-x,y:a.y-y,perspective:true},{bodyOnly:true,perspective:true});
+  });
+}
+
+export function drawEncounterEnemy(ctx,enemy,world,camera,options={}){
+  if(!options.bodyOnly){
+    observeLivingActor(enemy);
+    const {hurt,recoil}=vitalityPose(enemy);
+    // Cover poison, retaliation and bespoke encounter renderers that do
+    // not pass through the ordinary weapon hit or sprite reaction paths.
+    const custom=enemy.bellwadeBoss||enemy.seraphSprite||enemy.act2Boss||enemy.act2Heart;
+    const hit=enemy.visualReaction;
+    const react=hurt&&(custom||!hit||hit.startedAt+hit.duration<performance.now()/1000);
+    // The native hit/death atlases have idle and attack rows but no step
+    // row. Add weight on actual travel only, including airborne pursuit.
+    const travel=nativeFallDuration(enemy)?encounterTravel(enemy):null;
+    const stride=!hurt&&travel?.moving&&!sampleEnemyAttackPresentation(enemy);
+    if(react||stride){
+      const {x,y}=screen(enemy,camera),side=enemy.dirX<0?-1:1;
+      const lift=stride?[0,2,4,2,0,1,3,1][travel.step]:0;
+      ctx.save();ctx.translate(x-Math.round(side*4*recoil),y+16-lift);
+      ctx.rotate(side*(lift*.009-.09*recoil));ctx.translate(-x,-y-16);
+      paintEncounterEnemy(ctx,enemy,world,camera,options);ctx.restore();
+      return;
+    }
+  }
+  paintEncounterEnemy(ctx,enemy,world,camera,options);
+}
+
+function paintEncounterEnemy(ctx,enemy,world,camera,options){
   drawBellwadeBoss(ctx,enemy,camera,
         ()=>drawAct2Enemy(ctx,enemy,camera,()=>drawIronMireBoss(ctx,enemy,world,camera,
           ()=>drawOrchardBoss(ctx,enemy,world,camera,()=>drawGroveMother(ctx,enemy,world,camera,
@@ -367,11 +418,12 @@ function drawDownedIndicator(ctx, actor, camera) {
 
 export function drawSummons(ctx, player, camera, summons = player.summons || [], viewport = null, now = 0) {
   for (const summon of summons) {
-    if (!summon || summon.alive === false) continue;
+    if (!summon || summon.alive === false || isFallen(summon)) continue;
 
     const p = screen(summon, camera);
     if (!isOnScreen(ctx, p.x, p.y, 130)) continue;
 
+    observeLivingActor(summon);
     if(!drawVampireBat(ctx,summon,player,p.x,p.y))drawSummonAsset(ctx, summon, player, p.x, p.y);
     if(!camera.perspective)drawSummonSupportVisuals(ctx,summon,camera);
 
@@ -435,12 +487,12 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
     const base={...enemy,kind:enemy.archetype,modelId:undefined};
     const kind=shouldRenderVisual(base,'enemies')?base.kind:'basicBeast';
     if(!drawEnemySprite(ctx,{...base,kind},p.x,p.y))drawHollowBeast(ctx,enemy,p.x,p.y);
-    drawEnemyStatus(ctx,enemy,p.x,p.y);
+    if(!options.bodyOnly)drawEnemyStatus(ctx,enemy,p.x,p.y);
     return;
   }
 
   const bossType = getBossRenderType(enemy);
-  const reaction = sampleEnemyVisualState(enemy);
+  const reaction = options.bodyOnly?null:sampleEnemyVisualState(enemy);
   const attackPose=sampleEnemyAttackPresentation(enemy);
 
   ctx.save();
@@ -465,7 +517,7 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
   if (lastwatchArt||drawVeyreignBat(ctx,enemy,p.x,p.y)) {
     // Native 60x80 Bat Beast atlas shares normal health/status layers below.
   } else if (humanoid) {
-    drawHumanActor(ctx, options.human||getHumanoidEnemyActor(enemy), camera, {scale:1});
+    drawHumanActor(ctx, options.human||getHumanoidEnemyActor(enemy), camera, {scale:1,source:enemy});
   } else if (rasterEnemy) {
     // Preserve the authoritative reaction transform and status/tell layers.
   } else if (bossType === 'veyrWarden') {
@@ -508,6 +560,7 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
   if (!rasterEnemy && !humanoid) drawEnemyModelPolish(ctx, enemy, p.x, p.y);
   ctx.restore();
 
+  if(options.bodyOnly)return;
   drawEnemyReactionOverlay(ctx, enemy, p.x, p.y, reaction);
   drawEnemyStatus(ctx, enemy, p.x, p.y);
   drawFloatingTexts(ctx,enemy,camera);

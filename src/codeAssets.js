@@ -1,3 +1,4 @@
+import {summonGesture} from './actorReactions.js';
 import {bowAimRotation} from './bowOrientation.js';
 import {focusAtHip} from './handedness.js';
 import {drawHipFocus} from './sheathedWeaponArt.js';
@@ -159,7 +160,13 @@ function isEldritchSummonKind(kind) {
 
 import {lightFigure} from './figureLight.js';
 export function drawSummonAsset(ctx, summon, player, x, y) {
-  return lightFigure(ctx,x,y+16,target=>paintSummon(target,summon,player,x,y),320);
+  return lightFigure(ctx,x,y+16,target=>{
+    target.save();
+    try{
+      if(!summon.fallPose)summonGesture(target,summon,x,y);
+      paintSummon(target,summon,player,x,y);
+    }finally{target.restore();}
+  },320);
 }
 function paintSummon(ctx,summon,player,x,y){
   const presentation=summonEvolutionPresentation(summon,player);

@@ -52,7 +52,7 @@ export function drawSummonArt(ctx,summon,stage,x,y){
   sample.x=summon.x;sample.y=summon.y;sample.cooldown=summon.attackCooldown||0;
   const fae=summon.kind==='thornbeast'&&summon.summonMorph==='fae';
   const authored=isGravecallerSummon(summon),pose=authored?gravecallerMotionPose(summon):null;
-  const attacking=now<sample.attackUntil||((fae||authored)&&(now<(summon.attackAnimationUntil||0)||summon.reviewAnimation==='attack')),moving=now<sample.movingUntil||((fae||authored)&&(summon.moving||['walk','run'].includes(summon.reviewAnimation)));
+  const attacking=now<sample.attackUntil||now<(summon.attackAnimationUntil||0)||summon.reviewAnimation==='attack',moving=now<sample.movingUntil||summon.moving||['walk','run'].includes(summon.reviewAnimation);
   const frame=pose?.frame??(attacking?3:moving?1+Math.floor(now*8)%2:0);
   const scale=config[1]/(ancient?112:88),bob=pose?pose.bob:fae?(moving?Math.round(Math.sin(now*16)*.7):0):moving?Math.sin(now*16)*.7:Math.sin(now*2)*.35;
   const facing=pose?.facing??((fae)&&Math.abs(summon.dirX||0)>.05?(summon.dirX<0?-1:1):facingInView(summon,sample.facing));

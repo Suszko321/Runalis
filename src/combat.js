@@ -1,3 +1,4 @@
+import {rememberFall} from './actorReactions.js';
 import {beginCreatureStep,prepareCreatureStrike,finishCreatureStep} from './creatureMotion.js';
 import {companionSlot} from './worldContacts.js';
 import {recordCaravanKill} from './caravanAssault.js';
@@ -5751,6 +5752,7 @@ function enemyAttackSummon(enemy, summon, player, log,world) {
     });
 
     log?.(`${enemy.name || 'Enemy'} destroyed ${summon.displayName || summon.kind}.`);
+    rememberFall(world,summon,player);
     resolveReefSummonDefeat(summon,world,now,player);
   }
 }
@@ -5772,6 +5774,7 @@ function handleEnemyDeath(enemy, player, world, log) {
   }
 
   enemy.deathHandled = true;
+  rememberFall(world,enemy);
   const worldQuestOwner=player;
   player = resolveEnemyKillActor(enemy, player);
   vampireKill(player,enemy,world,performance.now()/1000);
@@ -6256,6 +6259,7 @@ export function resolveReefSummonDefeat(summon,world,now,player=null){
 export function updateSummons(dt, player, world, log, now = performance.now() / 1000) {
   synchronizeEquipmentBoundSkills(player,now);
   player.summons = player.summons || [];
+  for(const s of player.summons)if(s&&s.hp<=0)rememberFall(world,s,player);
   if (player.hp <= 0 || ['downed','dead','respawning'].includes(player.lifeState)) {
     for (const summon of player.summons) if (summon) summon.alive = false;
     startEndedSummonGroupCooldowns(player, log, now);
@@ -6357,6 +6361,7 @@ function updateSummon(summon, player, world, dt, now, log, engaged) {
     summon.alive = false;
     summon.dismissed = false;
     summon.dead = true;
+    rememberFall(world,summon,player);
     log?.(`${summon.displayName || summon.kind} was destroyed.`);
     return;
   }

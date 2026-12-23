@@ -1,3 +1,4 @@
+import {vitalityPose} from './actorReactions.js';
 import {ITEMS} from './data.js';
 import {getGearVisualProfile} from './gearVisualStyle.js';
 import {drawEquippedArt} from './equipmentArt.js';
@@ -42,7 +43,8 @@ export function drawFirstPersonHands(game,actor){
  const now=performance.now()/1000,s=p.combatState,a=actor.visualAction;
  const action=a&&a.startedAt<=now&&now<a.startedAt+a.duration;
  const charging=p.abilityCharge?.active,channel=p.activeChannel;
- if(p.hp<=0||(!sampleEquipmentStance(p,world,now).ready&&!charging&&!channel))return;
+ const {death,recoil}=vitalityPose(p,now);
+ if(death>=.72||(!sampleEquipmentStance(p,world,now).ready&&!charging&&!channel))return;
  const ref=p.equipment?.weapon,id=typeof ref==='string'?ref:ref?.id;
  const profile=id&&getGearVisualProfile(id,ITEMS[id]||{},p.classId);
  const type=profile?.weaponType;
@@ -76,6 +78,12 @@ export function drawFirstPersonHands(game,actor){
  }else if(p.actionState?.blocking){
   x-=.12;y-=.18;angle=-.94;
  }else if(p.actionState?.dashing)y+=.24;
+ if(death!=null){
+  const drop=Math.min(1,death/.62);
+  x+=drop*.12;y+=drop*drop*.58;angle+=drop*1.35;
+ }else if(recoil){
+  x+=recoil*.055;y-=recoil*.045;angle+=recoil*.24;
+ }
  const scale=Math.min(height*.0105,width*.007);
  ctx.save();ctx.imageSmoothingEnabled=false;
  ctx.translate(Math.round(width*x),Math.round(height*y));ctx.scale(scale,scale);

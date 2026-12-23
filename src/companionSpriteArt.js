@@ -52,7 +52,7 @@ export function drawCompanionSprite(ctx,summon,x,y) {
   const image=companionVariant(artKind,loaded.image);if(!image)return false;
   const {frame,facing}=creaturePose(summon),scale=summon.direWolf?1.25:summon.kind==='miniDemon'?.75:1;
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
-  if(motionActor(summon)===summon)drawCompanionMark(ctx,config.accent);
+  if(!summon.fallPose&&motionActor(summon)===summon)drawCompanionMark(ctx,config.accent);
   ctx.drawImage(image,frame*config.width,0,config.width,config.height,
     -Math.round(config.width*scale/2),16-Math.round(config.pivot*scale),Math.round(config.width*scale),Math.round(config.height*scale));
   ctx.restore();return true;

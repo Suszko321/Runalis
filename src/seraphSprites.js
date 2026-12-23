@@ -1,3 +1,4 @@
+import {encounterTravel,motionActor} from './creatureMotion.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {getHumanoidEnemyActor,isHumanoidEnemy} from './humanoidEnemies.js';
 import {getHumanAnimationPose} from './playerAnimationController.js';
@@ -64,9 +65,9 @@ function pose(actor){
   const tell=actor.bossTell||actor.boss?.pendingSpecial||actor.telegraph;
   const p=tell?.maxTime?1-Math.max(0,tell.time)/tell.maxTime:0;
   const action=sampleEnemyAttackPresentation(actor);
-  const human=actor.kind!=='npc'&&isHumanoidEnemy(actor)?getHumanoidEnemyActor(actor):null;
+  const human=actor.kind!=='npc'&&isHumanoidEnemy(actor)?getHumanoidEnemyActor(motionActor(actor)):null;
   const locomotion=human?getHumanAnimationPose(human):null;
-  return {anticipation:tell?Math.max(0,p):action?.phase==='anticipation'?action.progress:0,
+  return {travel:encounterTravel(actor),anticipation:tell?Math.max(0,p):action?.phase==='anticipation'?action.progress:0,
     release:action?.phase==='execution'?1:action?.phase==='recovery'?.34:0,
     move:actor.walkTime||0,technique:tell?.label||'',locomotion,dirX:human?.dirX};
 }
@@ -88,13 +89,16 @@ export function drawSeraphActor(ctx,actor,camera,{guardianOnly=false,showLabel=t
   if(guardian){
     const phase=actor.boss?.phase||1;
     const anticip=motion.anticipation,release=motion.release;
-    const bob=id==='lastStandBastion'?Math.round(motion.locomotion?.bob||0):Math.round(Math.sin(tick*.54)*3);
+    const stride=motion.travel.step;
+    const hover=motion.travel.moving?[0,-2,-3,-2,0,1,2,1][stride]:0;
+    const bob=id==='lastStandBastion'?Math.round(motion.locomotion?.bob||hover*.6):Math.round(Math.sin(tick*.54)*3)+hover;
+    if(id!=='lastStandBastion'&&motion.travel.moving)ctx.translate(3,-2);
     const top=-62+bob;
     if(id==='lastStandBastion'){
       const walk=motion.locomotion,state=walk?.state;
       const walking=state==='walk'||state==='run';
-      const front=walking?Math.round(walk.frontLegStride*2):0,back=walking?Math.round(walk.backLegStride*2):0;
-      const frontLift=walking?Math.round(walk.frontFootLift*2):0,backLift=walking?Math.round(walk.backFootLift*2):0;
+      const front=walking?Math.round(walk.frontLegStride*2):[0,4,6,3,0,-4,-6,-3][stride],back=walking?Math.round(walk.backLegStride*2):-front;
+      const frontLift=walking?Math.round(walk.frontFootLift*2):[0,4,3,0,0,0,0,0][stride],backLift=walking?Math.round(walk.backFootLift*2):[0,0,0,0,0,4,3,0][stride];
       tile(ctx,palette[0],-16+front,-14-frontLift,12,16);tile(ctx,palette[0],5+back,-14-backLift,12,16);
       tile(ctx,palette[2],-14+front,-13-frontLift,8,11);tile(ctx,palette[2],7+back,-13-backLift,8,11);
       tile(ctx,palette[6],-22,top+17,11,41);tile(ctx,palette[2],15,top+19,8,30);
@@ -145,7 +149,7 @@ export function drawSeraphActor(ctx,actor,camera,{guardianOnly=false,showLabel=t
 
 function drawMob(ctx,id,p,motion,tick){
   const wind=motion.anticipation,hit=motion.release;
-  const step=Math.round(Math.sin(motion.move*12)*3);
+  const step=motion.travel.moving?[0,3,4,2,0,-3,-4,-2][motion.travel.step]:Math.round(Math.sin(motion.move*12)*3);
   const floats=['graveEcho','shardShade'].includes(id);
   const y=-34+(floats?Math.round(Math.sin(tick*.7)*3):Math.abs(step));
   if(id==='coalHound'){

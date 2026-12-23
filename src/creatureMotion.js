@@ -96,3 +96,20 @@ export function enemySequence(enemy,attack,phase,moving){
  if(review)return ['walk','run'].includes(review)?Math.floor(wrap(t*2)*8):0;
  return moving?Math.floor(phase*8):0;
 }
+
+// Distance clock for the bespoke encounter rigs without a simulation stride.
+// Multiple views of the same position cannot advance it a second time.
+const travels=new WeakMap();
+export function encounterTravel(view,now=performance.now()/1000){
+ const actor=motionActor(view);
+ let track=travels.get(actor);
+ if(!track){track={x:actor.x,y:actor.y,phase:0,until:0};travels.set(actor,track);}
+ const distance=Math.hypot(actor.x-track.x,actor.y-track.y);
+ if(distance>.05&&distance<64){
+  track.phase=wrap(track.phase+distance/82);track.until=now+.11;
+ }else if(distance>=64||now>=track.until){
+  track.phase=0;track.until=0;
+ }
+ track.x=actor.x;track.y=actor.y;
+ return {moving:now<track.until,phase:track.phase,step:Math.floor(track.phase*8)};
+}

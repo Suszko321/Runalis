@@ -1,3 +1,4 @@
+import {vitalityPose,fallAge} from './actorReactions.js';
 import {asset} from './spriteArt.js';
 import {royalActive} from './vampireRules.js';
 import {batBeastEvolution} from './batBeastEvolution.js';
@@ -14,16 +15,21 @@ export function drawRoyalVampire(c,p,camera){
  if(!active&&!(f?.ending&&transition<1))return false;
  const x=p.x-camera.x,y=p.y-camera.y,scale=1.15*(active?(.65+.35*transition):(1-.35*transition));
  c.save();c.globalAlpha=active?1:1-transition;c.imageSmoothingEnabled=false;
- if(royal?.ready){const row=transition<1?0:p.activeChannel?3:p.combatState?.attacking?3:p.moving?1:1,col=transition<1?Math.min(47,Math.floor(transition*48)):Math.floor(now*12)%48;
+ const {death,hurt}=vitalityPose(p,now);
+ if(royal?.ready){const row=death!=null?6:transition<1?0:hurt?5:p.activeChannel||p.combatState?.attacking?3:1;
+  const col=row===6?Math.min(47,Math.floor(death*60)):row===0?Math.min(47,Math.floor(transition*48)):Math.floor(now*(p.isMoving?16:12))%48;
   c.translate(Math.round(x),Math.round(y-76*scale));if(p.dirX<0)c.scale(-1,1);c.drawImage(royal.image,batAtlasColumn('royal',row,col)*112,row*80,112,80,-56*scale,0,112*scale,80*scale);
  }else fallback(c,x,y,now,scale);
- c.restore();c.save();c.strokeStyle='#d86683';c.lineWidth=2;c.beginPath();c.ellipse(x,y+4,24,9,0,0,Math.PI*2);c.stroke();c.fillStyle='#f3b2bf';c.font='bold 10px Georgia';c.textAlign='center';c.fillText(`P${p.slot||p.playerNumber||1} · ROYAL · 1% HP / 3s`,x,y-94);c.restore();return true;
+ c.restore();if(death!=null)return true;c.save();c.strokeStyle='#d86683';c.lineWidth=2;c.beginPath();c.ellipse(x,y+4,24,9,0,0,Math.PI*2);c.stroke();c.fillStyle='#f3b2bf';c.font='bold 10px Georgia';c.textAlign='center';c.fillText(`P${p.slot||p.playerNumber||1} · ROYAL · 1% HP / 3s`,x,y-94);c.restore();return true;
 }
 export function drawVampireBat(c,s,p,x,y){
  if(s.kind!=='vampireBat')return false;const now=performance.now()/1000;
  const stage=batBeastEvolution(s.vampireMastery??p?.abilityMastery?.callBatBeast?.level),scale=stage.scale,sheet=alliedRoyal?.ready?alliedRoyal.image:null;
- if(sheet){const row=s.hitFlash>0?5:s.attackAnimationUntil>now?3:1,col=Math.floor(now*12)%48;c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x),Math.round(y-76*scale));if(s.dirX<0)c.scale(-1,1);c.drawImage(sheet,batAtlasColumn('royal',row,col)*112,row*80,112,80,-56*scale,0,112*scale,80*scale);c.restore();}
+ const {hurt,recoil}=vitalityPose(s,now),death=fallAge(s,now);
+ if(sheet){const row=death!=null?6:hurt?5:s.attackAnimationUntil>now||s.reviewAnimation==='attack'?3:1;
+  const col=row===6?Math.min(47,Math.floor(death*50)):Math.floor(now*(s.moving?16:12))%48;c.save();c.imageSmoothingEnabled=false;c.translate(Math.round(x-(s.dirX<0?-1:1)*recoil*4),Math.round(y-76*scale-(s.moving?Math.abs(Math.sin(now*9))*3:0)));if(s.dirX<0)c.scale(-1,1);c.drawImage(sheet,batAtlasColumn('royal',row,col)*112,row*80,112,80,-56*scale,0,112*scale,80*scale);c.restore();}
  else fallback(c,x,y,now,scale);
+ if(death!=null)return true;
  c.save();c.strokeStyle='#81bacb';c.beginPath();c.ellipse(x,y+3,17*scale,6*scale,0,0,Math.PI*2);c.stroke();c.font='9px Georgia';c.fillStyle='#bedde5';c.textAlign='center';c.fillText(`P${p.slot||1} · ${s.displayName||stage.name+' Bat Beast'}`,x,y-80*scale);c.restore();return true;
 }
 export function drawVampireEffect(c,fx,camera){

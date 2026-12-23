@@ -8,6 +8,10 @@ export function createDeathScreen(game){
   const style=document.createElement('style');style.id='deathScreenStyles';style.textContent=`
    #deathScreenOverlay{display:none;position:fixed;inset:0;z-index:30000;box-sizing:border-box;width:100%;height:100dvh;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at center,#1b1018ed,#03060cf7);color:#e9dfd0;text-align:center;touch-action:pan-y}
    #deathScreenOverlay.active{display:grid;place-items:center}
+   @media(prefers-reduced-motion:no-preference){
+    #deathScreenOverlay.active{animation:runalisDefeat 1s ease-out both}
+    @keyframes runalisDefeat{0%,55%{opacity:0}100%{opacity:1}}
+   }
    #deathScreenOverlay .death-screen-card{width:min(100%,500px);padding:24px 8px;box-sizing:border-box}
    #deathScreenOverlay .death-screen-kicker{font:12px/1.5 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#b9a997}
    #deathScreenOverlay h1{font:normal clamp(32px,7vw,54px)/1.2 Georgia,serif;color:#e7b5ae;margin:12px 0 20px}

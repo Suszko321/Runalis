@@ -94,6 +94,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
 
   const animationPose = getHumanAnimationPose(actor, {
     now: options.animationTime,
+    source: options.source,
     classId: actor.classId || options.classId || null,
     moving: Math.abs(dirX) > 0.05 || Math.abs(dirY) > 0.05
   });

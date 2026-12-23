@@ -1,3 +1,4 @@
+import {isFallen,rememberFall,worldFalls} from './actorReactions.js';
 import {bindActorView} from './creatureMotion.js';
 import {drawFirstPersonHands} from './firstPersonHands.js';
 import {shoulderActor} from './shoulderAnimation.js';
@@ -10,7 +11,7 @@ import {createPerspectiveSurface} from './perspectiveSurface.js';
 import {sceneGeometry} from './perspectiveTerrain.js';
 import {cameraFrame,floorHeight} from './orbitCamera.js';
 import {getHumanoidEnemyActor,isHumanoidEnemy} from './humanoidEnemies.js';
-import {drawEncounterEnemy,drawSummons} from './render.js';
+import {drawEncounterEnemy,drawSummons,drawDefeatedActor} from './render.js';
 import {drawHumanActor} from './humanRenderer.js';
 import {drawObjects,drawWorldDrops} from './objectRenderer.js';
 import {paintCombat} from './perspectiveCombat.js';
@@ -63,7 +64,7 @@ function createRenderer(){
  pen.runalisPoseAtlas=true;
  return {pass,sheet,pen,pages:[pen],lights:new Float32Array(20)};
 }
-function turnActor(a,c){
+function turnActor(a,c,source=a){
  const local=(x=0,y=1)=>({x:x*c.cos+y*c.sin,y:-x*c.sin+y*c.cos});
  const dir=local(a.dirX,a.dirY),b={...a,dirX:dir.x,dirY:dir.y};
  if(a.actionState?.dashing){
@@ -83,7 +84,7 @@ function turnActor(a,c){
   const lift=local(a.combatState.heavyChargeAimX,a.combatState.heavyChargeAimY);
   b.combatState={...a.combatState,attackDirX:aim.x,attackDirY:aim.y,heavyChargeAimX:lift.x,heavyChargeAimY:lift.y};
  }
- return bindActorView(b,a,c);
+ return bindActorView(b,source,c);
 }
 const aligned=(p,x,y)=>({x:p.x-x,y:p.y-y});
 function populate(game,r,c,g,actor){
@@ -141,7 +142,7 @@ function populate(game,r,c,g,actor){
   stamp(p,160,114,1,cam=>{
    const {ready,...stance}=sampleEquipmentStance(p,w);
    const pose={x:cam.x,y:cam.y+18,perspective:true};
-   drawHumanActor(ctx,turnActor(actor,c),pose,{...stance,isPlayer:true,scale:1,classId:p.classId});
+   drawHumanActor(ctx,turnActor(actor,c,p),pose,{...stance,isPlayer:true,scale:1,classId:p.classId});
   });
  }
  paintCombat(game,r);
@@ -190,14 +191,24 @@ function populate(game,r,c,g,actor){
    if(width<130&&d(o)<360000)shadow(o,width*.39);
   }else if(d(o)<520*520&&!o.decorative)objects.push(o);
  }
- for(const o of p.summons||[])if(o&&o.alive!==false&&g.visible(o.x,o.y))actors.push({o,type:'summon'});
- for(const o of w.enemies||[])if(o&&o.alive!==false&&!o.remove&&g.visible(o.x,o.y,154))actors.push({o,type:'enemy'});
+ for(const o of p.summons||[])if(o){
+  if(isFallen(o))rememberFall(w,o,p);
+  else if(o.alive!==false&&g.visible(o.x,o.y))actors.push({o,type:'summon'});
+ }
+ for(const o of w.enemies||[])if(o&&o.alive!==false&&!o.remove){
+  if(isFallen(o))rememberFall(w,o);
+  else if(g.visible(o.x,o.y,154))actors.push({o,type:'enemy'});
+ }
+ for(const fall of worldFalls(w)){
+  const o=fall.actor;
+  if(g.visible(o.x,o.y,154))actors.push({o,type:'fallen',fall});
+ }
  // Keep the actual speaker in the atlas, followed by the lock target and
  // close opponents. Companions use the same opaque poses as other actors.
  const byDistance=(a,b)=>Number(b.o===c.speaker)-Number(a.o===c.speaker)||Number(v.lock===b.o)-Number(v.lock===a.o)||d(a.o)-d(b.o);
  actors.sort(byDistance);
  const fixtureWorld=Object.create(w);
- for(const {o,type} of actors){
+ for(const {o,type,fall} of actors){
   const mid=c.project(o.x,o.y,z(o)+28);
   // Only reject a character when the entire sprite is outside the view.
   // A close flank or a tall boss can cross the near plane at chest height.
@@ -212,8 +223,9 @@ function populate(game,r,c,g,actor){
    g.light(o.x-c.sin*24,o.y+c.cos*24,z(o)+49,.67);
   }
   const boss=o.isBoss||o.worldBoss||o.bossType;
-  const tall=type==='summon'&&o.kind==='greaterLich';
-  const size=boss?254:tall?192:near?124:96,foot=boss?188:tall?148:near?91:73;
+  const tall=(type==='summon'||fall?.owner)&&['greaterLich','vampireBat','reefGolem','thornbeast'].includes(o.kind);
+  const giant=o.veyreignFeral||o.ironMireForeman;
+  const size=giant?476:boss?312:tall||fall?208:near?124:96,foot=giant?342:boss?220:tall||fall?150:near?91:73;
   const h=z(o);
   if(type==='enemy'&&(near||game.orbit.lock===o))g.labels.push({x:o.x,y:o.y,h:h+(boss?113:71),enemy:o,text:o.name||o.kind});
   if(type==='npc'&&near)g.labels.push({x:o.x,y:o.y,h:h+(o.steamhallArt==='cat'?31:69),text:o.name,npc:true});
@@ -222,16 +234,17 @@ function populate(game,r,c,g,actor){
    stamp(o,48,36,1,()=>drawSteamSprite(ctx,performance.now()%3700<130?'blink':'cat',28,36),1);
    continue;
   }
-  shadow(o,boss?36:16);
+  if(!fall||performance.now()/1000-fall.started<fall.duration*.76)shadow(o,boss?36:16);
   stamp(o,size,foot,1,cam=>{
    const pose={x:cam.x,y:cam.y+18,perspective:true};
-   if(type==='enemy'){
+   if(fall)drawDefeatedActor(ctx,fall,unit,w,pose);
+   else if(type==='enemy'){
     const human=isHumanoidEnemy(o)?turnActor(getHumanoidEnemyActor(o),c):null;
     drawEncounterEnemy(ctx,unit,w,pose,{hideNameplate:true,perspective:true,human});
    }
    else if(type==='summon')drawSummons(ctx,p,pose,[unit]);
    else{
-    fixtureWorld.objects=[{...unit,hideLabel:true}];
+    fixtureWorld.objects=[{...unit,hideLabel:true,motionSource:o}];
     drawObjects(ctx,fixtureWorld,pose,p);
    }
   });

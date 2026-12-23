@@ -1,3 +1,5 @@
+import {motionActor} from './creatureMotion.js';
+import {fallAge} from './actorReactions.js';
 import {asset} from './spriteArt.js';
 import {isIronMire} from './ironMireDungeon.js';
 const boss=asset('dungeon-iron-foreman'),machinery=asset('dungeon-iron-machinery');
@@ -6,9 +8,9 @@ export function drawIronMireBoss(c,e,w,cam,fallback){
  if(!e.ironMireForeman)return fallback();
  if(!boss?.ready)return fallback();
  const now=performance.now()/1000,a=e.ironMireAttack,dead=e.hp<=0||e.dead;
- if(dead&&!deaths.has(e))deaths.set(e,now);
+ const source=motionActor(e);if(dead&&!deaths.has(source))deaths.set(source,now);else if(!dead)deaths.delete(source);
  const row=dead?5:e.hitFlash>0?4:a?(a.elapsed<a.tell?1:2):e.ironMireRecovery>0?3:0;
- const frame=dead?Math.min(3,Math.floor((now-deaths.get(e))/1.3*4)):
+ const frame=dead?Math.min(3,Math.floor((fallAge(e,now)??(now-deaths.get(source)))/1.3*4)):
   a&&row===1?Math.min(3,Math.floor(a.elapsed/Math.max(.1,a.tell)*4)):
   a&&row===2?(a.key==='chain'?3:Math.min(2,1+Math.floor(Math.max(0,a.elapsed-a.tell)/.2))):Math.floor(now*6)%4;
  const x=Math.round(e.x-cam.x),y=Math.round(e.y-cam.y);

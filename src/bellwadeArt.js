@@ -552,6 +552,7 @@ export function drawBellwadeBoss(c,e,camera,fallback,world){
   if(!drawBloomActor(c,e,x,y,tallyX))drawBloom(c,x,y,0);
  }
  else drawLysaActor(c,e,camera);
+ if(e.fallPose)return;
  const hp=Math.max(0,e.hp/e.maxHp);
  const offset=e.bellwadeBoss==='sluice'?89:64;
  box(c,'#201e1a',x-25,y-offset,50,5);box(c,'#af6057',x-24,y-offset+1,48*hp,3);

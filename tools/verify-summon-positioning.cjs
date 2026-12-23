@@ -9,12 +9,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
   for(const scenario of ['two-abilities','following','pharaoh','specter','lich','goliaths','wall']){
    const report=await page.evaluate(async scenario=>{
     const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js'),{spendSkillTreeNode}=await import('/src/skillTreeSystem.js'),{unlockActiveAbility,assignAbilityToSlot}=await import('/src/abilityLoadoutSystem.js'),{getAbilityMastery}=await import('/src/abilityMasterySystem.js'),{selectAbilityMorph}=await import('/src/abilityMorphSystem.js'),{useAbility,updateSummons}=await import('/src/combat.js');
-    const g=combatReview.game;g.paused=true;g.player=createPlayer('Formation reviewer');const p=g.player,w=g.world;chooseClass(p,'gravecaller');Object.assign(p,{id:'formation-review',x:400,y:330,dirX:1,dirY:0,spiritAwakened:true});p.equipment.weapon='demonseedScythe';p.skillTree.bloodlineBonusPoints=100;for(const s of Object.values(p.skillState.skills))s.level=50;
+    const g=combatReview.game;g.paused=true;g.player=createPlayer('Formation reviewer');const p=g.player,w=g.world;chooseClass(p,'gravecaller');Object.assign(p,{id:'formation-review',x:400,y:330,dirX:1,dirY:0,spiritAwakened:true});p.equipment.weapon='demonseedScythe';p.skillTree.bloodlineBonusPoints=100;p.skillState.combat.level=50;for(const s of Object.values(p.skillState.skills))s.level=50;
     for(const id of ['spirit_root','spirit_harvest','spirit_minions','spirit_lich_ascension'])if(!spendSkillTreeNode(p,id).ok)throw Error('Node failed '+id);migratePlayer(p);p.maxSpirit=p.spirit=1000;w.enemies=[];w.effects=[];
     for(const id of ['summonWolf','summonDemon'])unlockActiveAbility(p,id);
     const ids=scenario==='two-abilities'?['summonLich','gravecallerSummonLich']:['summonLich','gravecallerSummonLich','summonWolf','summonDemon'],greaterMorph=scenario==='specter'?'acolyte':scenario==='lich'?'base':scenario==='goliaths'?'deathknight':'acolyte';
     for(const [slot,id] of ids.entries()){
-     assignAbilityToSlot(p,slot,id);getAbilityMastery(p,id,true).level=20;selectAbilityMorph(p,id,id==='gravecallerSummonLich'?greaterMorph:id==='summonLich'&&scenario==='goliaths'?'deathknight':'base');if(!useAbility(slot,p,w,()=>{},performance.now()/1000))throw Error('Cast failed '+id);
+     if(!assignAbilityToSlot(p,slot,id).ok)throw Error('Cannot assign '+id);getAbilityMastery(p,id,true).level=20;selectAbilityMorph(p,id,id==='gravecallerSummonLich'?greaterMorph:id==='summonLich'&&scenario==='goliaths'?'deathknight':'base');if(!useAbility(slot,p,w,()=>{},performance.now()/1000))throw Error('Cast failed '+id);
     }
     const t=performance.now()/1000,mage=p.summons.find(s=>s.kind==='greaterLich');let before=0;
     if(!['two-abilities','following','wall'].includes(scenario)){

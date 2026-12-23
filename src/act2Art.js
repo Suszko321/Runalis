@@ -179,7 +179,7 @@ function drawZarynthBanners(ctx,camera) {
 }
 
 export function drawAct2Enemy(ctx,enemy,camera,next) {
-  if(drawSeraphActor(ctx,enemy,camera))return;
+  if(drawSeraphActor(ctx,enemy,camera,{showLabel:!enemy.fallPose}))return;
   if(!enemy.act2Heart&&!enemy.act2Boss)return next();
   const x=Math.round(enemy.x-camera.x),y=Math.round(enemy.y-camera.y);
   if(enemy.arenaDormant)return;
@@ -196,6 +196,7 @@ export function drawAct2Enemy(ctx,enemy,camera,next) {
   ctx.fillStyle='#b46256';ctx.fillRect(-15,-29,30,25);
   ctx.fillStyle='#e6a67d';ctx.fillRect(-7,-24,14,15);
   ctx.fillStyle='#edcab0';ctx.fillRect(-2,-22,4,8);
+  if(enemy.fallPose){ctx.restore();return;}
   const hp=Math.max(0,Math.min(1,enemy.hp/enemy.maxHp));
   ctx.fillStyle='#211516';ctx.fillRect(-20,-44,40,5);
   ctx.fillStyle='#c96e61';ctx.fillRect(-20,-43,Math.ceil(40*hp),3);
@@ -223,6 +224,7 @@ function drawBehemoth(ctx,enemy,x,y) {
   }
   ctx.fillStyle=phase===3?'#fff2a9':'#e2ad66';
   ctx.fillRect(-16,-47+motion,8,4);ctx.fillRect(8,-47+motion,8,4);
+  if(enemy.fallPose){ctx.restore();return;}
   ctx.fillStyle='#261f26';ctx.fillRect(-47,-89,94,7);
   ctx.fillStyle='#db8366';ctx.fillRect(-45,-87,Math.ceil(90*enemy.hp/enemy.maxHp),3);
   ctx.fillStyle='#f0cba3';ctx.font='bold 13px Georgia';ctx.textAlign='center';ctx.fillText(enemy.name,0,-96);

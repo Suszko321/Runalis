@@ -370,7 +370,7 @@ export function drawEnemySprite(ctx, enemy, x, y) {
   const facing=Math.abs(dir)>.2?Math.sign(dir):facingInView(enemy,sample.facing);
   if(facing<0)ctx.scale(-1,1);
   ctx.fillStyle='rgba(7,10,6,.4)';
-  ctx.beginPath();ctx.ellipse(0,18,profile.shadow,5,0,0,Math.PI*2);ctx.fill();
+  if(!enemy.fallPose){ctx.beginPath();ctx.ellipse(0,18,profile.shadow,5,0,0,Math.PI*2);ctx.fill();}
   ctx.imageSmoothingEnabled=false;
   const bob=/wraith/i.test(enemy.kind)?Math.round(Math.sin(now*2.5)*2):0;
   const w=extended?atlas[1]:profile.cellWidth,h=extended?atlas[2]:profile.cellHeight,s=profile.scale;
@@ -390,19 +390,29 @@ export function drawBossSprite(ctx, enemy, x, y, type=enemy.bossType || enemy.bo
   const a=asset(name);if(row<0 || !a?.ready)return false;
   const now=performance.now()/1000;
   const attack=sampleEnemyAttackPresentation(enemy,now);
-  const attacking=attack?.phase==='execution';
+  const attacking=enemy.reviewAnimation==='attack'||attack?.phase==='execution';
   const actor=motionActor(enemy);
   let sample=motion.get(actor);
   if(!sample){sample={x:enemy.x,y:enemy.y,until:0};motion.set(actor,sample);}
-  if(Math.hypot(enemy.x-sample.x,enemy.y-sample.y)>.05)sample.until=now+.12;
+  const distance=Math.hypot(enemy.x-sample.x,enemy.y-sample.y);
+  if(distance>.05&&distance<70){
+    sample.until=now+.12;
+    sample.phase=((sample.phase||0)+distance/112)%1;
+  }else if(now>=sample.until||distance>=70){
+    sample.phase=0;sample.until=0;
+  }
+  const review=['walk','run'].includes(enemy.reviewAnimation);
+  const moving=review||sample.until>now;
+  const gait=Math.floor((review?(enemy.reviewAnimationTime||0)*1.65:sample.phase||0)*8)%8;
   sample.x=enemy.x;sample.y=enemy.y;
   const heavy=['bossSlam','overhead'].includes(attack?.pose)||attack?.technique==='slam';
-  const col=heavy&&attack?.phase==='anticipation'&&attack.progress>.18?2:attacking?(heavy?0:2):sample.until>now?Math.floor(now*6)%2:0;
+  const col=heavy&&attack?.phase==='anticipation'&&attack.progress>.18?2:attacking?(heavy?0:2):moving?[0,1,1,1,0,0,1,0][gait]:0;
+  const lift=moving&&!attack&&!attacking?[0,1,3,2,0,1,2,1][gait]:0;
   const scale=type==='demonLord'?(phase>=3?1.15:.85):type==='zephyrLight'?(.75+phase*.12):type==='seraphel'?.83:.68;
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.imageSmoothingEnabled=false;
   if((enemy.dirX||0)<0)ctx.scale(-1,1);
-  ctx.fillStyle='rgba(7,10,6,.4)';ctx.beginPath();ctx.ellipse(0,18,36*scale,8*scale,0,0,Math.PI*2);ctx.fill();
-  ctx.drawImage(litSheet(a.image,160,176),col*160,row*176,160,176,-80*scale,18-170*scale,160*scale,176*scale);
+  ctx.fillStyle='rgba(7,10,6,.4)';if(!enemy.fallPose){ctx.beginPath();ctx.ellipse(0,18,36*scale,8*scale,0,0,Math.PI*2);ctx.fill();}
+  ctx.drawImage(litSheet(a.image,160,176),col*160,row*176,160,176,-80*scale,18-170*scale-lift,160*scale,176*scale);
   ctx.restore();return true;
 }
 asset('bosses-ascendant');

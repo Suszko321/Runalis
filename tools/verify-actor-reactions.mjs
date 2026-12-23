@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import {rememberFall,worldFalls,fallAge,vitalityPose} from '../src/actorReactions.js';
+import {bindActorView} from '../src/creatureMotion.js';
+import {sampleDungeonCharacter} from '../src/dungeonCharacterSprites.js';
+import {getHumanAnimationPose} from '../src/playerAnimationController.js';
+import {updateSummons} from '../src/combat.js';
+import {createPlayer,chooseClass} from '../src/player.js';
+
+const world={mode:'overworld',enemies:[],objects:[],effects:[]};
+const source={x:1,y:1,hp:60,dirX:1,dirY:0};
+const project=actor=>bindActorView({...actor},actor,{sin:0,cos:1});
+assert(!vitalityPose(project(source),1).hurt);
+source.hp-=6;
+assert(vitalityPose(project(source),1.1).hurt);
+assert.equal(vitalityPose(project(source),1.16).recoil,1);
+assert(!vitalityPose(project(source),1.4).hurt);
+source.hitFlash=.12;source.lastHitAt=2;
+assert(vitalityPose(project(source),2.01).hurt);
+assert(!vitalityPose(project(source),3).hurt);
+source.hp=0;
+const playerPoses=Array.from({length:13},(_,i)=>getHumanAnimationPose(project(source),{now:4+i/15}));
+assert(playerPoses.every(p=>p.state==='death'));
+assert(new Set(playerPoses.map(p=>p.rootRotation)).size>=10);
+assert.equal(playerPoses.at(-1).phase,'hold');
+source.hp=50;
+assert.equal(getHumanAnimationPose(project(source),{now:5}).state,'idle');
+for(const rate of [30,60,120]){
+ const dead={...source,hp:0,dead:true,groveMother:true},scene={...world};
+ const before=JSON.stringify(dead);
+ rememberFall(scene,dead,null,10);
+ for(let i=0;i<rate;i++){
+  const now=10+i/rate;
+  rememberFall(scene,dead,null,now);
+  const view=project(dead);
+  assert.equal(worldFalls(scene,now).length,1);
+  assert.equal(fallAge(view,now),now-10);
+  assert.equal(sampleDungeonCharacter(view,now).col,Math.min(15,Math.floor(i/rate/.9*16+1e-8)));
+ }
+ assert.equal(worldFalls(scene,12).length,0);
+ rememberFall(scene,dead,null,13);
+ assert.equal(worldFalls(scene,13).length,0);
+ assert.equal(JSON.stringify(dead),before);
+}
+const hero=createPlayer('Fallen');chooseClass(hero,'gravecaller');
+const pet={...source,kind:'greaterLich',summonMorph:'acolyte',dead:true,alive:false,hp:0};
+hero.summons=[pet];
+updateSummons(1/60,hero,world,()=>{});
+assert.equal(hero.summons.length,0);
+assert.equal(worldFalls(world)[0].actor,pet);
+assert.equal(worldFalls(world)[0].owner,hero);
+Object.assign(pet,{dead:false,alive:true,hp:20});
+assert.equal(worldFalls(world).length,0);
+pet.hp=0;
+rememberFall(world,pet,hero);
+assert.equal(worldFalls(world).length,1);
+world.mode='dungeon';
+assert.equal(worldFalls(world).length,0);
+rememberFall(world,{...pet,dismissed:true},hero);
+assert.equal(worldFalls(world).length,0);
+console.log('PASS damage and recovery, human fall and revive, simulated summon removal, dismissal, map change, projected boss deaths at 30/60/120 Hz');

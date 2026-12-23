@@ -12,7 +12,7 @@ const fs=require('node:fs');
    const {BAT_ATLASES,batAtlasColumn}=await import('/src/batAtlas.js');
    const {beginEnemyAttackPresentation}=await import('/src/enemyAttackPresentation.js');
    const royal=asset(BAT_ATLASES.royal),bat=asset(BAT_ATLASES.bat);
-   for(const a of [royal,bat])if(!a.ready)await new Promise((resolve,reject)=>{a.image.addEventListener('load',resolve,{once:true});a.image.addEventListener('error',reject,{once:true});});
+   await Promise.all([royal.settled,bat.settled]);if(!royal.ready||!bat.ready)throw Error('Missing royal or Bat Beast sheet');
    if(royal.image.width!==448||royal.image.height!==560)throw Error('Atlas size mismatch');
    if(royalBeastScale(300)!==3||royalBeastScale(780)!==4)throw Error('Boss scale changed');
    const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=780;

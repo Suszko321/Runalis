@@ -1,3 +1,5 @@
+import {motionActor} from './creatureMotion.js';
+import {fallAge} from './actorReactions.js';
 // Uses the game's shared asset cache and attack-presentation clocks. Source
 // cells are 60x80; integer enlargement keeps the same crisp pixel grid.
 import {asset} from './spriteArt.js';
@@ -11,9 +13,9 @@ export function dungeonCharacterAtlas(kind){
  if(!copies.has(kind)){const canvas=document.createElement('canvas');canvas.width=a.image.width;canvas.height=a.image.height;canvas.getContext('2d').drawImage(a.image,0,0);copies.set(kind,canvas);}return copies.get(kind);
 }
 export function sampleDungeonCharacter(actor,now=performance.now()/1000){
- let m=motion.get(actor);if(!m){m={hit:false,deathAt:null,recoveryMax:0};motion.set(actor,m);}
+ const source=motionActor(actor);let m=motion.get(source);if(!m){m={hit:false,deathAt:null,recoveryMax:0};motion.set(source,m);}
  const attack=actor.groveAttack||actor.orchardAttack,remaining=actor.groveRecovery||actor.orchardRecovery||0,presentation=sampleEnemyAttackPresentation(actor,now);
- if(actor.dead||actor.hp<=0){m.deathAt??=now;return {row:5,col:frame((now-m.deathAt)/.9),state:'death'};}
+ if(actor.dead||actor.hp<=0){m.deathAt??=now;return {row:5,col:frame((fallAge(actor,now)??(now-m.deathAt))/.9),state:'death'};}
  m.deathAt=null;
  if(actor.hitFlash>0&&!m.hit){m.hitAt=now;m.hit=true;}if(!(actor.hitFlash>0))m.hit=false;
  if(m.hitAt!=null&&now-m.hitAt<.2)return {row:4,col:frame((now-m.hitAt)/.2),state:'hit'};

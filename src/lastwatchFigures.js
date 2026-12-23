@@ -1,3 +1,4 @@
+import {motionActor,encounterTravel} from './creatureMotion.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
 
 const ink='#1c2225',iron='#454d4e',edge='#8b9390',bone='#c7c2a9',brass='#b79a6a';
@@ -87,6 +88,7 @@ function crest(c,x,y,color,broken){
 }
 
 export function drawSepulchralFigure(c,o,x,y){
+ const travel=encounterTravel(o);
  const pose=sampleEnemyAttackPresentation(o);
  const raising=o.lastwatchCasting==='raising'||pose?.kind==='lastwatch-raising';
  const casting=!!o.lastwatchCasting||pose?.phase==='anticipation';
@@ -98,6 +100,7 @@ export function drawSepulchralFigure(c,o,x,y){
  c.translate(x,y);
  figureShadow(c,24);
  c.scale(facing,1);
+ if(!lastwatchStill()&&travel.moving)c.translate(2,[0,-2,-4,-3,-2,-1,0,1][travel.step]);
  shape(c,ink,[[-11,-57],[-28,-46],[-33,-20],[-29,-1],[-35,11],[-14,9],[-8,16],[0,11],[13,15],[31,10],[25,-6],[30,-26],[21,-47],[11,-57]]);
  shape(c,'#52494c',[[-16,-47],[-27,-34],[-22,-9],[-29,8],[-13,4],[-8,-13],[-8,-38]]);
  shape(c,'#77636a',[[10,-48],[22,-42],[27,-24],[20,-7],[26,8],[15,10],[8,-5]]);
@@ -135,15 +138,15 @@ export function drawSepulchralFigure(c,o,x,y){
 }
 
 export function drawGarrisonDead(c,o,x,y,{friendly=false,castellan=false}={}){
- const pose=castellan?sampleEnemyAttackPresentation(o):null;
+ const pose=friendly?null:sampleEnemyAttackPresentation(o);
  const prep=pose?.phase==='anticipation',hit=pose?.phase==='execution',recover=pose?.phase==='recovery';
  const facing=(pose?.dirX??o.dirX)<-.2?-1:1;
  const lean=hit?4:recover?2:0;
- const now=performance.now(),previous=garrisonMotion.get(o);
+ const now=performance.now(),source=motionActor(o),previous=garrisonMotion.get(source);
  const moved=previous&&Math.hypot(o.x-previous.x,o.y-previous.y)>.08;
  const movingUntil=moved?now+125:previous?.movingUntil||0;
- garrisonMotion.set(o,{x:o.x,y:o.y,movingUntil});
- const step=!lastwatchStill()&&movingUntil>now?Math.floor(now/135)%2*3:0;
+ garrisonMotion.set(source,{x:o.x,y:o.y,movingUntil});
+ const step=!lastwatchStill()&&movingUntil>now?(Math.floor(now/135)%2?3:-2):0;
  const w=castellan?6:0;
  c.save();c.translate(x,y);
  figureShadow(c,19+w);
@@ -179,6 +182,12 @@ export function drawGarrisonDead(c,o,x,y,{friendly=false,castellan=false}={}){
   shape(c,ink,hit?[[hx,hy-5],[hx+7,hy-5],[hx+30,hy-2],[hx+34,hy+3],[hx+6,hy+4]]:[[hx-3,hy+4],[hx+2,hy-2],[hx-1,hy-25],[hx+5,hy-32],[hx+8,hy-4],[hx+6,hy+4]]);
   if(hit)pixel(c,edge,hx+7,hy-3,23,2);
   else pixel(c,edge,hx+3,hy-23,2,18);
+ }else if(!friendly){
+  // The lesser risen reach with both hands. Their castellan has a blade.
+  const reach=prep?9:hit?30:recover?21:14,hand=prep?-36:hit?-21:recover?-11:-15;
+  shape(c,ink,[[9,-27],[16,-23],[reach+5,hand+4],[reach-3,hand+4]]);
+  pixel(c,iron,10,-28,7,9);pixel(c,bone,reach-2,hand,6,4);
+  for(let i=0;i<3;i++)pixel(c,bone,reach+3,hand+i*2,hit?7-i:3,1);
  }else if(friendly){
   pixel(c,'#756855',22,-46,3,58);pixel(c,edge,20,-55,7,11);
   pixel(c,brass,19,-38,9,2);

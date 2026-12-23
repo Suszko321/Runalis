@@ -12,7 +12,7 @@ const fs=require('node:fs');
    const {BAT_ATLASES,batAtlasColumn}=await import('/src/batAtlas.js');
    const {beginEnemyAttackPresentation}=await import('/src/enemyAttackPresentation.js');
    const bat=asset(BAT_ATLASES.bat);
-   if(!bat.ready)await new Promise((resolve,reject)=>{bat.image.addEventListener('load',resolve,{once:true});bat.image.addEventListener('error',reject,{once:true});});
+   await bat.settled;if(!bat.ready)throw Error('Missing Bat Beast sheet');
    if(bat.image.width!==384||bat.image.height!==480)throw Error('Atlas size mismatch');
    const canvas=document.createElement('canvas');canvas.width=560;canvas.height=780;
    document.body.replaceChildren(canvas);document.body.style.cssText='margin:0;background:#28232a';

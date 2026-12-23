@@ -1,3 +1,4 @@
+import {vitalityPose} from './actorReactions.js';
 import {hasCastPath,isPassable} from './world.js';
 import {floorHeight,boomCeiling} from './surfaceElevation.js';
 export {floorHeight};
@@ -167,10 +168,13 @@ function projectFrame(c,{width,height}){
 // can pull it back, with the same wall sweep used by the shoulder camera.
 function eyeFrame(game,shot,blend,npc){
  const {orbit:v,world:w,player:p,canvas}=game;
- const z=floorHeight(w,p.x,p.y)+46;
+ const {death,recoil}=vitalityPose(p);
+ const fall=death==null?0:bound((death-.09)/.55,0,1);
+ const z=floorHeight(w,p.x,p.y)+46-34*fall*fall;
  const target=v.lock;
  let pitch=target?Math.atan2(z-floorHeight(w,target.x,target.y)-32,
   Math.max(1,Math.hypot(target.x-p.x,target.y-p.y))):v.eyePitch;
+ pitch+=fall*.14-recoil*.016;
  let yaw=v.yaw,x=p.x,y=p.y;
  if(shot){
   const actor=shot.npc,bearing=shot.bearing;

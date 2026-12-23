@@ -1,3 +1,4 @@
+import {rememberFall} from './actorReactions.js';
 import {recordDefensiveTraining} from './encounterLedger.js';
 import {getTauntTarget} from './tankTaunt.js';
 import { getArmour } from './player.js';
@@ -1130,6 +1131,7 @@ export function applyTargetDamage(enemy, target, damage, world, log, options = {
   }
   if(targetIsSummon&&target.hp<=0){
     target.alive=false;target.dead=true;target.dismissed=false;
+    if(options.rootPlayer)rememberFall(world,target,options.rootPlayer);
     resolveReefSummonDefeat(target,world,now,options.rootPlayer);
   }
   if (!targetIsSummon && hpDamage > 0) {
