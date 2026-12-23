@@ -27,10 +27,12 @@ async function smoke(browser, url, label) {
     };
   });
   await page.goto(url);
-  if (process.env.RUNALIS_VERIFY_3D && label === 'project-path') {
-    await page.locator('#mainMenu:not([inert]) #runalis3DBtn').waitFor();
-    await page.screenshot({path:path.join(out,'menu-3d.png')});
-  }
+  const actions = page.locator('#mainMenu:not([inert]) .main-menu-actions');
+  await actions.waitFor();
+  assert.deepEqual(await actions.locator('button').evaluateAll(buttons => buttons.map(button => button.id)), [
+    'continueGameBtn', 'newGameBtn', 'settingsBtn', 'mainFullscreenBtn', 'creditsBtn', 'quitGameBtn'
+  ], 'Unexpected main menu actions');
+  await page.screenshot({ path: path.join(out, `${label}-menu.png`) });
   await page.locator('#createProfileBtn').click();
   await page.locator('[data-creator-field="class"]').first().waitFor({ timeout: 30000 });
   const creator = page.locator('#characterCreatorOverlay');
@@ -79,16 +81,17 @@ async function smoke(browser, url, label) {
   await pressPad(13);
   const nextFocus = await page.locator('#mainMenu .controller-focus').getAttribute('id');
   assert.notEqual(firstFocus,nextFocus,'Controller menu navigation did not move');
-  assert(!requests.some(u=>new URL(u).pathname.includes('/3d/')), '2D fetched the 3D edition');
-  if (process.env.RUNALIS_VERIFY_3D && label === 'project-path') {
-    await require('./verify-3d.cjs')(page,out);
-  }
+  assert.equal(page.url(), url, 'The profile menu should stay at the original play URL');
   assert.deepEqual(errors, [], 'Browser exceptions'); assert.deepEqual(failures, [], 'Failed requests');
   const result = { label, url, renderer:game.renderer, details, movement:{before,after}, readySprites, requests:requests.length, errors, failures, savedAndReturned:true, simulatedController:true };
   await page.close(); return result;
 }
 
 (async () => {
+  // The packaged game has a single entry point and two resource directories.
+  const directories = fs.readdirSync(path.join(root, '_site'), { withFileTypes:true })
+    .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+  assert.deepEqual(directories, ['assets', 'src'], 'Unexpected deployment directories');
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ channel: 'msedge', headless: true });

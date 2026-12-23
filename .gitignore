@@ -23,7 +23,6 @@ docs/**/*.json
 
 # Deployment output is recreated by GitHub Actions
 _site/
-3d/game/.godot/
 
 # Credentials and machine-specific configuration
 .env

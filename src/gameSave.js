@@ -1220,7 +1220,6 @@ function getProfileMenuFocusableElements() {
     : [
         '#continueGameBtn',
         '#newGameBtn',
-        '#runalis3DBtn',
         '#settingsBtn',
         '#mainFullscreenBtn',
         '#creditsBtn',
