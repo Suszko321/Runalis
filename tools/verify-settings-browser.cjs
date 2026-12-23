@@ -1,0 +1,106 @@
+const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const launch=require('./browser-game-smoke.cjs');
+const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.RUNALIS_BROWSER||'msedge',headless:true});
+ const errors=[];
+ fs.mkdirSync('tmp/settings-review',{recursive:true});
+ const page=await browser.newPage({viewport:{width:1280,height:800}});
+ page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+ try{
+  await page.addInitScript(()=>{
+   const pad={id:'Test controller',connected:true,index:0,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({value:0,pressed:false}))};
+   window.setButtons=buttons=>{
+    window.connected=!!buttons;
+    pad.buttons.forEach((button,i)=>{button.pressed=!!buttons?.includes(i);button.value=Number(button.pressed);});
+   };
+   Object.defineProperty(navigator,'getGamepads',{value:()=>window.connected?[pad]:[]});
+  });
+  await page.route('**/src/main.js*',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('src/main.js','utf8')+'\nwindow.settingsGame=()=>currentGame;'}));
+  const click=selector=>page.locator(selector).click();
+  const wait=f=>page.waitForFunction(f,null,{timeout:20000});
+  const shot=name=>page.screenshot({path:'tmp/settings-review/'+name+'.png'});
+  async function pad(buttons){
+   await page.evaluate(values=>{setButtons(values);return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));},buttons);
+  }
+  await page.goto(base+'/');
+  await page.locator('#mainMenu:not([inert]) #settingsBtn').waitFor();
+  await click('#settingsBtn');
+  await shot('title');
+  const view=()=>page.locator('.game-settings:visible [data-view][aria-pressed=true]').innerText();
+  assert.equal(await view(),'Third Person');
+  await click('[data-view="First Person"]');
+  await click('[data-bind=forward]');await page.keyboard.press('i');
+  await click('[data-bind=ability0]');await page.keyboard.press('k');
+  await click('[data-bind=attack]');await page.keyboard.press('q');
+  assert.equal(await page.locator('[data-bind=attack] kbd').innerText(),'Q');
+  await click('[data-device=controller]');
+  await shot('controller');
+  await click('[data-bind=attack]');await pad([2]);await pad([]);
+  assert.equal(await page.locator('[data-bind=attack] kbd').innerText(),'X');
+  assert.equal(await page.locator('[data-bind=ability2] kbd').innerText(),'RB');
+  await pad([1]);await pad(null);
+  await wait(()=>!document.querySelector('#mainSettingsPanel[open]'));
+  await launch(page,base);
+  await wait(()=>settingsGame()?.orbit?.firstPerson&&settingsGame().orbit.renderer?.ground);
+  await page.keyboard.press('F7');
+  await wait(()=>!settingsGame().orbit.firstPerson&&!settingsGame().orbit.classic);
+  await wait(()=>!document.querySelector('#loadingScreen.active')&&document.querySelector('.combat-hud-slot')&&!document.querySelector('.combat-hud-key'));
+  await shot('shoulder');
+  await page.keyboard.down('i');await wait(()=>settingsGame().input.moveY<-.6);
+  await page.keyboard.up('i');await wait(()=>settingsGame().input.moveY===0);
+  await page.keyboard.down('w');
+  assert.equal(await page.evaluate(()=>settingsGame().keys.has('w')),false);
+  await page.keyboard.up('w');
+  await page.keyboard.down('q');await wait(()=>settingsGame().keyboardAttackHeld&&!settingsGame().input.ability0Held);
+  await page.keyboard.up('q');await wait(()=>!settingsGame().keyboardAttackHeld);
+  await page.keyboard.down('k');await wait(()=>settingsGame().input.ability0Held&&!settingsGame().keyboardAttackHeld);
+  await page.keyboard.up('k');await wait(()=>!settingsGame().input.ability0Held);
+  await page.keyboard.press('Escape');
+  await click('#pauseSettingsBtn');
+  await shot('pause');
+  assert.equal(await view(),'Third Person');
+  await click('[data-view=Topdown]');
+  await click('[data-bind=interact]');await page.keyboard.press('Escape');
+  assert(await page.evaluate(()=>settingsGame().paused));
+  await click('[data-bind=interact]');await page.keyboard.press('j');
+  await click('#resumeBtn');
+  await wait(()=>settingsGame().orbit.classic&&document.querySelector('.combat-hud-key'));
+  await pad([]);await pad([12]);await pad([12,8]);
+  const state=()=>page.evaluate(()=>{
+   const g=settingsGame();
+   return [g.orbit.classic,g.orbit.firstPerson,!!document.querySelector('.panel.open'),!!document.querySelector('#characterCreatorOverlay.active')];
+  });
+  assert.deepEqual(await state(),[false,false,false,false]);
+  await pad([12,8]);assert.deepEqual(await state(),[false,false,false,false]);
+  await pad([12]);await pad([12,8]);assert.deepEqual(await state(),[false,true,false,false]);
+  await pad([12]);await pad([12,8]);assert.deepEqual(await state(),[true,false,false,false]);
+  await pad([]);await pad([2]);await wait(()=>settingsGame().input.attackHeld&&!settingsGame().input.ability2Held);
+  await pad([]);await pad([5]);await wait(()=>!settingsGame().input.attackHeld&&settingsGame().input.ability2Held);
+  await pad([]);await pad([8]);await pad([]);await wait(()=>!!document.querySelector('.panel.open'));
+  await pad([1]);await pad([]);await wait(()=>!document.querySelector('.panel.open'));
+  await pad([9]);await pad([]);await wait(()=>settingsGame().paused);
+  await page.evaluate(()=>document.querySelector('#pauseSettingsBtn[aria-expanded=false]')?.click());
+  await click('#pauseSettingsPanel [data-device=controller]');
+  await click('[data-bind=sprint]');await pad([3]);await pad([]);
+  assert.equal(await page.locator('[data-bind=sprint] kbd').innerText(),'Y');
+  await click('[data-reset]');
+  assert.equal(await page.locator('[data-bind=sprint] kbd').innerText(),'L3');
+  await pad(null);await click('#resumeBtn');
+  await page.reload();await click('[data-load=playerSmoke]');
+  await wait(()=>settingsGame()?.started&&settingsGame().orbit.classic);
+  await page.keyboard.press('Escape');await click('#pauseSettingsBtn');
+  assert.equal(await page.locator('[data-bind=interact] kbd').innerText(),'J');
+  await click('[data-reset]');assert.equal(await page.locator('[data-bind=interact] kbd').innerText(),'E');
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>document.querySelector('.pause-panel').scrollTop=0);
+  await shot('phone');
+  assert(await page.evaluate(()=>document.querySelector('#pauseSettingsPanel').getBoundingClientRect().right<=innerWidth+1));
+  await click('[data-view="Third Person"]');await click('#resumeBtn');
+  await wait(()=>!settingsGame().orbit.classic&&settingsGame().orbit.renderer?.ground);
+  assert.deepEqual(errors,[]);
+  console.log('PASS both Settings menus, live and persisted POV, D-pad Up + Select, plain Select, keyboard and pad remaps, swaps, releases, cancel, reset and mobile width');
+ }catch(e){await page.screenshot({path:'tmp/settings-review/failure.png'});throw e;}
+ finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

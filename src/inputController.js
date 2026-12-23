@@ -1,3 +1,4 @@
+import {bindingsFor,defaultController,skillKeys} from './controlBindings.js';
 // inputController.js
 // Gamepad/controller input normalization for Runalis.
 //
@@ -189,40 +190,9 @@ export function getControllerInput(manager, slotIndex = 0) {
     pageLeftPressed: pressed(slot, BUTTON.LT),
     pageRightPressed: pressed(slot, BUTTON.RT),
 
-    // Gameplay controls
-    interactPressed: confirmPressed,
-
-    attackPressed: pressed(slot, BUTTON.RB),
-    attackHeld: held(slot, BUTTON.RB),
-    attackReleased: released(slot, BUTTON.RB),
-
-    sprintHeld: held(slot, BUTTON.LEFT_STICK),
-
-    blockHeld: held(slot, 11),
-    guardButtons: [11,12,13,14,15].reduce((mask,button)=>held(slot,button)?mask | 1<<button:mask,0),
-
-    dashPressed: cancelPressed,
-
-    // Five equippable abilities plus a separate guard input.
-    // RT is the swappable first hotbar ability.
-    // Y is the second class ability.
-    // X is the replaceable tree-earned / bloodline ability.
-    // A remains dedicated to interaction and menu confirmation.
-    ability0Pressed: pressed(slot, BUTTON.RT),
-    ability0Held: held(slot, BUTTON.RT),
-    ability0Released: released(slot, BUTTON.RT),
-    ability1Pressed: pressed(slot, BUTTON.Y),
-    ability1Held: held(slot, BUTTON.Y),
-    ability1Released: released(slot, BUTTON.Y),
-    ability2Pressed: pressed(slot, BUTTON.X),
-    ability2Held: held(slot, BUTTON.X),
-    ability2Released: released(slot, BUTTON.X),
-    ability3Pressed: pressed(slot, BUTTON.LB),
-    ability3Held: held(slot, BUTTON.LB),
-    ability3Released: released(slot, BUTTON.LB),
-    ability4Pressed: pressed(slot, BUTTON.LT),
-    ability4Held: held(slot, BUTTON.LT),
-    ability4Released: released(slot, BUTTON.LT),
+    ...gameplayButtons(slot,defaultController),
+    guardButtons:slot.buttons.reduce((mask,down,i)=>down&&i<16?mask|(1<<i):mask,0),
+    buttonPressed:slot.buttons.findIndex((down,i)=>down&&i<16&&pressed(slot,i)),
 
     customizePressed: backPressed,
 
@@ -239,6 +209,30 @@ export function getControllerInput(manager, slotIndex = 0) {
     ltPressed: pressed(slot, BUTTON.LT),
     rtPressed: pressed(slot, BUTTON.RT)
   };
+}
+
+// Keep these edges separate from the physical menu buttons. The same mapping
+// drives a short press, a charge, and its release in the actor's combat loop.
+function gameplayButtons(slot,map){
+  const actions={
+    interactPressed:pressed(slot,map.interact),interactHeld:held(slot,map.interact),
+    attackPressed:pressed(slot,map.attack),attackHeld:held(slot,map.attack),attackReleased:released(slot,map.attack),
+    sprintHeld:held(slot,map.sprint),blockHeld:held(slot,map.guard),dashPressed:pressed(slot,map.dash)
+  };
+  for(const id of skillKeys){
+    actions[id+'Pressed']=pressed(slot,map[id]);
+    actions[id+'Held']=held(slot,map[id]);
+    actions[id+'Released']=released(slot,map[id]);
+  }
+  return actions;
+}
+
+export function gameplayControllerInput(manager,input,actor){
+  const slot=manager?.slots?.[input?.slotIndex];
+  if(!slot||!input.connected||input.mobile)return input;
+  const map=bindingsFor(actor).controller;
+  return {...input,...gameplayButtons(slot,map),confirmPressed:pressed(slot,map.interact),
+    confirmHeld:held(slot,map.interact),confirmReleased:released(slot,map.interact)};
 }
 
 export function getAllControllerInputs(manager) {

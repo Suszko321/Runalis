@@ -3,8 +3,7 @@
 
 import { returnFromPvpArena } from './pvpArenaSystem.js';
 import {bindFullscreenButtons} from './fullscreenMenu.js';
-import {cameraPreference,COOP_CAMERA_KEY} from './coopCamera.js';
-import {getGuardBinding,guardBindingOptions} from './abilityBindings.js';
+import {showSettings} from './settingsPanel.js';
 
 export function ensurePauseOverlay(currentGame = null) {
   let overlay = document.getElementById('pauseOverlay');
@@ -43,33 +42,31 @@ export function ensurePauseOverlay(currentGame = null) {
 
 export function bindPauseButtons(currentGame = null) {
   const overlay = document.getElementById('pauseOverlay');
-  if (overlay) overlay.__runalisGame = currentGame;
+  if (overlay && overlay.__runalisGame !== currentGame) {
+    // Drop callbacks targeting the last saved character when sessions change.
+    overlay.querySelector('#pauseSettingsPanel')?.remove();
+    overlay.querySelector('#pauseSettingsBtn')?.remove();
+    overlay.__runalisGame = currentGame;
+  }
   if (overlay) bindFullscreenButtons(overlay);
   const multiplayer=overlay?.querySelector('#pauseMultiplayerBtn');
   if(overlay&&!overlay.querySelector('#pauseSettingsBtn')){
-    multiplayer?.insertAdjacentHTML('afterend','<button id="pauseSettingsBtn" type="button" aria-expanded="false">Settings</button><div id="pauseSettingsPanel" hidden><h3>Settings</h3><button id="coopCameraToggle" type="button"></button><p>Local co-op camera preference. Online players keep their own view.</p><h3>Guard bindings</h3><button type="button" data-guard-bind="guardKey"></button><button type="button" data-guard-bind="guardMouse"></button><button type="button" data-guard-bind="guardButton"></button><p>Press a binding to cycle it. On touch, hold Block.</p></div>');
+    multiplayer?.insertAdjacentHTML('afterend','<button id="pauseSettingsBtn" type="button" aria-expanded="false">Settings</button><section id="pauseSettingsPanel" hidden></section>');
   }
-  const settings=overlay?.querySelector('#pauseSettingsBtn'),panel=overlay?.querySelector('#pauseSettingsPanel'),toggle=overlay?.querySelector('#coopCameraToggle');
-  if(settings)settings.onclick=()=>{panel.hidden=!panel.hidden;settings.setAttribute('aria-expanded',String(!panel.hidden));};
-  const refresh=()=>{if(toggle)toggle.textContent='Co-op Camera: '+(cameraPreference()==='forced'?'Forced Splitscreen':'Join When Close');};
-  refresh();
-  if(toggle)toggle.onclick=()=>{try{localStorage.setItem(COOP_CAMERA_KEY,cameraPreference()==='forced'?'join':'forced');}catch{}refresh();};
-  const guardActor=currentGame?.pauseOwner || currentGame?.player;
-  for (const button of panel?.querySelectorAll('[data-guard-bind]') || []) {
-    const device=button.dataset.guardBind;
-    const label={guardKey:'Keyboard',guardMouse:'Mouse',guardButton:'Controller'}[device];
-    const update=()=>{button.textContent=`${label}: ${getGuardBinding(guardActor,device)[1]}`;};
-    update();
-    button.disabled=!guardActor;
-    button.onclick=()=>{
-      const options=guardBindingOptions(guardActor,device);
-      if (!options.length) return;
-      const current=options.findIndex(([value])=>value===getGuardBinding(guardActor,device)[0]);
-      guardActor.inputBindings={...guardActor.inputBindings,[device]:options[(current+1)%options.length][0]};
-      currentGame.pointerBlockHeld=false;
-      (currentGame.getActorGameView?.(guardActor) || currentGame).save?.(false);
-      update();
-    };
+  const settings=overlay?.querySelector('#pauseSettingsBtn'),panel=overlay?.querySelector('#pauseSettingsPanel');
+  if(settings&&panel){
+    function close(){
+      panel.hidden=true;
+      settings.setAttribute('aria-expanded','false');
+      settings.focus();
+    }
+    function open(){
+      panel.hidden=false;
+      settings.setAttribute('aria-expanded','true');
+      showSettings(panel,currentGame,close);
+      panel.querySelector('[aria-pressed="true"]')?.focus();
+    }
+    settings.onclick=()=>panel.hidden?open():close();
   }
   if(multiplayer)multiplayer.onclick=()=>overlay.__runalisGame?.onlineSession?.openMenu();
 
@@ -134,6 +131,11 @@ export function bindPauseButtons(currentGame = null) {
 export function setPauseActive(active) {
   const overlay = document.getElementById('pauseOverlay');
   if (overlay) overlay.classList.toggle('active', !!active);
+  const settings=overlay?.querySelector('#pauseSettingsPanel');
+  if(settings&&!settings.hidden){
+    settings.cancelCapture?.();
+    if(active)settings.refreshCamera?.();
+  }
 }
 
 export function renderPauseMenu(game) {

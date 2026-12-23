@@ -1682,3 +1682,65 @@ body.caravan-cinematic-active #mobileControls { visibility: hidden; }
 .steamhall-ledger .estate-decor select {display:block;margin:.35rem 0;width:100%}
 .steamhall-ledger .estate-row {border-left:3px solid #977651;padding:.35rem .85rem;background:#302f25;margin:.65rem 0}
 .steamhall-ledger button:enabled:hover,.steamhall-ledger :focus-visible {outline:2px solid #e9bd75;background:#454832}
+
+/* The title and pause menus share the same control editor. */
+html:root body.fullscreen-menu-design #pauseOverlay .pause-panel:has(#pauseSettingsPanel:not([hidden])){
+ justify-content:flex-start!important;
+}
+html:root body.fullscreen-menu-design #pauseOverlay .pause-button-row:has(#pauseSettingsPanel:not([hidden])){
+ width:min(100%,860px)!important;
+}
+#pauseSettingsPanel{order:10;flex-basis:100%;min-width:0;margin:12px auto 0}
+#mainSettingsPanel{width:min(860px,96vw);max-height:92dvh;overflow:auto;color:#f4e6c8}
+#mainSettingsPanel::backdrop{background:rgba(4,6,9,.84)}
+html body .game-settings{
+ color:#f4e6c8;box-sizing:border-box;text-align:left;touch-action:pan-y;
+ border:1px solid #8f754b!important;background:linear-gradient(#1c1917cc,#100f0ee8),url('assets/ui/leather.webp')!important;
+ box-shadow:0 16px 48px #05050470,inset 0 0 0 4px #14110d,inset 0 0 0 5px #574429;
+ border-radius:3px;padding:clamp(14px,2.2vw,26px);
+}
+html body .game-settings :is(header,footer,.view-options,.camera-info,.controls-heading){
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;
+}
+html body .game-settings header{border-bottom:1px solid #645036;padding-bottom:12px;margin-bottom:14px}
+html body .game-settings :is(h2,h3){color:#f1d6a0!important;font-family:Georgia,serif;margin:0;letter-spacing:.02em;text-transform:none}
+html body .game-settings h2{font-size:25px}
+html body .game-settings h3{font-size:17px;margin-right:auto}
+html body :is(#mainSettingsPanel,#pauseSettingsPanel) button{
+ display:inline-flex;align-items:center;justify-content:center;
+ font:600 14px Georgia,serif!important;color:#e9ddc7!important;
+ border:1px solid #685339!important;border-radius:2px!important;
+ min-height:38px;min-width:0;padding:7px 13px!important;cursor:pointer;
+ background:#29231d!important;white-space:normal;
+}
+html body :is(#mainSettingsPanel,#pauseSettingsPanel) button[aria-pressed="true"]{
+ background:linear-gradient(#775434,#50351e)!important;color:#ffedbf!important;
+ border-color:#d7b16b!important;box-shadow:inset 0 -2px #d8a552;
+}
+html body :is(#mainSettingsPanel,#pauseSettingsPanel) button:is(:hover,:focus-visible,.listening){
+ border-color:#ffd488!important;background:#413221!important;
+}
+html body :is(#mainSettingsPanel,#pauseSettingsPanel) button:focus-visible{outline:2px solid #ffe0a1;outline-offset:1px}
+html body .game-settings [role="group"]{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+html body .game-settings .camera-info{margin:10px 0 16px;font:14px Georgia,serif;color:#e4cca5}
+html body .game-settings .controls-heading{border-top:1px solid #614e36;padding-top:14px}
+html body .game-settings p{font-size:14px;color:#d6c6ad;line-height:1.3;margin:10px 0}
+html body .game-settings .control-list,html body .game-settings dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+html body :is(#mainSettingsPanel,#pauseSettingsPanel) .control-list button{
+ justify-content:space-between;text-align:left;gap:8px;padding:6px 10px!important;
+ background:#151413!important;border-color:#4a3d2d!important;font-weight:normal!important;
+}
+html body :is(#mainSettingsPanel,#pauseSettingsPanel) .control-list button.listening{border-color:#f4c470!important}
+html body .game-settings kbd{display:inline-block;font:bold 13px Georgia,serif;color:#f8dc9d;border:1px solid #725734;background:#35291e;padding:3px 7px;white-space:nowrap;min-width:27px;text-align:center}
+html body .game-settings .fixed-controls{margin-top:18px}
+html body .game-settings dl{margin:8px 0 18px;font-size:14px;line-height:1.3}
+html body .game-settings dl div{display:flex;gap:8px;padding:6px 4px;border-bottom:1px solid #483b2c;color:#ccbda6}
+html body .game-settings dd{margin:0 0 0 auto;text-align:right;color:#eed4a5}
+html body .game-settings small{color:#cab796;font-size:13px}
+@media (max-width:610px){
+ html body .game-settings .control-list,html body .game-settings dl{grid-template-columns:minmax(0,1fr)}
+ html body .game-settings [role="group"]{width:100%}
+ html body .game-settings .controls-heading h3{flex:0 0 100%}
+ html body .game-settings .controls-heading button{flex:1}
+ html body :is(#mainSettingsPanel,#pauseSettingsPanel) button{min-height:43px;padding:6px!important}
+}

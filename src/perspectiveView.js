@@ -295,7 +295,7 @@ function populate(game,r,c,g,actor){
 
 function overlay(game,c,g){
  const {player:p,world:w,orbit:v,ctx}=game,{width:W,height:H}=ctx.canvas;
- const now=performance.now(),phone=W<850;
+ const now=performance.now();
  const reticle=c.firstPerson?{x:W/2,y:H/2}:c.project(p.x+Math.sin(c.yaw)*200,p.y-Math.cos(c.yaw)*200,floorHeight(w,p.x,p.y)+33);
  // A compressed shoulder boom looks steeply down at the character.
  // Keep the aiming point on the visible approach in tight interiors.
@@ -371,18 +371,12 @@ function overlay(game,c,g){
   if(g.eliteThreat)text(g.eliteThreat.text,W/2,H*.715,g.eliteThreat.color);
   const prompt=near?.name||near?.label||near?.kind;
   if(prompt){
-   const key=game.mobileControls?'':game.primaryControllerActive?'A  ·  ':'E  ·  ';
-   const line=key+prompt,x=W/2,y=H*.798,half=ctx.measureText(line).width/2+16;
+   const line=prompt,x=W/2,y=H*.798,half=ctx.measureText(line).width/2+16;
    ctx.fillStyle='#120f10cc';ctx.fillRect(x-half,y-size-6,2*half,size+14);
    ctx.fillStyle='#c19a62';ctx.fillRect(x-half,y+7,2*half,1);
    text(line,x,y);
   }
   if(v.missed>now)text('No target in sight',W/2,H*.38);
-  if(v.hint==null)v.hint=now+12000;
-  if(now<v.hint&&!phone&&!game.primaryControllerActive&&!game.mobileControls){
-   ctx.font='bold 12px Georgia, serif';
-   text('Look  ← ↑ ↓ →    ·    F4 Mouse    ·    L Lock    ·    F6 Classic    ·    F7 '+(c.firstPerson?'Return':'First person'),W/2,H*.855);
-  }
   const heading=['N','NE','E','SE','S','SW','W','NW'][(Math.round(v.yaw/(Math.PI/4))+8)%8];
   text(heading,W/2,24,'#e4c48a');
   if(p.abilityCharge?.active){

@@ -1,3 +1,4 @@
+import {bindingsFor} from './controlBindings.js';
 import {setInteractionSight} from './interactionRange.js';
 import {vitalityPose} from './actorReactions.js';
 import {hasCastPath,isPassable,isCameraPassable} from './world.js';
@@ -9,12 +10,13 @@ const EYE_PITCH=.09;
 const bound=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createOrbit(){
- return {yaw:0,pitch:.239,zoom:180,range:180,classic:false,firstPerson:false,eyePitch:EYE_PITCH,lock:null,world:null};
+ const mode=preferredPerspective();
+ return {yaw:0,pitch:.239,zoom:180,range:180,classic:mode==='Topdown',firstPerson:mode==='First Person',eyePitch:EYE_PITCH,lock:null,world:null};
 }
 export function orbitActive(game){
  return perspectiveAvailable(game)&&!game.orbit.classic;
 }
-function perspectiveAvailable(game){
+export function perspectiveAvailable(game){
  const view=game.orbit;
  return !!view&&!view.unavailable&&!game.developerModeOptions&&
   !game.caravanCinema&&game.world?.mode!=='pvpArena'&&
@@ -25,21 +27,45 @@ function viable(game,e,range){
  return e&&!e.dead&&!e.remove&&!e.friendly&&!e.arenaDormant&&!e.invulnerable&&!e.dormant&&e.veyreignTransform==null&&e.disposition!=='friendly'&&e.alive!==false&&e.hp>0&&
    Math.hypot(e.x-p.x,e.y-p.y)<range&&hasCastPath(game.world,p.x,p.y,e.x,e.y);
 }
+export const perspectives=['Topdown','Third Person','First Person'];
+const preferenceKey='runalis.perspective';
+export function preferredPerspective(){
+ try{
+  const mode=globalThis.localStorage?.getItem(preferenceKey);
+  if(perspectives.includes(mode))return mode;
+ }catch{/* Storage is optional. */}
+ return 'Third Person';
+}
+export function perspectiveName(game){
+ const v=game?.orbit;
+ return !v?preferredPerspective():v.classic?'Topdown':v.firstPerson?'First Person':'Third Person';
+}
+export function setPerspective(game,mode){
+ if(!perspectives.includes(mode))return false;
+ const v=game?.orbit;
+ if(v){
+  const classic=v.classic;
+  if(mode==='First Person'&&!v.firstPerson)v.returnClassic=classic;
+  v.classic=mode==='Topdown';
+  v.firstPerson=mode==='First Person';
+  if(classic||v.classic){v.lock=null;v.evade=null;}
+  setInteractionSight(game.player);
+  v.focus=null;v.heading=null;
+  game.mouseAimPosition=null;
+  if(v.classic&&game.canvas&&globalThis.document?.pointerLockElement===game.canvas)document.exitPointerLock();
+ }
+ try{globalThis.localStorage.setItem(preferenceKey,mode);return true;}catch{return false;}
+}
+export function cyclePerspective(game){
+ if(!perspectiveAvailable(game))return;
+ setPerspective(game,perspectives[(perspectives.indexOf(perspectiveName(game))+1)%perspectives.length]);
+}
 export function toggleView(game,key){
- const v=game.orbit,classic=v.classic;
+ const v=game.orbit;
  if(key==='f7'){
   if(!perspectiveAvailable(game))return;
-  if(!v.firstPerson)v.returnClassic=v.classic;
-  v.firstPerson=!v.firstPerson;
-  v.classic=!v.firstPerson&&v.returnClassic;
- }else{
-  v.firstPerson=false;
-  v.classic=!v.classic;
- }
- if(classic||v.classic){v.lock=null;v.evade=null;}
- setInteractionSight(game.player);
- v.focus=null;v.heading=null;v.hint=null;
- game.mouseAimPosition=null;
+  setPerspective(game,!v.firstPerson?'First Person':v.returnClassic?'Topdown':'Third Person');
+ }else setPerspective(game,v.classic?'Third Person':'Topdown');
 }
 export function toggleLock(game){
  const v=game.orbit,p=game.player;
@@ -96,8 +122,9 @@ export function steerOrbit(game,primary,dt,dx,dy){
  const v=game.orbit,p=game.player,keys=game.keys;
  if(v.lock&&(!game.world.enemies?.includes(v.lock)||!viable(game,v.lock,860)))v.lock=null;
  const pad=primary?.rightStickActive&&!primary.mobile;
- const turn=pad?primary.rawRightStickX:Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
- const tilt=pad?primary.rawRightStickY:Number(keys.has('arrowdown'))-Number(keys.has('arrowup'));
+ const {keyboard}=bindingsFor(p);
+ const turn=pad?primary.rawRightStickX:Number(keys.has(keyboard.lookRight))-Number(keys.has(keyboard.lookLeft));
+ const tilt=pad?primary.rawRightStickY:Number(keys.has(keyboard.lookDown))-Number(keys.has(keyboard.lookUp));
  turnOrbit(v,dt*turn*2.48,dt*tilt*.95);
  const target=v.lock,angle=Math.atan2(dx,-dy);
  const moving=!!(dx||dy),now=performance.now();

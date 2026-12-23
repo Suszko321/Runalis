@@ -1167,6 +1167,8 @@ function updateProfileMenuControllerInput() {
 }
 
 function handleProfileMenuControllerInput(input) {
+  const settings=document.getElementById('mainSettingsPanel');
+  if(settings?.open)return settings.readController(input);
   if (handleMenuSheetInput(input, document.getElementById('mainMenu') || document)) return true;
   const message = document.getElementById('lexiconMessage');
   if (message?.open) {

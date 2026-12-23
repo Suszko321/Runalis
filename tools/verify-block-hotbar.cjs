@@ -43,10 +43,11 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
 
         await page.keyboard.press('Escape');
         await page.locator('#pauseSettingsBtn').click();
-        const key=page.locator('[data-guard-bind="guardKey"]');
-        assert.match(await key.innerText(),/Keyboard: G/);
+        const key=page.locator('[data-bind="guard"] kbd');
+        assert.equal(await key.innerText(),'G');
         await key.click();
-        assert.match(await key.innerText(),/Keyboard: V/);
+        await page.keyboard.press('v');
+        assert.equal(await key.innerText(),'V');
         await page.keyboard.press('Escape');
         await page.waitForFunction(()=>!guardGame().paused);
         await page.keyboard.down('v');
@@ -56,7 +57,11 @@ const origin=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
         await page.reload();
         await page.locator('[data-load="playerSmoke"]').click();
         await page.waitForFunction(()=>guardGame()?.started&&!document.querySelector('#loadingScreen.active'));
-        assert.equal(await page.evaluate(()=>guardGame().player.inputBindings.guardKey),'v');
+        assert.equal(await page.evaluate(async()=>(await import('/src/abilityBindings.js')).getGuardBinding(guardGame().player,'guardKey')[0]),'v');
+        await page.keyboard.down('v');
+        await guard(true);
+        await page.keyboard.up('v');
+        await guard(false);
       }
       assert.deepEqual(errors,[]);
       console.log(mobile?'PASS mobile touch Block press and release':'PASS desktop keyboard/mouse guard, rebind menu and save/reload');

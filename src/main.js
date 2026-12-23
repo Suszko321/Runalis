@@ -21,7 +21,9 @@ import {createTrading} from './tradeUi.js';
 import {createDeathScreen} from './deathScreen.js';
 import {installReleaseUpdates} from './releaseUpdates.js';
 import {bindFullscreenButtons} from './fullscreenMenu.js';
-import { getKeyboardAbilitySlot,getGuardBinding,getControllerGuardHeld } from './abilityBindings.js';
+import {bindingsFor} from './controlBindings.js';
+import {openTitleSettings} from './settingsPanel.js';
+import { getKeyboardAbilitySlot,getGuardBinding } from './abilityBindings.js';
 import {handleGuildContract,joinGuild} from './adventurersGuildContracts.js';
 import {openAdventurerChat} from './adventurerChatUi.js';
 import {openAdventurerInventory} from './adventurerGearUi.js';
@@ -100,7 +102,7 @@ import {
 } from './combat.js';
 
 import { draw } from './render.js';
-import {createOrbit,orbitActive,steerOrbit,toggleLock,toggleView,turnOrbit} from './orbitCamera.js';
+import {createOrbit,orbitActive,steerOrbit,toggleLock,toggleView,turnOrbit,cyclePerspective,perspectiveAvailable} from './orbitCamera.js';
 import {prepareContacts,settleContacts} from './worldContacts.js';
 import {isQuestObjectVisible} from './questInteractables.js';
 import {drawThirdPerson} from './perspectiveView.js';
@@ -200,6 +202,7 @@ import {
   createControllerManager,
   updateControllerManager,
   getAllControllerInputs,
+  gameplayControllerInput,
   resolveControllerPlayerAssignments,
   createDialogueInputFromController
 } from './inputController.js';
@@ -691,7 +694,8 @@ class RunalisGame {
       if(handleMalakarKeyboard(this,event))return;
       if (this.developerEditor?.handleKeyDown(event)) return;
       const key = event.key.toLowerCase();
-      if (key !== 'f6' && key !== 'f7' && this.getPrimaryControllerInput()?.connected && !isEditableTextTarget(event.target)) {
+      const {keyboard}=bindingsFor(this.player);
+      if (key !== keyboard.topdown && key !== keyboard.first && this.getPrimaryControllerInput()?.connected && !isEditableTextTarget(event.target)) {
         return;
       }
 
@@ -765,35 +769,35 @@ class RunalisGame {
         return;
       }
 
-      if(key==='f6'||key==='f7'){
+      if(key===keyboard.topdown||key===keyboard.first){
         event.preventDefault();
         if(!event.repeat){
-          toggleView(this,key);
-          if(this.orbit.classic&&document.pointerLockElement===this.canvas)document.exitPointerLock();
+          toggleView(this,key===keyboard.first?'f7':'f6');
         }
         return;
       }
       if(orbitActive(this)){
-        if(key==='l'&&getKeyboardAbilitySlot(key,this.player)<0){
+        if(key===keyboard.lock){
           if(!event.repeat)toggleLock(this);
           return;
         }
-        if(key==='f4'){
+        if(key===keyboard.mouseLook){
           event.preventDefault();
           if(!event.repeat){
             if(document.pointerLockElement===this.canvas)document.exitPointerLock();
-            else this.canvas.requestPointerLock?.()?.catch(()=>this.log('Mouse capture unavailable. Use the arrow keys to look.'));
+            else this.canvas.requestPointerLock?.()?.catch(()=>this.log('Mouse capture unavailable.'));
           }
           return;
         }
       }
+      if(!Object.values(keyboard).includes(key)&&getKeyboardAbilitySlot(key,this.player)<0)return;
       this.keys.add(key);
 
-      if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+      if ([' ', 'alt', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)||/^f\d+$/.test(key)) {
         event.preventDefault();
       }
 
-      if (key === ' ') {
+      if (key === keyboard.attack) {
         this.keyboardAttackHeld = true;
 
         if (!this.input.attackHeld) {
@@ -803,11 +807,11 @@ class RunalisGame {
         this.input.attackHeld = true;
       }
 
-      if (key === 'shift') {
+      if (key === keyboard.sprint) {
         this.input.sprintHeld = true;
       }
 
-      if (key === 'alt') {
+      if (key === keyboard.dash) {
         event.preventDefault();
         this.input.dashPressed = true;
       }
@@ -819,11 +823,11 @@ class RunalisGame {
         this.input[`ability${abilitySlot}Held`] = true;
       }
 
-      if (key === 'c') {
+      if (key === keyboard.customize) {
         openCharacterCreator(this.setUiOwner(this.player));
       }
 
-      if (key === 'e' && !this.interactLock) {
+      if (key === keyboard.interact && !this.interactLock) {
         const handledRevive = processReviveInput(this, this.player, {
           confirmPressed: true,
           confirmHeld: true,
@@ -846,19 +850,20 @@ class RunalisGame {
       if (this.developerEditor?.handleKeyUp(event)) return;
       const key = event.key.toLowerCase();
 
-      this.keys.delete(key);
+      const {keyboard}=bindingsFor(this.player);
+      if(!this.keys.delete(key))return;
 
-      if (key === ' ') {
+      if (key === keyboard.attack) {
         this.keyboardAttackHeld = false;
         this.input.attackHeld = false;
         this.input.attackReleased = true;
       }
 
-      if (key === 'shift') {
+      if (key === keyboard.sprint) {
         this.input.sprintHeld = false;
       }
 
-      if (key === 'e') {
+      if (key === keyboard.interact) {
         this.interactLock = false;
       }
 
@@ -1113,10 +1118,7 @@ class RunalisGame {
     );
 
     const pad=assignments.player1;
-    if (pad) {
-      const blockHeld=getControllerGuardHeld(this.player,pad);
-      return blockHeld===pad.blockHeld ? pad : {...pad,blockHeld};
-    }
+    if (pad) return gameplayControllerInput(this.controllers,pad,this.player);
     return this.mobileControls?.input || { slotIndex: -1, connected: false };
   }
 
@@ -1348,6 +1350,15 @@ class RunalisGame {
     }
 
     const panelOpen = !!document.querySelector('.panel.open');
+    // Back also opens the menu. Consume only a fresh Select edge while Up
+    // is held, after overlays have had their normal navigation priority.
+    if(!panelOpen&&!this.dialogue?.active&&!isBlockingDomOverlayActive()&&perspectiveAvailable(this)){
+      const pad=controllerInputs.find(i=>i.slotIndex===this.hostControllerSlotIndex);
+      if(pad?.upHeld&&pad.backPressed&&!pad.dropOutPressed){
+        cyclePerspective(this);
+        return true;
+      }
+    }
 
     for (const input of controllerInputs) {
       if (input?.dropOutPressed) continue;
@@ -1408,6 +1419,10 @@ class RunalisGame {
     const overlay = document.getElementById('pauseOverlay');
     if (!overlay?.classList.contains('active')) return false;
 
+    const settings=overlay.querySelector('#pauseSettingsPanel');
+    if(settings&&!settings.hidden&&settings.contains(document.activeElement)){
+      if(settings.readController?.(input))return true;
+    }
     if (handleMenuSheetInput(input, overlay)) { this.pauseMenuFocusIndex = 0; return true; }
 
     const focusables = Array.from(overlay.querySelectorAll('button'))
@@ -1452,7 +1467,7 @@ class RunalisGame {
       return true;
     }
 
-    this.applyPauseMenuFocus(focusables);
+    if(!overlay.contains(document.activeElement))this.applyPauseMenuFocus(focusables);
     return true;
   }
 
@@ -2114,7 +2129,11 @@ class RunalisGame {
       this.controllerInput,
       this.hostControllerSlotIndex
     ).additionalPlayers;
-    return [...local,...(this.onlineSession?.getRemoteInputs()||[])];
+    const mapped=local.map(input=>{
+      const actor=this.getActorForControllerInput(input);
+      return actor?gameplayControllerInput(this.controllers,input,actor):input;
+    });
+    return [...mapped,...(this.onlineSession?.getRemoteInputs()||[])];
   }
 
   getSplitScreenMembers() {
@@ -2572,10 +2591,11 @@ class RunalisGame {
       writeCombatAimToInput(this.input, this.player, aim, 160);
       applyCombatAimFacing(this.player, aim, { onlyRightStick: !this.input.attackHeld });
     } else {
-      if (this.keys.has('w') || !third&&this.keys.has('arrowup')) dy -= 1;
-      if (this.keys.has('s') || !third&&this.keys.has('arrowdown')) dy += 1;
-      if (this.keys.has('a') || !third&&this.keys.has('arrowleft')) dx -= 1;
-      if (this.keys.has('d') || !third&&this.keys.has('arrowright')) dx += 1;
+      const {keyboard}=bindingsFor(this.player);
+      if (this.keys.has(keyboard.forward) || !third&&this.keys.has(keyboard.lookUp)) dy -= 1;
+      if (this.keys.has(keyboard.backward) || !third&&this.keys.has(keyboard.lookDown)) dy += 1;
+      if (this.keys.has(keyboard.left) || !third&&this.keys.has(keyboard.lookLeft)) dx -= 1;
+      if (this.keys.has(keyboard.right) || !third&&this.keys.has(keyboard.lookRight)) dx += 1;
 
       // Keep the cursor attached to its screen position as the camera moves.
       const aim = resolveActorCombatAim(this.player, {
@@ -2584,8 +2604,8 @@ class RunalisGame {
       });
       writeCombatAimToInput(this.input, this.player, aim, 160);
       applyCombatAimFacing(this.player, aim, {onlyExplicitAim:true});
-      this.input.sprintHeld = this.keys.has('shift');
-      this.input.blockHeld = !!this.pointerBlockHeld || this.keys.has(getGuardBinding(this.player,'guardKey')[0]);
+      this.input.sprintHeld = this.keys.has(keyboard.sprint);
+      this.input.blockHeld = !!this.pointerBlockHeld || this.keys.has(keyboard.guard);
       this.input.attackHeld = this.keyboardAttackHeld || this.pointerAttackHeld;
       for (let slot = 0; slot < HOTBAR_SLOT_COUNT; slot++) {
         this.input[`ability${slot}Held`] = [...this.keys].some(key => getKeyboardAbilitySlot(key, this.player) === slot);
@@ -3567,7 +3587,7 @@ function bindMainMenuActions() {
     else document.getElementById('createProfileBtn')?.click();
   });
   document.getElementById('newGameBtn')?.addEventListener('click', () => document.getElementById('createProfileBtn')?.click());
-  document.getElementById('settingsBtn')?.addEventListener('click', () => showLexiconMessage('Settings', 'Gameplay settings are available from the in-game menus.'));
+  document.getElementById('settingsBtn')?.addEventListener('click', openTitleSettings);
   document.getElementById('creditsBtn')?.addEventListener('click', () => showLexiconMessage('Credits', 'Runalis — original dark-fantasy RPG project and code-drawn world.'));
   document.getElementById('quitGameBtn')?.addEventListener('click', () => {
     window.close();

@@ -37,7 +37,9 @@ import {getSubclassTreeNode,getPlayerSubclass,getClassSubclasses} from './subcla
 import {getAbilityIconRoleLabel,techniqueIconMarkup} from './combatTechniqueIcons.js';
 import { getClassAffinities, CORE_ATTRIBUTES, COMBAT_PROFICIENCIES } from './progressionProfiles.js';
 import { getMasteryProgress, getMasteryBonuses, applyAbilityMastery, HOTBAR_MASTERY_XP_SHARE } from './abilityMasterySystem.js';
-import { ABILITY_GAMEPAD_LABELS, getAbilityBindingLabel,getGuardBinding,guardBindingLabel } from './abilityBindings.js';
+import {orbitActive} from './orbitCamera.js';
+import {abilityButtonLabel,bindingLabel} from './controlBindings.js';
+import { getAbilityBindingLabel,getGuardBinding,guardBindingLabel } from './abilityBindings.js';
 import {fieldDressingFraction} from './supportProgression.js';
 import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
 import {menuDirection,directionalMenuItem} from './menuNavigation.js';
@@ -355,7 +357,7 @@ function renderUIContent(player, logLines, game, options = {}) {
     const hudPlayer = hostPlayer;
     const notice = game.levelNotice?.until > performance.now() ? game.levelNotice : null;
     renderUnitFrames(hudPlayer,game?.world,notice);
-    renderCombatHud(hudPlayer,notice);
+    renderCombatHud(hudPlayer,notice,orbitActive(game));
     renderMinimapHud(game);
     renderTrackedQuestHud(hudPlayer,game);
   }
@@ -2837,7 +2839,7 @@ function summonPortraitGlyph(summon) {
 // BOTTOM-RIGHT COMBAT HUD
 // -----------------------------------------------------------------------------
 
-function renderCombatHud(player,notice) {
+function renderCombatHud(player,notice,hideControls) {
   let hud = document.getElementById('combatSkillHud');
 
   if (!gameScreenIsActive()) {
@@ -2859,7 +2861,7 @@ function renderCombatHud(player,notice) {
   const progression = getProgressionSummary(player);
   const equippedHudAbilities = player.loadout.abilitySlots.map((id, slot) => {
     const hint = !id && upcomingCoreSlotHint(player,slot,progression.combatLevel);
-    return hudAbilitySlot(player, getAbilityById(id), getAbilityBindingLabel(player,slot), now, hint || 'Assign a learned technique');
+    return hudAbilitySlot(player, getAbilityById(id), hideControls?null:getAbilityBindingLabel(player,slot), now, hint || 'Assign a learned technique');
   });
 
   hud.innerHTML = `
@@ -2871,11 +2873,11 @@ function renderCombatHud(player,notice) {
     <div class="twilight-actionbar">
     <div class="combat-hud-slots">
       ${hudSlot({
-        key: 'Space / RB',
+        key: hideControls?null:bindingLabel(player,'attack'),
         name: getBasicAttackName(weapon),
         icon: getWeaponHudIcon(weapon),
         abilityId: weapon?.weaponType || 'basicAttack',
-        desc: `${weapon ? weaponTypeLabel(weapon.weaponType) : 'Unarmed'} - hold for heavy attack · restores ${weaponSpiritRecoveryLabel(weapon?.weaponType)} on enemy hit`,
+        desc: `${weapon ? weaponTypeLabel(weapon.weaponType) : 'Unarmed'} - ${hideControls?'':'hold for heavy attack · '}restores ${weaponSpiritRecoveryLabel(weapon?.weaponType)} on enemy hit`,
         ready: true,
         cooldownPercent: 0,
         cooldownText: '',
@@ -2950,13 +2952,16 @@ function renderTrackedQuestHud(player,game) {
     const mobile = document.body.classList.contains('mobile-input') && !game.primaryControllerActive;
     let title = 'Defend the caravan';
     const guard=mobile?'Block':getGuardBinding(player,game.primaryControllerActive?'guardButton':'guardKey')[1];
-    let hint = `Face the masked raider and ${mobile ? 'tap Attack' : game.primaryControllerActive ? 'press RB' : 'press Space'} to strike. Hold ${guard==='Off'?guardBindingLabel(player):guard} to guard.`;
+    const hideControls=orbitActive(game);
+    let hint = hideControls?'Defeat the masked raider and protect the caravan.':
+      `Face the masked raider and ${mobile ? 'tap Attack' : 'press '+bindingLabel(player,'attack').split(' / ')[game.primaryControllerActive?1:0]} to strike. Hold ${guard==='Off'?guardBindingLabel(player):guard} to guard.`;
     if (opening.stage === 'signature') {
       const ability=slot>=0?resolveSubclassAbility(player,signature):null;
       title = ability ? 'Signature · ' + ability.name : 'Protect the survivors';
       const keys = slot >= 0 ? getAbilityBindingLabel(player,slot).split(' / ') : [];
       const control=mobile?'skill '+(slot+1):keys[game.primaryControllerActive?1:0];
-      if(ability?.subclassId){
+      if(hideControls)hint='Stop the torchbearer beside the wagon.';
+      else if(ability?.subclassId){
         hint=ability.id==='thornbinderThornLash'&&ability.subclassId==='fae'
           ? `Hold ${control} to channel butterflies toward the torchbearer.`
           : `${ability.channelProfile?'Hold':mobile?'Tap':'Press'} ${control} to use ${ability.name} against the torchbearer.`;
@@ -3174,7 +3179,7 @@ function hudSlot({
   return `
     <div class="combat-hud-slot ${ready ? 'ready' : ''} ${locked ? 'locked' : ''} ${channelActive ? 'channel-active' : ''} ${resourceFailed ? 'resource-failed' : ''}" data-ability-id="${escapeHtml(abilityId || 'unknown')}" title="${escapeHtml(name)}${desc ? ` - ${escapeHtml(desc)}` : ''}">
       <div class="combat-hud-icon">${locked ? '' : hudArtIcon(abilityId, escapeHtml(icon || ''),iconPlayer)}</div>
-      <div class="combat-hud-key">${escapeHtml(key)}</div>
+      ${key?'<div class="combat-hud-key">'+escapeHtml(key)+'</div>':''}
       ${mastery ? `<div class="combat-hud-mastery">M${mastery}</div>` : ''}
       ${channelActive ? '<div class="combat-hud-channel">CHANNEL</div>' : ''}
       ${holdProgress > 0 ? `<div class="combat-hud-hold" style="width:${Math.round(holdProgress*100)}%"></div>` : ''}
@@ -3861,7 +3866,7 @@ function skillTreeNodeListButton(player, node, selectedNodeId, layout) {
       style="left:${node.position.x/layout.width*100}%;top:${node.position.y/layout.height*100}%;width:${140/layout.width*100}%;height:${54/layout.height*100}%"
     >
       <i title="${escapeHtml(skillTreeNodeTypeGlyph(node))}">${form ? techniqueIconMarkup(form) || hudArtIcon(form.id,'',player) : skillTreeIconMarkup(node)}</i>
-      <span class="tree-node-name">${node.core ? `<small class="core-skill-binding">${ABILITY_GAMEPAD_LABELS[node.core.slot]}</small> ` : ''}${escapeHtml(name)}</span>
+      <span class="tree-node-name">${node.core ? `<small class="core-skill-binding">${abilityButtonLabel(player,node.core.slot)}</small> ` : ''}${escapeHtml(name)}</span>
       <b>${coreStatus ? escapeHtml(coreStatus) : learned ? '✓ Learned' : `${node.expertise?'Expertise':node.unlocksAbility?'Active':'Passive'} · ${node.cost} pt`}</b>
       ${node.choiceGroup?'<em class="tree-choice-mark" aria-label="Exclusive branch choice">◇</em>':''}
     </button>

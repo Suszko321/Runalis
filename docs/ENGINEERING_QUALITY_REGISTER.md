@@ -1,5 +1,13 @@
 # RUNALIS engineering quality register
 
+## Runalis · Perspective and gameplay controls
+
+- The main menu and Pause now share Settings. Topdown, Third Person and First Person are browser preferences, including changes from F6, F7 and D-pad Up plus a fresh Select press. Existing co-op, network and arena camera rules still apply. Select alone retains menu access.
+- Keyboard and controller gameplay assignments use separate local overrides. Assigning an occupied input swaps actions. Saved character-specific guard and skill bindings are the fallback. Menu buttons, the camera chord and numeric skill aliases remain available. Touch controls keep their existing actions.
+- Removed the temporary camera controls banner, interaction key prefix, hotbar key labels and opening input directions in the perspective HUD. The opening still identifies the objective and the hotbar still shows cooldowns.
+- Passing checks include control mapping and simulated controller edges, Settings on the title and pause screens, reloading a profile, the 390 × 844 layout, camera cycling, plain Select, F6 and F7, Block with keyboard, mouse and touch, and local co-op camera and menu navigation. Production build and all 16 engineering checks passed. The packaged game loaded a profile in Orrakai and switched perspectives in Edge. Controller tests used simulated gamepads. Physical controllers were not tested.
+- Reproduced the existing `verify-combat-overhaul.mjs` failure on an isolated archive of `6c5158c` and the working revision. Line 48 expects Block in skill slot five after clearing the starter slots. Current dedicated guard tests expect all five slots empty and pass.
+
 ## Runalis · Temporary shields and elite modifier visibility
 
 - Reproduced before the fix. A Cryomancer casting from party slot two granted ice armor to all four players. Their defense timers never decreased. The shared player combat update now advances countdown armor once per simulation tick and removes expired reductions. Fae wards still use their absolute deadline.

@@ -1,6 +1,6 @@
 import {getHiredAdventurer} from './livingAdventurers.js';
 import {vampireHealthCost} from './vampireRules.js';
-import { ABILITY_GAMEPAD_LABELS } from './abilityBindings.js';
+import {abilityButtonLabel} from './controlBindings.js';
 import { getAbilityAvailability } from './abilityLoadoutSystem.js';
 import { getMasteryProgress,applyAbilityMastery } from './abilityMasterySystem.js';
 import { drawTechniqueIcon } from './combatTechniqueIcons.js';
@@ -371,7 +371,6 @@ function findReviveTarget(game, targetId) {
 }
 
 function getAbilitySlotState(player, index, now) {
-  const labels = ABILITY_GAMEPAD_LABELS;
   const id = player.loadout?.abilitySlots?.[index] || null;
   const baseAbility = id ? getAbilityById(id) : null;
   const iconAbility = baseAbility && resolveSubclassAbility(player,baseAbility);
@@ -379,7 +378,7 @@ function getAbilitySlotState(player, index, now) {
 
   if (!ability) {
     return {
-      key: labels[index],
+      key: abilityButtonLabel(player,index),
       name: 'Empty',
       icon: '',
       ready: false,
@@ -412,7 +411,7 @@ function getAbilitySlotState(player, index, now) {
     ? getLastRiteSpiritCost(ability.cost,getSkillTreeBonuses(player).lastRiteCostReductionPct)
     : ability.cost;
   return {
-    key: labels[index],
+    key: abilityButtonLabel(player,index),
     name: ability.name,
     iconAbility,mastery:getMasteryProgress(player,ability.id).level,channelActive:ability.heldBlock?!!player.actionState?.blocking&&!player.actionState?.guardBroken:player.activeChannel?.abilityId===ability.id,holdProgress:player.abilityCharge?.abilityId===ability.id?player.abilityCharge.progress:0,
     icon: createAbilityIcon(ability),
