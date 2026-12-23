@@ -39,6 +39,10 @@ jobs:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: _site
           include-hidden-files: true
+      # The upload can finish before Pages lists this attempt's artifact.
+      # Give the index time to catch up before the one-shot lookup.
+      - name: Allow Pages to index the uploaded site
+        run: sleep 15
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5
