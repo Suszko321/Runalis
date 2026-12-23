@@ -50,8 +50,13 @@ export function drawAttachedEffects(ctx,p,cam,enemy=null){
  const technique=getCombatTechniqueState(p),sub=getSubclassCombatState(p);
  if(technique){
   const marks=enemy?(technique.marks||[]).filter(m=>m.enemy===enemy):[];
+  let statuses=enemy?{}:technique.statuses||{};
+  // Launched blades travel in world space, outside the actor's silhouette.
+  const formation=statuses.oathBlades;
+  if(formation)statuses={...statuses,oathBlades:{...formation,
+   blades:formation.blades.filter(b=>b.phase==='orbit'||b.phase==='windup')}};
   if(!enemy||marks.length)drawTechniqueEntities(ctx,p,cam,performance.now()/1000,{
-   statuses:enemy?{}:technique.statuses||{},marks
+   statuses,marks
   });
  }
  if(!enemy){

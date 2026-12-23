@@ -83,7 +83,9 @@ import {figureShadow} from './figureLight.js';
 export function drawHumanActor(ctx, actor, camera, options = {}) {
   if(!camera.perspective)figureShadow(ctx,actor.x-camera.x,actor.y-camera.y+18);
   if(drawRoyalVampire(ctx,actor,camera))return;
-  const scale = options.scale ?? actor.scale ?? 1;
+  const outfit=storyOutfit(actor);
+  const baseScale = options.scale ?? actor.scale ?? 1;
+  const scale = baseScale * (outfit?.scale ?? 1);
 
   const x = actor.x - camera.x;
   const y = actor.y - camera.y;
@@ -120,7 +122,6 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
     attackProgress
   } = animationPose;
 
-  const outfit=storyOutfit(actor);
   if(outfit)actor=dressStoryActor(actor,outfit);
   const skin = outfit?.skin || options.skin || actor.skin || '#ffd1bd';
   const hair = outfit?.hair || options.hair || actor.hair || '#111111';
@@ -149,7 +150,8 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   };
 
   ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
+  // The boot contact is 18 local pixels below the pose origin.
+  ctx.translate(Math.round(x), Math.round(y + 18 * (baseScale - scale)));
   ctx.scale(scale, scale);
 
   if(!camera.perspective)drawActorShadow(ctx, 0, 18, 16, 5);

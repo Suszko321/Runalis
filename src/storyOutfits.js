@@ -1,6 +1,7 @@
+import {isVeyreignHuman,VEYREIGN_HUMAN_SCALE} from './veyreignPresentation.js';
 // Presentation only. The quest crew can change sides and the lord has a
 // separate dialogue actor. Neither should acquire new inventory or drops.
-const court={chest:'veyrCourtCoat',legs:'graveclothGreaves',cloth:'#812c42',cloak:'travelCloak',badge:'ruby'};
+const court={scale:VEYREIGN_HUMAN_SCALE,chest:'veyrCourtCoat',legs:'graveclothGreaves',cloth:'#812c42',cloak:'travelCloak',badge:'ruby'};
 const watch={
  alda:{chest:'knightChest',legs:'ironGreaves',cloth:'#915345',cloak:'travelCloak',badge:'rank',hair:'#58453c',skin:'#cda07e'},
  renn:{chest:'roadwardenCoat',legs:'watcherGreaves',cloth:'#88643e',cloak:'shortCape',badge:'key',hair:'#43342a',skin:'#c79872'},
@@ -10,7 +11,7 @@ const watch={
 };
 
 export function storyOutfit(actor){
- if(actor.veyreignLord&&!actor.veyreignFeral||actor.npcId==='veyreignAlistair')return court;
+ if(isVeyreignHuman(actor))return court;
  if(actor.lastwatchCrew||actor.lastwatchBetrayer)return watch[actor.lastwatchNpc];
 }
 

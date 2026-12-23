@@ -102,6 +102,8 @@ export function drawOathkeeperEffect(c,fx,camera){
  if(x-camera.x< -700||y-camera.y< -700||x-camera.x>c.canvas.width+700||y-camera.y>c.canvas.height+700)return true;
  c.save();c.translate(-Math.round(camera.x),-Math.round(camera.y));c.imageSmoothingEnabled=false;c.globalAlpha=(1-t)*.9;
  const emblem=fx.subclassId==='sinner'?'fracture':'shield';
+ // In perspective the upright stroke has its own vertical sampling plane.
+ const strikeColumn=()=>camera.oathColumn?camera.oathColumn((ctx,u,v)=>column(ctx,u,v,r,p,t),c.globalAlpha):column(c,x,y,r,p,t);
  if(g==='oathWarning'){
   c.globalAlpha=.5+t*.35;ring(c,x,y,r,p,t,fx.subclassId==='sinner');
   if(fx.subclassId==='sinner')for(let i=0;i<6;i++){const a=i*TAU/6;graveSword(c,x+Math.cos(a)*r*.75,y+Math.sin(a)*r*.75,p,Math.PI,1);}
@@ -143,7 +145,7 @@ export function drawOathkeeperEffect(c,fx,camera){
   }
   if(g==='graveReclaim')sparks(c,x,y,38,p,t,12);
  }else if(g==='holySlam'){
-  column(c,x,y,r,p,t);ring(c,x,y,r*Math.min(1,.4+t*2),p,t);fracture(c,x,y,r*.75,p,t,7);sparks(c,x,y,r,p,t,12);
+  strikeColumn();ring(c,x,y,r*Math.min(1,.4+t*2),p,t);fracture(c,x,y,r*.75,p,t,7);sparks(c,x,y,r,p,t,12);
  }else if(g==='blades'){
   ring(c,x,y,r*(.3+t*.7),p,t,fx.subclassId==='sinner');ring(c,x,y,r*(.15+t*.45),p,t,true);sparks(c,x,y,r,p,t,18);
   if(fx.subclassId==='sinner')fracture(c,x,y,r*.7,p,t,5);
@@ -199,7 +201,7 @@ export function drawOathkeeperEffect(c,fx,camera){
     pixel(c,x+Math.cos(a)*rr,y+Math.sin(a)*rr-rise,2,i%3?3:5,i%3?p[0]:p[1]);
    }
   }
-  if(['smite','judgment'].includes(g)||fx.kind==='oathkeeperHeavenbreaker')column(c,x,y,r,p,t);
+  if(['smite','judgment'].includes(g)||fx.kind==='oathkeeperHeavenbreaker')strikeColumn();
  }else if(['ward','heal','ritual','cast','mark','litany','debt','mandate'].includes(g)){
   const heal=['heal','ritual'].includes(g)||fx.kind==='oathkeeperLastRite';
   glyph(c,heal?'scripture':emblem,x,y-(heal?18:12),p,heal?3:2);

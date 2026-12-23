@@ -1,5 +1,13 @@
 # RUNALIS engineering quality register
 
+## Runalis · Skill clipping and Alistair’s two forms
+
+- Reproduced on 2ec044e in Edge. Comparing the pixels read by the perspective renderer with a padded capture across 106 base casts found cropped frames on Hallowed Blades, Divine Leap, Vaulting Shot, Halo Aegis, Solar Verdict, First Sunrise, Bubble Ward and Seraphic Aegis. In one Hallowed Blades frame, 179 of 359 occupied samples fell outside the read area. The separate 260-unit Pillar of Revelation also extended through indoor ceilings at 133, 214 or 254 units.
+- Raised effects have more headroom at the existing pixel density. Moving blades now use the projectile path during flight and return. Landing effects include their far edge, and smite columns use a separate upright sample. Tall effects fit under room ceilings while retaining depth testing. The repeated padded capture found no overflow on the sampled frames. It did not cover every morph, direction or skill combination.
+- Human Alistair, including his dialogue actor and the opening of the transformation, uses 4/3 of the former scale around the boot contact. His final form uses 2/3 of the former size after viewport fitting. These changes leave encounter collision, damage, rewards and saved state alone. At point-blank range a wing or head can still extend outside the screen.
+- Browser checks covered all 106 base casts in each perspective, the seven royal atlas states, the actual first-bar transition and save restoration. The battle fixture now aims the camera at the boss before attacking. The new verify-skill-extents.cjs measures mesh bounds and renders both forms in classic, shoulder and first-person views. The Pages build, packaged smoke test, 16 engineering checks, Veyreign progression, population and feral suites, core skills and orbit checks passed.
+- Separate failures reproduced with the same tests and source from 2ec044e. The oathblade suite needs an absent protected.json backup. The oathkeeper fixture expects a mace where the current weapon family is hammer. The skill-art suite stops at a missing signature animation profile. Bronze Peal and Procession Vigil lack those profiles.
+
 ## Runalis · Looking back at resting summons
 
 - Reproduced at 55e370a. A stationary player turning through 180 degrees displaced a settled follower because its travel slot used the camera’s live heading every frame.

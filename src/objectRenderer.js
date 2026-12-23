@@ -50,6 +50,7 @@ import {drawIronMireObject} from './ironMireArt.js';
 // - Supports object.hideLabel, object.forceLabel, and object.labelPriority.
 
 import { drawHumanActor } from './humanRenderer.js?v=20260924b';
+import {isVeyreignHuman,VEYREIGN_HUMAN_SCALE} from './veyreignPresentation.js';
 import { renameLastDawn, getEnemyNameplate } from './humanoidEnemies.js';
 import { drawPropSprite, drawTownPropSprite } from './spriteArt.js';
 import {worldObjectDepth} from './worldArtDirection.js';
@@ -869,7 +870,7 @@ function drawNpc(ctx, npc, camera, questActor = null) {
 
   if (npc.simulatedPlayer && questActor && Math.hypot(npc.x-questActor.x,npc.y-questActor.y)>240) return;
   if (!npc.hideLabel && (!npc.orrakaiResident || !questActor || Math.hypot(npc.x-questActor.x,npc.y-questActor.y)<190)) {
-    label(ctx, displayName, p.x, p.y - (npc.seraphSprite ? 84 : npc.lastwatchNpc==='undead'?62:48), {
+    label(ctx, displayName, p.x, p.y - (npc.seraphSprite ? 84 : npc.lastwatchNpc==='undead'?62:isVeyreignHuman(npc)?48*VEYREIGN_HUMAN_SCALE:48), {
       priority: npc.labelPriority || 4,
       color: npc.lastwatchNpc==='undead'?'#c0d9cc':getNpcLabelColor(npc)
     });

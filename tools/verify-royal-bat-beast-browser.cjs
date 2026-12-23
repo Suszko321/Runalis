@@ -14,7 +14,7 @@ const fs=require('node:fs');
    const royal=asset(BAT_ATLASES.royal),bat=asset(BAT_ATLASES.bat);
    await Promise.all([royal.settled,bat.settled]);if(!royal.ready||!bat.ready)throw Error('Missing royal or Bat Beast sheet');
    if(royal.image.width!==448||royal.image.height!==560)throw Error('Atlas size mismatch');
-   if(royalBeastScale(300)!==3||royalBeastScale(780)!==4)throw Error('Boss scale changed');
+   if(royalBeastScale(300)!==2||royalBeastScale(780)!==8/3||royalBeastScale(780,320)!==4/3)throw Error('Boss scale changed');
    const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=780;
    document.body.replaceChildren(canvas);document.body.style.cssText='margin:0;background:#28232a';
    const c=canvas.getContext('2d');let now=100,draws=0,hidden=0;

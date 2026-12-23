@@ -1,6 +1,7 @@
 import {tuneDungeonBoss} from './dungeonBossDifficulty.js';
 import {cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {playSfx} from './audioSystem.js';
+import {VEYREIGN_BEAST_SCALE} from './veyreignPresentation.js';
 export const VEYREIGN_TRANSFORM_SECONDS=4;
 export function prepareVeyreignTransformation(w,e){
  if(e?.veyreignTransform!=null){e.hp=1;e.dead=e.remove=false;e.alive=true;return true;}
@@ -18,5 +19,5 @@ export function resetVeyreignTransformation(e){
 }
 export function frameVeyreignCamera(w,focus,width,height){
  if(w?.bossArena?.phase!=='active')return;const e=w.enemies?.find(e=>e.veyreignLord&&e.veyreignFeral&&!e.dead&&e.hp>0);if(!e)return;
- const clamp=(v,r)=>Math.max(-r,Math.min(r,v));focus.x+=clamp((e.x-focus.x)/2,width*.18);focus.y+=clamp((e.y-230-focus.y)/2,height*.27);
+ const clamp=(v,r)=>Math.max(-r,Math.min(r,v));focus.x+=clamp((e.x-focus.x)/2,width*.18);focus.y+=clamp((e.y-230*VEYREIGN_BEAST_SCALE-focus.y)/2,height*.27);
 }

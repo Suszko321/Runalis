@@ -1,4 +1,5 @@
 import {drawOrchardDetail} from './orchardModels.js';
+import {isVeyreignHuman,royalBeastScale,VEYREIGN_HUMAN_SCALE} from './veyreignPresentation.js';
 import {eliteBrush} from './eliteBrush.js';
 import {drawPerspectiveAura,modifierKinds,drawModifierIcons} from './eliteAspects.js';
 import {drawEliteHazards} from './eliteHazardVolumes.js';
@@ -230,7 +231,7 @@ function populate(game,r,c,g,actor){
   const mid=c.project(o.x,o.y,z(o)+28);
   // Only reject a character when the entire sprite is outside the view.
   // A close flank or a tall boss can cross the near plane at chest height.
-  const half=o.isBoss||o.worldBoss||o.bossType?127:64;
+  const half=o.veyreignFeral?165:o.isBoss||o.worldBoss||o.bossType?127:64;
   const depth=Math.max(mid.depth,c.project(o.x,o.y,z(o)).depth);
   const across=(o.x-c.x)*c.cos+(o.y-c.y)*c.sin;
   if(depth<3||Math.abs(across)>half+depth*game.canvas.width/(2*c.f))continue;
@@ -244,18 +245,19 @@ function populate(game,r,c,g,actor){
   const tall=(type==='summon'||fall?.owner)&&['greaterLich','vampireBat','reefGolem','thornbeast'].includes(o.kind);
   const giant=o.veyreignFeral||o.ironMireForeman;
   const size=giant?476:boss?312:tall||fall?208:near?124:96,foot=giant?342:boss?220:tall||fall?150:near?91:73;
-  const h=z(o);
+  const h=z(o),humanLord=isVeyreignHuman(o);
   if(type==='enemy'){
    drawBossVolumes(pass,o,h,g.light);
    const ids=modifierKinds(o);
    if(ids.length)drawPerspectiveAura(pass,c,o,h,ids,time);
    if(near||v.lock===o||ids.length&&d(o)<760*760){
     const state=o.eliteHealing?'Healing':o.eliteGuardActive?'Guarding':'';
-    g.labels.push({x:o.x,y:o.y,h:h+(boss?113:o.lastwatchCastellan?90:71),enemy:o,
+    const labelHeight=humanLord?71*VEYREIGN_HUMAN_SCALE:o.veyreignFeral?68*royalBeastScale(sheet.height,sheet.width)+18:boss?113:o.lastwatchCastellan?90:71;
+    g.labels.push({x:o.x,y:o.y,h:h+labelHeight,enemy:o,
      text:o.lastwatchDisplayName||o.name||o.kind,modifiers:ids.length?ids:null,state});
    }
   }
-  if(type==='npc'&&near)g.labels.push({x:o.x,y:o.y,h:h+(o.steamhallArt==='cat'?31:69),text:o.name,npc:true});
+  if(type==='npc'&&near)g.labels.push({x:o.x,y:o.y,h:h+(o.steamhallArt==='cat'?31:humanLord?69*VEYREIGN_HUMAN_SCALE:69),text:o.name,npc:true});
   if(o.steamhallArt==='cat'){
    shadow(o,11);
    stamp(o,48,36,1,()=>drawSteamSprite(ctx,performance.now()%3700<130?'blink':'cat',28,36),1);

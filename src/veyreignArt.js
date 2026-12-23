@@ -6,16 +6,16 @@ import {VEYREIGN_TRANSFORM_SECONDS} from './veyreignTransformation.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
 import {asset} from './spriteArt.js';
 import {VEYREIGN_MOVES} from './veyreignCombat.js';
+import {isVeyreignHuman,royalBeastScale,VEYREIGN_BEAST_SCALE} from './veyreignPresentation.js';
+export {royalBeastScale};
 const bat=asset(BAT_ATLASES.bat),royal=asset(BAT_ATLASES.royal),deaths=new WeakMap();
-export const royalBeastScale=(height,width=Infinity)=>Math.min(Math.max(3,Math.min(4,Math.floor((height-150)/80))),Math.max(1,Math.floor((width-32)/112)));
 export function drawVeyreignBat(c,e,x,y){
  if(e.veyreignFeral){
   if(!royal?.ready)return false;const now=performance.now()/1000,trans=e.veyreignTransform,dead=e.dead||e.hp<=0,p=sampleEnemyAttackPresentation(e);
-  if(trans!=null&&trans<.7)return false;
+  if(isVeyreignHuman(e))return false;
   const source=motionActor(e);if(dead&&!deaths.has(source))deaths.set(source,now);else if(!dead)deaths.delete(source);const row=trans!=null?0:dead?6:e.hitFlash>0?5:p?.phase==='execution'?3:p?.phase==='recovery'?4:p?2:1;
   const col=trans!=null?Math.min(47,Math.floor(trans/VEYREIGN_TRANSFORM_SECONDS*48)):dead?Math.min(47,Math.floor((fallAge(e,now)??(now-deaths.get(source)))/1.3*48)):Math.floor(now*12)%48;const maximum=royalBeastScale(c.canvas.height,c.canvas.width),scale=trans!=null?Math.min(maximum,1+Math.floor(trans/VEYREIGN_TRANSFORM_SECONDS*maximum)):maximum;
-  c.save();c.imageSmoothingEnabled=false;c.fillStyle='rgba(12,3,14,.5)';c.beginPath();c.ellipse(x,y+8,90,23,0,0,Math.PI*2);c.fill();
-  // Wider authored beast silhouette, with the original boss height/ground origin.
+  c.save();c.imageSmoothingEnabled=false;c.fillStyle='rgba(12,3,14,.5)';c.beginPath();c.ellipse(x,y+8,90*VEYREIGN_BEAST_SCALE,23*VEYREIGN_BEAST_SCALE,0,0,Math.PI*2);c.fill();
   c.translate(Math.round(x),Math.round(y-76*scale));if(e.dirX<0)c.scale(-1,1);c.drawImage(royal.image,batAtlasColumn('royal',row,col)*112,row*80,112,80,-56*scale,0,112*scale,80*scale);c.restore();return true;
  }
  if(!e.batBeast||!bat?.ready)return false;

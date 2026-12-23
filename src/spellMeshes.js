@@ -102,7 +102,7 @@ export function spellMeshes(game,pass,scene){
   return range;
  }
  const technique=getCombatTechniqueState(p),sub=getSubclassCombatState(p);
- const art=skillArt(pass,floor,now,ground),grave=gravecaller(pass,tools,floor,now);
+ const art=skillArt(pass,floor,now,ground,scene.ceilingAt),grave=gravecaller(pass,tools,floor,now);
  channelVolumes(p,tools,grave,floor,reach);
  if(!game.dialogue?.active)art.body(p,p,'player');
  const marked=new Set((technique?.marks||[]).map(m=>m.enemy));
@@ -115,6 +115,10 @@ export function spellMeshes(game,pass,scene){
  }
  for(const o of getCombatProjectiles(p))paintShot(o,'player');
  for(const o of technique?.projectiles||[])paintShot(o,'technique');
+ const formation=technique?.statuses?.oathBlades;
+ if(formation?.until>now)for(const blade of formation.blades){
+  if((blade.phase==='flight'||blade.phase==='return')&&close(blade.x,blade.y))art.missile(blade,'oathBlade',formation);
+ }
  for(const [i,o] of (technique?.swarm||[]).entries()){
   if(!close(o.x,o.y))continue;
   if(o.kind==='seed')paintShot(o,'seed');
@@ -293,7 +297,9 @@ export function spellMeshes(game,pass,scene){
    continue;
   }
   if(profile==='pillar'&&phase!=='start'){
-   ray([x,y,floor(x,y)+1],[x,y,floor(x,y)+260],18,5,0,(1-t)*.6);
+   const z=floor(x,y),top=Math.min(z+260,(scene.ceilingAt?.(x,y)??Infinity)-6);
+   ray([x,y,z+1],[x,y,top-12],18,5,0,(1-t)*.6);
+   ray([x,y,top-12],[x,y,top],5,0,0,(1-t)*.6);
    hooped(x,y,floor(x,y)+2,(fx.radius||35)*(.4+t*.6),2,0,1-t);
    continue;
   }

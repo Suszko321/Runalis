@@ -66,6 +66,11 @@ export function sceneGeometry(renderer,c,game){
  if(!m||m.w!==w||performance.now()>m.expires||Math.abs(p.x/TILE-m.x)>4||Math.abs(p.y/TILE-m.y)>4)m=renderer.patch=patch(w,p,c);
  const halls=hallsOfState(w);
  const textures={},court=!!w.dungeonState?.veyreign;
+ function ceilingAt(x,y){
+  if(!c.indoor)return Infinity;
+  if(court)return 214;
+  return halls.some(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)?254:133;
+ }
  function texture(key){
   if(!(key in textures))textures[key]=pass.batch(['marble','slate','damask'].includes(key)?courtTile(key):material(key),true);
   return textures[key];
@@ -229,8 +234,7 @@ export function sceneGeometry(renderer,c,game){
     }
    }
   }else if(c.indoor){
-   const vault=halls.some(r=>a>=r.x&&a<r.x+r.w&&b>=r.y&&b<r.y+r.h);
-   floor('crypt-stone',a,b,court?214:vault?254:133,32,32,.55);
+   floor('crypt-stone',a,b,ceilingAt(a,b),32,32,.55);
   }
  }
  if(w.mode==='overworld'){
@@ -454,7 +458,7 @@ export function sceneGeometry(renderer,c,game){
   }
   light(x-27,y+26,z+48,.63);
  }
- return {visible,cutout,prop,light,labels,bulbs,panel,block,stall};
+ return {visible,cutout,prop,light,labels,bulbs,panel,block,stall,ceilingAt};
 }
 
 const facadeRects=Array.from({length:16},(_,i)=>[2+i%4*80,2+Math.floor(i/4)*80,76,76]);

@@ -8,6 +8,7 @@ import {drawAct2Ground,drawAct2Enemy,drawAct2Tells,drawAct2Impacts} from './act2
 import {drawVampireBat} from './vampireArt.js';
 import {drawEnemyNameplate,enemyPlateLayout} from './enemyNameplateArt.js';
 import {drawVeyreignGround,drawVeyreignEffects,drawVeyreignBat,royalBeastScale} from './veyreignArt.js';
+import {isVeyreignHuman,VEYREIGN_HUMAN_SCALE} from './veyreignPresentation.js';
 import {drawGroveGround,drawGroveMother,drawGroveTells} from './blightedGroveArt.js';
 import {drawOrchardGround,drawOrchardBoss,drawOrchardTells} from './ashenOrchardArt.js';
 import {drawIronMireGround,drawIronMireBoss,drawIronMireTells} from './ironMireArt.js';
@@ -2003,6 +2004,7 @@ function drawSoakedEnemyStatus(ctx, enemy, x, y, now, soakedUntil) {
 }
 
 function getEnemyHpOffset(enemy,canvasHeight=800,canvasWidth=Infinity) {
+  if(isVeyreignHuman(enemy))return 58*VEYREIGN_HUMAN_SCALE;
   if(enemy.veyreignFeral)return 68*royalBeastScale(canvasHeight,canvasWidth);
   if(enemy.lastwatchBoss)return 83;
   if(enemy.lastwatchCastellan)return 77;
