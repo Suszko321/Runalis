@@ -22,3 +22,25 @@ assert(p.buffs.bubbleWard);assert.equal(p.visuals.bubbleWardUntil,until);
 assert.equal(save.player.buffs.bubbleWard,undefined);assert.equal(save.player.visuals.bubbleWardUntil,undefined);
 assert(applySaveToGame(g,save));assert.equal(g.player.buffs.bubbleWard,undefined);assert.equal(g.player.visuals.bubbleWardUntil,undefined);
 console.log('PASS actual save/load round trip excludes protection and visual; autosave leaves live ward intact');
+
+for(const slot of [1,2]){
+ const player=createPlayer('Ward regression');chooseClass(player,'lightbringer');
+ const stale={
+  buffs:{defense:{timer:4,reduction:.24,cryo:true},prismGuard:{until:36000,flatAbsorb:14},haloAegis:{until:36000,flatAbsorb:16}},
+  visuals:{prismGuardUntil:36000,prismGuardFlatAbsorb:14,haloAegisUntil:36000,haloAegisFlatAbsorb:16,otherVisual:true}
+ };
+ Object.assign(player,stale,{summons:[{kind:'seaNymph',...structuredClone(stale)}]});
+ player.lightbringer.firstSunriseUntil=36000;
+ const before=JSON.stringify(player),loaded=normalizeProfileSave(player,{slot});
+ assert.equal(loaded.summons.length,1);
+ for(const actor of [loaded,...loaded.summons]){
+  assert(!actor.buffs.defense,'saved ice armor should be gone');
+  for(const id of ['haloAegis','prismGuard']){
+   assert(!actor.buffs[id]);assert(!actor.visuals[id+'Until']);assert(!actor.visuals[id+'FlatAbsorb']);
+  }
+  assert(actor.visuals.otherVisual);
+ }
+ assert.equal(loaded.lightbringer.firstSunriseUntil,0);
+ assert.equal(JSON.stringify(player),before,'Autosave must not change any active protection');
+ console.log('PASS ice and light wards cleared on load for P'+slot+' and summons');
+}

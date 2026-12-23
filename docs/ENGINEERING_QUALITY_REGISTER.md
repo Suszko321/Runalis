@@ -1,5 +1,14 @@
 # RUNALIS engineering quality register
 
+## Runalis · Temporary shields and elite modifier visibility
+
+- Reproduced before the fix. A Cryomancer casting from party slot two granted ice armor to all four players. Their defense timers never decreased. The shared player combat update now advances countdown armor once per simulation tick and removes expired reductions. Fae wards still use their absolute deadline.
+- Legacy save reproduction. Normalizing a profile preserved ice armor and a 36,000-second Prism Guard, Halo Aegis or First Sunrise deadline. The browser clock restarts on reload. This can explain a long-lived yellow shield, although the exact cast in the reported session is unknown. Saving and loading now clear the affected temporary protection and visual fields on copies of characters and companions. Current casts, unrelated buffs and character progress survive autosave.
+- Passing contracts. All four ice wards expire for P1–P4 without taking damage. Weaker recasts no longer inherit expired armor. Profile and Edge reload checks clear legacy effects. Summon ward checks passed in Edge and WebKit. Frost Beam, Lightbringer heavy attacks, party support, Fae summons, Waverider summons and the Acolyte host passed their focused checks.
+- Elite presentation now uses a translucent color and an outlined pixel glyph per modifier. Checks covered 18 distinct glows and overhead icons, the eight core modifiers in both perspective cameras, stacked icons, portrait framing, lifecycle and 24 attack phases. Hazard, defense and browser cue checks passed. Attack geometry, timing and escape routes are unchanged.
+- A 390 × 844 Edge touch simulation showed Crystal Aegis and a Lightbringer Prism Guard during their casts. Both disappeared on profile normalization and natural expiry (4 and 4.2 seconds in this fixture). Field guide checks passed with 12 cues and 40 control cases. Production build and all 16 engineering checks passed.
+- Legacy suite limitations. The older Cryomancer sweep expects every Waverider ability to have the original frost form, including later summons. It failed before the change. Garden/Grave and Oathkeeper identity sweeps require absent reference snapshots. These are separate from the passing targeted checks.
+
 ## Main menu and deployment · standalone prototype retired
 
 - Removed the separate Godot project, web export, engine distribution, editor assets, dedicated checks and build steps. The launcher and its controller focus entry are gone. The main game still owns its shoulder, first-person and overhead cameras. The save format and storage keys are unchanged.

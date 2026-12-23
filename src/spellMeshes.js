@@ -211,7 +211,7 @@ export function spellMeshes(game,pass,scene){
  }
  for(const k of ['bubbleWard','haloAegis','prismGuard']){
   const buff=p.buffs?.[k];
-  if(buff&&(buff.timer>0||buff.until>now)){shell(p.x,p.y,base,33,k==='bubbleWard'?2:0,now*.4,.71);break;}
+  if(buff?.until>now){shell(p.x,p.y,base,33,k==='bubbleWard'?2:0,now*.4,.71);break;}
  }
  for(const events of [w.effects,w.combatEffects])for(const event of events||[]){
   if(!event||onGround(event))continue;

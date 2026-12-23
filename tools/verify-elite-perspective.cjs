@@ -20,18 +20,25 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
    const g={player:p,world:w,canvas,ctx,keys:new Set(),input:{shoulderView:true},orbit:createOrbit()};
    const enemy={id:'example',name:'Grave Watch',x:880,y:680,hp:100,maxHp:150,kind:'hollowling',archetype:'hollowling',dirX:0,dirY:1,r:15};
    w.enemies=[enemy];
+   const glyphs=[],paint=ctx.drawImage.bind(ctx);
+   ctx.drawImage=(image,...args)=>{
+    if(image.width===11&&image.height===11)glyphs.push(image.toDataURL());
+    paint(image,...args);
+   };
    const labels=[],write=ctx.fillText.bind(ctx);
    ctx.fillText=(s,...args)=>{labels.push(s);write(s,...args);};
-   const render=()=>{labels.length=0;if(!drawThirdPerson(g))throw Error('Missing perspective view');};
+   const render=()=>{glyphs.length=labels.length=0;if(!drawThirdPerson(g))throw Error('Missing perspective view');};
    g.orbit.firstPerson=true;
    await prepareWorldArt(render);
+   const instant=performance.now();
+   Object.defineProperty(performance,'now',{value:()=>instant});
    const panel=document.createElement('canvas');panel.width=1280;panel.height=1080;
    const out=panel.getContext('2d');
    const ids=Object.keys(ELITE_MODIFIERS),samples=[];
    function compare(before,after){
     let n=0;
     for(let i=0;i<before.length;i+=4)
-     if(Math.abs(before[i]-after[i])+Math.abs(before[i+1]-after[i+1])+Math.abs(before[i+2]-after[i+2])>90)n++;
+     if(Math.abs(before[i]-after[i])+Math.abs(before[i+1]-after[i+1])+Math.abs(before[i+2]-after[i+2])>22)n++;
     return n;
    }
    for(let view=0;view<2;view++){
@@ -47,15 +54,16 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
      const pixels=compare(before,ctx.getImageData(255,118,290,220).data);
      if(!view)out.drawImage(canvas,240,35,320,360,i%4*320,Math.floor(i/4)*360,320,360);
      enemy.y=350;render();
-     const read=labels.some(s=>s.includes(ELITE_MODIFIERS[id].name));
-     samples.push({id,view,pixels,read});
+     const read=glyphs.length===1&&!labels.some(s=>s.includes(ELITE_MODIFIERS[id].name));
+     const glyph=glyphs[0];
+     samples.push({id,view,pixels,read,glyph});
     }
    }
    w.enemies=[['freezer','artillery','waller'],['regenerator','shocker'],['vortex','molten']].map((ids,i)=>({...enemy,
     id:'group'+i,x:880+(i-1)*185,y:395,eliteHealing:false,eliteModifier:ids[0],eliteModifiers:ids}));
    g.orbit.firstPerson=true;render();
    out.drawImage(canvas,0,0,800,450,0,720,640,360);
-   const stacked=labels.slice();
+   const stacked=glyphs.slice();
    g.orbit.firstPerson=false;render();
    out.drawImage(canvas,0,0,800,450,640,720,640,360);
    const hazards=document.createElement('canvas');hazards.width=1280;hazards.height=1080;
@@ -80,17 +88,40 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright');
      if(active)output.drawImage(canvas,0,0,800,450,index%3*426,Math.floor(index/3)*270,426,270);
     }
    }
-   return {samples,stacked,phases,hazards:hazards.toDataURL(),png:panel.toDataURL()};
+   const portrait=document.createElement('canvas');
+   portrait.width=canvas.width=390;portrait.height=canvas.height=844;
+   w.networkGuest=false;w.enemies=[enemy];enemy.eliteModifiers=['regenerator','freezer'];enemy.eliteModifier='regenerator';
+   enemy.y=650;enemy.eliteHealing=false;enemy.eliteGuardActive=false;
+   g.orbit.firstPerson=false;render();
+   portrait.getContext('2d').drawImage(canvas,0,0);
+   const mobile=glyphs.length;
+   const {drawEncounterEnemy}=await import('./src/render.js');
+   const classicIds=[...ids,'swift','frozen','burning','vampiric','summoner','fleeing','blink','armoured','charger','poisoned'];
+   canvas.width=900;canvas.height=480;
+   ctx.fillStyle='#3f4036';ctx.fillRect(0,0,900,480);glyphs.length=0;
+   for(const [i,id] of classicIds.entries()){
+    const e={...enemy,x:75+i%6*150,y:130+Math.floor(i/6)*160,eliteModifier:id,eliteModifiers:[]};
+    drawEncounterEnemy(ctx,e,w,{x:0,y:0});
+   }
+   const classic=new Set(glyphs).size;
+   return {samples,stacked,phases,mobile,classic,classicPng:canvas.toDataURL(),portrait:portrait.toDataURL(),hazards:hazards.toDataURL(),png:panel.toDataURL()};
   });
   fs.mkdirSync('tmp/elite-review',{recursive:true});
+  fs.writeFileSync('tmp/elite-review/classic.png',Buffer.from(report.classicPng.split(',')[1],'base64'));
   fs.writeFileSync('tmp/elite-review/views.png',Buffer.from(report.png.split(',')[1],'base64'));
   fs.writeFileSync('tmp/elite-review/hazards.png',Buffer.from(report.hazards.split(',')[1],'base64'));
-  console.log(report.stacked,report.phases.length,'hazard phases');
+  fs.writeFileSync('tmp/elite-review/portrait.png',Buffer.from(report.portrait.split(',')[1],'base64'));
+  console.log(report.stacked.length,report.phases.length,'hazard phases');
   assert(report.phases[4].some(s=>s.includes('Locked')));
   assert(report.phases[22].some(s=>s.includes('Healing')));
   assert.deepEqual(errors,[]);
   assert.equal(report.samples.length,16);
   assert(report.samples.every(s=>s.read&&s.pixels>20));
-  assert(report.stacked.some(s=>s.includes('Freezer')&&s.includes('Artillery')&&s.includes('Waller')));
+  assert.equal(new Set(report.samples.map(s=>s.glyph)).size,8);
+  assert.equal(report.stacked.length,7);
+  for(const sample of report.samples.filter(s=>s.view===0&&s.id!=='bulwark'))assert(report.stacked.includes(sample.glyph),sample.id);
+  assert.equal(report.mobile,2);
+  assert.equal(report.classic,18);
+  console.log('PASS first-person and shoulder icons, distant stacks, classic and portrait');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

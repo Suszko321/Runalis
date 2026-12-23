@@ -5,11 +5,22 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=requ
  await page.evaluate(async()=>{
   const {PROFILE_KEY,createSaveState}=await import('/src/gameSave.js'),{createPlayer,chooseClass}=await import('/src/player.js');const g=wardGame(),p=createPlayer('Legacy Ward');chooseClass(p,'waverider');
   const state=createSaveState({player:p,world:g.world});state.player.buffs={bubbleWard:{until:36000,flatAbsorb:20,duration:8}};state.player.visuals={bubbleWardUntil:36000,bubbleWardFlatAbsorb:20,bubbleWardMorph:'base'};
+  state.player.buffs.defense={cryo:true,timer:4,reduction:.24};
+  for(const id of ['haloAegis','prismGuard']){
+   state.player.buffs[id]={until:36000,flatAbsorb:10};
+   state.player.visuals[id+'Until']=36000;
+   state.player.visuals[id+'FlatAbsorb']=10;
+  }
+  state.player.lightbringer.firstSunriseUntil=36000;
   removeEventListener('beforeunload',g.beforeUnload);localStorage.setItem(PROFILE_KEY,JSON.stringify({legacyWard:{id:'legacyWard',name:p.name,updated:1,state}}));
  });
  await page.reload();await page.locator('[data-load="legacyWard"]').click();await page.waitForFunction(()=>wardGame()?.started);
- assert(await page.evaluate(()=>!wardGame().player.buffs?.bubbleWard&&!wardGame().player.visuals?.bubbleWardUntil));
- console.log('PASS real browser profile reload repairs legacy saved bubble without casting');
+ assert(await page.evaluate(()=>{
+  const p=wardGame().player;
+  return !p.buffs?.defense&&!p.lightbringer.firstSunriseUntil&&['bubbleWard','haloAegis','prismGuard'].every(id=>
+   !p.buffs?.[id]&&!p.visuals?.[id+'Until']&&!p.visuals?.[id+'FlatAbsorb']);
+ }));
+ console.log('PASS real profile reload clears legacy ice, water and gold shields');
  const result=await page.evaluate(async()=>{
   const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js'),{useAbility}=await import('/src/combat.js'),{drawActionStateVisuals}=await import('/src/combatVisualsRenderer.js'),{normalizeProfileSave}=await import('/src/saveProfiles.js'),{unlockActiveAbility}=await import('/src/abilityLoadoutSystem.js');
   const actual=performance.now.bind(performance);let clock=100;Object.defineProperty(performance,'now',{value:()=>clock*1000,configurable:true});

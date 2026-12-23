@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
-import {useAbility,updateSummons,updateEnemies} from '../src/combat.js';
+import {useAbility,updateCombat,updateSummons,updateEnemies} from '../src/combat.js';
 import {beginBasicEnemyAttack} from '../src/enemyAttackPresentation.js';
 import {normalizeProfileSave} from '../src/saveProfiles.js';
 import {unlockActiveAbility} from '../src/abilityLoadoutSystem.js';
@@ -31,6 +31,23 @@ function cast(p,w,id,morph){
  unlockActiveAbility(p,id,{autoAssignEmpty:false});
  if(morph){getAbilityMastery(p,id,true).level=20;assert(selectAbilityMorph(p,id,morph,now).ok);}
  const logs=[];assert(useAbility(id,p,w,message=>logs.push(message),now,aim),logs.join('; '));
+}
+for(const id of ['hydromancerBubbleWard','hydromancerMendingCurrent','hydromancerDelugeCrown','waveriderTideMirror']){
+ const {party,world}=fixture();
+ cast(party[1],world,id,'cryomancer');
+ const duration=party[1].buffs.defense.timer;
+ for(const actor of party)assert(actor.buffs.defense?.cryo,id+' granted armor');
+ for(let i=1;i<=Math.ceil(duration*20)+1;i++){
+  now+=.05;
+  for(const actor of party)updateCombat(actor,world,aim,.05,now,()=>{});
+  if(i===1)for(const actor of party)assert(Math.abs(actor.buffs.defense.timer-(duration-.05))<1e-6,id+' should count down once');
+ }
+ for(const actor of party)assert(!actor.buffs.defense,id+' should expire without taking damage');
+ if(id==='hydromancerBubbleWard'){
+  cast(party[1],world,'hydromancerMendingCurrent','cryomancer');
+  assert(party[1].buffs.defense.reduction<.24,'Expired armor cannot increase the next ward');
+ }
+ console.log('PASS',id,'expires on all four players');
 }
 const foe={id:'foe',kind:'rat',name:'Rat',x:350,y:320,hp:1000,maxHp:1000,damage:30,r:10};
 for(let slot=0;slot<4;slot++)for(const morph of [null,'sunken','cryomancer'])for(const id of ['hydromancerMendingCurrent','hydromancerBubbleWard']){

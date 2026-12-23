@@ -15,8 +15,7 @@ import {drawMalakarGround,drawMalakarTelegraphs,drawMalakarActor} from './malaka
 import {drawUpstairsInterior} from './upstairsInteriorArt.js';
 import {drawLivingWorld} from './worldAtmosphereRenderer.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
-import {drawEliteBody,modifierKinds} from './eliteAspects.js';
-import {classicBrush} from './eliteBrush.js';
+import {drawClassicAura,modifierKinds} from './eliteAspects.js';
 import {drawEchorynForest,drawEchorynDebug} from './echorynRenderer.js';
 import {drawOrrakaiWalls,drawOrrakaiOverhead,queueOrrakaiPerimeterLayers} from './orrakaiRenderer.js';
 import {drawLastDawnKeepGround,queueLastDawnKeepLayers,drawLastDawnKeepRoof} from './lastDawnKeepArt.js';
@@ -244,9 +243,7 @@ export function drawDefeatedActor(ctx,fall,a,world,camera){
 export function drawEncounterEnemy(ctx,enemy,world,camera,options={}){
   if(!options.bodyOnly){
     if(!options.perspective&&!camera.perspective&&(enemy.eliteModifier||enemy.eliteModifiers?.length)){
-      ctx.save();
-      drawEliteBody(classicBrush(ctx,camera),enemy,modifierKinds(enemy),world,()=>0,performance.now()/1000);
-      ctx.restore();
+      drawClassicAura(ctx,enemy,camera,modifierKinds(enemy),performance.now()/1000);
     }
     observeLivingActor(enemy);
     const {hurt,recoil}=vitalityPose(enemy);

@@ -47,10 +47,7 @@ export function normalizeProfileSave(profile, options = {}) {
   // would otherwise reappear when a new session reaches the old timestamp.
   delete player.poiArrival;
   delete player.poiTransitionText;
-  // Bubble Ward is a temporary session effect. Its performance-clock expiry
-  // has no meaning after logout/reload. Copy nested state before scrubbing so
-  // autosaving cannot remove protection from the live character or allies.
-  clearSessionBubbleWard(player);
+  clearSessionWards(player);
 
   if(profile&&!profile.skillState&&profile.skills)delete player.skillState;
   if(profile&&!profile.abilityLayoutVersion)delete player.abilityLayoutVersion;
@@ -140,11 +137,10 @@ export function normalizeProfileSave(profile, options = {}) {
   player.skillTreeProgress = normalizeRecordMap(player.skillTreeProgress || player.skillTree?.spent);
 
   player.summons = Array.isArray(player.summons) ? player.summons.map(summon=>{
-    const temporaryDefense=summon?.buffs?.defense?.faeSpiritWard||['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(summon?.buffs?.defense?.sourceAbilityId);
-    if(!summon?.buffs?.bubbleWard&&!summon?.visuals?.bubbleWardUntil&&!temporaryDefense&&!summon?.faeSpiritPose)return summon;
-    const copy={...summon};clearSessionBubbleWard(copy);
+    if(!summon?.buffs&&!summon?.visuals&&!summon?.faeSpiritPose)return summon;
+    const copy={...summon};
+    clearSessionWards(copy);
     delete copy.faeSpiritPose;
-    if(temporaryDefense)delete copy.buffs.defense;
     return copy;
   }) : [];
   player.traps = Array.isArray(player.traps) ? player.traps : [];
@@ -187,21 +183,27 @@ export function normalizeProfileSave(profile, options = {}) {
   return migrated;
 }
 
-function clearSessionBubbleWard(actor){
+// Ward deadlines use the current page's clock. Ice armor counts down in
+// combat, but its cast also belongs to this session. Copy the containers
+// before stripping either form so autosaves leave live protection alone.
+function clearSessionWards(actor){
   actor.buffs={...actor.buffs};
-  delete actor.buffs.bubbleWard;
   actor.visuals={...actor.visuals};
-  delete actor.visuals.bubbleWardUntil;
-  delete actor.visuals.bubbleWardFlatAbsorb;
+  for(const id of ['bubbleWard','prismGuard','haloAegis']){
+    delete actor.buffs[id];
+    delete actor.visuals[id+'Until'];
+    delete actor.visuals[id+'FlatAbsorb'];
+  }
   delete actor.visuals.bubbleWardMorph;
+  const armor=actor.buffs.defense;
+  if(armor?.cryo||armor?.faeSpiritWard||['hydromancerMendingCurrent','hydromancerBubbleWard'].includes(armor?.sourceAbilityId)){
+    delete actor.buffs.defense;
+  }
+  if(actor.lightbringer)actor.lightbringer={...actor.lightbringer,firstSunriseUntil:0};
 }
 
 function scrubHeavyAttackRuntimeState(player) {
-  if(player.buffs?.faeWings||player.buffs?.defense?.faeSpiritWard){
-    player.buffs={...player.buffs};
-    delete player.buffs.faeWings;
-    if(player.buffs.defense?.faeSpiritWard)delete player.buffs.defense;
-  }
+  delete player.buffs.faeWings;
   player.combatState={};
   player.actionState={};
   delete player.abilityCharge;

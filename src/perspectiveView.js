@@ -1,6 +1,6 @@
 import {drawOrchardDetail} from './orchardModels.js';
 import {eliteBrush} from './eliteBrush.js';
-import {drawEliteBody,modifierKinds,modifierNames} from './eliteAspects.js';
+import {drawPerspectiveAura,modifierKinds,drawModifierIcons} from './eliteAspects.js';
 import {drawEliteHazards} from './eliteHazardVolumes.js';
 import {drawBossVolumes} from './bossSpectacle.js';
 import {buildFixture} from './thresholdArt.js';
@@ -248,13 +248,11 @@ function populate(game,r,c,g,actor){
   if(type==='enemy'){
    drawBossVolumes(pass,o,h,g.light);
    const ids=modifierKinds(o);
-   if(ids.length)drawEliteBody(drawElite,o,ids,w,z,time,Math.sqrt(d(o)));
+   if(ids.length)drawPerspectiveAura(pass,c,o,h,ids,time);
    if(near||v.lock===o||ids.length&&d(o)<760*760){
-    const role=ids.length?modifierNames(ids):'';
     const state=o.eliteHealing?'Healing':o.eliteGuardActive?'Guarding':'';
-    const height=boss?113:ids.length===3?107:ids.length?86:71;
-    g.labels.push({x:o.x,y:o.y,h:h+height,enemy:o,text:o.lastwatchDisplayName||o.name||o.kind,
-     modifiers:state?role+' · '+state:role});
+    g.labels.push({x:o.x,y:o.y,h:h+(boss?113:o.lastwatchCastellan?90:71),enemy:o,
+     text:o.lastwatchDisplayName||o.name||o.kind,modifiers:ids.length?ids:null,state});
    }
   }
   if(type==='npc'&&near)g.labels.push({x:o.x,y:o.y,h:h+(o.steamhallArt==='cat'?31:69),text:o.name,npc:true});
@@ -320,37 +318,34 @@ function overlay(game,c,g){
  for(const o of g.labels){
   const s=c.project(o.x,o.y,o.h);
   const lock=o.enemy&&o.enemy===v.lock;
-  if((o.stairs||o.modifiers)&&s.depth>3&&s.y<46)s.y=46;
+  const distance=Math.hypot(o.x-p.x,o.y-p.y);
+  const compact=o.modifiers&&!lock&&distance>305&&!o.state;
+  const iconSize=compact?17:22;
+  const iconWidth=o.modifiers?o.modifiers.length*(iconSize+2)-2:0;
+  const title=o.state?o.text+' · '+o.state:o.text;
+  // Keep the fixed-pixel health strip and glyphs above distant heads.
+  if(o.modifiers)s.y-=compact?10:13;
+  if((o.stairs||o.modifiers)&&s.depth>3)s.y=Math.max(s.y,compact?iconSize:lock?62:46);
   if(c.firstPerson&&lock&&s.y<48){s.y=48;s.x=W/2+66;}
-  if(!o.text||s.depth<3||s.x<0||s.x>W||s.y<18||s.y>H*.87)continue;
-  if(!lock&&(Math.hypot(o.x-p.x,o.y-p.y)>(o.modifiers?760:o.stairs?400:236)||!hasCastPath(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
-  const labelWidth=o.modifiers?Math.max(84,ctx.measureText(o.text).width,ctx.measureText(o.modifiers).width)+10:134;
-  // A distant pack gets compact titles. Let neighbouring labels step
-  // up just enough to clear one another without moving the health bars.
-  const compact=o.modifiers&&!lock&&Math.hypot(o.x-p.x,o.y-p.y)>305;
-  const clashes=()=>placed.some(a=>Math.abs(a.x-s.x)<(a.labelWidth+labelWidth)*.5&&Math.abs(a.y-s.y)<(a.compact&&compact?size+4:a.elite||o.modifiers?46:36));
-  if(compact&&s.y>64&&clashes())s.y-=size+5;
+  if(!o.text||s.depth<3||s.x<0||s.x>W||s.y<17||s.y>H*.87)continue;
+  if(!lock&&(distance>(o.modifiers?760:o.stairs?400:236)||!hasCastPath(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
+  const labelWidth=compact?iconWidth+5:o.modifiers?Math.max(84,ctx.measureText(title).width,iconWidth)+10:134;
+  const clashes=()=>placed.some(a=>Math.abs(a.x-s.x)<(a.labelWidth+labelWidth)*.5&&Math.abs(a.y-s.y)<(a.compact&&compact?iconSize+3:a.elite||o.modifiers?50:36));
+  if(o.modifiers&&s.y>68&&clashes())s.y-=iconSize+3;
   if(!lock&&clashes())continue;
   s.labelWidth=labelWidth;s.elite=!!o.modifiers;s.compact=compact;
   placed.push(s);
-  if(compact){
-   const half=ctx.measureText(o.modifiers).width*.5+6;
-   text(o.modifiers,Math.max(half,Math.min(W-half,s.x)),s.y,'#f8d68d');
-   continue;
+  if(o.modifiers){
+   const x=Math.max(iconWidth/2,Math.min(W-iconWidth/2,s.x));
+   drawModifierIcons(ctx,o.modifiers,x,compact?s.y:s.y-size-iconSize/2-2,iconSize);
   }
-  text(o.text,s.x,s.y,o.enemy?'#ffd3aa':'#f6e6c9');
+  if(compact)continue;
+  text(title,s.x,s.y,o.enemy?(o.enemy.eliteHealing?'#bbf69a':'#ffd3aa'):'#f6e6c9');
   if(o.enemy){
    const width=lock?92:65;
    ctx.fillStyle='#190e0d';ctx.fillRect(s.x-width/2-1,s.y+4,width+2,7);
    ctx.fillStyle='#cb4934';ctx.fillRect(s.x-width/2,s.y+5,width*Math.min(1,o.enemy.hp/(o.enemy.maxHp||o.enemy.hp)),4);
-   if(o.modifiers){
-    ctx.save();
-    ctx.font='bold '+Math.max(11,size-1)+'px Georgia, serif';
-    const half=ctx.measureText(o.modifiers).width*.5+6;
-    text(o.modifiers,Math.max(half,Math.min(W-half,s.x)),s.y-size-2,o.enemy.eliteHealing?'#bbf69a':'#edd394');
-    ctx.restore();
-   }
-   if(lock)text('◆',s.x,s.y-(o.modifiers?size+21:20));
+   if(lock)text('◆',s.x,s.y-(o.modifiers?size+iconSize+9:20));
   }
  }
  // One small indicator per side warns of a nearby opponent outside the view.

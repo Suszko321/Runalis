@@ -344,6 +344,16 @@ export function updateCombat(player, world, input, dt, now, log) {
   ensureCombatState(player);
   ensureAbilityProjectileState(player);
 
+  // Fae wards maintain their own absolute expiry. Other armor uses
+  // simulation time and must finish even when the player takes no hits.
+  if(!updateFaeSpiritWard(player,now)){
+    const armor=player.buffs?.defense;
+    if(armor?.timer!=null){
+      armor.timer=Math.max(0,armor.timer-dt);
+      if(!armor.timer)delete player.buffs.defense;
+    }
+  }
+
   if (isPvpActorEliminated(player, world)) {
     clearThornbinderForms(player,now);
     clearSunkenPressure(player);
@@ -365,7 +375,6 @@ export function updateCombat(player, world, input, dt, now, log) {
 
   const safeInput = input || buildFallbackInputFromPlayer(player);
 
-  updateFaeSpiritWard(player,now);
   if (player.classId==='thornbinder' || player.thornbinderFormVisual) updateThornbinderForms(player,world,thornbinderFormHooks(player,world,log,now));
   updateVampire(player,world,safeInput,dt,now,combatTechniqueHooks(player,world,log,now,safeInput));
   updateOutOfCombatRecovery(player,world,safeInput,dt,now);
