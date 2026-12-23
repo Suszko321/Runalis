@@ -19,7 +19,21 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),assert=
    s.reviewAnimation='idle';s.reviewAnimationTime=0;c.clearRect(0,0,360,230);drawSummonArt(c,s,stage,180,180);const rose=c.getImageData(0,0,360,230).data;c.clearRect(0,0,360,230);drawSummonArt(c,{...s,summonMorph:'base'},stage,180,180);const standard=c.getImageData(0,0,360,230).data;let intersection=0,union=0;for(let i=3;i<rose.length;i+=4){if(rose[i]&&standard[i])intersection++;if(rose[i]||standard[i])union++;}const silhouetteOverlap=intersection/union;if(silhouetteOverlap>.78)throw Error('Base silhouette reused '+stage);
    checks.push({stage,frames:12,uniqueWalkingPoses:6,footDrift:Math.max(...feet)-Math.min(...feet),silhouetteOverlap,source:profile.sheet,nativeScale:true,binaryAlpha:true});
   }
-  const r=combatReview;r.reset('thornbinder');r.game.dev.equip(['thornbinderSummonThornlings','thornbinderSummonElderThornbeast',null,null,'block']);for(const id of r.game.player.loadout.abilitySlots.filter(x=>x!=='block'&&x)){r.game.dev.setMastery(id,20);selectAbilityMorph(r.game.player,id,'petalknight',100);}const p=r.game.player,w=r.game.world;w.enemies=[];p.maxSpirit=p.spirit=10000;const input={combatAimX:1,combatAimY:0,hasAim:true};Object.defineProperty(performance,'now',{value:()=>100000,configurable:true});if(!useAbility(0,p,w,()=>{},100,input)||!useAbility(1,p,w,()=>{},100,input))throw Error('Could not summon both groups');p.x=530;
+  const r=combatReview;r.reset('thornbinder');
+  const {unlockActiveAbility}=await import('/src/abilityLoadoutSystem.js');
+  const {getAbilityMastery}=await import('/src/abilityMasterySystem.js');
+  const {migratePlayer}=await import('/src/player.js');
+  const p=r.game.player,w=r.game.world;w.enemies=[];p.skillState.combat.level=40;
+  for(const skill of Object.values(p.skillState.skills))skill.level=40;
+  migratePlayer(p);p.spiritAwakened=true;p.maxSpirit=p.spirit=10000;
+  const input={combatAimX:1,combatAimY:0,hasAim:true};
+  Object.defineProperty(performance,'now',{value:()=>100000,configurable:true});
+  for(const id of ['thornbinderSummonThornlings','thornbinderSummonElderThornbeast']){
+   unlockActiveAbility(p,id,{autoAssignEmpty:false});getAbilityMastery(p,id,true).level=20;
+   selectAbilityMorph(p,id,'petalknight',100);
+   if(!useAbility(id,p,w,()=>{},100,input))throw Error('Could not summon '+id);
+  }
+  p.x=530;
   const movement=new Map(p.summons.map(s=>[s,new Set()]));for(let i=0;i<100;i++){const now=100+(i+1)/60;Object.defineProperty(performance,'now',{value:()=>now*1000,configurable:true});updateCombat(p,w,input,1/60,now,()=>{});updateSummons(1/60,p,w,()=>{},now);for(const s of p.summons){const pose=petalSummonPose(s);if(pose.moving)movement.get(s).add(pose.frame);}}
   for(const frames of movement.values())if(frames.size<6)throw Error('Actual follow movement did not use the six-frame gait');r.draw(102);r.renderHud();
   return {checks,actualFollowing:Array.from(movement,([s,frames])=>({source:s.sourceAbilityId,stage:s.evolutionStage,walkFrames:[...frames].sort()})),summons:p.summons.length};

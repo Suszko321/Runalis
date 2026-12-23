@@ -1,11 +1,10 @@
 {
   "name": "grave-evolution-lich-knight",
-  "source": "assets/art/source/gravecaller-evolution/lich-knight.png",
-  "reference": "assets/art/sprites/lich-deathknight.png",
   "cellWidth": 192,
   "cellHeight": 192,
-  "columns": 4,
+  "columns": 16,
   "rows": 4,
+  "reference": "assets/art/sprites/lich-deathknight.png",
   "masteryRows": [
     1,
     5,
@@ -14,10 +13,22 @@
   ],
   "originalMastery": 10,
   "poses": [
-    "idle",
-    "walk1",
-    "walk2",
-    "attack"
+    "travel1",
+    "travel2",
+    "travel3",
+    "travel4",
+    "travel5",
+    "travel6",
+    "travel7",
+    "travel8",
+    "attack1",
+    "attack2",
+    "attack3",
+    "attack4",
+    "attack5",
+    "attack6",
+    "attack7",
+    "attack8"
   ],
   "pivot": [
     96,
@@ -183,104 +194,6 @@
       250,
       242,
       206
-    ]
-  ],
-  "rects": [
-    [
-      63,
-      121,
-      65,
-      65
-    ],
-    [
-      253,
-      122,
-      69,
-      64
-    ],
-    [
-      445,
-      121,
-      68,
-      65
-    ],
-    [
-      638,
-      103,
-      68,
-      83
-    ],
-    [
-      56,
-      299,
-      79,
-      79
-    ],
-    [
-      245,
-      299,
-      85,
-      79
-    ],
-    [
-      441,
-      299,
-      77,
-      79
-    ],
-    [
-      632,
-      286,
-      79,
-      92
-    ],
-    [
-      44,
-      461,
-      103,
-      109
-    ],
-    [
-      230,
-      463,
-      114,
-      107
-    ],
-    [
-      428,
-      464,
-      102,
-      106
-    ],
-    [
-      620,
-      449,
-      100,
-      121
-    ],
-    [
-      38,
-      636,
-      116,
-      126
-    ],
-    [
-      228,
-      639,
-      120,
-      123
-    ],
-    [
-      422,
-      641,
-      115,
-      121
-    ],
-    [
-      613,
-      636,
-      120,
-      126
     ]
   ]
 }

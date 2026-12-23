@@ -1,3 +1,4 @@
+import {creaturePose} from './creatureMotion.js';
 import {asset} from './spriteArt.js';
 import {gravecallerMotionPose,gravecallerBodyOffset} from './gravecallerSummonMotion.js';
 import {LICH_FORMS,BOUND_DEAD_FORMS,isBoundDeadMorph} from './lichSummonSystem.js';
@@ -28,8 +29,9 @@ export function drawGreaterLichArt(ctx,s,x,y){
  const a=asset(profile?.name||`lich-${s.summonMorph}`);if(!a?.ready)return false;
  const knight=s.summonMorph==='deathknight';
  const w=profile?.width||(knight?128:96),h=profile?.height||(knight?144:112),scale=profile?.scale||(knight?1:.8);
- const {frame,bob,facing}=gravecallerMotionPose(s);
- const offset=gravecallerBodyOffset(profile?.name||`lich-${s.summonMorph}`,frame,scale);
+ const pose=gravecallerMotionPose(s),bob=pose.bob;
+ const {frame,facing}=bound?pose:creaturePose(s,pose);
+ const offset=bound?gravecallerBodyOffset(profile.name,frame,scale):0;
  const art=outlinedFrame(a.image,frame,w,h);
  ctx.save();ctx.translate(Math.round(x),Math.round(y+16+bob));ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
  ctx.drawImage(art,offset-Math.round((w/2+1)*scale),-Math.round((h-5)*scale),Math.round((w+2)*scale),Math.round((h+2)*scale));

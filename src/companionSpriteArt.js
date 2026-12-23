@@ -1,16 +1,16 @@
-// Allied variants of the authored four-frame pixel atlases. Source sheets stay
+import {creaturePose,motionActor} from './creatureMotion.js';
+// Allied variants of the authored sixteen-frame pixel atlases. Source sheets stay
 // untouched: recolouring happens once per loaded image, never each frame.
 import { asset } from './spriteArt.js';
 
 export const COMPANION_SPRITES = Object.freeze({
-  wolf: Object.freeze({ sheet:'enemies-core', row:1, width:80, height:96, pivot:90,
+  wolf: Object.freeze({ sheet:'stride-wolf',row:0,width:96, height:96, pivot:90,
     ramp:['#142533','#345e79','#79adc4','#dbf5f1'], accent:'#6df4df' }),
-  sovereignWolf:Object.freeze({sheet:'enemies-core',row:1,width:80,height:96,pivot:90,ramp:['#2e2932','#80603f','#c8ad72','#fff0bd'],accent:'#f4d984'}),
-  miniDemon: Object.freeze({ sheet:'summons-evolved', row:3, width:96, height:112, pivot:106,
+  sovereignWolf:Object.freeze({sheet:'stride-wolf',row:0,width:96,height:96,pivot:90,ramp:['#2e2932','#80603f','#c8ad72','#fff0bd'],accent:'#f4d984'}),
+  miniDemon: Object.freeze({ sheet:'stride-imp', row:0, width:96, height:112, pivot:106,
     ramp:['#2b203a','#78579d','#ba8de0','#f0dfff'], accent:'#68f4df' })
 });
 const variants = new Map();
-const facings = new WeakMap();
 const rgb = hex => [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 
 export function companionAnimationFrame(summon, now=performance.now()/1000) {
@@ -23,7 +23,7 @@ function companionVariant(kind, image) {
   if(cached?.source===image)return cached.canvas;
   if(typeof document==='undefined')return null;
   const config=COMPANION_SPRITES[kind], canvas=document.createElement('canvas');
-  canvas.width=config.width*4;canvas.height=config.height;
+  canvas.width=config.width*16;canvas.height=config.height;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(image,0,config.row*config.height,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height), ramp=config.ramp.map(rgb),accent=rgb(config.accent);
@@ -31,7 +31,10 @@ function companionVariant(kind, image) {
     const d=pixels.data;if(!d[i+3])continue;
     const r=d[i],g=d[i+1],b=d[i+2],light=.2126*r+.7152*g+.0722*b;
     if(Math.max(r,g,b)<22)continue; // retain the sprite's crisp ink outlines
-    if(r>145&&g<125&&r>g*1.24&&r>b*1.25) {
+    // Only bright ember pixels belong to the pact accent. The new imp's
+    // copper wing edges use the same warm hue at much lower intensity.
+    const ember=kind==='miniDemon'?r>210&&g>75&&g>b*1.4:r>145&&g<125&&r>g*1.24&&r>b*1.25;
+    if(ember) {
       const strength=.5+Math.min(1,Math.max(r,g,b)/255)*.5;
       for(let c=0;c<3;c++)d[i+c]=Math.round(accent[c]*strength);
     } else {
@@ -47,11 +50,9 @@ export function drawCompanionSprite(ctx,summon,x,y) {
   const config=COMPANION_SPRITES[artKind];if(!config)return false;
   const loaded=asset(config.sheet);if(!loaded?.ready)return false;
   const image=companionVariant(artKind,loaded.image);if(!image)return false;
-  const frame=companionAnimationFrame(summon),scale=summon.direWolf?1.25:summon.kind==='miniDemon'?.75:1;
-  const facing=Math.abs(summon.dirX||0)>.05?(summon.dirX<0?-1:1):(facings.get(summon)||1);
-  facings.set(summon,facing);
+  const {frame,facing}=creaturePose(summon),scale=summon.direWolf?1.25:summon.kind==='miniDemon'?.75:1;
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
-  drawCompanionMark(ctx,config.accent);
+  if(motionActor(summon)===summon)drawCompanionMark(ctx,config.accent);
   ctx.drawImage(image,frame*config.width,0,config.width,config.height,
     -Math.round(config.width*scale/2),16-Math.round(config.pivot*scale),Math.round(config.width*scale),Math.round(config.height*scale));
   ctx.restore();return true;

@@ -1,3 +1,4 @@
+import {bindActorView} from './creatureMotion.js';
 import {drawFirstPersonHands} from './firstPersonHands.js';
 import {shoulderActor} from './shoulderAnimation.js';
 import {drawSteamSprite} from './steamhallSprites.js';
@@ -82,7 +83,7 @@ function turnActor(a,c){
   const lift=local(a.combatState.heavyChargeAimX,a.combatState.heavyChargeAimY);
   b.combatState={...a.combatState,attackDirX:aim.x,attackDirY:aim.y,heavyChargeAimX:lift.x,heavyChargeAimY:lift.y};
  }
- return b;
+ return bindActorView(b,a,c);
 }
 const aligned=(p,x,y)=>({x:p.x-x,y:p.y-y});
 function populate(game,r,c,g,actor){
@@ -211,7 +212,8 @@ function populate(game,r,c,g,actor){
    g.light(o.x-c.sin*24,o.y+c.cos*24,z(o)+49,.67);
   }
   const boss=o.isBoss||o.worldBoss||o.bossType;
-  const size=boss?254:near?124:96,foot=boss?188:near?91:73;
+  const tall=type==='summon'&&o.kind==='greaterLich';
+  const size=boss?254:tall?192:near?124:96,foot=boss?188:tall?148:near?91:73;
   const h=z(o);
   if(type==='enemy'&&(near||game.orbit.lock===o))g.labels.push({x:o.x,y:o.y,h:h+(boss?113:71),enemy:o,text:o.name||o.kind});
   if(type==='npc'&&near)g.labels.push({x:o.x,y:o.y,h:h+(o.steamhallArt==='cat'?31:69),text:o.name,npc:true});

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {beginWaveriderMotion,finishWaveriderMotion,waveriderMotionPose} from '../src/waveriderSummonMotion.js';
 import {createPlayer,chooseClass,migratePlayer} from '../src/player.js';
-import {spendSkillTreeNode} from '../src/skillTreeSystem.js';
+import {spendSkillTreeNode,selectWaveriderCorePact} from '../src/skillTreeSystem.js';
 import {assignAbilityToSlot} from '../src/abilityLoadoutSystem.js';
 import {getAbilityMastery} from '../src/abilityMasterySystem.js';
 import {selectAbilityMorph} from '../src/abilityMorphSystem.js';
 import {useAbility,updateSummons} from '../src/combat.js';
-import {WAVERIDER_SUMMONS} from '../src/waveriderSummonData.js';
+import {WAVERIDER_SUMMONS,getWaveriderSummonChoice} from '../src/waveriderSummonData.js';
 
 const morphs=['base','sunken','cryomancer'];
 const actor=(kind='reefGolem',reefFragment=false)=>({kind,reefFragment,x:300,y:300,dirX:1,dirY:0,moving:false});
@@ -79,7 +79,9 @@ for(const kind of ['reefGolem','seaNymph'])for(const morph of morphs){
   for(const skill of Object.values(p.skillState.skills))skill.level=40;
   migratePlayer(p);Object.assign(p,{x:650,y:500,spiritAwakened:true,spirit:1000,maxSpirit:1000});
   const spec=WAVERIDER_SUMMONS[kind];
-  for(const id of ['hydromancy_root','hydromancy_torrent_initiate','hydromancy_flow_discipline',spec.node])assert(spendSkillTreeNode(p,id).ok);
+  for(const id of ['hydromancy_root','hydromancy_torrent_initiate','hydromancy_flow_discipline'])assert(spendSkillTreeNode(p,id).ok);
+  if(kind==='seaNymph')assert(selectWaveriderCorePact(p,spec.id).ok);
+  assert.equal(getWaveriderSummonChoice(p),spec.id);
   getAbilityMastery(p,spec.id,true).level=10;
   if(morph!=='base')assert(selectAbilityMorph(p,spec.id,morph).ok);
   assert(assignAbilityToSlot(p,0,spec.id).ok);

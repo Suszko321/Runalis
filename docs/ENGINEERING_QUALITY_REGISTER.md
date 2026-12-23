@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Creature gait and attack frames · 2026-12-23
+
+- Source review found that both perspective cameras passed copies into animation code keyed by the original actor. Those copies lost the summon stride, enemy movement history and enemy attack phase. Camera poses now reference their simulation actor for timing, with facing and strike direction transformed into view space. Enlarged the pose area for tall Greater Lich forms.
+- Nine pixel art sequences each contain eight travel and eight attack frames. The allied wolf, mini-demon, basic Thornling, unequipped skeleton servant, Lich, Ghostly Specter and Goliath Deathknight use these strips. Wolves, sword and shield skeletons and wraiths use them on the enemy side. Equipped servants keep the body with fitted gear anchors. The Specter's old lantern was part of its painted sprites. All five mastery sizes now cast empty-handed. The five sheets whose column counts changed use the Pages release in their requests.
+- No strike timing, damage, movement speed, save, or mastery changes. Preparation samples the end of a summon cooldown in range. A hit starts the contact frame and recovery. An immediate first attack goes straight to contact. The camera and movement tests check both orientations, rotation, travel at 30/60/120 updates per second, planted stops, recall and attack release.
+- Browser checks covered 1,312 renders, all eight glide frames in both perspective views, 360 Gravecaller cases, the two Petalknight groups, gear and morphs. The enemy combat check passed for 15 archetypes, 8 bosses and 8 elite types with video recording disabled. The historical Petalknight comparison file is absent, so the same four checks ran against the pre-change gardenRecovery.js at 7f1675e. Review in Orrakai caught bright accent pixels along the mini-demon's wings. Limiting the accent to bright embers restored the violet wing shading.
+
 ## Runalis 2D · F7 first-person view · 2026-12-23
 
 - F7 toggles the solo perspective camera between eye level and the previous view. F6 still selects classic or shoulder. The editor retains F7 for playtesting. The mode stays in camera state for the session and follows area changes. Combat ranges, targeting, progression and saves are unchanged.

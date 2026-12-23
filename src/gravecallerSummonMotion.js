@@ -1,3 +1,4 @@
+import {motionActor,facingInView} from './creatureMotion.js';
 // Animation follows simulated travel, not render calls or the wall clock.
 // Keep this transient: loading a save starts with planted feet, never stale motion.
 const motions = new WeakMap();
@@ -58,7 +59,7 @@ export function finishGravecallerMotion(s, before, dt) {
 }
 
 export function gravecallerMotionPose(s) {
-  const m = motions.get(s);
+  const m = motions.get(motionActor(s));
   const review = typeof s.reviewAnimation === 'string';
   const time = review ? (s.reviewAnimationTime ?? performance.now() / 1000) : (m?.elapsed || 0);
   const moving = review ? ['walk', 'run'].includes(s.reviewAnimation) : !!m?.moving;
@@ -69,7 +70,7 @@ export function gravecallerMotionPose(s) {
   // planted idle silhouette between steps. Lesser specters still have a gait.
   const frame = attack ? 3 : !moving ? 0 : floating ? (phase < .5 ? 1 : 2) : cycle[Math.floor(phase * cycle.length)];
   return {frame, moving, attack, phase,
-    facing: review ? ((s.dirX || 0) < 0 ? -1 : 1) : (m?.facing || ((s.dirX || 0) < 0 ? -1 : 1)),
+    facing: review ? ((s.dirX || 0) < 0 ? -1 : 1) : facingInView(s,m?.facing || ((s.dirX || 0) < 0 ? -1 : 1)),
     bob: floating ? Math.round(Math.sin(time * 2.4)) : 0};
 }
 
@@ -77,8 +78,6 @@ export function gravecallerMotionPose(s) {
 // bounds between poses, so align the body instead of the bounding-box centre.
 // Integer source-pixel offsets preserve the original pixels and body proportions.
 const bodyOffsets = {
-  'lich-deathknight': [0, -10, -9, -13],
-  'lich-acolyte': [0, -10, -9, -9],
   'bound-dead-specter': [0, -2, -3, -11],
   'bound-dead-knight': [0, -2, -3, -4],
   skeletonServant: [0, -3, -6, -7],

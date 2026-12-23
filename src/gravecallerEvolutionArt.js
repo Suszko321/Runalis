@@ -1,3 +1,4 @@
+import {creaturePose} from './creatureMotion.js';
 import {asset} from './spriteArt.js';
 import {gravecallerMotionPose} from './gravecallerSummonMotion.js';
 
@@ -19,7 +20,8 @@ export function drawGravecallerEvolutionArt(ctx,s,presentation,x,y){
  if(!name||name==='skeleton')return false;
  const profile=gravecallerEvolutionFrame(name,presentation.tier);if(!profile)return false;
  if(!profile.record.ready)return true;
- const {frame,bob,facing}=gravecallerMotionPose(s),{width,height,row}=profile;
+ const pose=gravecallerMotionPose(s),bob=pose.bob,{width,height,row}=profile;
+ const {frame,facing}=s.kind==='greaterLich'?creaturePose(s,pose):pose;
  ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y+16+bob));ctx.scale(facing,1);
  ctx.drawImage(profile.record.image,frame*width,row*height,width,height,-width/2,-(height-6),width,height);
  ctx.restore();return true;

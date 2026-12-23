@@ -1,3 +1,4 @@
+import {creaturePose,motionActor,facingInView} from './creatureMotion.js';
 import {asset} from './spriteArt.js';
 import {isGravecallerSummon,gravecallerMotionPose,gravecallerBodyOffset} from './gravecallerSummonMotion.js';
 import {drawGreaterLichArt} from './lichSummonArt.js';
@@ -5,6 +6,24 @@ import {drawCompanionSprite,drawDemonCompanionFallback} from './companionSpriteA
 import {faeSummonAtlas,faeSummonOutlinedFrame,drawFaeSummonWings} from './faeSummonArt.js';
 import {drawPetalSummonArt,PETAL_SUMMON_ART} from './petalknightSummonArt.js';
 const samples=new WeakMap();
+const extended={
+ skeletonServant:['stride-bones',112,.63],
+ lich:['stride-lich',112,.76],
+ thornling:['stride-thorn',96,.56]
+};
+function drawExtendedSummon(ctx,s,stage,x,y){
+ const profile=extended[stage];
+ if(!profile||s.summonMorph==='fae')return false;
+ const [name,width,scale]=profile,sheet=asset(name);
+ if(!sheet?.ready)return false;
+ const {frame,facing}=creaturePose(s,isGravecallerSummon(s)?gravecallerMotionPose(s):null);
+ const w=Math.round(width*scale),h=Math.round(112*scale);
+ ctx.save();ctx.imageSmoothingEnabled=false;
+ ctx.translate(Math.round(x),Math.round(y+16));ctx.scale(facing,1);
+ ctx.drawImage(sheet.image,frame*width,0,width,112,-Math.round(w/2),-Math.round(106*scale),w,h);
+ ctx.restore();return true;
+}
+for(const [key] of Object.values(extended))asset(key);
 const STAGES={skeletonServant:[0,54],thornling:[1,48],lesserHorror:[2,46],lich:[3,64]};
 const EVOLVED={skeletalKnight:[0,60],thornbeast:[1,66],starlessHorror:[2,60],miniDemon:[3,38]};
 const ANCIENT={lichLord:[0,80],elderThornbeast:[1,78],thornTitan:[2,90],oldHorror:[3,86]};
@@ -19,12 +38,14 @@ export function drawSummonArt(ctx,summon,stage,x,y){
     if(drawCompanionSprite(ctx,summon,x,y))return true;
     return summon.kind==='wolf'?drawWolfCompanion(ctx,summon,x,y):drawDemonCompanionFallback(ctx,summon,x,y);
   }
+  if(drawExtendedSummon(ctx,summon,stage,x,y))return true;
   const name=STAGES[stage]?'summons-core':EVOLVED[stage]?'summons-evolved':ANCIENT[stage]?'summons-ancient':'arcane-special';
   const config=STAGES[stage]||EVOLVED[stage]||ANCIENT[stage]||SPECIAL[stage],a=asset(name);if(!config||!a?.ready)return false;
   const ancient=name==='summons-ancient',w=ancient?128:96,h=ancient?144:112,pivot=h-6;
   const now=performance.now()/1000;
-  let sample=samples.get(summon);
-  if(!sample){sample={x:summon.x,y:summon.y,cooldown:summon.attackCooldown||0,movingUntil:0,attackUntil:0,facing:1};samples.set(summon,sample);}
+  const actor=motionActor(summon);
+  let sample=samples.get(actor);
+  if(!sample){sample={x:summon.x,y:summon.y,cooldown:summon.attackCooldown||0,movingUntil:0,attackUntil:0,facing:1};samples.set(actor,sample);}
   const dx=summon.x-sample.x,dy=summon.y-sample.y;
   if(Math.hypot(dx,dy)>.02){sample.movingUntil=now+.12;if(Math.abs(dx)>.02)sample.facing=dx<0?-1:1;}
   if((summon.attackCooldown||0)>sample.cooldown+.1)sample.attackUntil=now+.2;
@@ -34,7 +55,7 @@ export function drawSummonArt(ctx,summon,stage,x,y){
   const attacking=now<sample.attackUntil||((fae||authored)&&(now<(summon.attackAnimationUntil||0)||summon.reviewAnimation==='attack')),moving=now<sample.movingUntil||((fae||authored)&&(summon.moving||['walk','run'].includes(summon.reviewAnimation)));
   const frame=pose?.frame??(attacking?3:moving?1+Math.floor(now*8)%2:0);
   const scale=config[1]/(ancient?112:88),bob=pose?pose.bob:fae?(moving?Math.round(Math.sin(now*16)*.7):0):moving?Math.sin(now*16)*.7:Math.sin(now*2)*.35;
-  const facing=pose?.facing??((fae)&&Math.abs(summon.dirX||0)>.05?(summon.dirX<0?-1:1):sample.facing);
+  const facing=pose?.facing??((fae)&&Math.abs(summon.dirX||0)>.05?(summon.dirX<0?-1:1):facingInView(summon,sample.facing));
   const sheet=fae?faeSummonAtlas(a.image,config[0],w,h):a.image;
   ctx.save();ctx.translate(Math.round(x),Math.round(y+16));ctx.scale(facing,1);ctx.imageSmoothingEnabled=false;
   if(fae)drawFaeSummonWings(ctx,stage,now,summon.summonVisualTier??2);

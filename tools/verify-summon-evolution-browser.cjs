@@ -6,7 +6,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
  const report=await page.evaluate(async()=>{
   const {drawSummonAsset}=await import('/src/codeAssets.js'),{asset}=await import('/src/spriteArt.js'),{synchronizeSummonEvolution}=await import('/src/summonEvolution.js');
   const names=['summons-core','summons-evolved','summons-ancient','arcane-special','enemies-core','bound-dead-specter','bound-dead-knight','lich-acolyte','lich-deathknight','skeleton-forge',...['sentinel','stalker','siegebeast','titan'].map(n=>'petalknight-rose-'+n),...['fae-thornling','fae-elder','rose-siegebeast'].map(n=>'summon-evolution-'+n)];
-  await Promise.all(names.map(n=>{const a=asset(n);return a.ready?Promise.resolve():new Promise((ok,no)=>{a.image.addEventListener('load',ok,{once:true});a.image.addEventListener('error',()=>no(Error('Asset '+n)),{once:true});});}));
+  names.push('stride-lich','stride-bones','stride-thorn','stride-wolf','stride-imp');
+  await Promise.all(names.map(async n=>{
+   const a=asset(n);await a.settled;
+   if(!a.ready)throw Error('Missing '+n);
+  }));
   const definitions=[['Fae Thornling','thornbeast','fae','thornling'],['Fae Elder','thornbeast','fae','elderThornbeast'],['Rose Siegebeast','thornbeast','petalknight','elderThornbeast'],['Rose Sentinel','thornbeast','petalknight','thornling'],['Thornling','thornbeast','base','thornling'],['Elder Thornbeast','thornbeast','base','elderThornbeast'],['Wolf','wolf','base','wolf'],['Demon','miniDemon','base','miniDemon'],['Bound Dead','lich','base','skeletalKnight'],['Bound Specter','lich','acolyte','skeletonServant'],['Bound Knight','lich','deathknight','skeletonServant'],['Lich','greaterLich','base','lich'],['Lich Specter','greaterLich','acolyte','lich'],['Lich Deathknight','greaterLich','deathknight','lich'],['Eldritch Horror','eldritchHorror','base','oldHorror']];
   const canvas=document.createElement('canvas');canvas.width=1400;canvas.height=2600;for(const child of document.body.children)child.style.display='none';document.body.appendChild(canvas);document.body.style.cssText='margin:0;background:#23232e';const c=canvas.getContext('2d');c.fillStyle='#23232e';c.fillRect(0,0,1400,2600);c.fillStyle='#f0e6ed';c.font='24px sans-serif';c.fillText('RUNALIS · summon mastery evolution',25,35);c.font='16px sans-serif';[1,5,10,20,50].forEach((n,i)=>c.fillText('Mastery '+n,270+i*230,70));
   const results=[];
@@ -16,7 +20,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
     const s={kind,summonMorph:morph,evolutionStage:stage,summonFamily:kind==='lich'?'boundDead':undefined,dirX:1,x:0,y:0,hp:50,maxHp:100,damage:7,reviewAnimation:'idle',reviewAnimationTime:0};
     const ability=kind==='thornbeast'?(stage==='elderThornbeast'?'thornbinderSummonElderThornbeast':'thornbinderSummonThornlings'):({wolf:'summonWolf',miniDemon:'summonDemon',lich:'summonLich',greaterLich:'gravecallerSummonLich',eldritchHorror:'summonEldritchHorror'}[kind]);
     s.sourceAbilityId=ability;const owner={abilityMastery:{[ability]:{level}}};synchronizeSummonEvolution(s,owner);const before=JSON.stringify(s);
-    const cell=document.createElement('canvas');cell.width=220;cell.height=155;const cx=cell.getContext('2d'),images=[],draw=cx.drawImage.bind(cx);cx.drawImage=(...args)=>{images.push(args[0]);draw(...args);};
+    const cell=document.createElement('canvas');cell.width=220;cell.height=155;// Measure the actor as drawn in the 3D atlas. Its projected ground shadow has its own pass.
+    const cx=cell.getContext('2d'),images=[],draw=cx.drawImage.bind(cx);cx.drawImage=(...args)=>{images.push(args[0]);draw(...args);};
+    cx.runalisPoseAtlas=true;
     drawSummonAsset(cx,s,owner,110,128);if(JSON.stringify(s)!==before)throw Error('Renderer changed actor '+label);
     const d=cx.getImageData(0,0,220,155).data;let top=155,bottom=-1,left=220,right=-1,hash=0;
     for(let y=0;y<155;y++)for(let x=0;x<220;x++){const at=(y*220+x)*4;if(d[at+3]){top=Math.min(top,y);bottom=Math.max(bottom,y);left=Math.min(left,x);right=Math.max(right,x);hash=(hash*31+d[at]+d[at+1]*3+d[at+2]*5+at)>>>0;}}

@@ -1,3 +1,4 @@
+import {motionActor,facingInView} from './creatureMotion.js';
 // Transient presentation only. The simulation samples travel once; rendering
 // never advances a gait or changes an actor, including in split-screen views.
 const motions=new WeakMap();
@@ -49,7 +50,7 @@ export function finishWaveriderMotion(s,before,dt){
 }
 
 export function waveriderMotionPose(s,now=performance.now()/1000){
-  const m=motions.get(s),review=typeof s.reviewAnimation==='string';
+  const m=motions.get(motionActor(s)),review=typeof s.reviewAnimation==='string';
   const time=Math.max(0,Number(s.reviewAnimationTime)||0);
   const moving=review?['walk','run'].includes(s.reviewAnimation):m?m.moving:!!s.moving;
   let frame=0;
@@ -64,5 +65,5 @@ export function waveriderMotionPose(s,now=performance.now()/1000){
       :m?m.phase:wrap((Number(s.walkTime)||0)/5*(s.reefFragment?1.2:.9));
     frame=gait[Math.floor(phase*gait.length)];
   }
-  return {frame,moving,facing:review?(s.dirX<0?-1:1):(m?.facing||(s.dirX<0?-1:1))};
+  return {frame,moving,facing:review?(s.dirX<0?-1:1):facingInView(s,m?.facing||(s.dirX<0?-1:1))};
 }

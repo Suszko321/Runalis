@@ -1,3 +1,4 @@
+import {facingInView} from './creatureMotion.js';
 // Generated pixel-art atlases. Animation state is presentation-only.
 import {asset} from './spriteArt.js';
 import {faeSpiritReviewFrame} from './faeSpiritMotion.js';
@@ -28,7 +29,7 @@ export function drawFaeSpirit(ctx,s,presentation,x,y){
   const simulated=typeof s.reviewAnimation!=='string';
   const frame=simulated?s.faeSpiritPose?.frame:reviewSpiritFrame(s,role);
   const pose=Number.isInteger(frame)&&frame>=0&&frame<6?frame:0;
-  const facing=simulated?(s.faeSpiritPose?.facing??(s.dirX<-.25?-1:1)):(s.dirX<0?-1:1);
+  const facing=simulated?facingInView(s,s.faeSpiritPose?.facing??(s.dirX<-.25?-1:1)):(s.dirX<0?-1:1);
   const tier=Math.max(0,Math.min(4,presentation.tier||0));
   const scale=scales[role]*presentation.scale;
   const hover=role==='fairy'&&simulated?Math.round(Math.sin(now*2.2)):0;

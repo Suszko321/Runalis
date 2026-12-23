@@ -1,11 +1,10 @@
 {
   "name": "grave-evolution-lich-specter",
-  "source": "assets/art/source/gravecaller-evolution/lich-specter.png",
-  "reference": "assets/art/sprites/lich-acolyte.png",
   "cellWidth": 160,
   "cellHeight": 160,
-  "columns": 4,
+  "columns": 16,
   "rows": 4,
+  "reference": "assets/art/sprites/lich-acolyte.png",
   "masteryRows": [
     1,
     5,
@@ -14,10 +13,22 @@
   ],
   "originalMastery": 10,
   "poses": [
-    "idle",
-    "walk1",
-    "walk2",
-    "attack"
+    "travel1",
+    "travel2",
+    "travel3",
+    "travel4",
+    "travel5",
+    "travel6",
+    "travel7",
+    "travel8",
+    "attack1",
+    "attack2",
+    "attack3",
+    "attack4",
+    "attack5",
+    "attack6",
+    "attack7",
+    "attack8"
   ],
   "pivot": [
     80,
@@ -183,104 +194,6 @@
       111,
       152,
       143
-    ]
-  ],
-  "rects": [
-    [
-      62,
-      102,
-      35,
-      52
-    ],
-    [
-      219,
-      101,
-      40,
-      53
-    ],
-    [
-      378,
-      102,
-      42,
-      52
-    ],
-    [
-      538,
-      100,
-      54,
-      54
-    ],
-    [
-      57,
-      251,
-      46,
-      63
-    ],
-    [
-      216,
-      251,
-      47,
-      63
-    ],
-    [
-      377,
-      250,
-      46,
-      64
-    ],
-    [
-      533,
-      235,
-      65,
-      79
-    ],
-    [
-      45,
-      387,
-      70,
-      87
-    ],
-    [
-      204,
-      386,
-      72,
-      88
-    ],
-    [
-      364,
-      386,
-      72,
-      88
-    ],
-    [
-      520,
-      389,
-      93,
-      85
-    ],
-    [
-      36,
-      533,
-      87,
-      101
-    ],
-    [
-      195,
-      533,
-      88,
-      101
-    ],
-    [
-      356,
-      534,
-      86,
-      100
-    ],
-    [
-      513,
-      532,
-      103,
-      102
     ]
   ]
 }

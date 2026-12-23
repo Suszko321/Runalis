@@ -1,3 +1,4 @@
+import {beginCreatureStep,prepareCreatureStrike,finishCreatureStep} from './creatureMotion.js';
 import {companionSlot} from './worldContacts.js';
 import {recordCaravanKill} from './caravanAssault.js';
 import {WAVERIDER_SUMMONS,waveriderSummonSlots} from './waveriderSummonData.js';
@@ -6286,8 +6287,10 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
 
     if (summon.expiresAt && summon.expiresAt <= now) { summon.alive=false; continue; }
     if(summon.kind==='wolf' && (summon.mythicalSetPieces||0)!==(getMythicalSetCounts(player).beastSovereign||0)){summon.alive=false;summon.dismissed=true;continue;}
+    const step=beginCreatureStep(summon);
     updateSummon(summon, player, world, dt, now, log, engaged);
     if(summon.alive!==false){
+      finishCreatureStep(summon,step,dt);
       finishWaveriderMotion(summon,waveriderBefore,dt);
       // Sample navigation before formation separation so a planted summon
       // cannot play its walk just because a neighbour nudged it.
@@ -6543,6 +6546,7 @@ function summonFightTarget(summon, target, player, world, dt, log, now) {
   const targetDx = target.x - summon.x;
   const targetDy = target.y - summon.y;
   const targetDistance = Math.hypot(targetDx, targetDy);
+  prepareCreatureStrike(summon,targetDx,targetDy,targetDistance,target.radius);
   const targetDirX = targetDx / (targetDistance || 1);
   const targetDirY = targetDy / (targetDistance || 1);
 

@@ -1,3 +1,4 @@
+import {motionActor,facingInView} from './creatureMotion.js';
 import {asset} from './spriteArt.js';
 
 // Independent, generated and packed twelve-frame creature sheets. This path
@@ -27,12 +28,12 @@ export function finishPetalSummonMotion(s,before,dt){
  else{m.turn+=step;if(attacked||m.turn>=.08){m.facing=side;m.turn=0;}}
 }
 export function petalSummonPose(s){
- const m=motion(s),review=typeof s.reviewAnimation==='string',time=review?s.reviewAnimationTime??0:m.elapsed;
+ const m=motion(motionActor(s)),review=typeof s.reviewAnimation==='string',time=review?s.reviewAnimationTime??0:m.elapsed;
  const moving=review?['walk','run'].includes(s.reviewAnimation):m.settle>0;
  const attack=review?s.reviewAnimation==='attack':m.attack>0;
  const phase=review?wrap(time*2):m.phase;
  const frame=attack?review?8+Math.min(3,Math.floor(wrap(time)*4)):8+Math.min(3,Math.floor((.3-m.attack)/.075)):moving?2+Math.min(5,Math.floor(phase*6)):Math.floor(time*.8)%2;
- return {frame,phase,moving,attack,facing:review?((s.dirX||0)<0?-1:1):m.facing,bob:0};
+ return {frame,phase,moving,attack,facing:review?((s.dirX||0)<0?-1:1):facingInView(s,m.facing),bob:0};
 }
 export function drawPetalSummonArt(ctx,s,stage,x,y){
  if(!isPetalSummon(s))return false;

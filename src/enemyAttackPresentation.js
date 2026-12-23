@@ -1,3 +1,4 @@
+import {motionActor,directionInView} from './creatureMotion.js';
 import {getEnemyVisualProfile} from './enemyVisualProfiles.js';
 import {ITEMS} from './data.js';
 
@@ -36,11 +37,11 @@ export function cancelEnemyAttackPresentation(enemy){
 }
 export function sampleEnemyAttackPresentation(enemy,now=performance.now()/1000){
  if(!enemy||enemy.hp<=0||enemy.dead||enemy.remove||enemy.returningHome||enemy.arenaDormant)return null;
- const state=attacks.get(enemy);if(!state)return null;
+ const state=attacks.get(motionActor(enemy));if(!state)return null;
  const elapsed=state.elapsed+Math.max(0,now-state.observedAt),duration=state.windup+(state.executionDuration||0)+state.recovery;
  if(elapsed>=duration)return null;
  const phase=elapsed<state.windup?'anticipation':elapsed<state.windup+Math.max(.12,state.executionDuration||0)?'execution':'recovery';
- return {...state,elapsed,duration,phase,progress:clamp(elapsed/state.windup,0,1),
+ return {...state,...directionInView(enemy,state.dirX,state.dirY),elapsed,duration,phase,progress:clamp(elapsed/state.windup,0,1),
   // Existing weapon poses reach contact exactly when simulation releases the hit.
   activeStart:Math.max(0,state.windup-.08),activeEnd:state.windup};
 }

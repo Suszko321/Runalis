@@ -17,7 +17,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
    const report=[],oldNow=performance.now;performance.now=()=>10000;
    try{
     for(const [row,form] of ['base','acolyte','deathknight'].entries()){
-     const name=['Lich · third-bolt burst','Undead Pharaoh · stacking hexes','Ghostly Specter · soul healing','Goliath Deathknight · cleave'][row];
+     const name=['Lich · third-bolt burst','Ghostly Specter · soul healing','Goliath Deathknight · cleave'][row];
      const top=row*195+14;ctx.fillStyle='#f0dcb7';ctx.font='17px Georgia';ctx.fillText(name,16,top+12);
      const hashes=[];
      for(const [col,pose] of ['idle','walk A','walk B','attack'].entries()){
@@ -61,6 +61,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
    const {createWorld}=await import('/src/world.js');
    const game={player:player.createPlayer('Lich menu review'),world:createWorld(),camera:{x:0,y:0},logLines:[],log(t){this.logLines.push(t);},save(){},keys:{},input:{},canvas:document.querySelector('#game')};
    player.chooseClass(game.player,'gravecaller');game.player.gold=20;game.player.skillTree.bloodlineBonusPoints=100;
+   // The fixture replaces main.js and therefore owns dismissal of its startup screen.
+   document.querySelector('#startupStatus')?.remove();
    document.querySelector('#mainMenu').classList.remove('active');document.querySelector('#app').classList.add('active');
    ui.initUI(game);game.renderOwnedUI=()=>ui.renderUI(game.player,game.logLines,game);window.lichReview={game,ui,tree,morph};game.renderOwnedUI();
   });
@@ -84,7 +86,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
   assert.match(await menu.locator('.skill-tree-detail-pane').innerText(),/Summon Lich/);assert.match(await menu.locator('.skill-tree-detail-pane').innerText(),/keep Raise the Bound Dead/i);
   await menu.screenshot({path:'docs/lich-summons/tree-unlock.png'});
   assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
-  fs.writeFileSync('docs/lich-summons/browser-verification.json',JSON.stringify({pass:true,art,forms,menu:['Hidden until learned','Separate tree unlock','Four morphs with correct creatures','Mastery gates','Mouse selection','Canonical hotbar assignment','Controller X opens and selects morph'],errors,missing},null,2)+'\n');
+  fs.writeFileSync('docs/lich-summons/browser-verification.json',JSON.stringify({pass:true,art,forms,menu:['Hidden until learned','Separate tree unlock','Three forms with distinct creatures','Mastery gates','Mouse selection','Canonical hotbar assignment','Controller X opens and selects morph'],errors,missing},null,2)+'\n');
   console.log(JSON.stringify({pass:true,art,forms,errors,missing},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

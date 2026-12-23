@@ -182,8 +182,12 @@ function drawSummonBody(ctx, summon, player, x, y, presentation) {
   if (['wolf','miniDemon'].includes(summon.kind) && drawSummonArt(ctx,summon,summon.kind,x,y)) return;
   const marksman=isNecroSummonKind(summon.kind)&&/marksman/i.test(summon.skeletonRole||summon.skeletonRoleName||summon.role||'');
   const visualSummon=marksman&&!summon.coterieEquipment?.weapon?{...summon,coterieEquipment:{...(summon.coterieEquipment||{}),weapon:'hunterBow'}}:summon;
-  if(presentation?.graveArt==='skeleton'&&drawEquippedSkeletonArt(ctx,visualSummon,stage,x,y,summon,presentation))return;
-  if(isNecroSummonKind(summon.kind)&&Object.values(visualSummon.coterieEquipment||{}).some(Boolean)){
+  // The new servant has its own blade. Replacing it with player equipment
+  // requires the bare body and the existing matching attachment points.
+  const equipped=isNecroSummonKind(summon.kind)&&Object.values(visualSummon.coterieEquipment||{}).some(Boolean);
+  if(presentation?.graveArt==='skeleton'&&(stage!=='skeletonServant'||equipped)&&
+     drawEquippedSkeletonArt(ctx,visualSummon,stage,x,y,summon,presentation))return;
+  if(equipped){
     if(drawEquippedSkeletonArt(ctx,visualSummon,stage,x,y,summon))return;
     // Keep the original attachment fallback while the authored body loads.
     drawNecromancerSummon(ctx,stage,visualSummon,x,y);return;

@@ -1,3 +1,4 @@
+import {motionActor,enemySequence,facingInView} from './creatureMotion.js';
 // Presentation-only atlases. No simulation state, collision or save data writes.
 import {usesMeleeRig} from './meleeRig.js';
 import {usesSideLocomotion,sampleLocomotionArms,locomotionArtFrame} from './humanLocomotionRig.js';
@@ -16,10 +17,16 @@ const motion = new WeakMap();
 const terrainPatterns = new WeakMap();
 export const SPRITE_ART_VERSION = 'earth-ash-brass-1';
 
+// These existing filenames changed from four to sixteen columns. Inherit
+// the Pages module release so returning players cannot sample an old grid.
+const expandedSheets=new Set(['lich-acolyte','lich-deathknight','grave-evolution-lich',
+  'grave-evolution-lich-knight','grave-evolution-lich-specter']);
 export function asset(name) {
   if (images.has(name)) return images.get(name);
   if (typeof Image === 'undefined') return null;
-  const record = loadArtImage(new URL(`../assets/art/sprites/${name}.png`, import.meta.url).href);
+  const url = new URL(`../assets/art/sprites/${name}.png`, import.meta.url);
+  if(expandedSheets.has(name))url.search=new URL(import.meta.url).search;
+  const record = loadArtImage(url.href);
   images.set(name, record);
   return record;
 }
@@ -319,19 +326,35 @@ export const ENEMY_SPRITES = Object.freeze({
 });
 
 import {finishPixels,litSheet,figureShadow} from './figureLight.js';
+// Travel occupies columns 0..7. Attacks start at 8 and release at 12.
+const creatureSheets={
+  wolf:['stride-wolf',96,96,94],
+  wraith:['stride-wraith',96,96,118],
+  skeletonKnight:['stride-guard',96,96,92],
+  skeletonWarrior:['stride-bones',112,112,85]
+};
+for(const [name] of Object.values(creatureSheets))asset(name);
 export function drawEnemySprite(ctx, enemy, x, y) {
   const profile=getEnemyVisualProfile(enemy);
   if(!profile.atlas)return false;
-  const row=profile.row;
-  const a=asset(profile.atlas);
+  const atlas=creatureSheets[profile.id];
+  const extended=atlas&&asset(atlas[0])?.ready;
+  const row=extended?0:profile.row;
+  const a=asset(extended?atlas[0]:profile.atlas);
   if(!a?.ready) return false;
   const now=performance.now()/1000;
-  let sample=motion.get(enemy);
-  if(!sample) { sample={x:enemy.x,y:enemy.y,until:0,attackUntil:0,cooldown:enemy.attackCooldown||0,facing:1};motion.set(enemy,sample); }
+  const actor=motionActor(enemy);
+  let sample=motion.get(actor);
+  if(!sample) { sample={x:enemy.x,y:enemy.y,until:0,phase:0,last:now,facing:enemy.dirX<0?-1:1};motion.set(actor,sample); }
   figureShadow(ctx,x,y+18);
   const dx=enemy.x-sample.x,dy=enemy.y-sample.y;
-  if(Math.hypot(dx,dy)>.05){sample.until=now+.12;if(Math.abs(dx)>.02)sample.facing=dx<0?-1:1;}
-  sample.cooldown=enemy.attackCooldown||0;
+  const distance=Math.hypot(dx,dy),dt=Math.min(.1,Math.max(0,now-(sample.last??now)));
+  if(distance>.05&&distance<Math.max(36,dt*850)){
+    sample.until=now+.1;
+    if(Math.abs(dx)>distance*.2)sample.facing=dx<0?-1:1;
+    sample.phase=((sample.phase||0)+Math.min(distance/(atlas?.[3]||86),dt*2.35))%1;
+  }else if(distance>36||now>=sample.until){sample.phase=0;sample.until=0;}
+  sample.last=now;
   sample.x=enemy.x;sample.y=enemy.y;
   const attack=sampleEnemyAttackPresentation(enemy,now);
   const attacking=!enemy.dead && !!(enemy.reviewAnimation==='attack' || attack?.phase==='execution');
@@ -339,16 +362,18 @@ export function drawEnemySprite(ctx, enemy, x, y) {
   // Club-wielding brutes' fourth atlas frame is the raised weapon, so use it
   // during preparation; the lowered club reaches contact at the release.
   const heavy=attack?.technique==='slam',preparing=attack?.phase==='anticipation';
-  const col=heavy?(preparing&&attack.progress>.18?3:attacking?0:moving?1+Math.floor(now*8)%2:0):
+  const col=extended?enemySequence(enemy,attack,sample.phase,moving):heavy?(preparing&&attack.progress>.18?3:attacking?0:moving?1+Math.floor(now*8)%2:0):
     attacking?3:preparing&&attack.progress>.3?1:moving?1+Math.floor(now*8)%2:0;
   ctx.save();
   ctx.translate(Math.round(x),Math.round(y));
-  if((enemy.dirX || enemy.vx || sample.facing)<0) ctx.scale(-1,1);
+  const dir=attack?.dirX??enemy.dirX??enemy.vx;
+  const facing=Math.abs(dir)>.2?Math.sign(dir):facingInView(enemy,sample.facing);
+  if(facing<0)ctx.scale(-1,1);
   ctx.fillStyle='rgba(7,10,6,.4)';
   ctx.beginPath();ctx.ellipse(0,18,profile.shadow,5,0,0,Math.PI*2);ctx.fill();
   ctx.imageSmoothingEnabled=false;
   const bob=/wraith/i.test(enemy.kind)?Math.round(Math.sin(now*2.5)*2):0;
-  const w=profile.cellWidth,h=profile.cellHeight,s=profile.scale;
+  const w=extended?atlas[1]:profile.cellWidth,h=extended?atlas[2]:profile.cellHeight,s=profile.scale;
   const dw=Math.round(w*s),dh=Math.round(h*s);
   const uniform=blightedUniformArt(a.image,profile);
   ctx.drawImage(litSheet(uniform||a.image,w,h),col*w,uniform?0:row*h,w,h,Math.round(-dw/2),Math.round(18-profile.pivot*s+bob),dw,dh);
@@ -366,8 +391,9 @@ export function drawBossSprite(ctx, enemy, x, y, type=enemy.bossType || enemy.bo
   const now=performance.now()/1000;
   const attack=sampleEnemyAttackPresentation(enemy,now);
   const attacking=attack?.phase==='execution';
-  let sample=motion.get(enemy);
-  if(!sample){sample={x:enemy.x,y:enemy.y,until:0};motion.set(enemy,sample);}
+  const actor=motionActor(enemy);
+  let sample=motion.get(actor);
+  if(!sample){sample={x:enemy.x,y:enemy.y,until:0};motion.set(actor,sample);}
   if(Math.hypot(enemy.x-sample.x,enemy.y-sample.y)>.05)sample.until=now+.12;
   sample.x=enemy.x;sample.y=enemy.y;
   const heavy=['bossSlam','overhead'].includes(attack?.pose)||attack?.technique==='slam';
