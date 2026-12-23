@@ -23,7 +23,7 @@ void main(){
  vec3 d=point-eye;
  float across=dot(d.xy,turn.xy), forward=dot(d.xy,vec2(turn.y,-turn.x));
  float depth=turn.z*forward-turn.w*d.z;
- gl_Position=vec4(across*lens.x,(turn.z*d.z+turn.w*forward)*lens.y,depth*1.008-12.05,depth);
+ gl_Position=vec4(across*lens.x,(turn.z*d.z+turn.w*forward)*lens.y,depth*1.004-6.02,depth);
  if(sunPass==1)gl_Position=vec4(lightPlane(point),-point.z/512.,1.);
  tex=uv;place=point;tint=paint;distanceZ=depth;
 }`;
@@ -202,7 +202,7 @@ export function createPerspectiveSurface(){
   }
   return batches.get(image);
  }
- function finish(ctx,camera,lights,dynamic,sky,flight){
+ function finish(ctx,camera,lights,dynamic,sky,ground){
   const {width:w,height:h}=ctx.canvas;
   const bw=Math.min(w,Math.max(520,Math.min(1440,Math.round(840*w/h)))),bh=Math.round(bw*h/w);
   if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
@@ -247,7 +247,7 @@ export function createPerspectiveSurface(){
    for(const [source,b] of batches){
    if(!b.used||!!b.effects!==effects)continue;
    gl.bindTexture(gl.TEXTURE_2D,b.texture);
-   if((source===dynamic||source===flight)&&(!cast||depthOnly))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
+   if((source===dynamic||source===ground||b.livePoses)&&(!cast||depthOnly||effects))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
    gl.bufferData(gl.ARRAY_BUFFER,b.data.subarray(0,b.used),gl.DYNAMIC_DRAW);
    gl.drawArrays(gl.TRIANGLES,0,b.used/7);
    if(!depthOnly)b.used=0;
@@ -272,5 +272,9 @@ export function createPerspectiveSurface(){
   }
   ctx.drawImage(canvas,0,0,w,h);ctx.restore();
  }
- return {batch,finish,paths,get lost(){return lost;},destroy(){batches.clear();gl.getExtension('WEBGL_lose_context')?.loseContext();}};
+ function release(source){
+  const item=batches.get(source);
+  if(item){gl.deleteTexture(item.texture);batches.delete(source);}
+ }
+ return {batch,finish,paths,release,get lost(){return lost;},destroy(){batches.clear();gl.getExtension('WEBGL_lose_context')?.loseContext();}};
 }

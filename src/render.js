@@ -51,7 +51,7 @@ import {getEnemyVisualProfile,getEnemyBossVisual} from './enemyVisualProfiles.js
 import { drawSummonAsset } from './codeAssets.js';
 import { drawWoundedSummonBar } from './summonHealthBar.js';
 import { drawFloatingTexts } from './floatingText.js';
-import { getVisualStatus, isDeveloperArtMode, shouldRenderVisual } from './modelRegistry.js';
+import { getVisualStatus, isDeveloperArtMode, shouldRenderVisual, VISUAL_STATUS } from './modelRegistry.js';
 
 import {
   getWorldWidth,
@@ -428,7 +428,16 @@ export function drawEnemy(ctx, enemy, camera, options = {}) {
   const visualStatus = getVisualStatus(enemy, 'enemies');
   const developerArtMode = isDeveloperArtMode();
   const humanoid = isHumanoidEnemy(enemy);
-  if (!humanoid && !shouldRenderVisual(enemy, 'enemies', developerArtMode)) return;
+  if (!humanoid && !shouldRenderVisual(enemy, 'enemies', developerArtMode)) {
+    // A live enemy with an unregistered skin must still have a body in
+    // shoulder view. Respect deliberately hidden encounter controllers.
+    if(!options.perspective||enemy.hp<=0||visualStatus.code===VISUAL_STATUS.HIDDEN_LOGIC)return;
+    const base={...enemy,kind:enemy.archetype,modelId:undefined};
+    const kind=shouldRenderVisual(base,'enemies')?base.kind:'basicBeast';
+    if(!drawEnemySprite(ctx,{...base,kind},p.x,p.y))drawHollowBeast(ctx,enemy,p.x,p.y);
+    drawEnemyStatus(ctx,enemy,p.x,p.y);
+    return;
+  }
 
   const bossType = getBossRenderType(enemy);
   const reaction = sampleEnemyVisualState(enemy);

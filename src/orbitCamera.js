@@ -104,6 +104,36 @@ export function steerOrbit(game,primary,dt,dx,dy){
  return movement;
 }
 
+// Sweep the entire shoulder offset, including a margin for the near
+// plane. A ray through the centre alone misses inside corners.
+export function cameraClearance(w,x,y,dx,dy){
+ const span=Math.hypot(dx,dy);
+ if(!span)return 1;
+ function clear(t){
+  const u=x+t*dx,v=y+t*dy;
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   const a=u+i*7,b=v+j*7;
+   const tile=w.tiles[Math.floor(b/32)]?.[Math.floor(a/32)];
+   if(!tile)return false;
+   if(tile.biome==='water'||tile.biome==='deepWater')continue;
+   const masonry=tile.biome==='wall'||tile.biome==='blocked'||
+    (tile.passable===false&&!tile.houseId&&!tile.steamhallSurface);
+   if(masonry||!isPassable(w,a,b))return false;
+  }
+  return true;
+ }
+ const steps=Math.ceil(span/4);
+ for(let i=1;i<=steps;i++)if(!clear(i/steps)){
+  let lo=(i-1)/steps,hi=i/steps;
+  for(let k=0;k<4;k++){
+   const mid=(lo+hi)*.5;
+   if(clear(mid))lo=mid;else hi=mid;
+  }
+  return lo;
+ }
+ return 1;
+}
+
 // Damped shoulder boom. Shorten it immediately at a blocking wall and ease
 // out afterwards. Interpolate step heights independently of horizontal lag.
 export function cameraFrame(game){
@@ -140,27 +170,35 @@ export function cameraFrame(game){
  const desired=v.zoom+(v.lock?12:0)+(impact?(heavy?10:5):0);
  const tilt=strike?.heavyChargeActive ? .018 : 0;
  v.lift=(v.lift||0)+(tilt-(v.lift||0))*(1-Math.exp(-dt*9));
- const clearance=Math.min(31,desired*.16);
- let range=desired;
- for(let d=14;d<desired;d+=9){
-  const shift=clearance*d/desired;
-  const x=focus.x-sin*d+cos*shift,y=focus.y+cos*d+sin*shift;
-  if(!isPassable(w,x,y)||!isPassable(w,x+cos*8,y+sin*8)||!isPassable(w,x-cos*8,y-sin*8)){
-   range=Math.max(111,d-10);break;
-  }
- }
- v.range=range<v.range?range:v.range+(range-v.range)*(1-Math.exp(-dt*6));
  const targetPitch=v.lock?.hp>0 ? .115 : 0;
  v.fightPitch+=(targetPitch-v.fightPitch)*(1-Math.exp(-dt*8));
- const pitch=bound(v.pitch+v.fightPitch+v.lift,-.055,.61)*(1-blend)+.066*blend;
- const dist=v.range*(1-blend)+104*blend,cp=Math.cos(pitch),sp=Math.sin(pitch);
- const f=Math.min(width*.79,height*.97);
- const offset=Math.min(dist*.18,v.lock?35:28)*(1-blend)+width*.16*dist/f*blend;
+ const normal=bound(v.pitch+v.fightPitch+v.lift,-.055,.61)*(1-blend)+.066*blend;
+ let f=Math.min(width*.79,height*.97);
  const target=shot?.npc||focus;
  const ax=focus.x+(target.x-focus.x)*blend,ay=focus.y+(target.y-focus.y)*blend;
- const z=(focus.z+Math.min(44,dist*.29))*(1-blend)+(floorHeight(w,target.x,target.y)+32)*blend+dist*sp;
- const c={x:ax-sin*dist*cp+cos*offset,y:ay+cos*dist*cp+sin*offset,z,
-  court:!!w.dungeonState?.veyreign,speaker:npc||null,blend,yaw,cos,sin,cp,sp,f,cut:dist-4,indoor:['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode)};
+ // A smoothed focus can lag through a corner or a newly shut door. Start
+ // the sweep from the actual body and include that lag in the swept vector.
+ const pivotX=p.x+(target.x-p.x)*blend,pivotY=p.y+(target.y-p.y)*blend;
+ const length=desired*(1-blend)+104*blend;
+ const side=Math.min(length*.18,v.lock?35:28)*(1-blend)+width*.16*length/f*blend;
+ const dx=ax-pivotX-sin*length*Math.cos(normal)+cos*side;
+ const dy=ay-pivotY+cos*length*Math.cos(normal)+sin*side;
+ const factor=cameraClearance(w,pivotX,pivotY,dx,dy);
+ const allowed=desired*factor;
+ v.range=Math.min(allowed,v.range+(allowed-v.range)*(1-Math.exp(-dt*7)));
+ const ratio=v.range/desired,dist=length*ratio;
+ // In very tight spaces look down over the shoulder. Keep the eye below
+ // the indoor ceiling and never force a minimum distance through masonry.
+ const near=bound((112-dist)/104,0,1),tight=near*near*(3-2*near);
+ const pitch=normal+(1.16-normal)*tight;
+ f*=1-.17*tight;
+ const cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const followZ=(focus.z+44)*(1-blend)+(floorHeight(w,target.x,target.y)+32)*blend;
+ const indoor=['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode);
+ const ceiling=indoor?(w.dungeonState?.veyreign?201:121):Infinity;
+ const z=Math.min(ceiling,followZ+dist*Math.sin(normal)+tight*64);
+ const c={x:pivotX+dx*ratio,y:pivotY+dy*ratio,z,
+  court:!!w.dungeonState?.veyreign,speaker:npc||null,blend,yaw,cos,sin,cp,sp,f,cut:dist-4,indoor};
  c.project=(x,y,h=0)=>{
   const a=x-c.x,b=y-c.y,d=a*sin-b*cos,up=h-z,depth=d*cp-up*sp;
   return {x:width/2+(a*cos+b*sin)*f/depth,y:height/2-(d*sp+up*cp)*f/depth,scale:f/depth,depth};

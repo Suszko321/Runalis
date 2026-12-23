@@ -1,5 +1,15 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Shoulder camera, actor visibility and spell depth · 2026-12-23
+
+- Source review found a minimum boom distance greater than the width of several dungeon corridors, wall fragments discarded in front of the camera and an actor cutoff based on player depth. The camera now sweeps from the current player position through the shoulder offset and movement lag. It compresses immediately and eases out. Indoor masonry remains solid. The visible floor and actor bounds account for steep pitch.
+- Browser reproduction in a narrow test room showed missing floor corners and a flattened player with only 13 world pixels of wall clearance. Rechecking the same view after adjusting the frustum and foot-anchored actor orientation showed a continuous floor and a visible player. Physical wall and body occlusion still applies.
+- Character atlases can grow beyond one page. Live unregistered enemy variants can use a base model in shoulder view. Hidden encounter controllers stay hidden. Ground warnings and translucent effects no longer write actor depth. Charge feedback uses a narrow meter and an open hand arc.
+- Removed the skill-name matching that added unrelated crystals and spikes. Channels follow the current aim and range in world space. Gravecaller spirits and the pot use the Acolyte pixel frames and palettes. Petal Storm follows its owner and uses the original animation's petal trajectories. Other releases, impacts and shots can reuse their painted frames on curved surfaces. Flat terrain warnings retain the gameplay footprint. No changes to damage, timing, saves or unlocks.
+- Passing checks include the camera corner sweep at three pitch settings, action commitment, enemy visibility and respawn, Acolyte Host and Urn, Fae channel, Frost Beam and the browser tests for 106 base casts, live shoulder controls, dungeon and overworld travel, F6, a 104-enemy scene, charged foreground visibility and targeted spell geometry. Cast coverage verifies finite geometry, not visual approval of every morph.
+- Baseline comparison on 736fc9f reproduced the same failures in verify-acolyte-urn-input.mjs line 33, verify-petal-storm.mjs line 34 and verify-thornbinder-forms.mjs line 131. verify-petalknight-art.mjs requires an absent October backup in both revisions. No gameplay changes were made to satisfy these checks.
+- The npm build passed. The engineering gate passed 15 checks and timed out on the repository audit after 120 seconds. Running that same audit separately without the gate timeout succeeded with 1,074 scripts parsed and no syntax failures.
+
 ## Runalis 2D · Veyreign, dialogue and world depth · 2026-12-22
 
 The shoulder view now frames nearby NPCs during conversations. The speaker stays in the scene with subtitles at the bottom and live choices beside them. Canvas painting and hit testing use the same wrapped rows. History, controller input, quest choices and services still go through the existing dialogue runtime. Mobile uses scrollable native controls over the scene. The camera returns to its prior bearing on exit.

@@ -15,7 +15,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
   await launch(page,base);
   await page.locator('#loadingScreen.active').waitFor({state:'hidden',timeout:60000});
   const wait=f=>page.waitForFunction(f,null,{timeout:15000});
-  await wait(()=>reviewGame()?.orbit?.renderer?.flight);
+  await wait(()=>reviewGame()?.orbit?.renderer?.ground);
   const before=await page.evaluate(()=>{
    const {player,orbit}=reviewGame();
    return {x:player.x,y:player.y,zoom:orbit.zoom,classic:orbit.classic};

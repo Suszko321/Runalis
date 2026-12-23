@@ -37,3 +37,4 @@ export function drawUrnEffect(c,fx,camera){
  if(burst){for(let i=0;i<3;i++){const a=i*Math.PI*2/3-Math.PI/2,d=12+t*22;pixel(c,x+Math.cos(a)*d-3,y-15+Math.sin(a)*d,P[1],7);pixel(c,x+Math.cos(a)*d-2,y-14+Math.sin(a)*d,P[5],5);pixel(c,x+Math.cos(a)*d,y-12+Math.sin(a)*d,P[6],1);}}
  c.restore();return true;
 }
+export {URN as urnRows,U as urnInk,GHOST as wraithFrames,P as wraithInk};

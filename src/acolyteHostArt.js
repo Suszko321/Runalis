@@ -88,3 +88,4 @@ export function drawSpectralHostImpact(ctx,fx,camera){
  pixel(ctx,x-2,y-5,3,C.light);pixel(ctx,x-5,y-2,3,C.violet);pixel(ctx,x+3,y-2,2,C.mint);
  ctx.restore();
 }
+export {FACES as hostFrames,palette as hostInk};

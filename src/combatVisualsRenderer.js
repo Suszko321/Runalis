@@ -71,8 +71,8 @@ import {drawCombatEffectArt,drawSkillReleaseArt} from './combatArt.js';
 // PUBLIC API
 // -----------------------------------------------------------------------------
 
-function drawTechniqueEntities(ctx,player,camera,now=performance.now()/1000) {
-  const state=getCombatTechniqueState(player);if(!state)return;
+export function drawTechniqueEntities(ctx,player,camera,now=performance.now()/1000,state=getCombatTechniqueState(player)) {
+  if(!state)return;
   ctx.save();
   drawOathBlades(ctx,state.statuses.oathBlades,camera,now);
   let statusIndex=0;
@@ -91,6 +91,11 @@ function drawTechniqueEntities(ctx,player,camera,now=performance.now()/1000) {
     for(let i=0;i<count;i++){ctx.fillStyle=i<mark.stacks?'#e8d8a5':'#544a40';ctx.fillRect(x-count*3+i*6,y+20,4,3);}
   }
   ctx.globalAlpha=1;
+  if(!camera.perspective)drawTechniqueFlights(ctx,state,camera,now);
+  ctx.restore();
+}
+export function drawTechniqueFlights(ctx,state,camera,now){
+  ctx.save();
   for(const spirit of state.swarm) {
     const a=getAbilityById(spirit.abilityId),color=CLASS_COMBAT_PALETTES[a?.classId]?.[0]||'#a7bddb';
     const x=spirit.x-camera.x,y=spirit.y-camera.y;
@@ -323,11 +328,7 @@ export function drawAttackVisual(ctx, player, camera) {
 
 export function drawActionStateVisuals(ctx, player, camera) {
   if (!ctx || !player || !camera) return;
-  if(camera.groundOnly){
-    drawAbilityChargeVisual(ctx,player,player.x-camera.x,player.y-camera.y);
-    return;
-  }
-  drawTechniqueChannelPose(ctx,player,camera);
+  if(!camera.perspective)drawTechniqueChannelPose(ctx,player,camera);
 
   const p = screen(player, camera);
   const reclaim=getSubclassCombatState(player)?.oath?.reclaim;
@@ -369,13 +370,8 @@ export function drawActionStateVisuals(ctx, player, camera) {
     drawSprintVisual(ctx, player, p.x, p.y);
   }
 
-  drawCastBuildupVisual(ctx, player, p.x, p.y);
+  if(!camera.perspective)drawCastBuildupVisual(ctx, player, p.x, p.y);
   if(!camera.perspective)drawAbilityChargeVisual(ctx, player, p.x, p.y);
-}
-
-export function drawChannelBeams(ctx,player,camera){
-  if(player.activeChannel?.ability?.frostBeam)drawCryoBeam(ctx,player.activeChannel,player.x-camera.x,player.y-camera.y);
-  if(hasActiveDawncarverChannel(player))drawDawncarverChannelVisual(ctx,player,camera);
 }
 
 export function drawWorldEffects(ctx, world, camera, layer) {
@@ -1331,7 +1327,7 @@ function drawClassMeleeReach(ctx, fx, camera) {
   ctx.restore();
 }
 
-function drawEffect(ctx, fx, camera) {
+export function drawEffect(ctx, fx, camera) {
   // The Old Mill draws these in its own floor and warning layers.
   if(fx.bellwadeHazard||fx.kind==='bellwadeVesselDrain'||fx.kind==='bellwadeEnding')return;
   if (fx.kind==='thornbinderForm') {

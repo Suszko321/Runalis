@@ -167,19 +167,47 @@ export function drawSubclassEffect(ctx,fx,camera){
   else {motif(ctx,s,x,y,g==='cast'?18:g==='impact'?20:Math.min(65,r),t);}
   ctx.restore();
 }
-export function drawSubclassEntities(ctx,p,camera){
-  if(p.buffs?.defense?.cryo&&p.buffs.defense.timer>0)drawCryoWard(ctx,p,camera,performance.now()/1000);
-  const state=getSubclassCombatState(p);if(!state)return;
+export function drawSubclassEntities(ctx,p,camera,state=getSubclassCombatState(p)){
+  if(!camera.enemyTarget&&p.buffs?.defense?.cryo&&p.buffs.defense.timer>0)drawCryoWard(ctx,p,camera,performance.now()/1000);
+  if(!state)return;
   ctx.save();ctx.imageSmoothingEnabled=false;
-  drawGardenStatus(ctx,p,state,camera,performance.now()/1000);
-  drawHellCaster(ctx,p,state,camera,performance.now()/1000);
-  drawFellhunterStatus(ctx,p,state,camera,performance.now()/1000);
-  if(p.hp>0&&state.oath?.resolve){
-    ctx.fillStyle=SUBCLASSES.holyknight.colors[0];
-    for(let i=0;i<state.oath.resolve;i++)ctx.fillRect(Math.round(p.x-camera.x-8+i*6),Math.round(p.y-camera.y-58),4,4);
+  if(!camera.enemyTarget){
+    drawGardenStatus(ctx,p,state,camera,performance.now()/1000);
+    drawHellCaster(ctx,p,state,camera,performance.now()/1000);
+    drawFellhunterStatus(ctx,p,state,camera,performance.now()/1000);
+    if(p.hp>0&&state.oath?.resolve){
+      ctx.fillStyle=SUBCLASSES.holyknight.colors[0];
+      for(let i=0;i<state.oath.resolve;i++)ctx.fillRect(Math.round(p.x-camera.x-8+i*6),Math.round(p.y-camera.y-58),4,4);
+    }
+    const channel=p.activeChannel;
+    if(!camera.perspective&&p.hp>0&&state.hostWard?.until>performance.now()/1000)drawSpectralHostWard(ctx,p,camera,channel?.elapsed||0);
   }
-  const channel=p.activeChannel;
-  if(p.hp>0&&state.hostWard?.until>performance.now()/1000)drawSpectralHostWard(ctx,p,camera,channel?.elapsed||0);
+  if(!camera.perspective)drawSubclassFlights(ctx,state,camera);
+  if(!camera.enemyTarget&&state.prey&&state.prey.hp>0&&!state.afflictions.get(state.prey)?.effects.get('bloodhound')?.ability?.hunterMorph){ctx.globalAlpha=.45;ctx.strokeStyle=SUBCLASSES.bloodhound.colors[0];ctx.setLineDash([4,9]);stroke(ctx,[[p.x-camera.x,p.y-camera.y],[state.prey.x-camera.x,state.prey.y-camera.y]]);ctx.setLineDash([]);}
+  const now=performance.now()/1000;
+  if(!camera.enemyTarget&&state.retaliation?.until>now)motif(ctx,SUBCLASSES[state.retaliation.a.subclassId],p.x-camera.x,p.y-camera.y-20,28,0);
+  for(const [e,bundle] of state.afflictions)for(const entry of bundle.effects.values()){if(e.hp<=0||entry.until<=now)continue;const s=SUBCLASSES[entry.ability.subclassId];ctx.globalAlpha=.8;ctx.fillStyle=s.colors[0];
+    if(drawHellAffliction(ctx,e,entry,camera,now))continue;
+    if(drawFellhunterAffliction(ctx,e,entry,camera,now))continue;
+    if(drawGardenAffliction(ctx,e,entry,camera))continue;
+    if(entry.ability.cryoSkill){
+      const chill=entry.chillUntil>now?entry.chill||0:0,brittle=entry.brittleUntil>now;
+      for(let i=0;i<chill;i++)ctx.fillRect(Math.round(e.x-camera.x-7+i*6),Math.round(e.y-camera.y-48),4,3);
+      if(brittle||e.subclassFrozenUntil>now)drawCryomancerEffect(ctx,{subclassId:'cryomancer',geometry:e.subclassFrozenUntil>now?'status':'brittle',brittle,x:e.x,y:e.y-5,radius:30,ttl:1,age:0},camera);
+      continue;
+    }
+    if(entry.soulBurn){drawSoulBurn(ctx,Math.round(e.x-camera.x),Math.round(e.y-camera.y-8),now,.85);continue;}
+    for(let i=0;i<entry.stacks;i++)ctx.fillRect(Math.round(e.x-camera.x-6+i*5),Math.round(e.y-camera.y-48),3,3);
+    if(entry.mark?.a.faeMark&&entry.mark.until>now){
+      ctx.fillStyle='#d79df5';
+      ctx.fillRect(Math.round(e.x-camera.x),Math.round(e.y-camera.y-55),2,5);
+    }
+    if(e.subclassFrozenUntil>now)motif(ctx,s,e.x-camera.x,e.y-camera.y-15,25,0);
+  }
+  ctx.restore();
+}
+export function drawSubclassFlights(ctx,state,camera){
+  ctx.save();ctx.imageSmoothingEnabled=false;
   for(const shot of state.shots){
     if(drawFellhunterProjectile(ctx,shot,camera))continue;
     if(drawHellProjectile(ctx,shot,camera))continue;
@@ -207,27 +235,6 @@ export function drawSubclassEntities(ctx,p,camera){
     else if(spirit.a.subclassId==='fae')drawFaeButterfly(ctx,spirit.x-camera.x,spirit.y-camera.y-7,{x:1,y:0},
       performance.now()/1000+1+spirit.y*.01,['#bc7ce4','#e8c5ff'],1);
     else motif(ctx,SUBCLASSES[spirit.a.subclassId],spirit.x-camera.x,spirit.y-camera.y,14,0);
-  }
-  if(state.prey&&state.prey.hp>0&&!state.afflictions.get(state.prey)?.effects.get('bloodhound')?.ability?.hunterMorph){ctx.globalAlpha=.45;ctx.strokeStyle=SUBCLASSES.bloodhound.colors[0];ctx.setLineDash([4,9]);stroke(ctx,[[p.x-camera.x,p.y-camera.y],[state.prey.x-camera.x,state.prey.y-camera.y]]);ctx.setLineDash([]);}
-  const now=performance.now()/1000;
-  if(state.retaliation?.until>now)motif(ctx,SUBCLASSES[state.retaliation.a.subclassId],p.x-camera.x,p.y-camera.y-20,28,0);
-  for(const [e,bundle] of state.afflictions)for(const entry of bundle.effects.values()){if(e.hp<=0||entry.until<=now)continue;const s=SUBCLASSES[entry.ability.subclassId];ctx.globalAlpha=.8;ctx.fillStyle=s.colors[0];
-    if(drawHellAffliction(ctx,e,entry,camera,now))continue;
-    if(drawFellhunterAffliction(ctx,e,entry,camera,now))continue;
-    if(drawGardenAffliction(ctx,e,entry,camera))continue;
-    if(entry.ability.cryoSkill){
-      const chill=entry.chillUntil>now?entry.chill||0:0,brittle=entry.brittleUntil>now;
-      for(let i=0;i<chill;i++)ctx.fillRect(Math.round(e.x-camera.x-7+i*6),Math.round(e.y-camera.y-48),4,3);
-      if(brittle||e.subclassFrozenUntil>now)drawCryomancerEffect(ctx,{subclassId:'cryomancer',geometry:e.subclassFrozenUntil>now?'status':'brittle',brittle,x:e.x,y:e.y-5,radius:30,ttl:1,age:0},camera);
-      continue;
-    }
-    if(entry.soulBurn){drawSoulBurn(ctx,Math.round(e.x-camera.x),Math.round(e.y-camera.y-8),now,.85);continue;}
-    for(let i=0;i<entry.stacks;i++)ctx.fillRect(Math.round(e.x-camera.x-6+i*5),Math.round(e.y-camera.y-48),3,3);
-    if(entry.mark?.a.faeMark&&entry.mark.until>now){
-      ctx.fillStyle='#d79df5';
-      ctx.fillRect(Math.round(e.x-camera.x),Math.round(e.y-camera.y-55),2,5);
-    }
-    if(e.subclassFrozenUntil>now)motif(ctx,s,e.x-camera.x,e.y-camera.y-15,25,0);
   }
   ctx.restore();
 }

@@ -24,6 +24,11 @@ export function drawPetalStorm(c,fx,camera){
   const ring=i%3,a=i*2.399963+(front?1:-1)*t*(.65+ring*.22),rr=Math.min(r-9,48+(r-58)*((i*.618033)%1));
   const px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr-(front?9+Math.sin(t*3+i)*7:0);
   if(front&&Math.hypot(px-x,py-y)<42)continue;
+  if(camera.stormPetal){
+   const z=(front?38:17)+Math.sin(t*3+i)*11+ring*4;
+   camera.stormPetal(px,y+Math.sin(a)*rr,z,a+t*2,i%9===0?3:2,(i+Math.floor(t*3))%4,front&&i%3===0,fade);
+   continue;
+  }
   if(i%4===0){c.globalAlpha=fade*.32;pixel(c,px-Math.cos(a+.8)*6,py-Math.sin(a+.8)*6,'#9e2944',2);c.globalAlpha=fade;}
   petal(c,px,py,(i+Math.floor(t*3))%4,front&&i%3===0,i%9===0?3:2);
  }
@@ -32,3 +37,4 @@ export function drawPetalStorm(c,fx,camera){
  }
  c.restore();
 }
+export {petal as drawStormPetal};

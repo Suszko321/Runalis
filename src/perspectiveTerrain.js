@@ -40,6 +40,7 @@ function patch(w,p,c){
    const terrace=w.mode==='capital'&&w.terraces?.some(r=>j>=r.y&&j<r.y+r.h);
    const counter=counters.has(j*w.width+i);
    const blocked=!counter&&t.steamhallSurface!=='estateBackdrop'&&!t.furniture&&(t.biome==='wall'||t.biome==='blocked'||rock||
+    (c.indoor&&t.passable===false&&!['water','deepWater'].includes(t.biome)&&!t.houseId)||
     (t.passable===false&&t.authoredBlocker&&!t.houseId&&t.biome!=='water'&&!t.bridge));
    const exterior=w.mode==='capital'&&(j<=5||j>=43||i<5||i>66);
    const high=w.dungeonState?.veyreign?215:t.steamhallSurface==='foundation'?19:t.steamhallSurface==='curtain'?111:rock?42+Math.abs((i*7+j*3)%5)*13:c.indoor?134:exterior?147:terrace?23:t.biome==='wall'?98:26;
@@ -70,7 +71,11 @@ export function sceneGeometry(renderer,c,game){
  }
  function visible(x,y,r=48){
   const dx=x-c.x,dy=y-c.y,d=dx*c.sin-dy*c.cos;
-  return d>-r&&d<1120+r&&Math.abs(dx*c.cos+dy*c.sin)<d*game.canvas.width/(2*c.f)+r*1.8;
+  // At a steep pitch the near corners of the screen include floor
+  // behind the eye's horizontal position. Use the farthest possible
+  // projected depth of the whole cell, including the indoor ceiling.
+  const depth=d*c.cp+Math.max(c.z*c.sp,(c.z-220)*c.sp)+r;
+  return depth>3&&d<1120+r&&Math.abs(dx*c.cos+dy*c.sin)<depth*game.canvas.width/(2*c.f)+r;
  }
  function floor(key,x,y,z,l,b,lum=1,end=z,cover=1){
   const tile=key==='damask'?l:key==='marble'||key==='slate'?72:key==='heath'?202:key==='road'?178:key==='slabs'?152:134;
@@ -81,12 +86,13 @@ export function sceneGeometry(renderer,c,game){
   const u=(x===a?y:x)/86,du=(x===a?b-y:a-x)/86;
   texture(key)?.face([x,y,z+h],[a,b,z+h],[a,b,z],[x,y,z],u,-(z+h)/86,u+du,-z/86,lum,cover);
  }
- function block(key,x,y,z,l,d,h,lum=1,cap=true){
-  if(c.x<x)face(key,x,y,x,y+d,z,h,lum*.76);
-  if(c.x>x+l)face(key,x+l,y,x+l,y+d,z,h,lum*.88);
-  if(c.y<y)face(key,x,y,x+l,y,z,h,lum*.84);
-  if(c.y>y+d)face(key,x,y+d,x+l,y+d,z,h,lum);
-  if(cap&&z+h<c.z)floor(key,x,y,z+h,l,d,lum*1.08,z+h,-1);
+ function block(key,x,y,z,l,d,h,lum=1,cap=true,solid=false){
+  const cover=solid?1:-1;
+  if(c.x<x)face(key,x,y,x,y+d,z,h,lum*.76,cover);
+  if(c.x>x+l)face(key,x+l,y,x+l,y+d,z,h,lum*.88,cover);
+  if(c.y<y)face(key,x,y,x+l,y,z,h,lum*.84,cover);
+  if(c.y>y+d)face(key,x,y+d,x+l,y+d,z,h,lum,cover);
+  if(cap&&z+h<c.z)floor(key,x,y,z+h,l,d,lum*1.08,z+h,cover);
  }
  function panel(index,x,y,z,width,height,axis=0,lum=1){
   const uv=facadeRects[index];
@@ -142,13 +148,13 @@ export function sceneGeometry(renderer,c,game){
    // fragment cut through the parapet would leave spurs in the foreground.
    const behind=(a+16-p.x)*c.sin-(b+16-p.y)*c.cos;
    const foregroundWall=town&&Math.abs((a+16-p.x)*c.cos+(b+16-p.y)*c.sin)<112;
-   if((foregroundWall||exterior||t.steamhallSurface==='curtain')&&behind< -20)continue;
+   if(!c.indoor&&(foregroundWall||exterior||t.steamhallSurface==='curtain')&&behind< -20)continue;
    const base=Math.min(z,z1)-.6;
    if(w.mode==='act1Opening'){
     if((a+b)%64===0)prop('pine',a+15,b+15,z,116,214);
     continue;
    }
-   block(rock?'crag':stone,a,b,base,32,32,wall+Math.abs(z1-z),terrace ? .83 : 1);
+   block(rock?'crag':stone,a,b,base,32,32,wall+Math.abs(z1-z),terrace ? .83 : 1,true,true);
    if(leaves&&(exterior||terrace)&&((a/32+b/32)%3===0)&&c.y>b+32){
     const n=Math.abs(a/32-b/32)%3,top=base+wall+1;
     const low=top-(terrace?22:45);

@@ -12,6 +12,7 @@ import {drawEncounterEnemy,drawSummons} from './render.js';
 import {drawHumanActor} from './humanRenderer.js';
 import {drawObjects,drawWorldDrops} from './objectRenderer.js';
 import {paintCombat} from './perspectiveCombat.js';
+import {drawAttachedEffects} from './perspectiveCombat.js';
 import {drawActionStateVisuals} from './combatVisualsRenderer.js';
 import {sampleEquipmentStance} from './weaponStance.js';
 import {drawFloatingTexts} from './floatingText.js';
@@ -60,7 +61,7 @@ function createRenderer(){
  const sheet=document.createElement('canvas');sheet.width=sheet.height=1024;
  const pen=sheet.getContext('2d');
  pen.runalisPoseAtlas=true;
- return {pass,sheet,pen,lights:new Float32Array(20)};
+ return {pass,sheet,pen,pages:[pen],lights:new Float32Array(20)};
 }
 function turnActor(a,c){
  const local=(x=0,y=1)=>({x:x*c.cos+y*c.sin,y:-x*c.sin+y*c.cos});
@@ -86,32 +87,52 @@ function turnActor(a,c){
 }
 const aligned=(p,x,y)=>({x:p.x-x,y:p.y-y});
 function populate(game,r,c,g){
- const {player:p,world:w}=game,{pen:ctx,sheet,pass}=r;
+ const {player:p,world:w}=game,{pass}=r;
+ let {pen:ctx,sheet}=r;
  const z=(o)=>floorHeight(w,o.x,o.y);
  ctx.clearRect(0,0,1024,1024);
  applyPixelArtContext(ctx);
- // Reserve the upper left for the existing spell and danger-zone artwork.
- // Project it as a horizontal decal underneath the upright sprite poses.
- let left=512,top=0,row=0;
+ // Allocate a second page only when the visible crowd fills the first.
+ // Keep page zero's top strip free for the shared contact shadow.
+ let page=0,left=0,top=32,row=0;
  function stamp(o,size,foot,scale,draw,alpha=1,lift=0,fixed=false){
-  if(left+size>1024){top+=row;left=top<548?512:0;row=0;}
-  if(top+size>1024)return;
+  if(left+size>1024){top+=row;left=0;row=0;}
+  if(top+size>1024){
+   page++;top=left=row=0;
+   if(!r.pages[page]){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;
+    r.pages[page]=canvas.getContext('2d');r.pages[page].runalisPoseAtlas=true;
+    pass.batch(canvas).livePoses=true;
+   }
+   ctx=r.pages[page];sheet=ctx.canvas;ctx.clearRect(0,0,1024,1024);applyPixelArtContext(ctx);
+  }
   ctx.save();ctx.translate(left,top);ctx.beginPath();ctx.rect(1,1,size-2,size-2);ctx.clip();
   draw(aligned(o,size/2,foot));ctx.restore();
   const h=size*scale;
   const bottom=z(o)+lift+(foot-size)*scale;
   if(fixed)crossed(pass,sheet,[left,top,size,size],o.x,o.y,bottom,h,h,.36,1.17,alpha);
-  else g.cutout(sheet,[left,top,size,size],o.x,o.y,bottom,h,h,1.17,alpha);
+  else if(c.sp>.65){
+   // With the boom against masonry a vertical billboard would be seen
+   // almost edge-on. Lean the upper body into view, anchored to the feet.
+   const angle=Math.min(.89,(c.sp-.65)*3.24);
+   const corner=(side,rise)=>{
+    const d=rise*Math.sin(angle);
+    return [o.x+side*c.cos+d*c.sin,o.y+side*c.sin-d*c.cos,z(o)+lift+rise*Math.cos(angle)];
+   };
+   const high=foot*scale,low=high-h;
+   pass.batch(sheet).face(corner(-h/2,high),corner(h/2,high),corner(h/2,low),corner(-h/2,low),
+    left/1024,top/1024,(left+size)/1024,(top+size)/1024,1.17,alpha);
+  }else g.cutout(sheet,[left,top,size,size],o.x,o.y,bottom,h,h,1.17,alpha);
   left+=size;row=Math.max(row,size);
  }
  function shadow(o,radius,solid=false){
-  if(!solid&&c.project(o.x,o.y,z(o)+24).depth<c.cut)return;
+  if(!solid&&c.project(o.x,o.y,z(o)+24).depth<3)return;
   const x=o.x,y=o.y,h=z(o)+.9;
-  pass.batch(sheet).face([x-radius,y-radius*.6,h],[x+radius,y-radius*.6,h],
-   [x+radius,y+radius*.6,h],[x-radius,y+radius*.6,h],448/1024,514/1024,508/1024,543/1024,.32,.48);
+  pass.batch(r.sheet).face([x-radius,y-radius*.6,h],[x+radius,y-radius*.6,h],
+   [x+radius,y+radius*.6,h],[x-radius,y+radius*.6,h],0,0,60/1024,30/1024,.32,.48);
  }
  // Tiny soft-edged footprint, shared by every billboard.
- ctx.save();ctx.fillStyle='#110f15';ctx.beginPath();ctx.ellipse(478,529,29,13,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ ctx.save();ctx.fillStyle='#110f15';ctx.beginPath();ctx.ellipse(30,15,29,13,0,0,Math.PI*2);ctx.fill();ctx.restore();
  // The camera can orbit a stationary actor. Combat and guard deliberately
  // face the reticle, while unlocked running follows the movement vector.
  const v=game.orbit;
@@ -122,6 +143,7 @@ function populate(game,r,c,g){
   const pose={x:cam.x,y:cam.y+18,perspective:true};
   drawHumanActor(ctx,hero,pose,{...stance,isPlayer:true,scale:1,classId:p.classId});
   drawActionStateVisuals(ctx,hero,pose);
+  drawAttachedEffects(ctx,p,pose);
  });
  paintCombat(game,r);
  spellMeshes(game,pass,g);
@@ -177,7 +199,12 @@ function populate(game,r,c,g){
  const fixtureWorld=Object.create(w);
  for(const {o,type} of actors){
   const mid=c.project(o.x,o.y,z(o)+28);
-  if(mid.depth<(type==='summon'?9:c.cut-17)||mid.x< -64*mid.scale||mid.x>game.canvas.width+64*mid.scale)continue;
+  // Only reject a character when the entire sprite is outside the view.
+  // A close flank or a tall boss can cross the near plane at chest height.
+  const half=o.isBoss||o.worldBoss||o.bossType?127:64;
+  const depth=Math.max(mid.depth,c.project(o.x,o.y,z(o)).depth);
+  const across=(o.x-c.x)*c.cos+(o.y-c.y)*c.sin;
+  if(depth<3||Math.abs(across)>half+depth*game.canvas.width/(2*c.f))continue;
   const near=d(o)<140000;
   const unit=turnActor(o,c);
   if(o===c.speaker){
@@ -191,7 +218,7 @@ function populate(game,r,c,g){
   if(type==='npc'&&near)g.labels.push({x:o.x,y:o.y,h:h+(o.steamhallArt==='cat'?31:69),text:o.name,npc:true});
   if(o.steamhallArt==='cat'){
    shadow(o,11);
-   stamp(o,48,36,1,()=>drawSteamSprite(ctx,performance.now()%3700<130?'blink':'cat',28,36),-2);
+   stamp(o,48,36,1,()=>drawSteamSprite(ctx,performance.now()%3700<130?'blink':'cat',28,36),1);
    continue;
   }
   shadow(o,boss?36:16);
@@ -200,13 +227,14 @@ function populate(game,r,c,g){
    if(type==='enemy'){
     const human=isHumanoidEnemy(o)?turnActor(getHumanoidEnemyActor(o),c):null;
     drawEncounterEnemy(ctx,unit,w,pose,{hideNameplate:true,perspective:true,human});
+    drawAttachedEffects(ctx,p,pose,o);
    }
    else if(type==='summon')drawSummons(ctx,p,pose,[unit]);
    else{
     fixtureWorld.objects=[{...unit,hideLabel:true}];
     drawObjects(ctx,fixtureWorld,pose,p);
    }
-  },type==='npc'&&o!==c.speaker?-2:1);
+  });
  }
  for(const o of (w.drops||[]).filter(a=>!a.collected&&d(a)<230400)){
   stamp(o,64,44,1,cam=>drawWorldDrops(ctx,{drops:[o]},cam),-1,3,true);
@@ -219,6 +247,7 @@ function populate(game,r,c,g){
    drawObjects(ctx,fixtureWorld,cam,p);
   },-1,3,true);
  }
+ while(r.pages.length>Math.max(2,page+1))pass.release(r.pages.pop().canvas);
  g.bulbs.sort((a,b)=>a.d-b.d);
  r.lights.fill(0);
  for(const [i,o] of g.bulbs.slice(0,5).entries())r.lights.set([o.x,o.y,o.z,o.intensity],4*i);
@@ -239,7 +268,7 @@ function overlay(game,c,g){
  for(const o of g.labels){
   const s=c.project(o.x,o.y,o.h);
   const lock=o.enemy&&o.enemy===v.lock;
-  if(!o.text||s.depth<c.cut-10||s.x<0||s.x>W||s.y<18||s.y>H*.87)continue;
+  if(!o.text||s.depth<3||s.x<0||s.x>W||s.y<18||s.y>H*.87)continue;
   if(!lock&&(Math.hypot(o.x-p.x,o.y-p.y)>236||!hasLineOfSight(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
   if(placed.some(a=>Math.abs(a.x-s.x)<134&&Math.abs(a.y-s.y)<36)&&!lock)continue;
   placed.push(s);
@@ -259,7 +288,7 @@ function overlay(game,c,g){
    const dx=enemy.x-p.x,dy=enemy.y-p.y;
    if(dx*dx+dy*dy>145*145)continue;
    const pos=c.project(enemy.x,enemy.y,floorHeight(w,enemy.x,enemy.y)+28);
-   if(pos.depth>=c.cut-17&&pos.x>=0&&pos.x<W)continue;
+   if(pos.depth>=3&&pos.x>=0&&pos.x<W&&pos.y>=0&&pos.y<H)continue;
    const side=dx*c.cos+dy*c.sin<0?-1:1;
    if(sides.has(side)||!hasLineOfSight(w,p.x,p.y,enemy.x,enemy.y))continue;
    sides.add(side);text(side<0?'◀':'▶',side<0?23:W-23,H*.56,'#f27855');
@@ -285,6 +314,12 @@ function overlay(game,c,g){
   }
   const heading=['N','NE','E','SE','S','SW','W','NW'][(Math.round(v.yaw/(Math.PI/4))+8)%8];
   text(heading,W/2,24,'#e4c48a');
+  if(p.abilityCharge?.active){
+   const x=Math.round(W/2)-23,y=Math.round(H*.59);
+   const t=Math.min(1,Math.max(0,p.abilityCharge.progress||0));
+   ctx.fillStyle='#180e10bc';ctx.fillRect(x-1,y-1,48,5);
+   ctx.fillStyle=t>=1?'#fff2c7':'#daa55c';ctx.fillRect(x,y,Math.round(46*t),3);
+  }
   if(!v.lock){
    const s=c.project(p.x+Math.sin(c.yaw)*200,p.y-Math.cos(c.yaw)*200,floorHeight(w,p.x,p.y)+33);
    ctx.fillStyle='#1d1413';ctx.fillRect(s.x-2,s.y-2,5,5);
@@ -300,7 +335,7 @@ export function drawThirdPerson(game){
  const c=cameraFrame(game);
  const g=sceneGeometry(r,c,game);
  populate(game,r,c,g);
- r.pass.finish(game.ctx,c,r.lights,r.sheet,material('horizon'),r.flight?.canvas);
+ r.pass.finish(game.ctx,c,r.lights,r.sheet,material('horizon'),r.ground?.canvas);
  v.dialogueShot=!!c.speaker;
  if(!c.speaker)overlay(game,c,g);
  return true;

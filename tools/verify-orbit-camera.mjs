@@ -10,6 +10,28 @@ const g={player,world:room(),keys:new Set(),input:{},orbit:createOrbit(),canvas:
 const tick=(x=0,y=0)=>{t+=1000/60;return steerOrbit(g,null,1/60,x,y);};
 const close=(actual,expected)=>assert(Math.abs(actual-expected)<.0001,[actual,expected]);
 assert(orbitActive(g));
+// Walk the inside of a right angle while rotating the view. Check the full
+// near plane including both edges, not just the centre of the boom.
+{
+ const world=room();world.mode='dungeon';
+ for(let j=0;j<48;j++)for(let i=0;i<48;i++){
+  if(i>=24||j>=24)world.tiles[j][i]={passable:false,biome:'wall'};
+ }
+ const orbit=createOrbit(),body={x:622,y:755,hp:100};
+ const game={world,player:body,canvas:g.canvas,orbit};
+ for(const pitch of [-.055,.24,.59])for(let i=0;i<180;i++){
+  orbit.yaw=i*.071;orbit.pitch=pitch;t+=1000/60;
+  body.x=755-Math.max(0,90-i)*1.5;
+  body.y=755-Math.max(0,i-90)*1.5;
+  const c=cameraFrame(game);
+  assert(c.z<130);
+  for(const sign of [-1,1])for(const vertical of [-1,1]){
+   const side=sign*3*640/c.f,forward=3*c.cp+vertical*3*360/c.f*c.sp;
+   assert(c.x+side*c.cos+forward*c.sin<768);
+   assert(c.y+side*c.sin-forward*c.cos<768);
+  }
+ }
+}
 const start=cameraFrame(g);
 assert(start.x>player.x&&start.z>60&&start.y>player.y);
 const screen=start.project(player.x,player.y,0);
@@ -40,9 +62,10 @@ for(let i=0;i<120;i++) {tick();cameraFrame(g);}
 close(cameraFrame(g).x,before.x+20);
 g.world.tiles[21][19]={biome:'wall',passable:false};
 const blocked=cameraFrame(g);
-assert(g.orbit.range<150&&blocked.x>follow.x);
+const compressed=g.orbit.range;
+assert(compressed<111&&blocked.x>=20*32+7&&blocked.x>follow.x);
 g.world.tiles[21][19]={biome:'grass',passable:true};tick();cameraFrame(g);
-assert(g.orbit.range>111&&g.orbit.range<180);
+assert(g.orbit.range>compressed&&g.orbit.range<180);
 g.orbit.yaw=0;
 for(let i=0;i<110;i++){
  const m=tick(1,0);close(m.x,1);close(m.y,0);
