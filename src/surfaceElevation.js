@@ -44,6 +44,9 @@ function field(world){
  // to the river and castle profiles even where discovery markers overlap.
  for(const s of world.continentRuntime?.landmarks?.sites||[]){
   const x=s.x/32,y=s.y/32;
+  // The Orchard is built on two farm terraces. Grade the yards together
+  // below so that the road never drops a full storey at a foundation edge.
+  if(s.id==='ashenOrchardCellarEntrance'||s.id==='site-orchard-garden'||s.id==='orchardSluiceShortcut')continue;
   const elevation=world.tiles[Math.floor(y)]?.[Math.floor(x)]?.elevation||0;
   pad(x-s.width/64-1,y-5,s.width/32+2,8,rolling(x,y)+elevation*21);
  }
@@ -57,6 +60,14 @@ function field(world){
  const [kx,ky]=ACT1_LANDMARKS.demonCultLair,[cx,cy]=ACT1_LANDMARKS.brokenChapel;
  pad(kx-15,ky-1,32,23,14);
  pad(cx-13,cy-16,27,22,5);
+ if(world.continentId==='runalis'){
+  const [x,y]=ACT1_LANDMARKS.ashenOrchard;
+  pad(x-24,y-15,28,24,11);
+  pad(x+5,y-11,1,20,8);
+  pad(x+7,y-8,5,21,4);
+  pad(x-20,y+10,26,1,3);
+  pad(x-20,y+12,26,1,0);
+ }
  return {pads,vertices,air:new Map()};
 }
 export function terrainVertex(w,i,j,flying=false){

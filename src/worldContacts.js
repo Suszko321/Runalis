@@ -17,6 +17,12 @@ const fixtures={
  stores:[21,12],bunks:[17,26],medicineCrates:[18,12],infirmaryCot:[17,25],
  dungeonChest:[17,9],worldCache:[16,10],quarantineTent:[51,34],campfire:11
 };
+const orchardFixtures={
+ diseasedOrchardTree:9,warningBell:[18,6],prayerRibbons:4,washBasin:14,
+ freshGrave:[9,11],fence:[64,3],burnPit:16,rootPulse:12,keeperHeart:11,
+ familyTable:[31,18],ancientSluice:[24,13],act1OrchardPurificationRecord:[15,11],
+ burnedLedger:[15,11],blackIrrigation:[29,14],rotIrrigation:[29,14]
+};
 export const wagonBearing=-.36;
 export function wagonHeight(type){
  return ({supplyWagon:107,sickWagon:96,harvestCart:101,continentWagon:105,wagon:110})[type];
@@ -60,7 +66,7 @@ export function prepareContacts(game,visible){
   if(g.orbit&&w.continentRuntime?.landmarks?.modeled?.has(o.id)&&
      (o.propType==='weaponRack'||o.propType==='banner'))continue;
   const type=o.steamhallArt||o.propType||o.kind;
-  const height=wagonHeight(type),shape=fixtures[type];
+  const height=wagonHeight(type),shape=orchardFixtures[o.orchardArt]||fixtures[type];
   if(height)register(g,o,[height*.34,height*.44],'prop',wagonBearing);
   else if(shape)register(g,o,shape,'prop');
  }

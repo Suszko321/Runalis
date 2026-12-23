@@ -16,8 +16,6 @@ export function composeEchorynRegions(world){
  // Working relief bays and hostile arenas are different spaces. Keep encounter IDs
  // and their state contracts, but place them in the geography they now belong to.
  const placements={
-  ashenOrchard:{wanderingHerbalist:[-12,-7],orchardReliefEngineer:[-8,-6],ashenOrchardKeeper:[6,18],orchardRotBoar:[12,23],orchardLastDawnSaboteur:[17,17],
-   'hollowling-orchard-hollowling-115-71-0':[-5,17],'hollowling-orchard-hollowling-123-78-1':[3,22],'hollowling-orchard-hollowling-129-73-2':[14,13],'gravebound-gravebound-119-68-5':[24,-13]},
   pilgrimBridge:{sableCartographer:[-15,-7],bridgeLampKeeper:[-13,-4],covenantConvoySurvivor:[-17,-6],
    'pilgrim-bridge-traveling-merchant':[-16,-8],'pilgrim-bridge-sign':[-11,-2],'pilgrim-crossroads-sign':[14,5],
    act1BridgeWreckedWagon:[-14,4],act1BridgeScatteredMedicine:[-13,6],act1BridgeBarricade:[13,3],act1BridgeBurnedRecords:[-13,11],act1BridgeRedSealEvidence:[-13,3],
@@ -71,7 +69,7 @@ export function composeEchorynRegions(world){
  prop('demonCultLair','staging-rack','weaponRack',-19,-7,1.6);prop('demonCultLair','ritual-engine','sealEngine',-9,-9,1.5);
  // Physical descent positions are centralized and protected after all scene composition.
  for(const o of world.objects){const e=ECHORYN_ENTRANCES[o.id];if(!e)continue;const a=ACT1_LANDMARKS[e.anchor];o.x=(a[0]+e.offset[0]+.5)*TILE;o.y=(a[1]+e.offset[1]+.5)*TILE;o.echorynEntrance=e.type;}
- // Keep the Orchard destination west of the crowded relief camp, away from
+ // Keep the Orchard destination by the west approach to the relief camp, away from
  // the farmhouse, tents, witnesses and investigation props. Preserve its ID
  // so existing attunements still work when the authored world is rebuilt.
  const orchardStone=world.objects.find(o=>o.id==='nav-hearthmereFrontier-ashenOrchard');

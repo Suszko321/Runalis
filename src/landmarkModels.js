@@ -1,3 +1,4 @@
+import {orchardGable} from './orchardModels.js';
 import {model} from './worldMesh.js';
 
 // Keep the silhouette and material of the field atlas, but build every side.
@@ -31,6 +32,7 @@ export function landmarkBuilding(pass,s,scene){
   return;
  }
  const half=s.court.half;
+ const orchard=s.id==='ashenOrchardCellarEntrance';
  const eave=h-2,peak=h+w*(type==='barn'||type==='chapel'?.32:.203);
  const open=type==='pavilion'||type==='sanctuary'||type==='fishery';
  if(!open){
@@ -51,7 +53,9 @@ export function landmarkBuilding(pass,s,scene){
   for(const v of [0,-d])box(side*(r-3),v,-4,13,14,h+10,1.15);
   box(side*(mouth+3),5,0,9,9,h+2,1.08);
   const a=x+side*(r+8),F=y+13,B=y-d-9;
-  texture(type==='greenhouse'?'slabs':'roof-tiles')?.face([x,B,z+peak],[x,F,z+peak],[a,F,z+eave],[a,B,z+eave],0,0,d/71+.35,r/80,side<0?.79:1,1);
+  if(orchard&&side>0){
+   m.face(1,m.pos(0,-d-9,peak),m.pos(0,13,peak),m.pos(r+8,13,eave),m.pos(r+8,-d-9,eave),.54);
+  }else texture(type==='greenhouse'?'slabs':'roof-tiles')?.face([x,B,z+peak],[x,F,z+peak],[a,F,z+eave],[a,B,z+eave],0,0,d/71+.35,r/80,side<0?.79:1,1);
   const gable=side<0?B:F;
   texture(material)?.face([x,gable,z+peak],[x,gable,z+peak],[x+r+8,gable,z+eave],[x-r-8,gable,z+eave],0,0,r/52,w/350,1,1);
   box(side*r,-d/2,h-6,11,d+21,12,1.16);
@@ -63,6 +67,7 @@ export function landmarkBuilding(pass,s,scene){
    panel(4,x+tx,y+R+2,z+cap*.36,26,cap*.56);
   }
  }
+ if(orchard)orchardGable(m,{r,d,eave,peak});
  m.box(1,0,-d*.5,peak-1,8,d+28,6);
  if(type==='chapel'||type==='spire'||type==='watchtower'){
   m.tube(5,0,-d*.55,peak-25,r*.38,r*.33,w*.28,8);

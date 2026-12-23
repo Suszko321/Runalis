@@ -149,6 +149,8 @@ function passableAt(world, worldX, worldY, camera) {
     !tile.authoredBlocker && !tile.structureId && !tile.houseId && !tile.steamhallSurface;
   if (camera) {
     if (tile.biome==='water'||tile.biome==='deepWater'||tile.rift) return true;
+    // The low orchard retaining wall blocks feet but sits below the shoulder.
+    if (tile.escarpment==='orchard-terrace'&&tile.biome==='cliff'&&!tile.authoredBlocker) return true;
     if (tile.biome==='wall'||tile.biome==='blocked'||
       (tile.passable===false&&!tile.houseId&&!tile.steamhallSurface&&!grove)) return false;
   }

@@ -5,10 +5,12 @@ import {updateSummons} from '../src/combat.js';
 import {ECHORYN_ROADS} from '../src/echorynGeography.js';
 
 const w=createWorld();w.enemies=[];let now=0;const results=[];
-const routes=[...ECHORYN_ROADS.filter(r=>['hollow-road','pilgrim-road','hunter-road','ridge-shortcut','creek-shortcut'].includes(r.id)),
- {id:'farmhouse-door',points:[[110,90],[110,88],[110,86],[111,86],[111,90]]},
- {id:'bellwade-crypt-bank',points:[[245,100],[230,100],[230,107],[229,110],[226,111],[223,114],
-   [226,111],[229,110],[230,107],[230,100],[245,100]]},
+const routes=[...ECHORYN_ROADS.filter(r=>['hollow-road','pilgrim-road','hunter-road','ridge-shortcut','creek-shortcut','orchard-track'].includes(r.id)),
+ // Approach each door from the open side of the courtyard. The old
+ // coordinates cut through the cellar foundation and the crypt's east wall.
+ {id:'farmhouse-door',points:[[105,93],[110,93],[110,90],[110,89],[111,89],[110,90],[110,93],[115,93]]},
+ {id:'bellwade-crypt-bank',points:[[245,100],[230,100],[230,107],[229,110],[228,116],[223,117],[223,114],
+   [223,117],[228,116],[229,110],[230,107],[230,100],[245,100]]},
  {id:'root-arch',points:[[82,170],[82,165],[82,161],[82,165],[82,170]]}];
 for(const route of routes){
  const id=route.id,p=createPlayer('Follower geometry');

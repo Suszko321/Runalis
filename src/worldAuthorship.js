@@ -72,8 +72,8 @@ export const FRONTIER_SCENES = [
  ['outpost-workyard','Outpost Workyard',22,33,'workshop','Axes are sharpened facing the road; the woodpile faces home.'],
  ['lantern-rest','Lantern Rest',36,24,'pilgrim','Ribbons have been renewed on a much older oath stone.'],
  ['hollow-cut','Blighted Cut',67,55,'logging','The last load never reached the outpost.'],
- ['orchard-garden','The Last Garden',106,82,'garden','A child’s toy lies beside the irrigation workers’ last harvest.'],
- ['orchard-infirmary','Orchard Infirmary',121,98,'refuge','Beds face away from the diseased trees.'],
+ ['orchard-garden','The Last Garden',109,81,'garden','Pale herbs still grow in the beds above the blackened channels.'],
+ ['orchard-infirmary','Orchard Infirmary',93,84,'refuge','Beds face away from the diseased trees.'],
  ['west-caravan','Splintered Caravan',150,92,'caravan','Medicine survived; the draught animals did not.'],
  ['oath-rest','Pilgrims’ Vigil',223,62,'pilgrim','Each traveler left a candle before crossing.'],
  null, // Bellwade replaces this site. Keep the neighboring dressing indices.
@@ -119,11 +119,14 @@ function compose(world,id,name,x,y,prefab,lore,large=false) {
   world.authoredLocations.push(location);
   world.objects.push({...location,id:`site-${id}`,locationId:id,kind:'poiMarker',authoredSite:true,interactable:false,decorative:true});
   const hearth=['logging','fishing','refuge'].includes(prefab);
-  PREFABS[prefab].forEach(([type,dx,dy],i)=>{
+  // Orchard beds and tents belong to the staffed relief camp. Keep the
+  // surveyed site, gatherable and hearth without a second prefab on top.
+  const staffed=id==='orchard-garden'||id==='orchard-infirmary';
+  if(!staffed)PREFABS[prefab].forEach(([type,dx,dy],i)=>{
     if(hearth&&type==='campfire')return;
     dressing(world,`auth-${id}-${i}`,type,x+dx,y+dy,.92+hashWorld(id+i)*.22);
   });
-  if(large)dressing(world,`auth-${id}-anchor`,['quarry','barracks'].includes(prefab)?'tower':prefab==='garden'?'diseasedOrchardTree':'brokenBellTower',x,y-5,2.1);
+  if(large&&!staffed)dressing(world,`auth-${id}-anchor`,['quarry','barracks'].includes(prefab)?'tower':prefab==='garden'?'diseasedOrchardTree':'brokenBellTower',x,y-5,2.1);
   // A quiet site may offer only its story. Others carry actual profession nodes.
   const eco=ECOLOGIES[ecologyAt(world,x*TILE,y*TILE)];
   if(['logging','garden','quarry','fishing'].includes(prefab)) {
@@ -161,11 +164,11 @@ export function dressWorld(world) {
   ];
   for(const [i,s] of scenes.entries())if(s)compose(world,...s,frontier?[3,8,9,18,19,22].includes(i):i===3);
   const navs=frontier?[
-    ['outpost','Outpost Crossroads',26,28],['ashenOrchard','Ashen Orchard Road',104,94],['pilgrimBridge','Pilgrim Crossing',253,103],['hunterCamp','Hunters’ Reach',392,165],['watcherRidge','Watcher Ridge',505,193],['mirrorGrove','Mirror Grove',109,274],['lanternMarsh','Lantern Marsh Road',241,329],['oldHollow','Old Blighted',380,344],['demonCultLair','Last Dawn Approach',549,378]
+    ['outpost','Outpost Crossroads',26,28],['ashenOrchard','Ashen Orchard Road',89,93],['pilgrimBridge','Pilgrim Crossing',253,103],['hunterCamp','Hunters’ Reach',392,165],['watcherRidge','Watcher Ridge',505,193],['mirrorGrove','Mirror Grove',109,274],['lanternMarsh','Lantern Marsh Road',241,329],['oldHollow','Old Blighted',380,344],['demonCultLair','Last Dawn Approach',549,378]
   ]:world.mode==='overworld'?[['west','Western Oath Stone',18,28],['east','Eastern Vigil',99,28]]:[];
   for(const [id,name,tx,ty] of navs){const p=navAnchor(world,tx,ty);if(!p)continue;const o={id:`nav-${world.regionId}-${id}`,kind:'navStone',name,region:world.name,x:(p[0]+.5)*TILE,y:(p[1]+.5)*TILE,r:18};world.objects.push(o);world.navStones.push(o);
     // Paired cairns form a visual breadcrumb trail back toward the named approach.
-    for(let i=1;i<=4;i++){const f=i/5;dressing(world,`${o.id}-cairn-${i}`,'smallBoulder',p[0]+(tx-p[0])*f+1.5,p[1]+(ty-p[1])*f,.7);}
+    if(id!=='ashenOrchard')for(let i=1;i<=4;i++){const f=i/5;dressing(world,`${o.id}-cairn-${i}`,'smallBoulder',p[0]+(tx-p[0])*f+1.5,p[1]+(ty-p[1])*f,.7);}
   }
   // Frame existing roads with ecology-specific groups, leaving the road itself open.
   const stride=frontier?11:9;

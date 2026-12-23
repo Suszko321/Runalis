@@ -303,93 +303,79 @@ function rebuildAshenOrchard(objects, enemies) {
   const covenantNpc = (id, name, x, y, talk, extra = {}) => makeObject('npc', id, name, x, y, {
     npcId: id, factionId: 'covenantOfLight', disposition: 'friendly',
     shirt: '#eee6cf', pants: '#8e7b45', boots: '#40362a',
-    ambientWander: true, wanderRadiusTiles: 1.25, wanderSpeed: 13,
+    ambientWander: true, wanderRadiusTiles: 0.65, wanderSpeed: 13,
     talk, ...extra
   });
 
   // Family orchard and evacuation story. Nothing here is random dressing: every
   // cluster answers who lived here, how quickly they left, or what the Rot changed.
   objects.push(
-    prop('orchardTreeNorth1', 'diseasedOrchardTree', 107, 82, { scale: 0.95, phase: 1 }),
-    prop('orchardTreeNorth2', 'diseasedOrchardTree', 112, 82, { scale: 1.08, phase: 3 }),
-    prop('orchardTreeEast1', 'diseasedOrchardTree', 117, 85, { scale: 1.03, phase: 4 }),
-    prop('orchardTreeEast2', 'diseasedOrchardTree', 119, 91, { scale: 0.92, phase: 6 }),
-    prop('orchardTreeSouth1', 'diseasedOrchardTree', 113, 98, { scale: 1.06, phase: 8 }),
-    prop('orchardTreeSouth2', 'diseasedOrchardTree', 108, 99, { scale: 0.9, phase: 10 }),
-    prop('orchardHalfHarvestCart', 'harvestCart', 103, 97, { scale: 0.9 }),
-    prop('orchardAbandonedToy', 'childToy', 100, 96, { scale: 0.88 }),
-    prop('orchardPrayerRibbons', 'prayerRibbons', 105, 84, { scale: 0.95 }),
-    prop('orchardDeadGoat', 'deadLivestock', 118, 95, { scale: 0.88 }),
-    prop('orchardBlackChannelWest', 'rotIrrigation', 111, 95, { length: 5.4 }),
-    prop('orchardBlackChannelEast', 'rotIrrigation', 117, 92, { length: 4.2, orientation: 'vertical' }),
-    prop('orchardAncientSluice', 'ancientSluice', 119, 98, { scale: 0.9 }),
-    makeDecorObject('townProp', 'orchardUnfinishedMeal', 'Unfinished Family Meal', 101, 94, {
-      propType: 'contractTable', scale: 0.7, interactable: false, hideLabel: true
-    }),
+    // The open infirmary canopy covers the two beds. The western supply
+    // wagon unloads beside it, clear of the road and the Nav Stone.
+    prop('orchardReliefWagon', 'sickWagon', 87, 79, { scale: .85, clean: true }),
+    prop('orchardSupplyCrates1', 'medicineCrates', 89, 81),
+    prop('orchardInfirmaryCot1', 'infirmaryCot', 92, 83),
+    prop('orchardInfirmaryCot2', 'infirmaryCot', 94, 83),
+    prop('orchardWashBasin1', 'washBasin', 97, 84),
+    prop('orchardQuarantineBell', 'warningBell', 92, 89),
+    prop('orchardPrayerRibbons', 'prayerRibbons', 104, 82),
+    prop('orchardTraysWest', 'herbPlanter', 107, 81),
+    prop('orchardTraysEast', 'herbPlanter', 111, 81),
 
-    // Covenant field response: triage, water, logistics, warding, quarantine, and burial.
-    prop('orchardTriageTent1', 'quarantineTent', 98, 84, { scale: 0.82 }),
-    prop('orchardTriageTent2', 'quarantineTent', 101, 81, { scale: 0.72 }),
-    prop('orchardInfirmaryCot1', 'infirmaryCot', 99, 87, { scale: 0.7 }),
-    prop('orchardInfirmaryCot2', 'infirmaryCot', 102, 86, { scale: 0.7 }),
-    prop('orchardWashBasin1', 'washBasin', 96, 87, { scale: 0.68 }),
-    prop('orchardReliefWagon', 'sickWagon', 96, 81, { scale: 0.78, clean: true }),
-    prop('orchardSupplyCrates1', 'medicineCrates', 94, 84, { scale: 0.72 }),
-    prop('orchardSupplyCrates2', 'medicineCrates', 95, 89, { scale: 0.68 }),
-    prop('orchardQuarantineBell', 'warningBell', 103, 83, { scale: 0.72 }),
-    prop('orchardOuterBrazierWest', 'purificationBrazier', 103, 89, { scale: 0.78 }),
-    prop('orchardOuterBrazierSouth', 'purificationBrazier', 106, 97, { scale: 0.78 }),
-    prop('orchardBurnPit', 'burnPit', 96, 94, { scale: 0.72 }),
-    makeDecorObject('bone', 'orchardDeadHealer1', 'Fallen Relief Healer', 97, 91, { scale: 0.78, interactable: false }),
-    makeDecorObject('bone', 'orchardDeadHealer2', 'Fallen Relief Healer', 98, 92, { scale: 0.72, interactable: false }),
-    prop('orchardFreshGrave1', 'freshGrave', 93, 92, { scale: 0.7 }),
-    prop('orchardFreshGrave2', 'freshGrave', 94, 94, { scale: 0.7 }),
-    prop('orchardFreshGrave3', 'freshGrave', 95, 96, { scale: 0.7 }),
-    prop('orchardQuarantineFence1', 'barricade', 103, 92, { scale: 0.72, orientation: 'vertical' }),
-    prop('orchardQuarantineMarker', 'plagueMarker', 101, 91, { scale: 0.72 }),
+    // Verran cart and burial plots on the quiet shoulder above the terraces.
+    prop('orchardHalfHarvestCart', 'harvestCart', 97, 98, { scale: .9 }),
+    prop('orchardFreshGrave1', 'freshGrave', 89, 97),
+    prop('orchardFreshGrave2', 'freshGrave', 91, 97),
+    prop('orchardFreshGrave3', 'freshGrave', 93, 97),
+    prop('orchardBurnPit', 'burnPit', 120, 87),
+    prop('act1OrchardBrokenCrates', 'medicineCrates', 120, 81),
+    prop('orchardTreeNorth1', 'diseasedOrchardTree', 102, 78, { scale: 1.12 }),
+    prop('orchardTreeNorth2', 'diseasedOrchardTree', 115, 78, { scale: 1.06 }),
+    prop('orchardTreeEast1', 'diseasedOrchardTree', 115, 85, { scale: .94 }),
+    prop('orchardTreeEast2', 'diseasedOrchardTree', 121, 85, { scale: .84 }),
 
-    covenantNpc('orchardFieldPhysician', 'Physician Ilyen Vale', 99, 85,
+    covenantNpc('orchardFieldPhysician', 'Physician Ilyen Vale', 96, 86,
       'Physician Vale: "Speak while you wash. We have more patients than hands and more theories than clean water."', {
         dialogueId: 'orchardPhysicianDialogue', ambientWander: false, role: 'fieldPhysician'
       }),
-    covenantNpc('orchardCovenantHealer', 'Covenant Healer', 100, 87,
+    covenantNpc('orchardCovenantHealer', 'Covenant Healer', 92, 85,
       'Healer: "Hold the lantern closer. If the black reaches the nail bed, mark the cot and call Vale."', { role: 'healer' }),
-    covenantNpc('orchardWardingPriest', 'Covenant Warding Priest', 104, 90,
+    covenantNpc('orchardWardingPriest', 'Covenant Warding Priest', 104, 88,
       'Warding Priest: "The prayer is sound. The ground beneath it is answering in the wrong order."', { role: 'priest' }),
-    covenantNpc('orchardReliefEngineer', 'Relief Engineer', 115, 94,
+    covenantNpc('orchardReliefEngineer', 'Relief Engineer', 115, 96,
       'Engineer: "The farm channels are four generations old. The stone sluice below them is not—and somehow it is older."', { role: 'engineer' }),
-    covenantNpc('orchardVolunteer', 'Orrakai Volunteer', 95, 85,
+    covenantNpc('orchardVolunteer', 'Orrakai Volunteer', 87, 83,
       'Volunteer: "Clean linen goes east. Burn cloth goes south. If you forget, ask. If you guess, someone dies."', { role: 'volunteer' }),
-    covenantNpc('orchardWarden', 'Covenant Relief Warden', 102, 92,
+    covenantNpc('orchardWarden', 'Covenant Relief Warden', 94, 90,
       'Relief Warden: "White rope is quarantine, not a prison. Families cross together when Vale clears them."', { role: 'warden' }),
-    makeObject('npc', 'orchardEvacuatedParent', 'Orchard Parent', 98, 89, {
+    makeObject('npc', 'orchardEvacuatedParent', 'Orchard Parent', 99, 96, {
       npcId: 'orchardEvacuatedParent', disposition: 'fearful', ambientWander: false,
       talk: 'Orchard Parent: "My daughter left her horse by the cart. Tell her we found it. Do not tell her what grew through the kitchen."'
     }),
 
     // Investigation chain: domestic loss -> medical failure -> sabotage -> older contradiction.
-    evidence('familyTable', 'The Verran Family Table', 101, 94,
+    evidence('familyTable', 'The Verran Family Table', 102, 97,
       'Four bowls remain set. One still contains a spoon. The family fled between serving supper and taking the first bite.', {
         clueCategory: 'family', discoveryRewards: { xp: { renown: 6 } },
         companionReactions: { bram: 'Bram: "Nobody leaves food unless the danger arrives faster than fear."' }
       }),
-    evidence('childsToy', 'Mira Verran\'s Wooden Horse', 100, 96,
+    evidence('childsToy', 'Mira Verran\'s Wooden Horse', 96, 96,
       'MIRA is carved beneath one wheel. The quarantine register lists her alive among the children moved to Orrakai.', {
         clueCategory: 'family', companionReactions: { mara: 'Mara: "Keep her name with it. Objects survive evacuations more easily than children do."' }
       }),
-    evidence('freshGraves', 'Three Fresh Field Graves', 94, 94,
+    evidence('freshGraves', 'Three Fresh Field Graves', 91, 96,
       'The Covenant buried its own dead beside orchard workers. Every marker has a name, an hour, and the healer who confirmed it.', {
         clueCategory: 'relief', companionReactions: { dusk: 'Dusk: "Named, witnessed, separated from the burn pit. Someone here still understands the dignity of death."' }
       }),
-    evidence('deadHealers', 'Murdered Relief Healers', 97, 91,
+    evidence('deadHealers', 'Murdered Relief Healers', 118, 82,
       'Two healers died from narrow blades before the Rot reached them. Their medicine satchels were cut away, but their coin was left.', {
         clueCategory: 'sabotage', companionReactions: { elian: 'Sister Elian: "They died treating strangers. Whatever banner killed them, remember the work they chose."' }
       }),
-    evidence('burnedLedger', 'Half-Burned Patient Ledger', 96, 94,
+    evidence('burnedLedger', 'Half-Burned Patient Ledger', 118, 87,
       'The fire targeted admission times and water-source notes. A final unburned line reads: symptoms began upstream, before the Order raid.', {
         clueCategory: 'sabotage', discoveryRewards: { items: [['preservedOrchardTestimony', 1]], xp: { spirit: 8 } }
       }),
-    evidence('lastDawnSatchel', 'Last Dawn Field Satchel', 120, 87,
+    evidence('lastDawnSatchel', 'Last Dawn Field Satchel', 122, 79,
       'A genuine Last Dawn seal closes the satchel. Inside, the sabotage orders are overwritten by a warning: DO NOT OPEN THE NINTH SLUICE. No ninth control is visible.', {
         clueCategory: 'sabotage', discoveryRewards: { items: [['lastDawnCipherScrap', 1]] },
         identityInsights: [
@@ -397,32 +383,32 @@ function rebuildAshenOrchard(objects, enemies) {
           { classAny: ['fellhunter'], message: 'The boot-scuffs show the satchel was planted after its owner fled by the north wall.' }
         ]
       }),
-    evidence('blackIrrigation', 'Blackened Irrigation Water', 115, 94,
+    evidence('blackIrrigation', 'Blackened Irrigation Water', 121, 96,
       'The Rot travels against the surface current in slow pulses. Dead insects drift downstream; the black threads beneath them climb toward the sluice.', {
         clueCategory: 'rot', identityInsights: [
           { classAny: ['waverider'], message: 'Two currents occupy the channel: farm water above and a pressured ancient flow below.' },
           { raceAny: ['human'], message: 'The newer repair mortar is untouched. Only the oldest stone feeds the black thread.' }
         ]
       }),
-    evidence('rootPulse', 'Listening Root', 114, 92,
+    evidence('rootPulse', 'Listening Root', 115, 90,
       'The root tightens when the purification braziers flare, then relaxes in the silence between prayers. It is reacting, not merely growing.', {
         clueCategory: 'rot', identityInsights: [
           { classAny: ['thornbinder'], message: 'A clean sapline remains alive inside the black bark. The tree is sick, not wholly claimed.' },
           { raceAny: ['vampire'], message: 'The pulse follows stored blood in the soil rather than sunlight or rain.' }
         ]
       }),
-    evidence('ancientSluice', 'Buried Stone Sluice', 119, 98,
+    evidence('ancientSluice', 'Buried Stone Sluice', 116, 101,
       'Eight worn control marks ring an empty ninth space. The farm channels were built around this structure by people who did not know what it was.', {
         clueCategory: 'ancient', discoveryRewards: { items: [['preVeilingSluiceMap', 1]], xp: { runecraft: 10 } }
       }),
-    evidence('missingFoundation', 'Impossible Foundation Seam', 111, 91,
+    evidence('missingFoundation', 'Impossible Foundation Seam', 106, 90,
       'The buried floor continues beneath a wall without crossing its foundation. Measurements disagree by exactly one chamber, as though the room were removed from the plan but not reality.', {
         clueCategory: 'ancient', identityInsights: [
           { raceAny: ['nephilim'], message: 'Eight harmonics answer your presence. A ninth resonance is not silent; it has been cut out.' },
           { classAny: ['lightbringer'], message: 'Your radiance bends around one portion of blank stone instead of touching it.' }
         ]
       }),
-    evidence('keeperHeart', 'Split Root-Heart', 113, 87,
+    evidence('keeperHeart', 'Split Root-Heart', 109, 105,
       'The Orchard Keeper is fed by two root bundles: one from the diseased trees, one descending through the ancient floor. Severing either would weaken it.', {
         clueCategory: 'boss', discoveryRewards: { xp: { blade: 10, archery: 10 } },
         companionReactions: { mara: 'Mara: "Good. Knowledge is preparation. Cut the older feeder first and the creature loses its borrowed strength."' }
@@ -445,25 +431,25 @@ function rebuildAshenOrchard(objects, enemies) {
 
   // Outcome-specific returns make the choice spatially legible without a recap screen.
   objects.push(
-    prop('orchardAfterBurnMemorial', 'memorialStone', 110, 90, {
+    prop('orchardAfterBurnMemorial', 'memorialStone', 110, 97, {
       poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['evacuateAndBurn'] }
     }),
-    prop('orchardAfterLivingTree', 'diseasedOrchardTree', 110, 90, {
+    prop('orchardAfterLivingTree', 'diseasedOrchardTree', 110, 97, {
       restored: true, scale: 1.15, poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['livingRootGraft'] }
     }),
-    prop('orchardAfterTestimony', 'prayerRibbons', 96, 93, {
+    prop('orchardAfterTestimony', 'prayerRibbons', 88, 95, {
       scale: 1.2, poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['testimonyOfDead'] }
     }),
-    prop('orchardAfterCleanChannel', 'rotIrrigation', 113, 95, {
-      cleansed: true, length: 7, poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['irrigationDiversion'] }
+    prop('orchardAfterCleanChannel', 'rotIrrigation', 120, 104, {
+      cleansed: true, length: 2.5, poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['irrigationDiversion'] }
     }),
-    prop('orchardAfterLitSluice', 'ancientSluice', 111, 91, {
+    prop('orchardAfterLitSluice', 'ancientSluice', 121, 101, {
       lit: true, poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['radiantFoundationSeal'] }
     }),
-    prop('orchardAfterContainment', 'barricade', 108, 94, {
+    prop('orchardAfterContainment', 'barricade', 112, 97, {
       scale: 1.1, poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['oathboundContainment'] }
     }),
-    prop('orchardAfterBargainMedicine', 'medicineCrates', 100, 88, {
+    prop('orchardAfterBargainMedicine', 'medicineCrates', 95, 82, {
       scale: 1.05, poiStateCondition: { poiId: 'ashenOrchard', resolutionAny: ['lastDawnBargain'] }
     }),
     makeObject('dungeonEntrance', 'orchardSluiceShortcut', 'Ancient Sluice Descent', 119, 99, {
@@ -526,12 +512,7 @@ function addCanonicalActOneWorldStory(objects, enemies) {
       'The black roots ignore fresh roadwork. Every strand bends toward a buried block carved in an unknown Divine Age hand.'),
 
     // Ashen Orchard: purification held at the perimeter and failed at the old foundation.
-    prop('act1OrchardBrazier1', 'purificationBrazier', 105, 86, { scale: 0.9 }),
-    prop('act1OrchardBrazier2', 'purificationBrazier', 114, 86, { scale: 0.9 }),
-    prop('act1OrchardBrokenCrates', 'medicineCrates', 117, 93, { scale: 0.82 }),
-    makeDecorObject('deadRoot', 'act1OrchardBlackRoot1', 'Rot-Black Root', 108, 94, { scale: 1.35 }),
-    makeDecorObject('deadRoot', 'act1OrchardBlackRoot2', 'Rot-Black Root', 114, 96, { scale: 1.5 }),
-    evidence('act1OrchardPurificationRecord', 'Purification Slate', 105, 88,
+    evidence('act1OrchardPurificationRecord', 'Purification Slate', 105, 85,
       'The Covenant slate records clean water, correct incense, and a successful outer burn. The inner roots returned from beneath an older floor.'),
 
     // The convoy turnout east of Pilgrim Crossing.
@@ -691,16 +672,6 @@ function offset(point, dx, dy) {
 // -----------------------------------------------------------------------------
 
 function addExpandedLandmarkDressing(objects) {
-  // Ashen Orchard - a corrupted farm/orchard between the outpost and gravefields.
-  objects.push(makeDecorObject('deadRoot', 'ashen-orchard-root-1', 'Ashen Orchard Root', 116, 69, { scale: 1.25 }));
-  objects.push(makeDecorObject('deadRoot', 'ashen-orchard-root-2', 'Ashen Orchard Root', 123, 74, { scale: 1.05 }));
-  objects.push(makeDecorObject('stump', 'ashen-orchard-stump-1', 'Burned Stump', 118, 78, { scale: 0.9 }));
-  objects.push(makeDecorObject('graveMarker', 'ashen-orchard-marker-1', 'Field Grave', 126, 70, { scale: 0.8 }));
-  objects.push(makeDecorObject('brokenWall', 'ashen-orchard-wall-1', 'Collapsed Orchard Wall', 113, 75, {
-    scale: 0.92,
-    orientation: 'horizontal'
-  }));
-
   // Pilgrim Bridge - narrative crossing on the road to the chapel.
   objects.push(makeDecorObject('signpost', 'pilgrim-bridge-sign', 'Pilgrim Bridge Sign', 181, 76, { scale: 0.9 }));
 

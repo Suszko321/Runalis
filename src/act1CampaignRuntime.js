@@ -11,7 +11,7 @@ import {CAMPAIGN_ID,MERCY_ID,getCampaignStageId} from './act1CampaignData.js';
 import {ensureOrder} from './yourOrder.js';
 import {addItem} from './player.js';
 import {isQuestObjectVisible} from './questInteractables.js';
-import {OLD_WELL_ROAD} from './echorynGeography.js';
+import {OLD_WELL_ROAD,ORCHARD_TRACK} from './echorynGeography.js';
 
 const pxy=(x,y)=>({x:(x+.5)*TILE,y:(y+.5)*TILE});
 const prop=(id,type,x,y,extra={})=>makeObject(type==='campfire'?'campfire':type.startsWith('continent')?'worldDressing':'townProp',id,id,x,y,{propType:type,decorative:true,interactable:false,hideLabel:true,drawRadius:300,...extra});
@@ -20,7 +20,7 @@ const clue=(id,name,x,y,poiId,message)=>makeObject('poiInvestigation',id,name,x,
 export const CAMPAIGN_PATHS=[
   OLD_WELL_ROAD.points,
   [[37,52],[49,52],[61,54],[71,54]],
-  [[53,67],[62,78],[92,87],[110,90]],
+  [[53,67],[62,78],...ORCHARD_TRACK.points],
   [[53,67],[35,75],[35,88]],
   [[35,75],[45,76]],
   [[35,88],[55,94],[65,94]],
@@ -53,8 +53,8 @@ export function installCampaignWorld(w){
     makeObject('signpost','act1FarmFork','Farm and Refuge Tracks',52,71,{talk:'East: Ashen Orchard. West: Greyhaven refuge. North: Orrakai.'}),
     prop('oldWellPumpingHouse','continentRuin',51,64,{artWidth:160,artHeight:130}),prop('oldWellPump','anvil',50,65),
     prop('oldWellBoundaryMarker','stoneMarker',38,53),prop('oldWellDamagedCart','supplyWagon',36,52),
-    npc('act1ReliefScout','Scout Hessa',73,54,{poiId:'caravanWreck',bodyType:'female',talk:'I followed the missing wagons here from Ashen Orchard. Show me what you found in the wreck.'}),prop('act1ScoutShelter','tent',97,85),
-    makeObject('signpost','act1OrchardSign','Forest Road',123,89,{talk:'Bellwade lies east. Cross at Pilgrim Crossing, then take the north-east road for the Broken Chapel.'}),
+    npc('act1ReliefScout','Scout Hessa',73,54,{poiId:'caravanWreck',bodyType:'female',talk:'I followed the missing wagons here from Ashen Orchard. Show me what you found in the wreck.'}),
+    makeObject('signpost','act1OrchardSign','Forest Road',120,90,{talk:'Bellwade lies east. Cross at Pilgrim Crossing, then take the north-east road for the Broken Chapel.'}),
     makeObject('signpost','act1BridgeSign','Chapel Road',262,98,{talk:'Broken Chapel: north-east. Hunter Camp: south-east.'}),
     makeObject('signpost','act1ChapelSign','Southern Forest Road',444,85,{talk:'Retrace the chapel road west to the fork east of Pilgrim Crossing. Take the south-east road to Hunter Camp and Watcher Ridge; follow the ridge road south for Last Dawn Keep.'}),
     makeObject('signpost','act1RidgeSign','Fortress Road',511,194,{talk:'Last Dawn Keep: follow the road south. Beware armed patrols.'}),

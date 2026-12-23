@@ -34,6 +34,20 @@ export function renderCompound(s,env){
    for(const j of [-32,32])post(side*r,v+j,h,9,0);
   }
   m.box(0,0,v,h+28,7,84,6);
+  if(s.id==='site-orchard-infirmary'){
+   // A windbreak behind the beds and striped eaves leave the front open.
+   for(const side of [-1,1]){
+    m.box(0,0,v+side*32,h-6,r*2,6,7);
+    m.box(3,(r+6)*side,v,h-10,3,80,11);
+    m.box(2,(r+6)*side,v,h-10,4,81,2);
+    m.tube(0,side*r,v+32,h-28,4,4,26,4,.9,-side*28,0);
+    m.tube(0,side*r,v+32,h-3,4,4,31,4,.9,-side*r,0);
+   }
+   m.box(2,0,v-32,12,2*r,3,h-16,.84);
+   m.box(3,0,v-30,20,21,2,h-28);
+   m.box(6,0,v-28,39,3,2,20);
+   m.box(6,0,v-28,50,13,2,3);
+  }
  }
  function wheel(cx,cy,h,r,sails){
   const n=sails?4:12;

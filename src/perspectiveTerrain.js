@@ -1,3 +1,4 @@
+import {millracePlanks} from './orchardModels.js';
 import {hallsOfState,buildCourts} from './arenaArchitecture.js';
 import {courtTile,renderCourt} from './veyreignInterior.js';
 import {crossed} from './worldMesh.js';
@@ -165,6 +166,13 @@ export function sceneGeometry(renderer,c,game){
     face(stone,a,b+k*8+8,a+32,b+k*8+8,up-3.1,3.1,.65,1);
    }
   }else{
+   if(t.escarpment==='orchard-terrace'&&rock){
+    // A single course of fieldstone holds up the planted bank. Match its
+    // ends to the passable cuts in the actual terrace, including the ramp.
+    const top=Math.max(z,z1,z2,z3)+13,base=Math.min(z,z1,z2,z3)-12;
+    block('keep-stone',a,b,base,TILE,TILE,top-base,.81);
+    block('slabs',a,b,top,TILE,TILE,3,1.06);
+   }
    if(w.mode==='overworld'){
     // Split along the same diagonal as floorHeight. Vary the rock lighting
     // with the actual slope, and continue the texture down the bank.
@@ -179,7 +187,8 @@ export function sceneGeometry(renderer,c,game){
     const A=[a,b,z],B=[a+32,b,z2],C=[a+32,b+32,z3],D=[a,b+32,z1];
     const uSpan=32+Math.max(Math.abs(z-z2),Math.abs(z1-z3))*.76;
     const vSpan=32+Math.max(Math.abs(z-z1),Math.abs(z2-z3))*.76;
-    texture(key)?.face(A,B,C,D,a/size,b/size,(a+uSpan)/size,(b+vSpan)/size,light);
+    if(t.orchardDeck)millracePlanks(pass,a,b,z);
+    else texture(key)?.face(A,B,C,D,a/size,b/size,(a+uSpan)/size,(b+vSpan)/size,light);
     if(deck){
      const i=a/32,j=b/32;
      for(const [di,dj,F,G] of [[0,-1,A,B],[1,0,B,C],[0,1,D,C],[-1,0,A,D]]){

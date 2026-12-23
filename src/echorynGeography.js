@@ -2,10 +2,11 @@
 // Tile coordinates here also feed collision, the survey map and visual terrain.
 export const ECHORYN_REVISION = 1;
 export const OLD_WELL_ROAD = {id:'old-well-road',name:'Lower Road to the Old Well',width:3,points:[[32,33],[32,42],[37,52],[44,57],[49,63],[53,67]]};
+export const ORCHARD_TRACK={id:'orchard-track',name:'Orchard Farm Track',width:3,points:[[82,87],[90,91],[98,93],[105,93]]};
 export const ECHORYN_ROADS = [
- {id:'hollow-road',name:'Blighted Road',width:4,points:[[17,36],[26,42],[32,42],[37,52],[49,52],[60,60],[68,63],[76,72],[88,73],[98,81],[110,90]]},
- OLD_WELL_ROAD,
- {id:'pilgrim-road',name:'Pilgrim Road',width:4,points:[[110,90],[135,95],[160,89],[185,91],[210,104],[238,100],[250,100],[265,100],[287,94],[320,91],[345,83],[380,88],[409,82],[429,83],[445,80],[445,72]]},
+ {id:'hollow-road',name:'Blighted Road',width:4,points:[[17,36],[26,42],[32,42],[37,52],[49,52],[60,60],[68,63],[76,72],[88,73],[98,81],[101,89],[105,93],[110,93],[110,90]]},
+ OLD_WELL_ROAD,ORCHARD_TRACK,
+ {id:'pilgrim-road',name:'Pilgrim Road',width:4,points:[[110,90],[110,93],[123,93],[135,95],[160,89],[185,91],[210,104],[238,100],[250,100],[265,100],[287,94],[320,91],[345,83],[380,88],[409,82],[429,83],[445,80],[445,72]]},
  {id:'grave-road',name:'Gravefields Road',width:3,points:[[88,73],[119,58],[148,49],[181,54],[213,61],[235,55],[231,76],[237,84],[237,90],[234,93],[234,98],[238,100],[250,100]]},
  {id:'frontier-approach',name:'Frontier Approach',width:3,points:[[26,42],[32,33]]},
  {id:'expedition-road',name:'Frontier Road',width:4,points:[[32,33],[36,23],[36,17],[35,11],[39,6],[49,5],[57,6],[70,3]]},
@@ -18,12 +19,12 @@ export const ECHORYN_ROADS = [
  {id:'old-hollow-road',name:'Old Blighted Road',width:3,points:[[395,160],[406,193],[402,222],[413,252],[400,281],[396,310],[385,340]]},
  {id:'last-dawn-road',name:'Last Dawn Road',width:4,points:[[385,340],[414,354],[445,350],[472,359],[495,360],[520,373],[540,375],[560,382],[560,390]]},
  {id:'ridge-shortcut',name:'Watchers’ Steps',width:2,points:[[510,190],[525,209],[532,244],[515,275],[507,314],[495,360]]},
- {id:'creek-shortcut',name:'Orchard Irrigation Walk',width:2,points:[[98,81],[97,102],[105,109],[119,99],[132,124]]}
+ {id:'creek-shortcut',name:'Orchard Irrigation Walk',width:2,points:[[105,93],[105,107],[113,107],[119,103],[126,103],[127,111],[127,122],[132,124]]}
 ];
 export const ECHORYN_RIVERS = [
  {id:'lantern-river',name:'Lantern River',width:9,points:[[250,0],[247,36],[255,65],[250,100],[232,128],[209,153],[170,171],[130,190],[94,214],[77,242],[75,277],[81,316],[88,350],[81,389],[96,438],[108,480]]},
  {id:'thorn-creek',name:'Thorn Creek',width:3,points:[[18,80],[32,98],[40,124],[46,151],[61,178],[73,194],[94,214]]},
- {id:'orchard-millrace',name:'Orchard Millrace',width:2,points:[[125,76],[122,85],[119,99],[110,115],[104,145],[94,178],[94,214]]},
+ {id:'orchard-millrace',name:'Orchard Millrace',width:2,points:[[125,76],[124,93],[123,103],[110,115],[104,145],[94,178],[94,214]]},
  {id:'iron-waterway',name:'Ironwater',width:7,points:[[181,273],[202,294],[219,322],[245,345],[276,364],[306,394],[336,433],[355,480]]}
 ];
 export const ECHORYN_LAKES = [
@@ -48,7 +49,7 @@ export const ECHORYN_REGIONS = [
 ];
 export const ECHORYN_ESCARPMENTS = [
  {id:'hollow-cut',x:46,y:57,w:20,h:2,level:1,gaps:[[7,12]]},
- {id:'orchard-terrace',x:93,y:96,w:36,h:2,level:1,gaps:[[12,18],[25,29]]},
+ {id:'orchard-terrace',x:91,y:99,w:23,h:1,level:1,gaps:[[3,6],[11,17]]},
  {id:'thorn-ledge',x:63,y:145,w:32,h:3,level:1,gaps:[[5,10],[19,24]]},
  {id:'watcher-lower',x:482,y:200,w:51,h:3,level:1,gaps:[[10,17],[38,44]]},
  {id:'watcher-upper',x:487,y:184,w:48,h:3,level:2,gaps:[[20,27]]},

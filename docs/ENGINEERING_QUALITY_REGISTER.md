@@ -1,5 +1,13 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Ashen Orchard surface and streamed quest scenery
+
+- A fresh arrival from spawn reproduced all seven mutually exclusive Orchard aftermath props at once. The resident set had changed while the cached quest revision stayed equal. Activating a new set now invalidates the POI projection. Repeated stationary updates still use the cached revision.
+- The region layered a second farmhouse on the cellar, placed the infirmary over the sluice, and shared positions between the engineer and a bone pile and between a brazier and a campfire. The farm track, clinic, household, garden, lower rows and millrace now have separate approaches. The Nav Stone, both descent anchors, quest IDs, encounters and gatherable identities remain intact.
+- `verify-orchard-surface.mjs` covers arrival before and after the sluice clue, nine residents, twelve investigations, 36 interaction approaches, walks through four routes with contacts in both control modes and individual return visits for all seven outcomes. The Orchard browser check now reports to the surface engineer after the cellar reload and exit. It previously opened that dialogue and immediately asserted it was closed, then looked for the underground NPC on the surface.
+- A follower stalled beyond the millrace during development. Moving the bend around the buildings reduced maximum separation on the irrigation walk from 176 to 55 world units. The old farmhouse and Bellwade follower waypoints intersected solid walls on the prior commit as well. The test now takes the open approaches to both doors and includes the west farm track.
+- The full Act I accessibility sweep also reports 12 locations around Lastwatch, Thornroot and Steamhall on the parent commit. None are in the Orchard. The historical `verify-echoryn.mjs` comparison still lacks `docs/echoryn-reconstruction/content-before.json`. The current surface checks are independent of that snapshot.
+
 ## Runalis 2D · Elite identification and attack visibility
 
 - Source review found an actor-space ring and two triangles driven by the primary modifier. Earlier enemies also emitted periodic circular markers. The new presentation reads up to three distinct modifier IDs from the live enemy, including legacy single-modifier records. The classic view projects the same moving forms. The existing dungeon puzzle pulse has a separate name.

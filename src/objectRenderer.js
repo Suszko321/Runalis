@@ -121,9 +121,9 @@ export function drawObjects(ctx, world, camera, questActor = null, actorLayers =
 
   for (const object of objects) {
     if (typeof object.drawActor === 'function') object.drawActor();
-    else if(world.continentRuntime&&['orchardAfterBurnMemorial','orchardAfterLivingTree','orchardAfterLitSluice'].includes(object.id)){
-      // Keep the outcome memorial beside the cellar whatever the quest state.
-      drawObject(ctx,{...object,x:object.x+104},camera,questActor);
+    else if(object.id==='site-orchard-infirmary'){
+      const p=screen(object,camera);
+      scenery(ctx,'tent',p.x,p.y-68,164,108);
     }
     else if(object.id==='oldHollowShrine'&&world.continentRuntime?.landmarks?.covered.has('oldHollowDungeonEntrance')&&material('landmarks')){
       // The altar and doorway share an interaction point. Set the altar on

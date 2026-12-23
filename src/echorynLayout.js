@@ -1,5 +1,6 @@
 import {TILE} from './data.js';
 import {ACT1_LANDMARKS} from './overworldUtils.js';
+import {composeOrchard,orchardGround} from './orchardLayout.js';
 import {composeEchorynRegions} from './echorynScenes.js';
 import {buildEchorynWoodlands} from './echorynWoodlands.js';
 import {composeEchorynDiscoveries} from './echorynDiscoveries.js';
@@ -59,6 +60,7 @@ export function reconstructEchoryn(world){
  world.objects=world.objects.filter(o=>!o.id?.startsWith('echoryn-'));
  // Remove presentation scatter only. Retain all story/state props and resource IDs.
  world.objects=world.objects.filter(o=>critical(o)||!(foliage.has(o.kind)||o.id?.startsWith('edge-')||o.id?.startsWith('milestone-')));
+ composeOrchard(world);
  const anchorPoint=(id,dx,dy)=>({x:(ACT1_LANDMARKS[id][0]+dx+.5)*TILE,y:(ACT1_LANDMARKS[id][1]+dy+.5)*TILE});
  // Dedicated interaction bays beside solid architecture. No NPC or evidence inside a wall.
  const placements={chapelHermit:anchorPoint('brokenChapel',-5,7),chapelBodyWarden:anchorPoint('brokenChapel',-12,7),chapelSanctuaryWitness:anchorPoint('brokenChapel',-8,8),chapelRestoredNamesWitness:anchorPoint('brokenChapel',-11,9),chapelSealedStair:anchorPoint('brokenChapel',-2,-4),originalNineStationPlan:anchorPoint('brokenChapel',-4,-4),interruptedFuneralEcho:anchorPoint('brokenChapel',-7,-1),chapelLastDawnWorldCache:anchorPoint('brokenChapel',8,-3)};
@@ -89,21 +91,12 @@ export function reconstructEchoryn(world){
   ['relief-wagon','supplyWagon',27,46,1.3],['relief-medicine','medicineCrates',29,47,1.15],['relief-fire','campfire',26,48,1.1],
   ['field-cart','harvestCart',23,40,1.2],['field-stores','woodPile',22,44,1.1],['town-marker','avarranOathStone',31,43,.9],
   ['cut-shelter','quarantineTent',53,58,1.3],['cut-bench','bench',54,61,1],['cut-bell','warningBell',57,57,1.3],
-  ['abandoned-load','harvestCart',73,77,1.25],['abandoned-wheel','woodPile',75,78,.8],['root-milestone','avarranOathStone',85,77,1],['root-warning','deadRoot',86,78,1.7],
-  ['orchard-cart','harvestCart',102,88,1.25],['orchard-tools','weaponRack',101,90,.8],['orchard-yard','childToy',107,87,1],
-  ['orchard-shed','townBuilding',122,91,1,{buildingIndex:1,buildingHeight:132}],
-  ['orchard-wash','washBasin',116,97,1],['orchard-stores','crate',120,93,1.2],
-  ['irrigation-head','ancientSluice',119,97,1.5],['orchard-grave-a','freshGrave',125,95,1],['orchard-grave-b','freshGrave',128,95,1],
-  ['orchard-burn','purificationBrazier',126,101,1.1]
+  ['abandoned-load','harvestCart',73,77,1.25],['abandoned-wheel','woodPile',75,78,.8],['root-milestone','avarranOathStone',85,77,1],['root-warning','deadRoot',86,78,1.7]
  ];
  for(const [id,type,x,y,scale,extra] of scenes)place(id,type,x,y,scale,extra);
- // The cellar remains at its content anchor, framed by its farmhouse foundation.
- place('orchard-farmhouse','townBuilding',110,87,1,{buildingIndex:0,buildingHeight:174});
- for(let row=0;row<4;row++)for(let col=0;col<5;col++)place(`orchard-row-${row}-${col}`,'diseasedOrchardTree',94+col*5,101+row*4,1.25+textureHash(row,col)*.3);
- for(const x of [92,120])place('orchard-fence-'+x,'fence',x,110,1,{orientation:'vertical',length:16});
- for(const y of [84,117])place('orchard-fence-'+y,'fence',106,y,1,{length:28});
  // Explicit road landmarks recur, with distinct pilgrim and Last Dawn language.
  for(const road of ECHORYN_ROADS.filter(r=>r.id!=='wayside-graves-walk'))alongRoute(road,16,(x,y,nx,ny,i)=>{
+  if(orchardGround(x+nx*3.4,y+ny*3.4))return;
   const type=road.id==='last-dawn-road'?'banner':road.id==='pilgrim-road'?'prayerRibbons':'avarranOathStone';
   place(`${road.id}-marker-${Math.round(x)}-${Math.round(y)}`,type,x+nx*3.4,y+ny*3.4,.75,{color:'#81433b'});
  });
@@ -176,7 +169,7 @@ export function reconstructEchoryn(world){
   if(inSteamhall(x*TILE,y*TILE)||inSteamhallLanding(x*TILE,y*TILE)||world.tiles[Math.floor(y)]?.[Math.floor(x)]?.steamhallSurface)return;
   if(lastwatchConstruction((x+.5)*TILE,(y+.5)*TILE))return;
   if(Object.values(ACT1_LANDMARKS).some(p=>Math.hypot(x-p[0],y-p[1])<10))return;
-  if(x>90&&x<133&&y>78&&y<122)return;
+  if(orchardGround(x,y)||x>90&&x<133&&y>78&&y<122)return;
   const key=Math.floor(x/3)+","+Math.floor(y/3);
   if(planting.has(key))return;
   planting.add(key);

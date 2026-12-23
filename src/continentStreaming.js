@@ -145,6 +145,9 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   // The hire roster owns companion projections and their removal. Streaming
   // retains active projections without registering them as world residents.
   const companions=(world.objects||[]).filter(o=>o.livingAdventurer&&!o.remove&&!o.depleted);
+  // Quest progress can stay unchanged while a whole new set of conditional
+  // residents streams in. Re-evaluate their visibility on the next POI pass.
+  world.poiStateRevisionApplied=undefined;
   world.objects=[...new Set([...residentObjects,...companions])];world.enemies=[...new Set(residentEnemies)];world.drops=[...new Set(residentDrops)];
   return true;
  }

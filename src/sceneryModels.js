@@ -1,3 +1,4 @@
+import {orchardTree} from './orchardModels.js';
 import {model,crossed} from './worldMesh.js';
 import {material,estateRects,sceneryRects} from './highlandArt.js';
 
@@ -90,7 +91,7 @@ function lantern(m){
  tube(1,24,0,43,6,9,4,6);
  for(const dx of [-5,5])for(const dy of [-5,5])box(1,24+dx,dy,45,1.5,1.5,19);
 }
-export const isTreeProp=name=>name==='pine'||name==='oak'||name==='snag';
+export const isTreeProp=name=>name==='pine'||name==='oak'||name==='snag'||name==='orchard'||name==='graft';
 function tree(pass,image,name,x,y,z,w,h,seed,near,cover){
  // Faceted trunks, buttress roots and splayed boughs carry fixed, folded
  // leaf clusters. Seed every bearing from the tree location, never yaw.
@@ -225,6 +226,7 @@ function structure(m,name,sheet,rect,w,h){
 export function sceneProp(pass,name,x,y,z,w,h,lum,near,cover){
  const estate=estateRects[name],sheet=material(estate?'estate':'scenery');
  const bearing=((Math.floor(x)*37+Math.floor(y)*17)%71)*.087;
+ if(name==='orchard'||name==='graft')return orchardTree(pass,x,y,z,h,cover,near,name==='graft');
  if(isTreeProp(name))return tree(pass,sheet,name,x,y,z,w,h,bearing,near,cover);
  if(name==='cart')return wagon(model(pass,x,y,z,wagonBearing,h/110),near);
  if(['waypost','postings','standard'].includes(name))return signpost(model(pass,x,y,z,name==='standard'?0:.08,h/73),name);

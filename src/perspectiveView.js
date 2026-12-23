@@ -1,3 +1,4 @@
+import {drawOrchardDetail} from './orchardModels.js';
 import {eliteBrush} from './eliteBrush.js';
 import {drawEliteBody,modifierKinds,modifierNames} from './eliteAspects.js';
 import {drawEliteHazards} from './eliteHazardVolumes.js';
@@ -176,6 +177,10 @@ function populate(game,r,c,g,actor){
    continue;
   }
   if(type==='dungeonDoor'&&(o.opened||o.open))continue;
+  if(o.orchardArt&&drawOrchardDetail(pass,g,o,z(o),time,d(o)<390**2)){
+   if(d(o)<540**2)shadow(o,o.propType==='diseasedOrchardTree'?34:17);
+   continue;
+  }
   const item=dressing[type];
   if(item){
    const [name,baseWidth,baseHeight]=item;

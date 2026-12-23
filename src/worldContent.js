@@ -660,8 +660,8 @@ export const NPCS = {
     factionId: 'covenantOfLight',
     disposition: 'friendly',
     role: 'Covenant Field Physician',
-    tileX: 103,
-    tileY: 88,
+    tileX: 96,
+    tileY: 86,
     dialogueId: 'orchardPhysicianDialogue',
     questIds: [],
     description: 'A Covenant doctor directing triage while refusing to pretend that purification has no cost.'
