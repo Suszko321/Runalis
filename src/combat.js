@@ -1,6 +1,6 @@
 import {rememberFall} from './actorReactions.js';
 import {beginCreatureStep,prepareCreatureStrike,finishCreatureStep} from './creatureMotion.js';
-import {companionSlot} from './worldContacts.js';
+import {companionSlot,updateCompanionTrail} from './worldContacts.js';
 import {recordCaravanKill} from './caravanAssault.js';
 import {WAVERIDER_SUMMONS,waveriderSummonSlots} from './waveriderSummonData.js';
 import {configureWaveriderSummon,splitDefeatedReefs,supportSeaNymph,onWaveriderSummonHit} from './waveriderSummonCombat.js';
@@ -6285,6 +6285,7 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
   // Close ranks when the owner draws aggro even if the target is still
   // out of the trailing companions' personal detection range.
   const engaged=player.summons.length>0&&world?.enemies?.length>0&&getHostileCombatEnemies(player,world).length>0;
+  updateCompanionTrail(world,player,dt,engaged);
   const graveMotion = new Map();
   const petalMotion = new Map();
   for (const summon of player.summons) {

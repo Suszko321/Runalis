@@ -1,5 +1,11 @@
 # RUNALIS engineering quality register
 
+## Runalis · Looking back at resting summons
+
+- Reproduced at 55e370a. A stationary player turning through 180 degrees displaced a settled follower because its travel slot used the camera’s live heading every frame.
+- After 1.5 seconds of stationary simulation time the local perspective formation retains its heading and distance. Movement, combat, target lock and leaving perspective mode release the hold. Timing belongs to the transient contact grid. No save fields or cooldowns changed. Companions can still catch up, avoid obstacles and yield to other actors.
+- The travel regression covers four followers, both perspective views, a brief stop, zoom, returning to movement, a threat and a narrow passage. Edge with two Lich summons in Orrakai’s market showed unchanged positions through a half-turn and F7, then regrouping on movement. In a tight spot by the southern wall the collision solver still adjusted their positions by a few pixels.
+
 ## Runalis · Lastwatch crypt, fitted headwear and menu navigation
 
 - Reproduction on the live world layout. The Lastwatch entrance occupied an authored, impassable foundation tile inside an already modeled crypt court. Calling dungeon entry directly after the Guild briefing worked. The approach was obstructed, and in both perspective views the reticle lost the door on the final step.

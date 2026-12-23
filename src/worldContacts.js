@@ -46,6 +46,9 @@ export function prepareContacts(game,visible){
   grids.delete(w);return;
  }
  const g={cells:new Map(),actors:new Map(),owner:p,orbit:!!game.input?.shoulderView,view:game.orbit};
+ // Carry only the local owner's idle timer across contact-grid rebuilds.
+ const previous=grids.get(w);
+ if(g.orbit&&previous?.owner===p)g.trail=previous.trail;
  grids.set(w,g);
  const nearby=o=>Math.abs(o.x-p.x)<1150&&Math.abs(o.y-p.y)<1150;
  const party=[p,...(p.coop?.players||[])];
@@ -71,16 +74,36 @@ export function prepareContacts(game,visible){
   else if(shape)register(g,o,shape,'prop');
  }
 }
+const settleSeconds=1.5;
+const trailYaw=(view,p)=>view?.yaw??Math.atan2(p.dirX||0,-(p.dirY??1));
+
+// Sample actual travel once per simulation step, after player movement.
+// Looking around can change facing without moving the owner's feet.
+export function updateCompanionTrail(w,p,dt,engaged){
+ const g=grids.get(w);
+ if(!g?.orbit||g.owner!==p)return;
+ if(engaged||g.view?.lock||!p.summons?.length){g.trail=null;return;}
+ const trail=g.trail;
+ if(!trail||Math.hypot(p.x-trail.x,p.y-trail.y)>.1){
+  g.trail={x:p.x,y:p.y,idle:0};
+  return;
+ }
+ if(!trail.held){
+  trail.idle+=dt;
+  if(trail.idle>=settleSeconds)trail.held={yaw:trailYaw(g.view,p),zoom:g.view?.zoom};
+ }
+}
+
 export function companionSlot(w,p,s,engaged=false){
  const g=grids.get(w);
  if(!g?.orbit||g.owner!==p)return null;
  const i=s.companionIndex||0,row=Math.floor(i/2),side=i%2?1:-1;
- // Travel in two files just behind the camera. Use its heading even
- // when the player strafes or looks around independently of movement.
+ // Keep the same two files while idle. Only their bearing and distance
+ // are held, so followers can still catch up and navigate around obstacles.
  if(!engaged&&!g.view?.lock){
-  const yaw=g.view?.yaw??Math.atan2(p.dirX||0,-(p.dirY??1));
+  const view=g.trail?.held||g.view,yaw=trailYaw(view,p);
   const dx=Math.sin(yaw),dy=-Math.cos(yaw);
-  const back=(g.view?.zoom||180)+12+row*78;
+  const back=(view?.zoom||180)+12+row*78;
   const across=18+side*(55+rad(s));
   return {x:p.x-dx*back-dy*across,y:p.y-dy*back+dx*across,trail:{dx,dy,back,across}};
  }

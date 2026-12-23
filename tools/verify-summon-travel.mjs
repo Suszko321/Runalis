@@ -39,12 +39,45 @@ function checkFormation(){
   assert(s.alive&&s.hp>0);
  }
 }
+// In both perspective views, looking back should reveal the same companions
+// at their world positions, even if aiming also turns the player's face.
+tick(36);
+v.yaw=Math.PI/2;tick(1);
+assert(companionSlot(w,p,p.summons[0]).x<p.x-180,'A short pause should still track the camera');
+v.yaw=0;tick(150);
+const parked=p.summons.map(s=>[s.x,s.y]);
+for(const firstPerson of [false,true]){
+ v.firstPerson=firstPerson;
+ for(let frame=1;frame<=90;frame++){
+  v.yaw=Math.PI*frame/90;
+  p.dirX=Math.sin(v.yaw);p.dirY=-Math.cos(v.yaw);
+  tick(1);
+ }
+ tick(60);
+ const c=cameraFrame(game);
+ for(const [i,s] of p.summons.entries()){
+  const [x,y]=parked[i];
+  assert(Math.hypot(s.x-x,s.y-y)<1,'Idle camera turn displaced '+s.id);
+  const q=c.project(s.x,s.y,32);
+  assert(q.depth>3&&q.x>0&&q.x<1280&&q.y>0&&q.y<720,'Missing follower when looking back: '+s.id);
+ }
+}
+v.firstPerson=false;
+v.zoom=245;tick(1);
+assert.equal(companionSlot(w,p,p.summons[0]).trail.back,192,'Zooming should not pull parked followers away');
+v.zoom=180;
+tick(1,3);
+assert(companionSlot(w,p,p.summons[0]).y<p.y,'First step must restore camera-relative travel');
+tick(150,2);checkFormation();
+console.log('PASS idle look-back in third and first person, then immediate travel recovery');
+
 for(const [yaw,zoom] of [[0,180],[Math.PI/2,255],[Math.PI,115]]){
  v.zoom=zoom;v.range=zoom;v.yaw=yaw;
  tick(200);
  tick(80,3);
  checkFormation();
 }
+tick(120); // Let the formation settle before starting combat.
 const leader=p.summons[0];
 w.enemies=[{id:'rat',kind:'rat',x:p.x,y:p.y+145,radius:12,hp:10000,maxHp:10000,
  aggro:1,combatTargetKind:'player',combatTargetId:p.id}];
