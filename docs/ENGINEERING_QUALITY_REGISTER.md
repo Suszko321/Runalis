@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis · Sea Nymph cropping in perspective
+
+- Reproduced on 4096aa7. The perspective renderer packed Sea Nymphs into ordinary 124-pixel cells nearby and 96-pixel cells farther away. At mastery 50 an idle Sunken Nymph retained 3,416 of 4,038 visible pixels nearby and 2,596 at a distance. All three forms lost part of their heads. This occurred when packing the character, independently of spell rendering.
+- Summons now keep the existing 208-pixel cell and 150-pixel foot anchor at both distances. Side visibility checks include the full cell width. The sprite scale, simulation, collision radius and top-down renderer are unchanged.
+- The actor reaction browser suite compares the packed and standalone pixel counts for 360 Nymph poses across three forms, five mastery tiers, six frames, two distances and both perspective views. The Waverider artwork suite now compares the original frames before directional lighting and shadows. Edge and WebKit each passed 330 source crop and mirror checks and 45 movement timelines. Edge screenshots confirmed the whole head and lure in first and third person.
+- The Waverider movement, summons, Sunken, summon evolution, travel and actor reaction suites passed. A separate instrumented Edge run compared 1,152 packed poses with the lit source immediately before packing, including high-mastery bound dead and horrors. The native vampire bat uses a separate draw path outside that comparison.
+
 ## Runalis · Skill clipping and Alistair’s two forms
 
 - Reproduced on 2ec044e in Edge. Comparing the pixels read by the perspective renderer with a padded capture across 106 base casts found cropped frames on Hallowed Blades, Divine Leap, Vaulting Shot, Halo Aegis, Solar Verdict, First Sunrise, Bubble Ward and Seraphic Aegis. In one Hallowed Blades frame, 179 of 359 occupied samples fell outside the read area. The separate 260-unit Pillar of Revelation also extended through indoor ceilings at 133, 214 or 254 units.

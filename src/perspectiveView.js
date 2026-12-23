@@ -95,6 +95,9 @@ function turnActor(a,c,source=a){
  return bindActorView(b,source,c);
 }
 const aligned=(p,x,y)=>({x:p.x-x,y:p.y-y});
+// All summon families grow with mastery. Preserve the full pose, including
+// raised weapons and floating hair, even beyond the near-detail threshold.
+const summonCell=208,summonFoot=150;
 function populate(game,r,c,g,actor){
  const {player:p,world:w}=game,{pass}=r;
  let {pen:ctx,sheet}=r;
@@ -212,7 +215,7 @@ function populate(game,r,c,g,actor){
  }
  for(const o of p.summons||[])if(o){
   if(isFallen(o))rememberFall(w,o,p);
-  else if(o.alive!==false&&g.visible(o.x,o.y))actors.push({o,type:'summon'});
+  else if(o.alive!==false&&g.visible(o.x,o.y,summonCell/2))actors.push({o,type:'summon'});
  }
  for(const o of w.enemies||[])if(o&&o.alive!==false&&!o.remove){
   if(isFallen(o))rememberFall(w,o);
@@ -231,7 +234,7 @@ function populate(game,r,c,g,actor){
   const mid=c.project(o.x,o.y,z(o)+28);
   // Only reject a character when the entire sprite is outside the view.
   // A close flank or a tall boss can cross the near plane at chest height.
-  const half=o.veyreignFeral?165:o.isBoss||o.worldBoss||o.bossType?127:64;
+  const half=o.veyreignFeral?165:o.isBoss||o.worldBoss||o.bossType?127:type==='summon'||fall?.owner?summonCell/2:64;
   const depth=Math.max(mid.depth,c.project(o.x,o.y,z(o)).depth);
   const across=(o.x-c.x)*c.cos+(o.y-c.y)*c.sin;
   if(depth<3||Math.abs(across)>half+depth*game.canvas.width/(2*c.f))continue;
@@ -242,9 +245,9 @@ function populate(game,r,c,g,actor){
    g.light(o.x-c.sin*24,o.y+c.cos*24,z(o)+49,.67);
   }
   const boss=o.isBoss||o.worldBoss||o.bossType;
-  const tall=(type==='summon'||fall?.owner)&&['greaterLich','vampireBat','reefGolem','thornbeast'].includes(o.kind);
+  const fullPose=type==='summon'||fall;
   const giant=o.veyreignFeral||o.ironMireForeman;
-  const size=giant?476:boss?312:tall||fall?208:near?124:96,foot=giant?342:boss?220:tall||fall?150:near?91:73;
+  const size=giant?476:boss?312:fullPose?summonCell:near?124:96,foot=giant?342:boss?220:fullPose?summonFoot:near?91:73;
   const h=z(o),humanLord=isVeyreignHuman(o);
   if(type==='enemy'){
    drawBossVolumes(pass,o,h,g.light);

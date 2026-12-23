@@ -28,9 +28,11 @@ async function verify({engine,launch,page:settings}) {
     await page.goto(url);
     const result=await page.evaluate(async capture => {
       const {asset}=await import('/src/spriteArt.js');
-      const {drawSummonAsset}=await import('/src/codeAssets.js');
-      const {WAVERIDER_SUMMON_ATLASES}=await import('/src/waveriderSummonArt.js');
-      const {SUMMON_VISUAL_MILESTONES}=await import('/src/summonEvolution.js');
+      const {WAVERIDER_SUMMON_ATLASES,drawWaveriderSummon}=await import('/src/waveriderSummonArt.js');
+      const {SUMMON_VISUAL_MILESTONES,summonEvolutionPresentation}=await import('/src/summonEvolution.js');
+      // Check the source cell and its mirror before scene lighting and cast
+      // shadows. The perspective packing check lives in verify-actor-reactions.
+      const drawPose=(ctx,actor)=>drawWaveriderSummon(ctx,actor,summonEvolutionPresentation(actor,{}),80,128);
       const {getAbilityById}=await import('/src/data.js');
       const {resolveAbilityMorph}=await import('/src/subclassVariants.js');
       const {getSkillTreeLayout}=await import('/src/skillTreeSystem.js');
@@ -61,11 +63,11 @@ async function verify({engine,launch,page:settings}) {
             const actor={kind:kind==='nymph'?'seaNymph':'reefGolem',reefFragment:kind==='fragment',summonMorph:morph,
               summonVisualMastery:mastery,reviewAnimation,reviewAnimationTime,dirX:1};
             const before=JSON.stringify(actor);
-            ctx.clearRect(0,0,160,160);drawSummonAsset(ctx,actor,{},80,128);
+            ctx.clearRect(0,0,160,160);drawPose(ctx,actor);
             check(before===JSON.stringify(actor),'Art must not mutate summon');
             const pixels=ctx.getImageData(0,0,160,160).data;
             mirrorCtx.clearRect(0,0,160,160);
-            drawSummonAsset(mirrorCtx,{...actor,dirX:-1},{},80,128);
+            drawPose(mirrorCtx,{...actor,dirX:-1});
             const left=mirrorCtx.getImageData(0,0,160,160).data;
             for(let y=0;y<160;y++)for(let x=0;x<160;x++)for(let channel=0;channel<4;channel++){
               check(left[(y*160+x)*4+channel]===pixels[(y*160+159-x)*4+channel],`${name} stage ${tier+1} frame ${frame} facing registration`);
@@ -102,7 +104,7 @@ async function verify({engine,launch,page:settings}) {
       let clock=100,drawnFrame=-1;
       Object.defineProperty(performance,'now',{configurable:true,value:()=>clock*1000});
       ctx.drawImage=(...args)=>{drawnFrame=args[1]/128;return nativeDraw(...args);};
-      const paint=actor=>{drawnFrame=-1;ctx.clearRect(0,0,160,160);drawSummonAsset(ctx,actor,{},80,128);return drawnFrame;};
+      const paint=actor=>{drawnFrame=-1;ctx.clearRect(0,0,160,160);drawPose(ctx,actor);return drawnFrame;};
       try{
         for(const [index,name] of WAVERIDER_SUMMON_ATLASES.entries()){
           const [,kind,morph]=name.split('-');

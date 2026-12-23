@@ -56,6 +56,52 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
    let now=800;
    const clock=performance.now;performance.now=()=>now*1000;
    const camera={x:224,y:104,perspective:true},failures=[];
+   // Compare all 15 Nymph variants in the real pose atlas with unclipped
+   // renders. A cropped head still passes a nonempty or changing-frame check.
+   const {SUMMON_VISUAL_MILESTONES}=await import('/src/summonEvolution.js');
+   const nymphs=pets.filter(s=>s.kind==='seaNymph').flatMap(seed=>
+    SUMMON_VISUAL_MILESTONES.map(summonVisualMastery=>({...seed,summonVisualMastery,x:480,y:360,hp:90,maxHp:90,alive:true,dirY:0})));
+   function ink(c,x=0,y=0,w=c.canvas.width,h=c.canvas.height){
+    const pixels=c.getImageData(x,y,w,h).data;
+    let count=0;
+    for(let i=3;i<pixels.length;i+=4)if(pixels[i]>32)count++;
+    return count;
+   }
+   const atlas=game.orbit.renderer.pen;
+   // At yaw zero the front face of each packed Nymph is at her world Y.
+   // Read just its texture coordinates to exclude the hero and shadows.
+   const batch=game.orbit.renderer.pass.batch(atlas.canvas),face=batch.face;
+   let cells=[];
+   batch.face=function(...args){
+    const [a,,,d,u,v,r,b]=args;
+    if(a[1]===nymphs[0].y&&d[1]===a[1])cells.push([u,v,r-u,b-v].map(n=>Math.round(n*atlas.canvas.width)));
+    return face.apply(this,args);
+   };
+   pen.runalisPoseAtlas=true;
+   for(const firstPerson of [false,true]){
+    game.orbit.firstPerson=firstPerson;
+    player.summons=nymphs;
+    for(const distance of [120,400])for(const [reviewAnimation,reviewAnimationTime] of [
+     ['idle',0],['walk',0],['walk',.6],['attack',.06],['cast',.16],['hurt',0]
+    ]){
+     const expected=[];
+     for(const actor of nymphs){
+      Object.assign(actor,{y:player.y-distance,dirX:firstPerson?-1:1,reviewAnimation,reviewAnimationTime});
+      pen.clearRect(0,0,512,512);
+      drawSummons(pen,player,{x:actor.x-256,y:actor.y-256,perspective:true},[actor]);
+      const pixels=ink(pen);
+      if(!pixels)throw Error('Empty Nymph '+actor.summonMorph);
+      expected.push(pixels);
+     }
+     cells=[];draw();
+     if(cells.length!==nymphs.length)throw Error('Missing Nymph cells');
+     for(const [i,rect] of cells.entries()){
+      const actual=ink(atlas,...rect);
+      if(expected[i]!==actual)throw Error('Cropped Nymph '+JSON.stringify({firstPerson,distance,reviewAnimation,reviewAnimationTime,actor:nymphs[i],expected:expected[i],actual}));
+     }
+    }
+   }
+   batch.face=face;pen.runalisPoseAtlas=false;player.summons=[];game.orbit.firstPerson=false;
    function image(i,j){
     const {data}=pen.getImageData(0,0,512,512);
     let hash=0,count=0;
