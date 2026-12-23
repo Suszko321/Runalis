@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Third-person camera stability
+
+- Reproduced camera motion with a stationary player on 30730e6. A passing summon or opponent could add 0.43 radians of pitch and shorten camera distance by 12%. The camera also changed zoom during hit stop, tilted during heavy charge, and shifted its framing on acquiring or losing a lock. These automatic changes are removed. Lock rotation has a speed limit in third person, while targeting still uses the opponent's current coordinates.
+- Horizontal following, ground height and wheel zoom ease separately. The shoulder moves in toward the body alongside masonry. The camera checks a short distance ahead when strafing or turning, and returns gradually through gaps. A sweep from the true body still overrides smoothing immediately if necessary to prevent wall clipping. The lens remains fixed. First-person and classic controls are unchanged.
+- Deterministic before/after runs in tools/verify-camera-stability.mjs at 60 Hz measured stationary pitch excursion of 24.63 degrees falling to zero, peak range change in a single frame at a test corner from 64.69 to 10.62 world units, and brief reopening through gaps from 46.41 to 2.14 units. The same scenarios pass at 30 and 120 Hz. The fixture also exercises terrain, abrupt reversals, wheel zoom, near-wall limits, lock-on, teleporting and F7 return.
+- Browser review included a dungeon side wall, backing into masonry, a nearby attacker, shoulder visibility, orbit input, F6/F7, world transitions and 106 base casts. A first pass filled too much of the screen with the player at minimum clearance. Raising the eye in close quarters kept more of the opponent in frame. A suddenly blocked camera can still move sharply, and a nearby body can briefly obscure the player. These checks do not cover every terrain and enemy arrangement.
+
 ## Runalis 2D · Actor damage, movement and defeat · 2026-12-23
 
 - Source review found that defeated summons left the active list immediately, while the enemy removal countdown consumes a fixed amount per update. Neither lifetime is suitable for playing an entire fall. A transient list per world now holds the last visible pose independently of gameplay removal. It expires after 0.86 to 1.4 seconds, checks for revival and area changes, and holds at most 64 entries. Equipment dismissal and timeout alone do not trigger a defeat. Malakar retains his encounter sequence.
