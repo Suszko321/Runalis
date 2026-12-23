@@ -98,11 +98,23 @@ const {chromium}=require(process.env.RUNALIS_PLAYWRIGHT_MODULE||'playwright');
     let n=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>128)n++;
     return n;
    });
-   return {seen:changed(empty,occupied),fallback,seenCharging,counts};
+   // At eye height the centre should show open space until a target approaches.
+   // A charge must not hide that target or remove the equipped hand.
+   g.orbit.firstPerson=true;g.orbit.yaw=0;
+   w.enemies=[];draw();
+   const hand=()=>ctx.getImageData(560,340,160,109).data;
+   const centre=()=>ctx.getImageData(350,190,100,100).data;
+   const exploring=hand();
+   p.abilityCharge={active:true,progress:.9,level:2,aimX:0,aimY:-1,abilityId:'graveSpark'};
+   draw();const casting=hand(),unoccupied=centre();
+   w.enemies=[{...foe,x:p.x,y:p.y-72}];draw();
+   return {seen:changed(empty,occupied),fallback,seenCharging,counts,
+    firstPersonEnemy:changed(unoccupied,centre()),firstPersonHand:changed(exploring,casting)};
   });
   assert.deepEqual(errors,[]);
   assert(report.seen>40&&report.fallback>40&&report.seenCharging>40,JSON.stringify(report));
   assert(report.counts.length>=2&&report.counts.every(x=>x>100),JSON.stringify(report));
+  assert(report.firstPersonEnemy>100&&report.firstPersonHand>100,JSON.stringify(report));
   console.log('PASS host, urn, petals, foreground enemy, charge visibility and crowd overflow',report);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

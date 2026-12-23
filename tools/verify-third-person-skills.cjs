@@ -10,7 +10,8 @@ const assert=require('node:assert/strict');
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url());});
   await page.goto((process.env.RUNALIS_URL||'http://127.0.0.1:8768')+'/');
   await page.waitForFunction(()=>document.querySelector('#profileList')?.childElementCount);
-  const report=await page.evaluate(async()=>{
+  const firstPerson=process.argv.includes('--first-person');
+  const report=await page.evaluate(async(firstPerson)=>{
    const {createOrbit,steerOrbit}=await import('/src/orbitCamera.js');
    const {createPlayer,chooseClass,migratePlayer}=await import('/src/player.js');
    const {ABILITIES,ITEMS}=await import('/src/data.js');
@@ -24,6 +25,7 @@ const assert=require('node:assert/strict');
    const {prepareWorldArt}=await import('/src/worldArtLoading.js');
    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=360;
    const game={canvas,ctx:canvas.getContext('2d'),keys:new Set(),orbit:createOrbit()};
+   game.orbit.firstPerson=firstPerson;
    const report={casts:[],gated:{},errors:[]};
    for(const a of ABILITIES){
     try{
@@ -82,8 +84,8 @@ const assert=require('node:assert/strict');
     }catch(e){report.errors.push([a.id,e.stack?.slice(0,220)]);}
    }
    return report;
-  });
-  console.log('casts',report.casts.length,report.gated,report.errors.slice(0,6));
+  },firstPerson);
+  console.log(firstPerson?'First-person casts':'Shoulder casts',report.casts.length,report.gated,report.errors.slice(0,6));
   assert.deepEqual(report.gated,{});assert.deepEqual(report.errors,[]);assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,3 +1,4 @@
+import {drawFirstPersonHands} from './firstPersonHands.js';
 import {shoulderActor} from './shoulderAnimation.js';
 import {drawSteamSprite} from './steamhallSprites.js';
 import {spellMeshes} from './spellMeshes.js';
@@ -84,7 +85,7 @@ function turnActor(a,c){
  return b;
 }
 const aligned=(p,x,y)=>({x:p.x-x,y:p.y-y});
-function populate(game,r,c,g){
+function populate(game,r,c,g,actor){
  const {player:p,world:w}=game,{pass}=r;
  let {pen:ctx,sheet}=r;
  const z=(o)=>floorHeight(w,o.x,o.y);
@@ -109,7 +110,7 @@ function populate(game,r,c,g){
   const h=size*scale;
   const bottom=z(o)+lift+(foot-size)*scale;
   if(fixed)crossed(pass,sheet,[left,top,size,size],o.x,o.y,bottom,h,h,.36,1.17,alpha);
-  else if(c.sp>.65){
+  else if(!c.firstPerson&&c.sp>.65){
    // With the boom against masonry a vertical billboard would be seen
    // almost edge-on. Lean the upper body into view, anchored to the feet.
    const angle=Math.min(.89,(c.sp-.65)*3.24);
@@ -134,13 +135,14 @@ function populate(game,r,c,g){
  // The camera can orbit a stationary actor. Combat and guard deliberately
  // face the reticle, while unlocked running follows the movement vector.
  const v=game.orbit;
- const hero=turnActor(shoulderActor(game,c),c);
- if(c.blend<.35)shadow(p,18,true);
- if(c.blend<.35)stamp(p,160,114,1,cam=>{
-  const {ready,...stance}=sampleEquipmentStance(p,w);
-  const pose={x:cam.x,y:cam.y+18,perspective:true};
-  drawHumanActor(ctx,hero,pose,{...stance,isPlayer:true,scale:1,classId:p.classId});
- });
+ if(!c.firstPerson&&c.blend<.35){
+  shadow(p,18,true);
+  stamp(p,160,114,1,cam=>{
+   const {ready,...stance}=sampleEquipmentStance(p,w);
+   const pose={x:cam.x,y:cam.y+18,perspective:true};
+   drawHumanActor(ctx,turnActor(actor,c),pose,{...stance,isPlayer:true,scale:1,classId:p.classId});
+  });
+ }
  paintCombat(game,r);
  spellMeshes(game,pass,g);
  if(c.indoor)g.light(p.x,p.y,z(p)+54,1.03);
@@ -264,6 +266,7 @@ function overlay(game,c,g){
  for(const o of g.labels){
   const s=c.project(o.x,o.y,o.h);
   const lock=o.enemy&&o.enemy===v.lock;
+  if(c.firstPerson&&lock&&s.y<48){s.y=48;s.x=W/2+66;}
   if(!o.text||s.depth<3||s.x<0||s.x>W||s.y<18||s.y>H*.87)continue;
   if(!lock&&(Math.hypot(o.x-p.x,o.y-p.y)>236||!hasCastPath(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
   if(placed.some(a=>Math.abs(a.x-s.x)<134&&Math.abs(a.y-s.y)<36)&&!lock)continue;
@@ -290,8 +293,10 @@ function overlay(game,c,g){
    sides.add(side);text(side<0?'◀':'▶',side<0?23:W-23,H*.56,'#f27855');
   }
  }
- if(p.floatingTexts?.length)drawFloatingTexts(ctx,{floatingTexts:p.floatingTexts.map(t=>{
-  const s=c.project(t.x,t.y,floorHeight(w,t.x,t.y)+74);return {...t,x:s.x,y:s.y};
+ if(p.floatingTexts?.length)drawFloatingTexts(ctx,{floatingTexts:p.floatingTexts.flatMap(t=>{
+  if(c.firstPerson&&Math.hypot(t.x-p.x,t.y-p.y)<22)return {...t,x:W*.44,y:H*.66+t.y-p.y};
+  const s=c.project(t.x,t.y,floorHeight(w,t.x,t.y)+(c.firstPerson?56:74));
+  return s.depth<3?[]:{...t,x:s.x,y:s.y};
  })},{x:0,y:0});
  if(!game.dialogue?.active&&!game.paused){
   const prompt=near?.name||near?.label||near?.kind;
@@ -306,7 +311,7 @@ function overlay(game,c,g){
   if(v.hint==null)v.hint=now+12000;
   if(now<v.hint&&!phone&&!game.primaryControllerActive&&!game.mobileControls){
    ctx.font='bold 12px Georgia, serif';
-   text('Look  ← ↑ ↓ →     ·     F4 Mouse     ·     L Lock     ·     F6 View',W/2,H*.855);
+   text('Look  ← ↑ ↓ →    ·    F4 Mouse    ·    L Lock    ·    F6 Classic    ·    F7 '+(c.firstPerson?'Return':'First person'),W/2,H*.855);
   }
   const heading=['N','NE','E','SE','S','SW','W','NW'][(Math.round(v.yaw/(Math.PI/4))+8)%8];
   text(heading,W/2,24,'#e4c48a');
@@ -317,7 +322,7 @@ function overlay(game,c,g){
    ctx.fillStyle=t>=1?'#fff2c7':'#daa55c';ctx.fillRect(x,y,Math.round(46*t),3);
   }
   if(!v.lock){
-   const s=c.project(p.x+Math.sin(c.yaw)*200,p.y-Math.cos(c.yaw)*200,floorHeight(w,p.x,p.y)+33);
+   const s=c.firstPerson?{x:W/2,y:H/2}:c.project(p.x+Math.sin(c.yaw)*200,p.y-Math.cos(c.yaw)*200,floorHeight(w,p.x,p.y)+33);
    ctx.fillStyle='#1d1413';ctx.fillRect(s.x-2,s.y-2,5,5);
    ctx.fillStyle='#fff1c9';ctx.fillRect(s.x-1,s.y-1,3,3);
   }
@@ -330,8 +335,10 @@ export function drawThirdPerson(game){
  if(!r||r.pass.lost){v.unavailable=true;return false;}
  const c=cameraFrame(game);
  const g=sceneGeometry(r,c,game);
- populate(game,r,c,g);
+ const actor=shoulderActor(game,c);
+ populate(game,r,c,g,actor);
  r.pass.finish(game.ctx,c,r.lights,r.sheet,material('horizon'));
+ if(c.firstPerson&&!c.speaker)drawFirstPersonHands(game,actor);
  v.dialogueShot=!!c.speaker;
  if(!c.speaker)overlay(game,c,g);
  return true;

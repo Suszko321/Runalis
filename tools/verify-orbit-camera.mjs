@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createOrbit,orbitActive,turnOrbit,steerOrbit,toggleLock,cameraFrame,localToWorld} from '../src/orbitCamera.js';
+import {createOrbit,orbitActive,turnOrbit,steerOrbit,toggleLock,toggleView,cameraFrame,localToWorld,floorHeight} from '../src/orbitCamera.js';
 
 let t=1000;
 Object.defineProperty(globalThis,'performance',{value:{now:()=>t},configurable:true});
@@ -19,18 +19,40 @@ assert(orbitActive(g));
  }
  const orbit=createOrbit(),body={x:622,y:755,hp:100};
  const game={world,player:body,canvas:g.canvas,orbit};
- for(const pitch of [-.055,.24,.59])for(let i=0;i<180;i++){
-  orbit.yaw=i*.071;orbit.pitch=pitch;t+=1000/60;
+ for(const firstPerson of [false,true])for(const pitch of (firstPerson?[-.86,.09,1.18]:[-.055,.24,.59]))for(let i=0;i<180;i++){
+  orbit.firstPerson=firstPerson;orbit.eyePitch=pitch;orbit.yaw=i*.071;orbit.pitch=pitch;t+=1000/60;
   body.x=755-Math.max(0,90-i)*1.5;
   body.y=755-Math.max(0,i-90)*1.5;
   const c=cameraFrame(game);
   assert(c.z<130);
+  if(firstPerson){close(c.x,body.x);close(c.y,body.y);close(c.z,46+floorHeight(world,body.x,body.y));}
   for(const sign of [-1,1])for(const vertical of [-1,1]){
    const side=sign*3*640/c.f,forward=3*c.cp+vertical*3*360/c.f*c.sp;
    assert(c.x+side*c.cos+forward*c.sin<768);
    assert(c.y+side*c.sin-forward*c.cos<768);
   }
  }
+}
+{
+ const view=g.orbit,originalPitch=view.pitch;
+ toggleView(g,'f7');assert(view.firstPerson&&orbitActive(g));
+ const eye=cameraFrame(g);close(eye.x,player.x);close(eye.y,player.y);
+ turnOrbit(view,0,-2);assert(cameraFrame(g).sp<-.7);
+ turnOrbit(view,0,3);assert(cameraFrame(g).sp>.9);
+ close(view.pitch,originalPitch);
+ for(let i=0;i<120;i++){
+  const move=tick(1,0);close(move.x,1);close(move.y,0);close(view.yaw,0);
+ }
+ const foe={x:player.x,y:player.y-85,hp:300};
+ g.world.enemies=[foe];toggleLock(g);tick();
+ const centred=cameraFrame(g).project(foe.x,foe.y,floorHeight(g.world,foe.x,foe.y)+32);
+ close(centred.x,640);close(centred.y,360);
+ toggleView(g,'f7');assert(!view.firstPerson&&view.lock===foe);
+ toggleView(g,'f7');toggleView(g,'f6');assert(view.classic&&!view.firstPerson&&!view.lock);
+ toggleView(g,'f7');assert(view.firstPerson&&orbitActive(g));
+ toggleView(g,'f7');assert(view.classic&&!orbitActive(g));
+ toggleView(g,'f6');assert(!view.firstPerson&&orbitActive(g));
+ g.world=room();g.orbit=createOrbit();
 }
 const start=cameraFrame(g);
 assert(start.x>player.x&&start.z>60&&start.y>player.y);
@@ -44,6 +66,12 @@ for(let i=0;i<25;i++){t+=1000/60;cameraFrame(g);}
 const shot=cameraFrame(g),face=shot.project(npc.x,npc.y,47);
 assert.equal(shot.speaker,npc);assert(face.scale>screen.scale&&face.x<560&&face.x>310);
 assert.equal(g.orbit.yaw,yaw);
+toggleView(g,'f7');
+const eyeShot=cameraFrame(g);
+assert(eyeShot.firstPerson&&eyeShot.speaker===npc);
+const closeFace=eyeShot.project(npc.x,npc.y,47);
+assert(closeFace.depth>70&&closeFace.x>400&&closeFace.x<590);
+toggleView(g,'f7');
 g.dialogue.active=false;
 for(let i=0;i<25;i++){t+=1000/60;cameraFrame(g);}
 const returned=cameraFrame(g);assert(!returned.speaker);
@@ -82,6 +110,8 @@ toggleLock(g);assert.equal(g.orbit.lock,null);
 g.world=room();player.x=200;player.y=240;cameraFrame(g);close(g.orbit.focus.x,200);
 g.orbit.classic=true;assert(!orbitActive(g));g.orbit.classic=false;
 player.coop={players:[{active:true}]};assert(!orbitActive(g));
+toggleView(g,'f7');assert(!g.orbit.firstPerson&&!orbitActive(g));
+console.log('PASS eye height, masonry clearance, sustained strafing, dialogue, lock framing, F6/F7 and co-op exclusion');
 console.log('PASS shoulder framing, input rotation, follow damping, wall recovery, bearing, lock-on, obstruction and world transfer');
 import {shoulderStride,shoulderActions} from '../src/shoulderCombat.js';
 import {createPlayer} from '../src/player.js';

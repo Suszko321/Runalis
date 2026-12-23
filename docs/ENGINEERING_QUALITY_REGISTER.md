@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · F7 first-person view · 2026-12-23
+
+- F7 toggles the solo perspective camera between eye level and the previous view. F6 still selects classic or shoulder. The editor retains F7 for playtesting. The mode stays in camera state for the session and follows area changes. Combat ranges, targeting, progression and saves are unchanged.
+- Eye height follows the terrain. The camera stays inside the player collision circle during travel and sweeps for clearance when pulling back for a nearby speaker. The first-person hand uses equipped art, attack timing and combat readiness. Spell fragments close to the eye fade independently of the world and actors.
+- Browser review of Orrakai reproduced a visible seam above the skyline at maximum upward pitch. Extending the panorama to the top of the view removed it on repeat inspection. Review included the South Gate, shop lane, Mael, guarding, a blade swing, a bow, a staff and a focus.
+- Passing checks in verify-orbit-camera.mjs and verify-third-person.cjs cover F6 and F7 transitions, key repeat, lock, strafing, wall clearance, dialogue, shoulder zoom, dungeon combat and overworld transfer. The visibility test measures the enemy and hand during a charge. The 106-cast browser suite also passed with `node tools/verify-third-person-skills.cjs --first-person`. That run checks casting and rendering, without a visual review of every animation.
+
 ## Runalis 2D · Travel formation and Orrakai access · 2026-12-23
 
 - The shoulder formation previously placed the first pair slightly ahead of the player. Unengaged companions now trail the camera in two files, closing to a single file where walls restrict the route. Aggro or a target lock brings the group back to close support. Individual attack, support and healing behavior still takes priority. No actor visibility toggle or save field was added.

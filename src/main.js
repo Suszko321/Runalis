@@ -99,7 +99,7 @@ import {
 } from './combat.js';
 
 import { draw } from './render.js';
-import {createOrbit,orbitActive,steerOrbit,toggleLock,turnOrbit} from './orbitCamera.js';
+import {createOrbit,orbitActive,steerOrbit,toggleLock,toggleView,turnOrbit} from './orbitCamera.js';
 import {prepareContacts,settleContacts} from './worldContacts.js';
 import {isQuestObjectVisible} from './questInteractables.js';
 import {drawThirdPerson} from './perspectiveView.js';
@@ -690,7 +690,7 @@ class RunalisGame {
       if(handleMalakarKeyboard(this,event))return;
       if (this.developerEditor?.handleKeyDown(event)) return;
       const key = event.key.toLowerCase();
-      if (key !== 'f6' && this.getPrimaryControllerInput()?.connected && !isEditableTextTarget(event.target)) {
+      if (key !== 'f6' && key !== 'f7' && this.getPrimaryControllerInput()?.connected && !isEditableTextTarget(event.target)) {
         return;
       }
 
@@ -764,13 +764,11 @@ class RunalisGame {
         return;
       }
 
-      if(key==='f6'){
+      if(key==='f6'||key==='f7'){
         event.preventDefault();
         if(!event.repeat){
-          this.orbit.classic=!this.orbit.classic;this.orbit.lock=null;
-          this.orbit.evade=null;this.orbit.focus=null;this.orbit.heading=null;
-          this.mouseAimPosition=null;this.orbit.hint=null;
-          if(document.pointerLockElement===this.canvas)document.exitPointerLock();
+          toggleView(this,key);
+          if(this.orbit.classic&&document.pointerLockElement===this.canvas)document.exitPointerLock();
         }
         return;
       }
@@ -975,7 +973,8 @@ class RunalisGame {
     this.wheel = event => {
       if(orbitActive(this)&&!this.dialogue?.active&&!this.paused&&event.target===this.canvas&&!document.querySelector('.panel.open')){
         event.preventDefault();
-        this.orbit.zoom=Math.max(115,Math.min(255,this.orbit.zoom+Math.sign(event.deltaY)*15));return;
+        if(!this.orbit.firstPerson)this.orbit.zoom=Math.max(115,Math.min(255,this.orbit.zoom+Math.sign(event.deltaY)*15));
+        return;
       }
       this.developerEditor?.handleWheel(event);
     };

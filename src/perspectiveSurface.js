@@ -33,6 +33,7 @@ ${sunlight}
 uniform sampler2D shadeMap;
 uniform sampler2D atlas;
 uniform bool pigment;
+uniform bool eyeEffects;
 uniform sampler2D trail;
 uniform sampler2D meadow;
 uniform vec2 origin;
@@ -50,10 +51,12 @@ varying vec3 place;
 varying vec2 tint;
 varying float distanceZ;
 void main(){
+ // Thin out the caster's near-field glow without fading actors or scenery.
+ float opacity=eyeEffects?smoothstep(9.,37.,distanceZ):1.;
  // Solid effect meshes carry RGB directly in the three material
  // channels. No image or transparency mask is projected onto them.
  if(pigment){
-  gl_FragColor=vec4(mix(vec3(tex,tint.x),mist,smoothstep(130.,reach,distanceZ)),tint.y);
+  gl_FragColor=vec4(mix(vec3(tex,tint.x),mist,smoothstep(130.,reach,distanceZ)),tint.y*opacity);
   return;
  }
  vec4 px=texture2D(atlas,tex);
@@ -102,7 +105,7 @@ void main(){
 
  vec3 c=px.rgb*(abs(tint.x)*sun+min(1.35,pool)*vec3(.67,.35,.14));
  if(tint.x>1.2)c=max(c,px.rgb);
- gl_FragColor=vec4(mix(c,mist,fog*.94),px.a*min(1.,abs(tint.y)));
+ gl_FragColor=vec4(mix(c,mist,fog*.94),px.a*opacity*min(1.,abs(tint.y)));
 }`;
 
 function pipeline(gl){
@@ -124,7 +127,7 @@ function pipeline(gl){
   gl.enableVertexAttribArray(idx);
  }
  const uniforms={};
- for(const name of ['eye','turn','lens','mist','lights[0]','gloom','reach','cut','foreground','dialogue','centre','sunPass','pigment','shadeMap','trail','meadow','origin'])uniforms[name]=gl.getUniformLocation(program,name);
+ for(const name of ['eye','turn','lens','mist','lights[0]','gloom','reach','cut','foreground','dialogue','centre','sunPass','eyeEffects','pigment','shadeMap','trail','meadow','origin'])uniforms[name]=gl.getUniformLocation(program,name);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  return uniforms;
@@ -254,6 +257,7 @@ export function createPerspectiveSurface(){
   paint(false,true);
   gl.depthMask(true);
   function paint(depthOnly,effects=false){
+   gl.uniform1i(u.eyeEffects,c.firstPerson&&effects?1:0);
    for(const [source,b] of batches){
    if(!b.used||!!b.effects!==effects)continue;
    gl.uniform1i(u.pigment,source.solidColors?1:0);
@@ -267,8 +271,11 @@ export function createPerspectiveSurface(){
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.fillStyle=c.indoor?'#15131a':'#63748b';ctx.fillRect(0,0,w,h);
   if(!c.indoor&&sky){
-   const sh=Math.round(.84*c.f),sw=sh*3;
    const horizon=h*.5-c.f*c.sp/c.cp;
+   // A wider upward look can reveal the edge of the short sky panorama.
+   // Keep the skyline on the horizon and its horizontal bearing fixed.
+   const band=Math.round(.84*c.f),sw=band*3;
+   const sh=c.firstPerson?Math.max(band,Math.ceil(horizon/.92)):band;
    const y=Math.round(horizon-sh*.92);
    // Extend the lower treeline under distant edges and outside the map.
    // A perspective floor approaches this horizon at infinite distance.
