@@ -1,5 +1,6 @@
 import {shoulderPose} from './shoulderAnimation.js';
 import {gearDye,DYE_SLOTS} from './gearDye.js';
+import {storyOutfit,dressStoryActor,drawStoryInsignia} from './storyOutfits.js';
 import {drawRoyalVampire} from './vampireArt.js';
 import {drawFaeWings} from './faeWingsArt.js';
 // humanRenderer.js
@@ -119,8 +120,10 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
     attackProgress
   } = animationPose;
 
-  const skin = options.skin || actor.skin || '#ffd1bd';
-  const hair = options.hair || actor.hair || '#111111';
+  const outfit=storyOutfit(actor);
+  if(outfit)actor=dressStoryActor(actor,outfit);
+  const skin = outfit?.skin || options.skin || actor.skin || '#ffd1bd';
+  const hair = outfit?.hair || options.hair || actor.hair || '#111111';
   const gearDyes=Object.fromEntries(DYE_SLOTS.map(slot=>[slot,gearDye(actor,slot)]));
   const shirt = gearDyes.chest || (fittedChest(wearableId(actor.equipment?.chest))?fittedShirt(wearableId(actor.equipment?.chest)):options.shirt || actor.shirt || '#f2a51f');
   const pants = fittedLegs(wearableId(actor.equipment?.legs))?'#39373d':options.pants || actor.pants || '#293fba';
@@ -250,7 +253,6 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
     animationPose
   });
 
-  if(actor.veyreignLord){ctx.fillStyle='#451528';ctx.beginPath();ctx.moveTo(-13,-30+bob);ctx.lineTo(13,-30+bob);ctx.lineTo(22,15+bob);ctx.lineTo(-22,15+bob);ctx.fill();ctx.fillStyle='#b79359';ctx.fillRect(-13,-29+Math.round(bob),26,2);}
   drawFactionCloak(ctx,actor,facing,bob,animationPose,false);
   if(equippedShield&&!shieldStowed&&rearShield)drawShield();
   const spriteUsesClassicHead = customHeadReady() || !['short', 'ponytail'].includes(hairStyle);
@@ -398,6 +400,7 @@ export function drawHumanActor(ctx, actor, camera, options = {}) {
   // Facing north presents the back, so the wings sit over the cloak.
   if(facing==='up')drawFaeWings(ctx,actor,{facing,bob,now:motionTime});
   drawAppearanceCloakCollar(ctx,cloakParts);
+  if(outfit)drawStoryInsignia(ctx,outfit,facing,bob);
   drawCodeGear(ctx,actor,camera,{local:true,facing,bob,step,armSwing,scale,classId,layer:'headgear',animationPose,isPlayer:!!options.isPlayer});
 
   if(!equippedShield)drawCodeGear(ctx, actor, camera, {

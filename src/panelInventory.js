@@ -1,3 +1,4 @@
+import {prepareWorldArt} from './worldArtLoading.js';
 import {armourTraining, armourWeightLabel, weaponTraining} from './trainingProfiles.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {weaponSpiritRecoveryLabel} from './weaponSpiritRecovery.js';
@@ -1953,7 +1954,14 @@ export function calculateEquippedValue(player) {
 }
 
 export function renderEquipmentPreviewCanvases(player) {
-  document.querySelectorAll('[data-equipment-preview-canvas]').forEach(canvas => {
+  // A menu preview is static. Redraw when its actual body and gear atlases
+  // finish decoding, even when the simulation is paused.
+  for(const canvas of document.querySelectorAll('[data-equipment-preview-canvas]')){
+    prepareWorldArt(()=>{if(canvas.isConnected)paintEquipmentPreview(canvas,player);});
+  }
+}
+
+function paintEquipmentPreview(canvas,player){
     const ctx = canvas.getContext?.('2d');
     if (!ctx) return;
 
@@ -1982,12 +1990,13 @@ export function renderEquipmentPreviewCanvases(player) {
       scale: 1
     };
 
+    const scale=Math.max(1,Math.min(4.8,cssHeight/109,cssWidth/76));
     drawHumanActor(ctx, actor, {
       x: -cssWidth / 2,
-      y: -cssHeight * 0.68
+      y: -cssHeight*.82+16*scale
     }, {
       isPlayer: true,
-      scale: Math.max(1.65, Math.min(2.25, cssHeight / 145)),
+      scale,
       skin: player.skin || '#ffd1bd',
       hair: player.hair || '#0b0d12',
       shirt: player.shirt || '#f2a51f',
@@ -1997,7 +2006,6 @@ export function renderEquipmentPreviewCanvases(player) {
     });
 
     ctx.restore();
-  });
 }
 
 function fallbackMultiplierFromRarity(rarity) {

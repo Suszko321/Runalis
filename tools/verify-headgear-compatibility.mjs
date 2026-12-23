@@ -1,7 +1,8 @@
 import fs from 'node:fs';import assert from 'node:assert/strict';import {createRequire} from 'node:module';import {fileURLToPath} from 'node:url';
 const {createCanvas,Image}=createRequire(import.meta.url)(process.env.RUNALIS_CANVAS_MODULE);
-globalThis.document={createElement:()=>createCanvas(1,1)};globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
+globalThis.document={addEventListener(){},createElement:()=>createCanvas(1,1)};globalThis.Image=class extends Image{set src(v){super.src=fs.readFileSync(fileURLToPath(v));}};
 const {drawHumanActor}=await import('../src/humanRenderer.js'),{asset,spriteArtStatus}=await import('../src/spriteArt.js'),{ITEMS}=await import('../src/data.js'),{fittedWearable}=await import('../src/playerWearableArt.js'),{drawWearableArt}=await import('../src/equipmentArt.js'),{getGearVisualProfile}=await import('../src/gearVisualStyle.js');
+const {humanHeadLayout}=await import('../src/humanHeadLayout.js');
 const helms=Object.values(ITEMS).filter(i=>i.slot==='helm'),chests=[null,...Object.values(ITEMS).filter(i=>i.slot==='chest')],charms=Object.values(ITEMS).filter(i=>i.slot==='trinket');
 for(const item of [...helms,...chests.filter(Boolean),...charms])asset(fittedWearable(item.id).sheet);
 const c=createCanvas(128,128),ctx=c.getContext('2d');drawHumanActor(ctx,{x:64,y:80,equipment:{},appearance:{}},{x:0,y:0});
@@ -24,6 +25,13 @@ for(const bodyType of ['male','female'])for(const hairStyle of ['short','ponytai
  const fit=fittedWearable(helm.id),profile=getGearVisualProfile(helm.id,helm);
  if(profile.silhouette==='hood'||fit.neckStyle==='cowl'){
   ctx.clearRect(0,0,128,128);assert(drawWearableArt(ctx,profile,facing,64,80,0,{bodyType,hairStyle,fittedPlayerWearables:true}));
+  if(facing!=='up'&&helm.id!=='brigandMask'){
+   const head=humanHeadLayout({bodyType,hairStyle,facing});
+   for(const point of [...head.eyes,head.mouth]){
+    const x=Math.round(64+point.x),y=Math.round(80+point.y);
+    assert.equal(ctx.getImageData(x,y,1,1).data[3],0,helm.id+'/'+bodyType+'/'+hairStyle+'/'+facing+' covers a facial landmark');
+   }
+  }
   for(const yy of [58,59])assert(ctx.getImageData(49,yy,30,1).data.some((v,i)=>i%4===3&&v>0),`${helm.id}/${bodyType}/${hairStyle}/${facing}: cowl does not reach shoulders`);cowls++;
  }
  // Mixed equipment stays attached through all four gait cells and action poses.

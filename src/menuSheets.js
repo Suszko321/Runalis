@@ -43,17 +43,18 @@ export function installMenuSheets(){
   if(event.target.closest?.('.panel.open,.market-shop-panel,.workshop-panel,.character-creator-panel,.coop-join-panel,.pvp-arena-panel'))revealMenuFocus(event.target);
  });
  document.addEventListener('keydown',event=>{
-  if((event.key==='PageDown'||event.key==='PageUp')&&handleMenuSheetInput({rtPressed:event.key==='PageDown',ltPressed:event.key==='PageUp'}))event.preventDefault();
+  if((event.key==='PageDown'||event.key==='PageUp')&&handleMenuSheetInput({pageKey:true,rtPressed:event.key==='PageDown',ltPressed:event.key==='PageUp'}))event.preventDefault();
  });
 }
 export function handleMenuSheetInput(input,root=document){
  if(!input?.ltPressed&&!input?.rtPressed)return false;
  const focus=document.activeElement;
- const workspaces=[...root.querySelectorAll('.runalis-menu-workspace.active,.market-shop-panel,.coop-join-panel')].filter(visible);
+ const workspaces=[...root.querySelectorAll('.runalis-menu-workspace.active,.market-shop-panel,.coop-join-panel,.workshop-panel,.online-multiplayer-card,.game-settings,.character-creator-panel')].filter(visible);
  const workspace=workspaces.find(el=>el.contains(focus))||workspaces.at(-1);
  if(!workspace)return false;
  const candidates=[...workspace.querySelectorAll('*')].filter(el=>/auto|scroll/.test(getComputedStyle(el).overflowY)&&visible(el)&&el.scrollHeight>el.clientHeight+4);
- const pane=candidates.find(el=>el.matches('.inventory-detail-pane,.ability-detail-info,.ability-detail-pane,.world-skill-detail,.quest-detail-pane,.character-stat-detail,.skill-tree-detail-pane,.market-shop-detail'))||candidates.find(el=>el.contains(focus))||candidates[0];
+ const focused=focus&&candidates.slice().reverse().find(el=>el.contains(focus));
+ const pane=input.pageKey&&focused||candidates.find(el=>el.matches('.inventory-detail-pane,.ability-detail-info,.ability-detail-pane,.world-skill-detail,.quest-detail-pane,.character-stat-detail,.skill-tree-detail-pane,.market-shop-detail'))||candidates.find(el=>el.contains(focus))||candidates[0];
  if(!pane)return false;
  pane.scrollBy({top:(input.rtPressed?1:-1)*pane.clientHeight*.75,behavior:'instant'});return true;
 }

@@ -406,6 +406,19 @@ export function sceneGeometry(renderer,c,game){
    block(timber?'oak-frame':stone,part.cx-part.rx,part.cy-part.ry,z,part.rx*2,part.ry*2,h);
   }
   landmarkBuilding(pass,s,{panel,texture,block,stone,z,light});
+  if(s.burialStair){
+   const stair=s.burialStair,arch=s.y+back;
+   // Shallow, darkening courses lead into the existing arch, with a clear centre lane.
+   for(let i=0;i<7;i++){
+    block(stone,s.x-26,arch+9+i*8,z+.5,52,8,1+i*.55,.49+i*.09);
+   }
+   for(const side of [-1,1]){
+    block(stone,s.x+side*31-5,arch+9,z,10,56,10);
+    block(stone,s.x+side*31-6,arch+8,z+10,12,58,3,1.16);
+   }
+   if(stair.lastwatchSecured)for(const h of [15,35])block('oak-frame',s.x-29,arch+8,z+h,58,5,7);
+   labels.push({x:stair.x,y:stair.y,h:z+76,stairs:true,text:'▼  '+stair.name+(stair.lastwatchSecured?' · Sealed':'')});
+  }
   if(!s.entrance&&inside){
    prop(timber?'desk':'votive',s.x-half*.55,s.y-53,z,40,47);
    prop(timber?'cargo':'coffer',s.x+half*.55,s.y-54,z,45,37);

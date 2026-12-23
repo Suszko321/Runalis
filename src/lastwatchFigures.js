@@ -33,50 +33,9 @@ export function drawLastwatchDevice(c,x,y,color,broken=false){
  if(broken)pixel(c,ink,x+1,y-2,7,2);
 }
 
-const uniforms={
- renn:{cloth:'#74603e',light:'#ad8b52',hair:'#43342a',skin:'#c79872'},
- alda:{cloth:'#704036',light:'#aa6550',hair:'#58453c',skin:'#cda07e'},
- mira:{cloth:'#485c69',light:'#7a92a0',hair:'#352e2e',skin:'#af806a'},
- brann:{cloth:'#595447',light:'#8b805e',hair:'#4c382d',skin:'#bf916c'},
- iven:{cloth:'#595447',light:'#8b805e',hair:'#5d482d',skin:'#af806a'},
-};
-
 function figureShadow(c,width){
  pixel(c,'#1c242c66',-width,12,width*2,5);
  pixel(c,'#1c242c44',-width+5,17,width*2-10,2);
-}
-
-export function lastwatchCrewPalette(o){
- return o.lastwatchCrew?uniforms[o.lastwatchNpc]:null;
-}
-
-export function drawLastwatchCrewDetails(c,o,x,y){
- const coat=lastwatchCrewPalette(o);
- if(!coat)return;
- const {light}=coat;
- c.save();
- c.translate(Math.round(x),Math.round(y));
- switch(o.lastwatchNpc){
- case 'alda':
-  shape(c,ink,[[-15,-26],[-10,-29],[-4,-26],[-7,-2],[-18,6],[-20,2],[-17,-12]]);
-  shape(c,'#683c35',[[-14,-25],[-7,-26],[-8,-4],[-18,3],[-17,-6]]);
-  pixel(c,'#9d6151',-15,-23,3,16);pixel(c,'#be9772',-15,-26,7,2);
-  pixel(c,brass,1,-23,4,3);pixel(c,'#e1bc81',-6,-35,4,1);
-  break;
- case 'renn':
-  pixel(c,ink,-10,-44,15,3);pixel(c,'#ac8a5b',-9,-44,13,1);
-  pixel(c,brass,12,-9,9,2);pixel(c,brass,18,-7,2,6);
-  pixel(c,brass,14,-2,6,2);pixel(c,'#d6ac66',-12,-12,3,3);
-  break;
- case 'mira':
-  pixel(c,'#cabf9d',-8,-22,3,12);
-  pixel(c,ink,7,-13,11,9);pixel(c,'#9e8963',8,-12,9,7);
-  pixel(c,'#d0b989',9,-12,7,2);pixel(c,'#6a5946',10,-9,5,2);
-  break;
- default:
-  pixel(c,light,-12,-25,6,2);pixel(c,light,8,-25,5,2);
- }
- c.restore();
 }
 
 function crest(c,x,y,color,broken){

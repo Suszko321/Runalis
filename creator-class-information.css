@@ -290,11 +290,14 @@ html:root body #characterCreatorOverlay .creator-unified {
 /* Touch keeps the three-column creator, with scrolling instead of tiny arrows. */
 html:root body.mobile-input #characterCreatorOverlay:not([data-compact-viewport="true"]) {
  top:var(--creator-mobile-top,0px)!important;height:var(--creator-mobile-height,100dvh)!important;bottom:auto!important;
- padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))!important;
+ padding:0!important;
  overflow:auto!important;box-sizing:border-box;touch-action:pan-y;
 }
 html:root body.mobile-input:has(#characterCreatorOverlay.active) #mobileRotate {z-index:11000!important}
-html:root body.mobile-input #characterCreatorOverlay .creator-unified {height:100%!important;min-height:0!important;padding:6px!important;overflow:auto!important}
+html:root body.mobile-input #characterCreatorOverlay .creator-unified {
+ width:100%!important;height:100%!important;min-height:0!important;overflow:auto!important;
+ padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))!important;
+}
 html:root body.mobile-input #characterCreatorOverlay .creator-columns {grid-template-columns:minmax(150px,.9fr) minmax(120px,.8fr) minmax(240px,1.3fr)!important;min-height:0!important;overflow:auto!important}
 html:root body.mobile-input #characterCreatorOverlay .creator-controls {display:flex!important;flex-direction:column!important;min-height:0!important;overflow-y:auto!important;touch-action:pan-y;scroll-padding:8px}
 html:root body.mobile-input #characterCreatorOverlay .creator-fields {flex:none;overflow:visible!important;gap:6px!important}
@@ -317,4 +320,28 @@ html:root body.mobile-input #characterCreatorOverlay .creator-details {overflow-
   color: #d3c7b2;
   font-size: clamp(10px, 1vw, 12px);
   line-height: 1.25;
+}
+
+/* Keep the ten character controls together on short landscape displays.
+   The unlock form below them remains reachable by scrolling or controller. */
+@media (max-height: 445px) and (orientation: landscape) {
+ html:root body:not(.mobile-input) #characterCreatorOverlay .creator-fields {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 3px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 1px;
+ }
+ .creator-fields > :is(.creator-name,.creator-options,.creator-unlock) {grid-column: 1/-1;}
+ .creator-fields > .creator-subclass-note {grid-column: 1/-1; order: 2;}
+ .creator-fields .creator-options {gap: 3px;}
+ html:root body:not(.mobile-input) #characterCreatorOverlay .creator-unified .creator-control {
+  grid-template-columns: 18px minmax(0,1fr) 18px;
+  min-height: 31px;
+ }
+ html:root body:not(.mobile-input) #characterCreatorOverlay .creator-value strong {
+  font: 600 11px/1.05 system-ui,sans-serif;
+  overflow-wrap: normal;
+ }
+ html:root body:not(.mobile-input) #characterCreatorOverlay .creator-fields input {min-height:30px!important;height:30px!important;}
 }

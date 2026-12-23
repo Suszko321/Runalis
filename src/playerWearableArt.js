@@ -89,14 +89,36 @@ export function dyedHelmSheet(image, dye) {
  if(variants.size>=8)variants.delete(variants.keys().next().value);
  variants.set(dye,canvas);return canvas;
 }
+// Preserve the native face (including its tint and expression) beneath the
+// cloth. The same atlas serves short, long, tied and shaved head shapes.
+function openHoodFace(ctx,head,x,y){
+ const side=head.col===1?1:head.col===3?-1:0;
+ const eye=head.eyes[0],middle=side?eye.x:head.mouth.x;
+ const cx=Math.round(x+middle),brow=Math.floor(y+eye.y)-3;
+ const bottom=Math.ceil(y+head.chin.y);
+ const half=Math.ceil(head.scale*(side?6:9));
+ ctx.beginPath();
+ ctx.rect(x-48,y-88,96,96);
+ // Pixel steps round the brow and narrow towards the jaw. Leave the
+ // leading edge open in profile so the nose stays in front of the cowl.
+ for(let row=brow;row<bottom;row++){
+  const inset=Math.max(0,2-(row-brow),row-bottom+4);
+  const left=side===-1?cx-12:cx-half+inset;
+  const right=side===1?cx+12:cx+half-inset;
+  ctx.rect(left,row,right-left,1);
+ }
+ ctx.clip('evenodd');
+}
+
 export function drawFittedPlayerHelm(ctx,image,facing,x,y,bob,pose,fit={row:0,rows:3},profile={}){
  if(!image)return false;
  const body=pose.bodyType==='female'?1:0,col={down:0,right:1,up:2,left:3}[facing]??0;
  const [rx,ry,w,h]=fit.rects?.[body]||rects[body][0],head=humanHeadLayout({...pose,facing,bob}),eye=head.at(24,head.eyeY);
  const hasCowl=profile.silhouette==='hood'||fit.neckStyle==='cowl';
  // Seat cloth hoods closer to the collar while keeping the cowl hem on the shoulders.
- const top=Math.round(y+eye.y-(body?16:17)+(fit.headOffset||0)+(hasCowl?5:0));
+ const top=Math.round(y+eye.y-(body?16:17)+(fit.headOffset||0)+(hasCowl?2:0));
  ctx.save();ctx.imageSmoothingEnabled=false;
+ if(hasCowl&&facing!=='up'&&profile.itemId!=='brigandMask')openHoodFace(ctx,head,x,y);
  if(hasCowl)drawHoodCowl(ctx,image,col*64+rx,(body*(fit.rows||3)+fit.row)*80+ry,w,h,x+head.originX,y,bob,head,body,facing,top);
  ctx.drawImage(image,col*64+rx,(body*(fit.rows||3)+fit.row)*80+ry,w,h,Math.round(x-w/2+head.originX),top,w,h);ctx.restore();return true;
 }

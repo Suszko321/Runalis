@@ -1,5 +1,14 @@
 # RUNALIS engineering quality register
 
+## Runalis · Lastwatch crypt, fitted headwear and menu navigation
+
+- Reproduction on the live world layout. The Lastwatch entrance occupied an authored, impassable foundation tile inside an already modeled crypt court. Calling dungeon entry directly after the Guild briefing worked. The approach was obstructed, and in both perspective views the reticle lost the door on the final step.
+- The court now owns the solid perimeter. The burial stair has a walkable landing, a recessed aim point and a visible seal. The quest still requires the courtyard battle, Captain Rusk’s briefing and party readiness. The existing dungeon ID, return point and save flags are unchanged.
+- Passing checks included the landmark, gate, quest and save suites. Edge exercised interaction at five positions in each camera, all three floors, vault reload, the exit to the fort and unanimous simulated co-op entry.
+- Alistair’s human form and the five named Guild members use fitted clothing, directional cloak art and pixel insignia. The render copy leaves loot and stats alone. Visual review covered front, rear and both profiles. Open cowls use the actor’s own eyes and mouth. The Brigand Mask and closed helms keep their authored coverage. The headgear sweep checked 41 pieces across two body models, four haircuts and four facings, including 704 cowl combinations.
+- Menu fixes cover direct desktop navigation, controller hints, focus, scrolling and small screens. Static inventory previews now redraw when their gear finishes decoding. Reproduced cropped legwear and boot selectors at 640 × 360 before the fix. All ten controls now fit at the four tested sizes. Browser fixtures use the active quest and class rosters, wait for the local chooser, and open the touch chooser before changing sections.
+- Verification included all 16 engineering checks, Pages build, desktop menu views at 1920 × 1080 and 1280 × 720, and a separate pass of the same checks at 800 × 600 and 640 × 360 after the compact layout fixes. Edge touch emulation covered phone inventory, native scrolling, workshop, shop, multiplayer, character creation and Pause. Controller coverage used simulated inputs. The packaged game passed a saved-profile launch and direct menu switching. No physical handset or gamepad was used.
+
 ## Runalis · Perspective and gameplay controls
 
 - The main menu and Pause now share Settings. Topdown, Third Person and First Person are browser preferences, including changes from F6, F7 and D-pad Up plus a fresh Select press. Existing co-op, network and arena camera rules still apply. Select alone retains menu access.

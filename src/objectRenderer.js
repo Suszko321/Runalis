@@ -59,7 +59,7 @@ import {drawSteamhallObject} from './steamhallArt.js';
 import {insideSteamhallHall} from './steamhallSite.js';
 import {drawBellwadeObject} from './bellwadeArt.js';
 import {drawLastwatchObject} from './lastwatchArt.js';
-import {drawGarrisonDead,drawLastwatchCrewDetails,lastwatchCrewPalette} from './lastwatchFigures.js';
+import {drawGarrisonDead} from './lastwatchFigures.js';
 import {drawHouseObject} from './houseArt.js';
 import { TILE } from './data.js';
 import {
@@ -804,6 +804,7 @@ export function getNpcRenderActor(npc) {
     activeChannel: npc.activeChannel,
     id: npc.id,
     npcId: npc.npcId,
+    lastwatchCrew:npc.lastwatchCrew,lastwatchNpc:npc.lastwatchNpc,
     vampire: npc.vampire,
     name: npc.name,
     role: npc.role,
@@ -845,15 +846,14 @@ function drawNpc(ctx, npc, camera, questActor = null) {
   // humanRenderer.js can draw actor names when provided.
   // We draw exactly one NPC label below to prevent duplicated labels.
   const equipmentStance=npc.simulatedPlayer||npc.isSimulatedPlayer?sampleEquipmentStance(npc):null;
-  const watch=lastwatchCrewPalette(npc);
   if(npc.lastwatchNpc==='undead')drawGarrisonDead(ctx,npc,Math.round(p.x),Math.round(p.y),{friendly:true});
   else if (!drawSeraphActor(ctx,npc,camera,{guardianOnly:true,showLabel:false})) drawHumanActor(ctx, npcActor, camera, {
     source:npc.livingAdventurer?(npc.motionSource||npc):undefined,
     ...equipmentStance,
     scale: npcStyle.scale,
-    skin: watch?.skin||npcStyle.skin,
-    hair: watch?.hair||npcStyle.hair,
-    shirt: watch?.cloth||npcStyle.shirt,
+    skin: npcStyle.skin,
+    hair: npcStyle.hair,
+    shirt: npcStyle.shirt,
     pants: npcStyle.pants,
     boots: npcStyle.boots,
     classId: npc.classId || null,
@@ -862,7 +862,6 @@ function drawNpc(ctx, npc, camera, questActor = null) {
     professionId,
     role: npc.role
   });
-  if(watch)drawLastwatchCrewDetails(ctx,npc,p.x,p.y);
   drawWorkshopWorker(ctx,npc,camera);
   if(npc.simulatedPlayer){drawActionStateVisuals(ctx,npc,camera);drawCombatProjectiles(ctx,npc,camera);}
 

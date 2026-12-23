@@ -163,8 +163,11 @@ export function planLandmarks(world,objects,enemies){
   const nearby=objects.filter(a=>Math.abs(a.x-o.x)<425&&Math.abs(a.y-o.y)<425);
   const [dx,dy]=offsets[o.id]||[0,-2];
   const x=entrance||shrine?o.x:o.x+dx*TILE;
+  // Place the burial stair partway into the court, at the foot of the arch.
+  const burial=o.lastwatchArt==='burial';
   const y=entrance?o.y+5:shrine?o.y-28:o.y+dy*TILE;
   const site={id:o.id,type,x,y,width,entrance,shrine,wings:[]};
+  if(burial)site.burialStair=o;
   sites.push(site);
   covered.add(o.id);
   if(entrance)replaced.add(o.id);
@@ -187,7 +190,7 @@ export function planLandmarks(world,objects,enemies){
   }
   // Build in short courses. A road, return point or quest interaction
   // punches a passage through that section without losing the whole wall.
-  const half=Math.round(width*.405),back=-76,front=entrance?44:14;
+  const half=Math.round(width*.405),back=burial?-52:-76,front=burial?68:entrance?44:14;
   site.court={half,back,front};
   site.depth=Math.max(34,width*.23);
   for(const side of [-1,1]){

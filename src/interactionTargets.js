@@ -53,10 +53,12 @@ function unobstructed(world,p,o){
 // Rank the projected body against the same crosshair we draw. Measure the
 // gap to a vertical span, so short chests and tall NPCs are both usable.
 function sightDistance(actor,o,d,{frame:c,reticle},floor){
-  const forward=(o.x-actor.x)*c.sin-(o.y-actor.y)*c.cos;
+  // A recessed door is still ahead after the player steps onto its landing.
+  const targetY=o.y+(o.aimOffsetY||0);
+  const forward=(o.x-actor.x)*c.sin-(targetY-actor.y)*c.cos;
   if(forward<d*.18&&d>20)return Infinity;
   const height=o.kind==='npc'?58:/Door|Entrance|Gate|Stairs/.test(o.kind)?76:36;
-  const mid=c.project(o.x,o.y,floor+height*.5);
+  const mid=c.project(o.x,targetY,floor+height*.5);
   if(mid.depth<=3)return d<20?72:Infinity;
   const dx=Math.abs(mid.x-reticle.x)/mid.scale;
   const dy=Math.max(0,Math.abs(mid.y-reticle.y)/mid.scale-height*.5);

@@ -94,9 +94,9 @@ export function lastwatchAllowsCryptEntry(game,actor,entrance){
  if(entrance.id!==LASTWATCH_ENTRANCE_ID)return false;
  const s=lastwatchState(game.player);
  if(s.briefed&&(s.southOpen||entryParty(game.player).every(inside))&&!game.world.lastwatchBattle)return true;
- const text=!s.briefed?'The Guild has secured the burial stair. Speak to Captain Alda Rusk when the yard is clear.':
-  'Bring the whole party into the yard before using the burial stair.';
- game.log?.(text);addStatusText(actor,'Burial stair secured',{color:'#d8ba83'});return false;
+ const text=game.world.lastwatchBattle||!s.courtyardCleared?'Clear the courtyard first':
+  !s.briefed?'Speak to Captain Alda Rusk':'Gather your party in the courtyard';
+ game.log?.('Burial stair secured. '+text+'.');addStatusText(actor,text,{color:'#d8ba83'});return false;
 }
 
 export function lastwatchJoinPoint(game,fallback){
@@ -164,7 +164,7 @@ function startBetrayal(game){
   const p=role==='alda'?LASTWATCH_ANCHORS.briefing:home;
   return soldier(role==='iven'?'archer':'roadlessBandit',crewId(role)+'-hostile',name,p,{
    hp:(role==='alda'?86:52)+9*(n-1),damage:role==='alda'?11:7,speed:61,humanoid:true,
-   skin:npc?.skin,shirt:npc?.shirt,hair:npc?.hair,rewardSuppressed:true,lastwatchBetrayer:true
+   skin:npc?.skin,shirt:npc?.shirt,hair:npc?.hair,rewardSuppressed:true,lastwatchBetrayer:true,lastwatchNpc:role
   });
  });
  w.lastwatchBattle={kind:'betrayal',enemies};w.enemies.push(...enemies);

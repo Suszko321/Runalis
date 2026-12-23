@@ -15,7 +15,8 @@ const out='docs/fullscreen-menus';fs.mkdirSync(out,{recursive:true});
     p.knownAbilities=data.ABILITIES.map(a=>a.id);p.unlockedAbilities=[...p.knownAbilities];
     p.inventory=Object.values(data.ITEMS).filter(i=>i.id).map(i=>({id:i.id,qty:5}));
     for(const slot of ['weapon','helm','chest','legs','trinket'])p.equipment[slot]=p.inventory.find(e=>data.ITEMS[e.id].slot===slot)?.id||null;
-    p.quests={active:Object.fromEntries(Array.from({length:30},(_,i)=>['review'+i,{id:'review'+i,name:'Expedition '+(i+1),title:'Expedition '+(i+1),description:'Explore a distant ruin.',objectives:[{text:'Reach the ruin',current:0,target:1}]}])),completed:{}};
+    const {PLAYABLE_QUEST_IDS}=await import('/src/questRoster.js');
+    p.quests={active:Object.fromEntries(PLAYABLE_QUEST_IDS.slice(0,30).map((id,i)=>[id,{id,name:'Expedition '+(i+1),title:'Expedition '+(i+1),description:'Explore a distant ruin.',objectives:[{text:'Reach the ruin',current:0,target:1}]}])),completed:{}};
     const game={player:p,world:{mode:'overworld',regionId:'menuReview',tiles:Array.from({length:60},()=>Array.from({length:80},()=>({biome:'grass',forestWall:false}))),objects:[],enemies:[],navStones:[],width:80,height:60},camera:{x:0,y:0},logLines:Array.from({length:100},(_,i)=>'World event '+(i+1)),log(text){this.logLines.push(text)},save(){},keys:{},input:{},canvas:document.querySelector('#game')};
     // This fixture deliberately skips main.js; remove the startup blocker
     // that the normal boot sequence clears before exposing gameplay.
@@ -145,9 +146,11 @@ const out='docs/fullscreen-menus';fs.mkdirSync(out,{recursive:true});
    await page.locator('[data-market-close]').click();
    await page.evaluate(async()=>{const {game,players}=menuReview;game.player=players.createPlayer('New adventurer');game.player.hiddenClassUnlocks={eldritch:true};(await import('/src/characterCreator.js')).openCharacterCreator(game);});
    await overlayFit('.character-creator-panel','character-creator');
-   // Six standard classes plus the explicitly unlocked hidden Eldritch class.
-   assert.equal((await listCreatorClasses(page)).length,7);
-   assert.equal(await page.locator('[data-creator-row]').count(),9);
+   // Check the live class roster with the same unlock as the fixture.
+   const selectable=await page.evaluate(async()=> (await import('/src/characterCreator.js')).CHARACTER_CREATOR_OPTIONS.classes
+    .filter(option=>!option.hidden||option.id==='eldritch').map(option=>option.id));
+   assert.deepEqual((await listCreatorClasses(page)).sort(),selectable.sort());
+   assert.equal(await page.locator('[data-creator-row]').count(),10);
    await page.evaluate(async()=>(await import('/src/characterCreator.js')).closeCharacterCreator());
    await page.evaluate(async()=>{(await import('/src/pauseMenu.js')).ensurePauseOverlay(menuReview.game);document.querySelector('#pauseOverlay').classList.add('active');});
    await overlayFit('.pause-panel','pause');await page.evaluate(()=>document.querySelector('#pauseOverlay').classList.remove('active'));

@@ -77,7 +77,7 @@ export function queueLandmarks(c,world,camera,layers,actors){
    }});
   }
   if(!inside){
-   const sill=s.entrance?-39:0;
+   const sill=s.entrance?back+37:0;
    layer(0,sill,w,h,(px,py)=>{
     shade(c,px,py-9,w*.52,19,.88);
     c.drawImage(image,...rect,Math.round(px-w/2),py-h,w,h);

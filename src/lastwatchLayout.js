@@ -4,7 +4,7 @@ export const LASTWATCH_ID = 'fortLastwatch';
 export const LASTWATCH_CRYPTS_ID = 'thornrootHollow';
 export const LASTWATCH_ENTRANCE_ID = 'thornrootDungeonEntrance';
 export const LASTWATCH_CRYPTS_NAME = 'Lastwatch Crypts';
-export const LASTWATCH_STAIR = [87,165];
+export const LASTWATCH_STAIR = [87,164.25];
 export const lastwatchPoint = (x,y) => ({x:(x+.5)*TILE,y:(y+.5)*TILE});
 export const LASTWATCH_RETURN = lastwatchPoint(85,166);
 export const LASTWATCH_ANCHORS = {
@@ -42,7 +42,7 @@ export function composeLastwatch(world){
   (!insideLastwatch(o.x,o.y)||!o.decorative||o.kind==='poiMarker'));
  if(entrance)Object.assign(entrance,lastwatchPoint(...LASTWATCH_STAIR),{
   name:LASTWATCH_CRYPTS_NAME,dungeonName:LASTWATCH_CRYPTS_NAME,
-  surfaceReturn:{...LASTWATCH_RETURN},lastwatchArt:'burial',r:40,depthY:166*TILE,
+  surfaceReturn:{...LASTWATCH_RETURN},lastwatchArt:'burial',aimOffsetY:-43,r:40,depthY:166*TILE,
   hideLabel:false,forceLabel:true,echorynEntrance:null
  });
 
@@ -86,8 +86,9 @@ export function composeLastwatch(world){
  props(world,'stores','stores',89,171,{artWidth:3*TILE,artHeight:3*TILE});
  area(84,172,85,173,'foundation',false);
  props(world,'cistern','cistern',84.5,173,{});
- area(87,164,88,165,'foundation',false);
- area(87,166,88,167,'landing');
+ // The crypt landmark owns the side walls and the sealed rear volume.
+ // A second solid footprint here puts a wall across the walkable stair.
+ area(86,164,88,167,'landing');
  props(world,'watch-tower','tower',89,151,{});
  area(88,150,89,151,'foundation',false);
  area(89,152,89,153,'foundation',false);
@@ -97,7 +98,7 @@ export function composeLastwatch(world){
   ['bedroll-west','bedroll',85.6,154.7],['bedroll-east','bedroll',86.6,154.7],
   ['guild-stores','crate',89.6,155.5],['guild-lantern','lantern',87,156.4],
   ['winch','winch',82,173.5],['regiment','banner',80,155],
-  ['plaque','plinth',86.1,164.1],['cistern-bucket','barrels',86,173],
+  ['plaque','plinth',84.8,167.8],['cistern-bucket','barrels',86,173],
   ['barracks-lamp','lantern',74.8,164.4],['upper-bell','banner',76,146.6]
  ]){
   if(['winch','banner','plinth'].includes(type))props(world,id,type,x,y);

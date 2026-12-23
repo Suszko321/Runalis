@@ -9,11 +9,11 @@ for(const [width,height] of [[1440,900],[1280,720],[800,600],[640,360]]){
  await page.screenshot({path:`docs/visual-production/creator-classes-${width}.png`});
  await page.evaluate(async()=>{const {handleCharacterCreatorControllerInput}=await import('/src/characterCreator.js');handleCharacterCreatorControllerInput({rtPressed:true});});assert.equal(await page.locator('.creator-detail-tabs,.creator-detail-pager,.class-card-glyph').count(),0);
  const fit=await page.evaluate(()=>{const panel=document.querySelector('.character-creator-panel').getBoundingClientRect(),group=document.querySelector('.creator-fields').getBoundingClientRect();return [...document.querySelectorAll('[data-creator-row]')].map(b=>({id:b.dataset.creatorField,fit:b.getBoundingClientRect().bottom<=Math.min(panel.bottom,group.bottom)+1&&b.getBoundingClientRect().top>=group.top-1}));});
- await page.screenshot({path:`docs/visual-production/creator-appearance-${width}.png`});assert.equal(fit.length,9);
+ await page.screenshot({path:`docs/visual-production/creator-appearance-${width}.png`});assert.equal(fit.length,10);
  const navigation=await page.evaluate(async()=>{
   const {handleCharacterCreatorControllerInput}=await import('/src/characterCreator.js');
   document.querySelector('[data-creator-name]').focus();const reached=[],changes=[];
-  for(let i=0;i<14;i++){
+  for(let i=0;i<15;i++){
    handleCharacterCreatorControllerInput({downPressed:true});const current=document.activeElement;
    reached.push(current.dataset.focusId);
    if(current.matches('[data-creator-row]')){
@@ -24,11 +24,11 @@ for(const [width,height] of [[1440,900],[1280,720],[800,600],[640,360]]){
     handleCharacterCreatorControllerInput({leftPressed:true});
    }
   }
-  const reverse=[];for(let i=0;i<14;i++){handleCharacterCreatorControllerInput({upPressed:true});reverse.push(document.activeElement.dataset.focusId);}
+  const reverse=[];for(let i=0;i<15;i++){handleCharacterCreatorControllerInput({upPressed:true});reverse.push(document.activeElement.dataset.focusId);}
   return {reached,reverse,changes,removed:document.querySelectorAll('[data-creator-field="accessory"],[data-creator-field="marking"],[data-creator-field="cloak"]').length};
  });
- assert.equal(navigation.removed,0);assert.equal(navigation.changes.length,9);assert(navigation.changes.every(c=>c.changed),'Every row can change its value');
- assert.equal(new Set(navigation.reached).size,14,'All nine selectors, unlock controls and action buttons must be reachable');
+ assert.equal(navigation.removed,0);assert.equal(navigation.changes.length,10);assert(navigation.changes.every(c=>c.changed),'Every row can change its value');
+ assert.equal(new Set(navigation.reached).size,15,'All ten selectors, unlock controls and action buttons must be reachable');
  assert.equal(navigation.reverse.at(-1),'appearance-name');assert(fit.every(f=>f.fit),'Appearance controls clipped '+width+' '+JSON.stringify(fit));
  await page.screenshot({path:`docs/visual-production/creator-appearance-${width}.png`});
 }
@@ -42,4 +42,4 @@ for(const option of await page.locator('#sheet-test button').all()){
 }
 assert.equal(reached.size,25,'Every option must remain reachable in a continuous list');
 await page.goto(creatorTestOrigin+'/index.html');await page.waitForTimeout(1500);
-assert.deepEqual(errors,[]);console.log('PASS: all classes and all nine class and appearance selectors fit at four sizes; class details have no tabs; continuous lists reveal focused controls without paging; no browser errors.');await browser.close();})().catch(e=>{console.error(e);process.exit(1);});
+assert.deepEqual(errors,[]);console.log('PASS: all classes and all ten class and appearance selectors fit at four sizes; class details have no tabs; continuous lists reveal focused controls without paging; no browser errors.');await browser.close();})().catch(e=>{console.error(e);process.exit(1);});

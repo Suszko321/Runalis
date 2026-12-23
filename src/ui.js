@@ -241,6 +241,37 @@ let lastMenuPointer = null;
 // INIT / ROOT RENDER
 // -----------------------------------------------------------------------------
 
+// Keep the mouse/keyboard shortcuts outside the controller's content list.
+// Touch and split-screen already have persistent controls of their own.
+function bindMenuNavigation(root,game){
+  if(game.localMenuFrame)return;
+  let nav=root.querySelector('.menu-navigation');
+  if(!nav){
+    nav=document.createElement('nav');
+    nav.className='menu-navigation';
+    nav.setAttribute('aria-label','Game menus');
+    const add=(id,label)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.section=id;
+      button.textContent=label;
+      nav.append(button);
+    };
+    add('sections','Menus');
+    for(const tab of root.querySelectorAll('.tab[data-tab]'))add(tab.dataset.tab,tab.textContent);
+    add('close','Return to game');
+    root.append(nav);
+  }
+  nav.onclick=event=>{
+    const section=event.target.closest('button')?.dataset.section;
+    if(!section)return;
+    const view=game.uiMenuView||game;
+    if(section==='close')closeGameMenu(view);
+    else if(section==='sections')openGameMenuChooser(view);
+    else if(view.uiState.activeMainTab!==section)openGameMenuTab(view,section);
+  };
+}
+
 export function initUI(game) {
   injectRunalisUiStyles();
   injectProgressionHudStyles();
@@ -253,6 +284,7 @@ export function initUI(game) {
   const panelRoot = document.querySelector('.panel');
   if (panelRoot) {
     panelRoot.classList.remove('open');
+    bindMenuNavigation(panelRoot,game);
   }
 
   document.querySelectorAll('.tab').forEach(btn => {
@@ -454,6 +486,9 @@ function bindMenuInputOwnership(game) {
 
   menuInputOwnershipBound = true;
 
+  addEventListener('pointerdown',()=>{
+    if(document.querySelector('.panel.open'))setMenuInputMode(activeMenuInputGame,'mouse');
+  },{passive:true});
   addEventListener('pointermove', event => {
     const point = { x: event.clientX, y: event.clientY };
 
@@ -2510,6 +2545,10 @@ function setMainPanelDomState(game, activeTabId = null) {
   if (root) {
     root.classList.remove('menu-chooser');
     root.classList.toggle('open', isOpen);
+    for(const item of root.querySelectorAll('.menu-navigation [data-section]')){
+      if(item.dataset.section===activeTabId)item.setAttribute('aria-current','page');
+      else item.removeAttribute('aria-current');
+    }
 
     if (isOpen) {
       delete root.dataset.panelClosed;

@@ -1,0 +1,173 @@
+/* Shared menu surfaces. Keep the leather, parchment and item rarity colours. */
+:root {
+  --menu-gilt: #e7c489;
+  --menu-edge: #866943;
+  --menu-ink: #101618;
+  --menu-selection: linear-gradient(100deg,#354746,#212d30 70%,#1a2528);
+  --menu-surface: radial-gradient(ellipse at 50% 0%,#4a382823,transparent 72%),
+    linear-gradient(115deg,#101b20bc,#14161787 65%,#0d1417b8),url('assets/ui/leather.webp');
+}
+html:root body #mainMenu .menu-card {
+  align-content:start!important;
+  gap:10px!important;
+  padding:clamp(16px,3vh,30px)!important;
+  border:1px solid var(--menu-edge)!important;
+  box-shadow:inset 0 0 0 4px #120f0b,inset 0 0 0 5px #96775261,0 12px 50px #0009!important;
+  background:linear-gradient(120deg,#111a1ff2,#161411e8)!important;
+  scrollbar-width:thin;
+}
+html:root body #mainMenu .menu-card h1 {letter-spacing:.12em!important;text-shadow:0 3px 4px #000!important;}
+html:root body #mainMenu .menu-section h2 {color:var(--menu-gilt)!important;font-size:16px!important;text-shadow:none!important;}
+html:root body #mainMenu .menu-card .main-menu-actions {gap:5px!important;}
+html:root body #mainMenu .profile-row {
+  padding:8px!important;
+  background:#0c1216b8!important;
+  border:1px solid #82694485!important;
+}
+html:root body #mainMenu .profile-row:focus-within {border-color:var(--menu-gilt)!important;}
+html:root body #mainMenu .profile-saved-time {color:#d0c4ac!important;font:12px/1.4 system-ui,sans-serif!important;}
+html:root body #mainMenu .menu-card .profile-delete-choice {color:#f4b2a1!important;}
+html:root body #mainMenu .menu-card :is(#continueGameBtn,#newGameBtn):not(:disabled),
+html:root body #pauseOverlay .pause-panel #resumeBtn {
+  background:linear-gradient(110deg,#533a1e,#352714)!important;
+  color:#ffe7b1!important;
+  border:1px solid #bc9459!important;
+}
+html:root body #mainMenu .menu-card button:disabled {opacity:.56!important;}
+html:root body.fullscreen-menu-design #app .panel.open .tab-panel.runalis-menu-workspace.active,
+html:root body.fullscreen-menu-design :is(#pauseOverlay .pause-panel,#marketShopOverlay .market-shop-panel,
+ #workshopServiceOverlay .workshop-panel,#characterCreatorOverlay .character-creator-panel,
+ #onlineMultiplayerOverlay .online-multiplayer-card,.coop-join-panel,.pvp-arena-panel,.developer-setup-card) {
+  background:var(--menu-surface)!important;
+}
+html:root body.fullscreen-menu-design #pauseOverlay .pause-panel {
+  justify-content:safe center!important;
+  gap:clamp(10px,2vh,22px);
+}
+html:root body #pauseOverlay .pause-header h2 {color:#f6deb1!important;letter-spacing:.1em;text-shadow:0 2px 6px #000;}
+html:root body #pauseOverlay .pause-header .tag {display:none;}
+html:root body.fullscreen-menu-design #pauseOverlay .pause-panel .pause-button-row {
+  display:grid!important;
+  width:min(100%,580px)!important;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+}
+html:root body #pauseOverlay .pause-button-row button {min-width:0!important;min-height:44px!important;white-space:normal;}
+html:root body #pauseOverlay .pause-button-row :is(#resumeBtn,#saveQuitBtn) {grid-column:1/-1;}
+html:root body #pauseOverlay .pause-button-row :is(#saveQuitBtn,#arenaReturnBtn,#leaveSessionBtn) {color:#edb3a1!important;}
+@media (max-height:470px) {
+  html:root body.fullscreen-menu-design #pauseOverlay .pause-panel .pause-button-row {gap:6px;}
+  html:root body #pauseOverlay .pause-button-row :is(#resumeBtn,#saveQuitBtn) {grid-column:auto;}
+}
+
+/* Preserve the controller prompts. The other input modes can click through
+   directly to any section without returning to the chooser. */
+.menu-navigation {display:none;}
+html:root body.fullscreen-menu-design:not(.mobile-input):not([data-menu-input-mode="controller"]) #app .panel.open .menu-context-bar {
+  display:none!important;
+}
+html:root body.fullscreen-menu-design:not(.mobile-input):not([data-menu-input-mode="controller"]) #app .panel.open > .menu-navigation {
+  display:flex;position:absolute;inset:auto 0 0;z-index:12;
+  min-height:42px;box-sizing:border-box;padding:3px max(8px,1vw);align-items:center;justify-content:center;
+  background:#0e1518;border-top:1px solid #98774c;gap:3px;pointer-events:auto;
+}
+html:root body #app .panel.open .menu-navigation button[data-section] {
+  appearance:none;box-sizing:border-box;border:1px solid transparent!important;
+  border-radius:2px!important;box-shadow:none!important;background:transparent!important;
+  font:600 clamp(12px,1.08vw,16px)/1.15 Georgia,serif!important;
+  min-height:34px!important;white-space:nowrap;
+  color:#e7dbc4!important;padding:5px clamp(5px,1.2vw,22px)!important;
+  text-transform:none!important;letter-spacing:normal!important;text-shadow:none!important;
+}
+html:root body #app .panel.open .menu-navigation button[data-section="sections"] {margin-right:auto;}
+html:root body #app .panel.open .menu-navigation button[data-section="close"] {margin-left:auto;border-color:var(--menu-edge)!important;}
+html:root body #app .panel.open .menu-navigation button[data-section]:is([aria-current],:hover,:focus-visible) {
+  color:#ffe3aa!important;background:var(--menu-selection)!important;box-shadow:inset 0 -2px var(--menu-gilt)!important;
+}
+html:root body #app .panel.open.menu-chooser .menu-navigation [data-section]:not([data-section="close"]) {display:none;}
+@media (max-width:730px) {
+  html:root body #app .panel.open .menu-navigation [data-section]:not([data-section="close"],[data-section="sections"],[aria-current]) {display:none;}
+}
+html:root body.fullscreen-menu-design:not(.mobile-input) #app .game-shell .panel.open.menu-chooser > .tabs {
+  background:linear-gradient(100deg,#0c1317f7,#1c1b19f2)!important;
+  border:1px solid var(--menu-edge)!important;box-shadow:0 10px 40px #0009!important;
+  max-height:calc(100dvh - 96px)!important;overflow-y:auto!important;align-content:start!important;
+  padding:10px!important;gap:4px!important;min-width:min(235px,44vw);
+}
+html:root body.fullscreen-menu-design:not(.mobile-input) #app .game-shell .panel.open.menu-chooser .tabs .tab {
+  font-size:clamp(14px,2vh,19px)!important;padding:clamp(4px,1vh,11px) 15px!important;
+  text-shadow:none!important;transform:none!important;color:#fff1d4!important;
+}
+html:root body.fullscreen-menu-design:not(.mobile-input) #app .game-shell .panel.open.menu-chooser .tabs .tab:is(:hover,:focus,.game-ui-controller-focus) {
+  background:var(--menu-selection)!important;box-shadow:inset 3px 0 var(--menu-gilt)!important;color:#ffe2a7!important;
+}
+
+/* Use the same active row and keyboard focus across lists, stores and dialogs.
+   An inset edge keeps the focus visible inside clipped scroll panes. */
+html:root body.fullscreen-menu-design #app .game-shell .panel.open :is(#inventory,#skills,#character,#quests,#log,#map)
+ :is(.inventory-list-row,.equipment-slot-button,.subtab,.ability-pool-button,.quest-title-button,.character-stat-button,.world-skill-button,[data-bag-filter]):is(.active,.selected,[aria-selected="true"],[aria-pressed="true"]),
+html:root body :is(#marketShopOverlay,#workshopServiceOverlay,#onlineMultiplayerOverlay,.game-settings,.coop-join-panel)
+ button:is(.selected,[aria-selected="true"],[aria-pressed="true"]) {
+  background:var(--menu-selection)!important;box-shadow:inset 3px 0 var(--menu-gilt)!important;border-color:#a58a59!important;
+}
+html:root body :is(#mainMenu,#pauseOverlay,#characterCreatorOverlay,#marketShopOverlay,#workshopServiceOverlay,#onlineMultiplayerOverlay,
+ #app .panel.open,.game-settings,.player-trade-panel,.pvp-arena-panel,.coop-join-panel,dialog)
+ :is(button,input,select,summary,[tabindex]):is(:focus-visible,.controller-focus,.game-ui-controller-focus) {
+  outline:2px solid #ffdc97!important;outline-offset:-3px!important;
+}
+html:root body :is(#app .panel.open,#mainMenu,#pauseOverlay,.game-settings,.character-creator-panel,.market-shop-panel,.workshop-panel,.online-multiplayer-card,.coop-join-panel,.pvp-arena-panel)
+ :is(button,summary,select,[tabindex]) {scroll-margin:5px;}
+html:root body.fullscreen-menu-design #app .panel.open :is(#inventory,#skills,#character,#quests,#log,#map)
+ :is(.inventory-name-list,.ability-pool-list,.quest-title-list,.world-skill-list,.character-stat-detail,.ability-detail-info,.inventory-detail-pane,.quest-detail-pane),
+html:root body :is(.market-shop-list,.market-shop-detail,.workshop-list,.workshop-detail,.profile-list,.game-settings,.online-multiplayer-card) {
+  scrollbar-color:#b3935e #141413!important;overscroll-behavior:contain;
+}
+@media(min-width:900px) and (min-height:580px) {
+ html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-list-row {min-height:44px!important;}
+ html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-list-name {font:600 clamp(14px,1.15vw,18px)/1.3 Georgia,serif!important;text-transform:none!important;}
+ html:root body.fullscreen-menu-design #app .game-shell .panel.open .subtab-bar .subtab {min-height:35px!important;padding:6px 17px!important;}
+ html:root body.fullscreen-menu-design #app .game-shell .panel.open .subtab-bar .subtab::before {display:none!important;}
+ html:root body.fullscreen-menu-design #app .game-shell #inventory .gear-bag-capacity {font:14px/1.35 system-ui,sans-serif!important;color:#f3d6a2!important;}
+ html:root body.fullscreen-menu-design #app .game-shell #inventory .gear-bag-help {color:#cfbe9f!important;font-size:13px!important;}
+ html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-list-heading {padding:5px 10px!important;}
+ html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-list-heading [data-bag-filter] {min-height:34px!important;}
+}
+
+/* Keep the full binding editor across both columns of the pause controls. */
+#pauseOverlay #pauseSettingsPanel {grid-column:1/-1;width:100%;}
+html:root body.fullscreen-menu-design #app .game-shell #inventory .equipment-preview-canvas {
+  width:100%!important;height:100%!important;min-width:0;min-height:0;
+}
+html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-rarity-name {
+  color:color-mix(in srgb,var(--item-rarity) 72%,#fff 28%)!important;
+}
+@media(max-width:850px) {
+  html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-list-row .inventory-list-name {
+    font:600 12px/1.23 Georgia,serif!important;text-transform:none!important;
+  }
+  html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-detail-pane .item-stats .stat-row {
+    display:flex!important;flex-wrap:wrap!important;gap:2px 6px!important;
+    line-height:1.35!important;padding-block:5px!important;
+  }
+  html:root body.fullscreen-menu-design #app .game-shell #inventory .inventory-detail-pane .item-stats .stat-row b {
+    margin-left:auto;max-width:100%!important;overflow-wrap:normal!important;
+  }
+}
+
+/* Reserve the action strip even when the compact equipment layout is active. */
+@media(max-width:1100px),(max-height:600px) {
+ html:root body.fullscreen-menu-design:not(.local-menu-document,.mobile-input) #app .game-shell .panel.open #inventory.runalis-menu-workspace.active[data-inventory-subtab="equipment"] {
+   inset:0!important;padding-bottom:46px!important;
+ }
+}
+@media(max-height:460px) {
+ html:root body.fullscreen-menu-design:not(.local-menu-document,.mobile-input) #app .game-shell #inventory.runalis-menu-workspace[data-inventory-subtab="equipment"] .equipment-slot-grid {
+   grid-template-rows:repeat(5,minmax(33px,1fr))!important;gap:1px!important;
+ }
+ html:root body.fullscreen-menu-design:not(.local-menu-document,.mobile-input) #app .game-shell #inventory.runalis-menu-workspace[data-inventory-subtab="equipment"] .equipment-slot-button {
+   min-height:32px!important;justify-content:center!important;padding:2px 4px!important;
+ }
+ html:root body.fullscreen-menu-design:not(.local-menu-document,.mobile-input) #app .game-shell #inventory.runalis-menu-workspace[data-inventory-subtab="equipment"] .equipment-slot-button-copy b {
+   display:block!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis;
+ }
+}

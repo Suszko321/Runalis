@@ -1,3 +1,4 @@
+import {selectInteractionTarget} from '../src/interactionTargets.js';
 import assert from 'node:assert/strict';
 import {createWorld,isActorPositionPassable,moveActorWithCollision} from '../src/world.js';
 import {createPlayer,chooseClass} from '../src/player.js';
@@ -78,7 +79,13 @@ assert.deepEqual(tileOf(game.player),yard);
 // This fixture isolates environment and save compatibility after authorization.
 game.player.story.flags.lastwatch={admitted:true,courtyardCleared:true,briefed:true};
 const entrance=game.world.continentRuntime.findObject(basement.id);
+place(87,167);
+for(let y=game.player.y;y>=entrance.y;y-=4){
+ assert(isActorPositionPassable(game.world,entrance.x,y,12),'clear approach to the burial stair');
+}
+assert(isActorPositionPassable(game.world,entrance.x,entrance.y,12),'crypt interaction point is walkable');
 place(87,166);
+assert.equal(selectInteractionTarget(game.world,game.player)?.id,entrance.id);
 assert(enterDungeon(game,entrance));
 for(let floor=1;floor<=3;floor++){
  const w=game.world;
