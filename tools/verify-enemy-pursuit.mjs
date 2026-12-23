@@ -22,9 +22,9 @@ for(const kind of ['roadlessBandit','hollowling','basicBeast','brute','archer','
 for(const [width,height,axis] of [[960,540,'x'],[200,200,'x'],[1440,900,'y']]){
  const w=world(),p=player(),e=enemy('basicBeast',{x:p.x,y:p.y,homeX:1400,homeY:1400});w.enemies=[e];
  const half=(axis==='x'?width:height)/2;
- e[axis]=p[axis]-half-120;const before=e[axis];tick(w,p,.1,width,height);
- assert(e[axis]>before,'engaged enemy dropped aggro just beyond the screen');assert(!e.returningHome);
- e[axis]=p[axis]-half-200;tick(w,p,.1,width,height);
+ e[axis]=p[axis]+3*(half+120);const before=e[axis];tick(w,p,.1,width,height);
+ assert(e[axis]<before,'engaged enemy dropped aggro just beyond the screen');assert(!e.returningHome);
+ e[axis]=p[axis]+3*(half+200);tick(w,p,.1,width,height);
  assert(!e.awakened&&!e.aggro&&!e.isInCombat,'enemy did not disengage beyond the screen buffer');
 }
 {
@@ -44,7 +44,7 @@ for(const kind of ['roadlessBandit','basicBeast']){
  assert(e.x>before&&!e.returningHome&&e.combatTargetId==='ally',kind+' ignored a nearby split-screen ally when the host escaped');
 }
 {
- const w=world(),p=player(),e=enemy('basicBeast',{x:1000,awakened:false,aggro:0,homeX:1000});w.enemies=[e];
+ const w=world(),p=player(),e=enemy('basicBeast',{x:100,awakened:false,aggro:0,homeX:100});w.enemies=[e];
  tick(w,p,.1);assert(!e.awakened&&!e.isInCombat,'unprovoked enemy acquired through the larger escape margin');
 }
 console.log('PASS patrol priority, viewport escape bounds, obscured pursuit and re-engagement');

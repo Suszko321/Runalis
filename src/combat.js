@@ -167,7 +167,7 @@ import {
   updateHomeGuardBehavior
 } from './enemyBehaviors.js';
 import {updateEnemyApproachOnly} from './enemyBehaviors.js';
-import {setEnemyCombatViews,enemyWithinTargetView,ENEMY_PURSUIT_MARGIN} from './enemyVisibility.js';
+import {setEnemyCombatViews,enemyWithinTargetView,withinEnemyDetection,DETECTION_SCALE,ENEMY_PURSUIT_MARGIN} from './enemyVisibility.js';
 import { recordPoiEnemyDefeat } from './poiEncounterSystem.js';
 
 import {
@@ -223,7 +223,6 @@ import {
 
 import {
   applyCoopAggroRange,
-  getCoopAggroRange,
   getEnemyTargetId,
   getEnemyTargetablePlayers,
   getEnemyTargetThreatMultiplier
@@ -1238,7 +1237,7 @@ function shouldSkipFarEnemyUpdate(enemy, player) {
   ];
 
   return party.every(member => {
-    return Math.hypot((member.x || 0) - (enemy.x || 0), (member.y || 0) - (enemy.y || 0)) > 1200;
+    return Math.hypot((member.x || 0) - (enemy.x || 0), (member.y || 0) - (enemy.y || 0)) > 1200 * DETECTION_SCALE;
   });
 }
 
@@ -5340,7 +5339,6 @@ function updateEnemyBehavior(enemy, player, world, dt, now, log) {
   const target = targetInfo.target;
   const distance = targetInfo.distance;
 
-  const aggroRange = getCoopAggroRange(enemy, 230);
   const attackRange = enemy.attackRange || 25;
 
   const persistentDungeonEnemy = isPersistentDungeonEnemy(enemy, world);
@@ -5357,7 +5355,7 @@ function updateEnemyBehavior(enemy, player, world, dt, now, log) {
   });
 
   if (persistentDungeonEnemy) {
-    const detectedNow = persistentDungeonAggro || (enemyWithinTargetView(enemy,target,world,80) && (provoked || hasSight));
+    const detectedNow = persistentDungeonAggro || (withinEnemyDetection(enemy,target,world,80) && (provoked || hasSight));
 
     if (!detectedNow) {
       enemy.enemyState = 'idle';
@@ -5366,7 +5364,7 @@ function updateEnemyBehavior(enemy, player, world, dt, now, log) {
     }
 
     markDungeonEnemyEngaged(enemy, targetInfo, distance > attackRange ? 'pursuing' : 'attacking');
-  } else if (!enemyWithinTargetView(enemy,target,world,hasEnemyPursuitAggro(enemy)?ENEMY_PURSUIT_MARGIN:80) || !provoked && !hasSight) {
+  } else if (!withinEnemyDetection(enemy,target,world,hasEnemyPursuitAggro(enemy)?ENEMY_PURSUIT_MARGIN:80) || !provoked && !hasSight) {
     rememberEnemyCombatTarget(enemy, null);
     return;
   }
@@ -5476,7 +5474,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
   candidates.sort((a, b) => a.score - b.score);
 
   const targetInfo = (world&&!isPersistentDungeonEnemy(enemy,world)&&hasEnemyPursuitAggro(enemy)
-    ?candidates.find(info=>enemyWithinTargetView(enemy,info.target,world,ENEMY_PURSUIT_MARGIN)):null) || candidates[0];
+    ?candidates.find(info=>withinEnemyDetection(enemy,info.target,world,ENEMY_PURSUIT_MARGIN)):null) || candidates[0];
   rememberEnemyCombatTarget(enemy, targetInfo);
   return targetInfo;
 }

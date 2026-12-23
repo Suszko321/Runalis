@@ -1,3 +1,4 @@
+import {setInteractionSight} from './interactionRange.js';
 import {vitalityPose} from './actorReactions.js';
 import {hasCastPath,isPassable,isCameraPassable} from './world.js';
 import {floorHeight,boomCeiling} from './surfaceElevation.js';
@@ -36,6 +37,7 @@ export function toggleView(game,key){
   v.classic=!v.classic;
  }
  if(classic||v.classic){v.lock=null;v.evade=null;}
+ setInteractionSight(game.player);
  v.focus=null;v.heading=null;v.hint=null;
  game.mouseAimPosition=null;
 }

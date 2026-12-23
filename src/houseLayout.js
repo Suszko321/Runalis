@@ -5,6 +5,10 @@ export const HOUSE_DOOR_WIDTH=44;
 export function houseCell(b,x,y){
  const dx=x-b.x,dy=y-b.y;
  if(dx<0||dy<0||dx>=b.w||dy>=b.h)return null;
+ if(b.facing==='west'){
+  if(dx===0&&(dy===b.door||dy===b.door+1))return 'threshold';
+  return dx===0||dx===b.w-1||dy===0||dy===b.h-1?'wall':'room';
+ }
  if(dx===0||dx===b.w-1||dy===0)return 'wall';
  if(dy===b.h-1)return dx===b.door||dx===b.door+1?'threshold':'wall';
  return 'room';

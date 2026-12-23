@@ -223,7 +223,7 @@ export function leaveMaraHouse(game) {
   game.rememberSafeLocation?.('rootRetortDownstairs');
   game.camera.x = game.player.x - game.canvas.width / 2;
   game.camera.y = game.player.y - game.canvas.height / 2;
-  game.log?.('You descend into the Root & Retort. The shop’s south door leads to Orrakai; the Covenant infirmary is west along the lower ward.');
+  game.log?.('You descend into the Root & Retort. The shop’s west door leads to Orrakai; the Covenant infirmary is west along the lower ward.');
   return true;
 }
 

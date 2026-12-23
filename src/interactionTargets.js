@@ -1,8 +1,9 @@
 import {hasPendingBossReward} from './bossRewardSystem.js';
-import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
+import {objectInInteractionRange,interactionReach,interactionSight} from './interactionRange.js';
 import {isRetiredTowerObject} from './retiredTowers.js';
 import {isQuestObjectVisible} from './questInteractables.js';
-import {hasLineOfSight} from './world.js';
+import {floorHeight} from './surfaceElevation.js';
+import {hasLineOfSight,isPassable} from './world.js';
 import {insideSteamhallHall} from './steamhallSite.js';
 import {insideKeepBounds} from './lastDawnKeepLayout.js';
 
@@ -24,7 +25,7 @@ export function isTravelInteraction(object) {
     (!!object.poiId && isCastleVeyrPoi(object));
 }
 
-export function canReachSurfaceRoom(world,actor,object,range=INTERACTION_RANGE){
+export function canReachSurfaceRoom(world,actor,object,range=interactionReach(actor)){
   return !object.surfaceRoom || objectInInteractionRange(actor,object,range) &&
     insideKeepBounds(actor.x,actor.y,object.surfaceRoom) &&
     hasLineOfSight(world,actor.x,actor.y,object.x,object.y);
@@ -39,8 +40,34 @@ export function canReachSteamhallStation(world,actor,object){
   hasLineOfSight(world,actor.x,actor.y,object.x,object.y);
 }
 
-export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE) {
+// A threshold or switch may be set into a solid facade. Trace to the
+// near edge of its own tile, never across any intervening solid tile.
+function unobstructed(world,p,o){
+  if(isPassable(world,o.x,o.y))return hasLineOfSight(world,p.x,p.y,o.x,o.y);
+  const dx=p.x-o.x,dy=p.y-o.y;
+  const edge=(v,d)=>d===0?Infinity:((Math.floor(v/32)+(d>0?1:0))*32-v)/d;
+  const t=Math.min(1,Math.min(edge(o.x,dx),edge(o.y,dy))+.001);
+  return hasLineOfSight(world,p.x,p.y,o.x+dx*t,o.y+dy*t);
+}
+
+// Rank the projected body against the same crosshair we draw. Measure the
+// gap to a vertical span, so short chests and tall NPCs are both usable.
+function sightDistance(actor,o,d,{frame:c,reticle},floor){
+  const forward=(o.x-actor.x)*c.sin-(o.y-actor.y)*c.cos;
+  if(forward<d*.18&&d>20)return Infinity;
+  const height=o.kind==='npc'?58:/Door|Entrance|Gate|Stairs/.test(o.kind)?76:36;
+  const mid=c.project(o.x,o.y,floor+height*.5);
+  if(mid.depth<=3)return d<20?72:Infinity;
+  const dx=Math.abs(mid.x-reticle.x)/mid.scale;
+  const dy=Math.max(0,Math.abs(mid.y-reticle.y)/mid.scale-height*.5);
+  if(d>20&&(dx>Math.max(26,d*.57)||dy>52))return Infinity;
+  return dx+dy*.72+d*.09+(forward<=0?40:0);
+}
+
+export function selectInteractionTarget(world, actor, range = interactionReach(actor)) {
   if (!actor) return null;
+  const sight=interactionSight(actor);
+  const aimed=sight&&sight.world===world;
   let best = null;
   let bestDistance = Infinity;
   let bestPriority = -Infinity;
@@ -60,15 +87,17 @@ export function selectInteractionTarget(world, actor, range = INTERACTION_RANGE)
 
     const d = Math.hypot(object.x - actor.x, object.y - actor.y);
     // Give a player standing directly on a stair landing the travel action.
-    if(object.townStairs&&d<=TILE_STAIR_APPROACH&&hasLineOfSight(world,actor.x,actor.y,object.x,object.y))return object;
+    if(!aimed&&object.townStairs&&d<=TILE_STAIR_APPROACH&&hasLineOfSight(world,actor.x,actor.y,object.x,object.y))return object;
     const priority = getInteractionPriority(object);
+    const score=aimed?sightDistance(actor,object,d,sight,floorHeight(world,object.x,object.y)):d;
+    if(!Number.isFinite(score))continue;
 
     if (
-      (!world.orrakaiRevision || object.kind==='houseDoor' || hasLineOfSight(world,actor.x,actor.y,object.x,object.y)) &&
-      (d < bestDistance - 1 || (Math.abs(d - bestDistance) <= 8 && priority > bestPriority))
+      (!aimed&&!world.orrakaiRevision || object.kind==='houseDoor' || unobstructed(world,actor,object)) &&
+      (score < bestDistance - 1 || (Math.abs(score - bestDistance) <= (aimed?1:8) && priority > bestPriority))
     ) {
       best = object;
-      bestDistance = d;
+      bestDistance = score;
       bestPriority = priority;
     }
   }

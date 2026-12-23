@@ -1,3 +1,4 @@
+import {encounterRng} from './encounterData.js';
 import {initializeVeyreignPopulation} from './veyreignPopulation.js';
 import {prepareVeyreignTransformation} from './veyreignTransformation.js';
 import {ENCOUNTER_VERSION} from './encounterData.js';
@@ -28,7 +29,21 @@ export function installVeyreign(w){
  const line=(a,b)=>{let[x,y]=a;while(x!==b[0]||y!==b[1]){for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)carve(x+dx,y+dy);if(x!==b[0])x+=Math.sign(b[0]-x);else y+=Math.sign(b[1]-y);}};
  const route=points=>{for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];line(a,[b[0],a[1]]);line([b[0],a[1]],b);}};
  if(w.floor===5)route([[48,75],[48,32]]);
- else{route([[72,123],[72,100],[25,100],[23,100],[23,60],[69,60],[90,60],[90,91],[119,91],[138,91],[138,44],[119,44],[90,44],[90,23],[71,23]]);route([[71,23],[23,23]]);}
+ else if(w.dungeonState.expeditionVersion){
+  // All four courts retain both seals and the Blood Stair. Alternate
+  // which wing opens off reception and which route reaches the treasury.
+  const rng=encounterRng(w.floorSeed+'-court');
+  const left=18+Math.floor(rng()*14),right=111+Math.floor(rng()*15);
+  const north=51+Math.floor(rng()*12),south=96+Math.floor(rng()*9);
+  const cross=62+Math.floor(rng()*14),east=84+Math.floor(rng()*13);
+  const westFirst=(w.floor+Math.floor(encounterRng(w.seed+'-wing')()*2))%2===0;
+  route([[72,123],[72,south],[westFirst?left:right,south]]);
+  route([[left,south],[left,north],[cross,north],[east,north],[east,44],[right,44],[right,south]]);
+  if(w.floor%2)route([[cross,north],[cross,23],[left,23]]);
+  else route([[left,north],[left,23],[71,23]]);
+  if(w.floor>=3)route([[cross,south],[cross,north]]);
+  else route([[east,north],[east,south],[right,south]]);
+ }else{route([[72,123],[72,100],[25,100],[23,100],[23,60],[69,60],[90,60],[90,91],[119,91],[138,91],[138,44],[119,44],[90,44],[90,23],[71,23]]);route([[71,23],[23,23]]);}
 
  w.spawn=w.floor===5?point(48,79):point(72,125);w.bossRoomCenter=w.floor===5?point(48,32):null;
  if(restored){w.objects=saved.objects;w.enemies=saved.enemies;w.drops=saved.drops||[];initializeVeyreignPopulation(w);repairVeyreignMechanisms(w);return;}

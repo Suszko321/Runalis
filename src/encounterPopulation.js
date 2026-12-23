@@ -6,7 +6,7 @@ import {alongRoute} from './echorynGeography.js';
 import {geographicEncounterProfile,encounterRng} from './encounterData.js';
 import {continentalMemory,captureContinentalState} from './continentPersistence.js';
 import {isActorPositionPassable,moveActorWithCollision,hasLineOfSight} from './world.js';
-import {enemyWithinTargetView} from './enemyVisibility.js';
+import {enemyWithinTargetView,DETECTION_SCALE} from './enemyVisibility.js';
 import {resetEliteEnemy} from './eliteEncounterSystem.js';
 import {isInsideWaysideGraves} from './orrakaiWaysideGraves.js';
 import {insideBellwade} from './bellwadeLayout.js';
@@ -24,7 +24,7 @@ const fieldCaches={
 };
 export function updatePopulationPatrol(enemy,world,player,dt){
  if(!enemy.patrolRoute?.length||enemy.aggro||enemy.awakened||enemy.alerted||enemy.isInCombat||enemy.hasDetectedPlayer||enemy.returningHome||enemy.telegraph||enemy.boss?.pendingSpecial)return false;
- if(getEnemyTargetablePlayers(player).some(actor=>Math.hypot(enemy.x-actor.x,enemy.y-actor.y)<(enemy.aggroRange||240)))return false;
+ if(getEnemyTargetablePlayers(player).some(actor=>Math.hypot(enemy.x-actor.x,enemy.y-actor.y)<(enemy.aggroRange||240)*DETECTION_SCALE))return false;
  const point=enemy.patrolRoute[enemy.patrolIndex||0],dx=point.x-enemy.x,dy=point.y-enemy.y,d=Math.hypot(dx,dy);
  if(d<16){enemy.patrolIndex=((enemy.patrolIndex||0)+1)%enemy.patrolRoute.length;return true;}
  const beforeX=enemy.x,beforeY=enemy.y;moveActorWithCollision(enemy,world,dx/d*Math.min(d,(enemy.speed||55)*.55*dt),dy/d*Math.min(d,(enemy.speed||55)*.55*dt));

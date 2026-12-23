@@ -1,3 +1,4 @@
+import {DETECTION_SCALE} from './enemyVisibility.js';
 import {selectBossAttackTarget} from './bossCombatTargets.js';
 import {updateBossPressure,updateBossBasicAttack,cancelBossBasicAttack} from './bossPressure.js';
 import {prepareVeyreignTransformation,VEYREIGN_TRANSFORM_SECONDS} from './veyreignTransformation.js';
@@ -24,7 +25,7 @@ export function updateVeyreignCombat(e,w,p,dt,now,game){
   e.eliteAttackPauseTimer=Math.max(0,(e.eliteAttackPauseTimer||0)-dt);if(e.eliteHealing||e.eliteAttackPauseTimer>0){e.batAttack=null;return true;}
   const party=veyreignParty(p).filter(a=>a.hp>0),t=party.reduce((a,b)=>!a||Math.hypot(b.x-e.x,b.y-e.y)<Math.hypot(a.x-e.x,a.y-e.y)?b:a,null);if(!t)return true;
   e.batCooldown=Math.max(0,(e.batCooldown||0)-dt);const distance=Math.hypot(t.x-e.x,t.y-e.y),visible=hasLineOfSight(w,e.x,e.y,t.x,t.y);
-  if(distance>550||!visible){e.batAttack=null;return true;}
+  if(distance>550*DETECTION_SCALE||!visible){e.batAttack=null;return true;}
   e.aggro=e.isInCombat=true;e.dirX=(t.x-e.x)/Math.max(1,distance);e.dirY=(t.y-e.y)/Math.max(1,distance);
   if(!e.batAttack&&distance<260&&e.batCooldown<=0){e.batAttack={elapsed:0,tell:1,origin:{x:e.x,y:e.y},target:{x:t.x,y:t.y},released:false};beginEnemyAttackPresentation(e,{kind:'bat-dive',pose:'bite',maxTime:1,time:1,recovery:1,x:t.x,y:t.y});}
   const a=e.batAttack;if(a){a.elapsed+=dt;syncEnemyAttackPresentation(e,{kind:'bat-dive',maxTime:1,time:Math.max(0,1-a.elapsed)},now);

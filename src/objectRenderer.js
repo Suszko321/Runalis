@@ -1,3 +1,4 @@
+import {paintFixture,stairArt} from './thresholdArt.js';
 import {itemSprite,drawItemSprite} from './itemSprite.js';
 import {getGearVisualProfile} from './gearVisualStyle.js';
 import {drawDressing,shade,glow,scenery,material} from './highlandArt.js';
@@ -247,7 +248,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
 
   if (!isOnScreen(ctx, p.x, p.y, Math.max(240, Number(object.drawRadius || 0)))) return;
   if(object.townStairs){
-    drawHouseStairs(ctx,object,p.x,p.y);
+    if(!paintFixture(ctx,stairArt(object),p.x,p.y+15,76,59))drawHouseStairs(ctx,object,p.x,p.y);
     label(ctx,object.name,p.x,p.y-50,{priority:object.labelPriority||8});return;
   }
   if (object.echorynEntrance) {
@@ -393,7 +394,7 @@ function drawObjectUnrotated(ctx, object, camera, questActor = null) {
   }
 
   if (object.kind === 'dungeonStairs') {
-    drawDungeonStairs(ctx, object, p.x, p.y);
+    if(!paintFixture(ctx,stairArt(object),p.x,p.y+17,101,76))drawDungeonStairs(ctx, object, p.x, p.y);
     label(ctx, object.name || (object.direction === 'up' ? 'Stairs Up' : 'Stairs Down'), p.x, p.y - 32, {
       priority: object.labelPriority || 5
     });

@@ -1,3 +1,4 @@
+import {loadArtImage} from './worldArtLoading.js';
 import {motionActor,encounterTravel} from './creatureMotion.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
 
@@ -87,7 +88,31 @@ function crest(c,x,y,color,broken){
  pixel(c,brass,x-10,y+3,22,2);
 }
 
+let garrison;
+function drawGarrisonSprite(c,o,x,y,row){
+ if(typeof Image==='undefined')return false;
+ garrison??=loadArtImage(new URL('../assets/art/sprites/lastwatch-dead.png',import.meta.url).href);
+ if(!garrison.ready)return false;
+ const pose=sampleEnemyAttackPresentation(o),travel=encounterTravel(o);
+ const step=lastwatchStill()?0:travel.step;
+ const frame=pose?.phase==='anticipation'||o.lastwatchCasting?2:pose?.phase==='execution'?3:
+  pose?.phase==='recovery'?1:[0,1,1,0,0,1,1,0][step];
+ // The artist's feet, staff and scabbard have different insets in each
+ // column. Anchor the weight-bearing leg to the same world position.
+ const baseline=[[293,293,293,288],[608,607,607,601],[921,921,922,920],[1248,1241,1241,1241]][row][frame];
+ const center=[[143,451,766,1053],[152,458,767,1052],[142,460,768,1063],[155,467,775,1073]][row][frame];
+ const top=[0,309,618,931][row],left=[0,310,610,918][frame],right=[310,610,918,1254][frame];
+ const scale=[.215,.213,.268,.30][row];
+ const facing=(pose?.dirX??o.dirX)<-.2?-1:1;
+ const stride=[0,2,3,1,0,2,3,1][step];
+ const lift=row===3&&!lastwatchStill()?4+Math.round(Math.sin(performance.now()/430)*2):stride;
+ c.save();c.translate(x,y);figureShadow(c,row>1?24:17);c.scale(facing,1);c.imageSmoothingEnabled=false;
+ c.drawImage(garrison.image,left,top,right-left,baseline-top+4,Math.round((left-center)*scale),16-lift-Math.round((baseline-top)*scale),Math.round((right-left)*scale),Math.round((baseline-top+4)*scale));
+ c.restore();return true;
+}
+
 export function drawSepulchralFigure(c,o,x,y){
+ if(drawGarrisonSprite(c,o,x,y,3))return;
  const travel=encounterTravel(o);
  const pose=sampleEnemyAttackPresentation(o);
  const raising=o.lastwatchCasting==='raising'||pose?.kind==='lastwatch-raising';
@@ -138,6 +163,8 @@ export function drawSepulchralFigure(c,o,x,y){
 }
 
 export function drawGarrisonDead(c,o,x,y,{friendly=false,castellan=false}={}){
+ const hooded=o.lastwatchLane==='stairs'||/ossuary|flanking|patrol|-[13579]$/.test(o.id||'');
+ if(drawGarrisonSprite(c,o,x,y,castellan||o.id==='lastwatch-undead-keeper'?2:hooded?1:0))return;
  const pose=friendly?null:sampleEnemyAttackPresentation(o);
  const prep=pose?.phase==='anticipation',hit=pose?.phase==='execution',recover=pose?.phase==='recovery';
  const facing=(pose?.dirX??o.dirX)<-.2?-1:1;

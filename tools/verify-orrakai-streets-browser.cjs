@@ -88,7 +88,12 @@ const origin = 'http://orrakai.test';
       const southDoors = world.buildings.filter(b => b.y === 36).map(b => {
         const x = (b.x + b.door + 1) * TILE;
         const y = (b.y + b.h) * TILE + 16;
-        const width = b.id === 'alchemist' ? 2 : 1;
+        if(b.id==='alchemist'){
+          const actor={x:b.x*TILE-16,y:(b.y+b.door+1)*TILE,r:12};
+          moveActorWithCollision(actor,world,68,0,12);
+          return actor.x>b.x*TILE+48&&!canWalk((b.x+3.5)*TILE,(b.y+b.h-.5)*TILE);
+        }
+        const width = 1;
         return canCross(x, y, -52) && canWalk(x, y + (width - 1) * TILE) &&
           !canWalk(x, y + width * TILE);
       });
@@ -125,7 +130,7 @@ const origin = 'http://orrakai.test';
       await page.locator('canvas').screenshot({path: path.join(out, name + '.png')});
     }
     assert.deepEqual(errors, []);
-    console.log('PASS Orrakai gate depth, south door approaches, four stair crossings and six grounded lamp pairs.');
+    console.log('PASS Orrakai gate depth, south and west door approaches, four stair crossings and six grounded lamp pairs.');
   } finally {
     await browser.close();
   }

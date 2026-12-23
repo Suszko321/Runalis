@@ -85,7 +85,7 @@ check('four owners and their minions receive arena damage; wire snapshots retain
 check('actual boss death clears the original dungeon ID, opens portal and reports once',()=>{
  const w=game.world,e=w.enemies.find(e=>e.ironMireForeman);Object.assign(game.player,{x:e.x,y:e.y+180,hp:10000});updateDungeonArena(w,game.player);e.hp=0;updateEnemies(0,game.player,w,game.log,20,game);updateDungeonArena(w,game.player);updateIronMire(game);
  assert(w.dungeonState.cleared);assert(game.player.completedDungeons.ironMireDungeon);assert.equal(game.player.quests.active[IRON_MIRE_QUEST].currentStageId,'report');const kills=game.player.bossKills.drownedIronForeman;updateEnemies(0,game.player,w,game.log,21,game);assert.equal(game.player.bossKills.drownedIronForeman,kills);roundTrip();assert(exitDungeon(game,game.world.objects.find(o=>o.returnPortal)));
- const coins=countItem(game.player,'ashCoin');choose('mineDrifter','names');assert(game.player.quests.completed[IRON_MIRE_QUEST]);assert.equal(countItem(game.player,'ashCoin'),coins+80);roundTrip();assert.equal(countItem(game.player,'ashCoin'),coins+80);
+ const coins=game.player.gold;choose('mineDrifter','names');assert(game.player.quests.completed[IRON_MIRE_QUEST]);assert.equal(game.player.gold,coins+80);roundTrip();assert.equal(game.player.gold,coins+80);
 });
 check('older cleared instances keep victory; old in-progress layouts migrate safely',()=>{
  const old=createDungeonWorld({dungeonId:'oldHollowDungeon',floor:3});old.dungeonId='ironMireDungeon';old.dungeonState.cleared=true;installIronMire(old);assert(old.dungeonState.cleared);assert(old.enemies.find(e=>e.ironMireForeman).hp===0);

@@ -48,10 +48,15 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:18785';
     const g=watchGame();
     const o=g.world.objects.find(o=>o.id===name||o.name===name)||g.world.continentRuntime?.findObject(name);
     if(!o)throw Error('Missing '+name);
-    const x=o.x,y=o.y+22;
+    const x=o.x,y=o.y+22;g.orbit.yaw=0;g.orbit.lock=null;
     Object.assign(g.player,{x,y,currentPosition:{x,y},moveTarget:null});
     Object.assign(g.camera,{x:x-g.canvas.width/2,y:y-g.canvas.height/2});
     g.world.continentRuntime?.refresh(g);
+   },name);
+   await page.evaluate(async name=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const g=watchGame(),{nearestObject}=await import('/src/gameInteraction.js'),o=nearestObject(g);
+    if(o?.id!==name&&o?.name!==name)throw Error('Expected '+name+' under reticle, saw '+o?.name+' at yaw '+g.orbit.yaw);
    },name);
    await page.keyboard.press('e');
   };

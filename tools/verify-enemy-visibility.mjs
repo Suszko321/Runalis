@@ -16,7 +16,10 @@ for(const kind of ['gravePriest','cultist','archer','brute','basicBeast','unknow
  const w=world(),p=player(),e=enemy('gravePriest',895);w.enemies=[e];updateEnemies(.1,p,w,()=>{},0,view(p));assert(e.telegraph,'visible priest should still cast');
 }
 {
- const w=world(),p=player(),e=enemy('gravePriest',600);w.enemies=[e];updateEnemies(.1,p,w,()=>{},0,view(p));assert(!e.awakened,'unprovoked distant enemies stay asleep');
+ const w=world(),p=player(),e=enemy('gravePriest',259);w.enemies=[e];updateEnemies(.1,p,w,()=>{},0,view(p));assert(!e.awakened,'unprovoked distant enemies stay asleep');
+ // Old threshold was 100+80. Acquire at exactly 3x and never shoot from there.
+ e.x=260;updateEnemies(.1,p,w,()=>{},.1,view(p));
+ assert(e.awakened&&e.x>260&&!e.telegraph&&!w.projectiles.length,'new sight boundary');
 }
 for(const kind of ['gravePriest','unknown']){
  const w=world(),p=player(),e=enemy(kind);w.mode='dungeon';w.enemies=[e];e.homeGuard=true;e.homeX=e.x;e.homeY=e.y;

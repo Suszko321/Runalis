@@ -70,7 +70,7 @@ const images = new Map();
 export function material(name) {
   if (typeof Image==='undefined') return null;
   if (!images.has(name)) {
-    const file=name+(name==='scenery'||name==='estate'||name==='landmarks'||name==='province'?'.png':'.webp');
+    const file=name+(name==='gates-stairs'||name==='scenery'||name==='estate'||name==='landmarks'||name==='province'?'.png':'.webp');
     images.set(name,loadArtImage(new URL('../assets/environment/highlands/'+file,import.meta.url).href));
   }
   const entry=images.get(name);

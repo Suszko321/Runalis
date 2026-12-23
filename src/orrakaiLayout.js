@@ -2,7 +2,7 @@
 import {TILE} from './data.js';
 import {houseCell} from './houseLayout.js';
 
-export const ORRAKAI_REVISION = 7;
+export const ORRAKAI_REVISION = 8;
 export const ORRAKAI_SOUTH_WALL_ROW = 44;
 export const GUILD_STAIRS = {x:40,y:13};
 export const ROOT_RETORT = Object.freeze({stairs:{x:55,y:39},arrival:{x:55,y:40},counter:{x:49,y:39}});
@@ -20,7 +20,7 @@ export const ORRAKAI_BUILDINGS = [
   {id:'bank',name:'Counting House',x:17,y:22,w:12,h:9,door:3,roof:3,partition:6,rooms:['Counting room','Strongroom']},
   {id:'smith',name:'Aren’s Forge',x:47,y:22,w:15,h:9,door:6,roof:1,partition:10,rooms:['Forge','Tool store']},
   {id:'infirmary',name:'Covenant Infirmary',x:16,y:36,w:14,h:7,door:6,roof:2,partition:9,rooms:['Receiving room','Recovery ward']},
-  {id:'alchemist',name:'The Root & Retort',x:46,y:36,w:12,h:6,door:3,roof:1,partition:6,partitionGap:[2,6],rooms:['Apothecary','Herb store']},
+  {id:'alchemist',name:'The Root & Retort',x:46,y:36,w:12,h:6,facing:'west',door:3,roof:1,partition:6,partitionGap:[2,6],rooms:['Apothecary','Herb store']},
   {id:'tailor',name:'The Quiet Stitch',x:6,y:36,w:5,h:7,door:2,roof:3,rooms:['Tailor shop']},
   {id:'home',name:'Corin’s Workshop',workshopName:'Corin’s Workshop',x:7,y:23,w:8,h:8,door:1,roof:3,partition:4,rooms:['Workshop','Living quarters']}
 ];
@@ -39,7 +39,7 @@ const placements = {
  orrakaiSickVillagerObject:[27,38],orrakaiWellStoresAttendantObject:[31,28],orrakaiWaterDistributionObject:[31,37],
  orrakaiLowerGateGuardObject:[34,36],orrakaiRefugeeParentObject:[20,39],lightwardenCaelenObject:[13,17],
  covenantHealingRiteObject:[17,15],plagueTentAttendant:[24,40],refugeeReliefWorker:[20,41],
- covenantPhysician:[24,38],covenantReliefSister:[44,39],covenantPeacekeeper:[15,40],maskedOrrakaiChild:[18,40],
+ covenantPhysician:[24,38],covenantReliefSister:[44,37],covenantPeacekeeper:[15,40],maskedOrrakaiChild:[18,40],
  orrakaiGraveTender:[9,13],covenantTeacher:[23,12],covenantHistorian:[21,12],covenantEnvoy:[21,14],
  orrakaiCaravanMemorial:[8,16],orrakaiBurnedLedger:[41,14],orrakaiGuildRunner:[38,24],orrakaiRoadPorter:[44,36],
  orrakaiBreadCarrier:[34,30],orrakaiLampTender:[45,30],orrakaiNorthSign:[32,6],orrakaiSouthSign:[33,42],

@@ -17,13 +17,17 @@ export function enemyAttackIdentity(enemy){
 }
 export function beginEnemyAttackPresentation(enemy,tell,now=performance.now()/1000){
  const identity=enemyAttackIdentity(enemy);
- const attack={...identity,kind:tell.kind,pose:tell.pose,windup:tell.maxTime||tell.windup||.32,recovery:tell.recovery??.3,
+ const attack={...identity,kind:tell.kind,move:tell.motion||tell.profileKind||tell.kind,label:tell.label,pose:tell.pose,windup:tell.maxTime||tell.windup||.32,recovery:tell.recovery??.3,
   elapsed:0,observedAt:now,dirX:0,dirY:1,normal:!!tell.normal,cancelled:false};
  attacks.set(enemy,attack);syncEnemyAttackPresentation(enemy,tell,now);return attack;
 }
 export function syncEnemyAttackPresentation(enemy,tell,now=performance.now()/1000){
  let state=attacks.get(enemy);if(!state||state.kind!==tell.kind)state=beginEnemyAttackPresentation(enemy,{...tell,time:tell.maxTime},now);
- state.elapsed=Math.max(0,state.windup-Math.max(0,tell.time||0));state.observedAt=now;
+ // Several encounter scripts keep syncing a zero clock during recovery.
+ // Anchor the hit once, so those frames can actually advance to rest.
+ if(state.elapsed<state.windup||tell.time>0){
+  state.elapsed=Math.max(0,state.windup-Math.max(0,tell.time||0));state.observedAt=now;
+ }
  const dx=(tell.x??enemy.x)-enemy.x,dy=(tell.y??enemy.y)-enemy.y,d=Math.hypot(dx,dy);
  if(d>.001){state.dirX=dx/d;state.dirY=dy/d;enemy.dirX=state.dirX;enemy.dirY=state.dirY;}
  return state;

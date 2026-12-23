@@ -1,3 +1,4 @@
+import {paintFortGate,leverArt,paintFixture} from './thresholdArt.js';
 import {surfaceRect,material,scenery,glow as firelight,shade} from './highlandArt.js';
 import {TILE} from './data.js';
 import {LASTWATCH_CRYPTS_ID,LASTWATCH_GATES} from './lastwatchLayout.js';
@@ -259,7 +260,7 @@ export function drawLastwatchEnemy(c,o,camera){
  c.save();
  if(o.lastwatchBoss)drawSepulchralFigure(c,o,x,y);
  else if(deadGarrison)drawGarrisonDead(c,o,x,y,{castellan:o.lastwatchCastellan});
- else if(!o.dead&&o.hp>0)lamp(c,x,y,true);
+ else if(!o.dead&&o.hp>0&&!paintFixture(c,'brazier',x,y+10,27,50))lamp(c,x,y,true);
  c.restore();return true;
 }
 
@@ -333,7 +334,7 @@ export function drawLastwatchObject(c,o,camera,view,world){
  const x=Math.round(o.x-camera.x),y=Math.round(o.y-camera.y);
  c.save();
  switch(o.lastwatchArt){
- case 'gate':gatehouse(c,o,x,y,view,world);break;
+ case 'gate':if(!paintFortGate(c,world,o,x,y,view))gatehouse(c,o,x,y,view,world);break;
  case 'tower':
   if(scenery(c,'keep',x,y+17,104,159)){firelight(c,x-14,y-109,94,.6);break;}
   tower(c,x-34,y+17,68,142);flag(c,x,y-53);break;
@@ -383,6 +384,7 @@ export function drawLastwatchObject(c,o,camera,view,world){
   for(let i=-23;i<22;i+=8)fill(c,wood[1],x+i,y-22,6,15);
   fill(c,iron[1],x-28,y-16,56,4);break;
  case 'winch':
+  if(paintFixture(c,leverArt(world,o),x,y+11,45,46))break;
   fill(c,wood[1],x-23,y-23,9,27);fill(c,wood[1],x+14,y-23,9,27);
   fill(c,iron[1],x-18,y-17,36,9);fill(c,'#958569',x-9,y-17,17,10);
   fill(c,iron[2],x+22,y-17,4,17);fill(c,wood[2],x+22,y-4,12,4);

@@ -1,6 +1,14 @@
 // Runtime camera bounds stay out of world/save data.
 const combatViews=new WeakMap();
-// Acquisition stays at the existing 80px fringe; pursuit gets room to escape.
+// Scale detection about the player, including the old 80px fringe. Keep
+// the actual viewport for committing attacks and off-screen damage checks.
+export const DETECTION_SCALE=3;
+export function withinEnemyDetection(enemy,target,world,margin=80){
+  return enemyWithinTargetView({
+    x:target.x+(enemy.x-target.x)/DETECTION_SCALE,
+    y:target.y+(enemy.y-target.y)/DETECTION_SCALE
+  },target,world,margin);
+}
 export const ENEMY_PURSUIT_MARGIN=160;
 export function setEnemyCombatViews(world,game){
   if(!world||!game?.canvas)return;

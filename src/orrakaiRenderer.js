@@ -172,7 +172,7 @@ function groundCanvas(world){
   if(b.id==='alchemist'){
     c.save();
     c.strokeStyle='#554838';c.lineJoin='round';c.lineCap='butt';c.lineWidth=27;
-    c.beginPath();c.moveTo(x+9.5*TILE,y+4.5*TILE);c.lineTo(x+4*TILE,y+4.5*TILE);c.lineTo(x+4*TILE,y+6.5*TILE);c.stroke();
+    c.beginPath();c.moveTo(x+9.5*TILE,y+4.5*TILE);c.lineTo(x+TILE,y+4.5*TILE);c.lineTo(x-12,y+4*TILE);c.stroke();
     c.strokeStyle='#9c8159';c.lineWidth=23;c.stroke();
     c.strokeStyle='#796343';c.lineWidth=17;c.stroke();
     c.restore();
@@ -185,9 +185,13 @@ function groundCanvas(world){
   light.addColorStop(1,'rgba(5,5,11,.8)');
   c.fillStyle=light;c.fillRect(x,y,w,h);
   c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
-  glow(c,(b.x+b.door+1)*TILE,y+h-10,130,.4,false);
+  if(b.facing==='west')glow(c,x+10,y+(b.door+1)*TILE,130,.4,false);
+  else glow(c,(b.x+b.door+1)*TILE,y+h-10,130,.4,false);
   c.restore();
   const dx=(b.x+b.door)*TILE,dy=(b.y+b.h-1)*TILE;
+  if(b.facing==='west'){
+   box(c,'#b3a080',x,y+b.door*TILE,32,64);box(c,'#e0c08c',x+4,y+b.door*TILE+2,3,60);continue;
+  }
   box(c,'#b3a080',dx,dy,64,32);box(c,'#e0c08c',dx+2,dy+25,60,3);
  }
  return surface;
@@ -241,7 +245,7 @@ export function drawOrrakaiGround(c,world,camera){
  cliffSkirt(c,world,camera);
  return true;
 }
-function frontSegments(b){const x=b.x*TILE,y=(b.y+b.h)*TILE,w=b.w*TILE;return [[x,y,b.door*TILE],[(b.x+b.door+2)*TILE,y,w-(b.door+2)*TILE]];}
+function frontSegments(b){const x=b.x*TILE,y=(b.y+b.h)*TILE,w=b.w*TILE;if(b.facing==='west')return [[x,y,w]];return [[x,y,b.door*TILE],[(b.x+b.door+2)*TILE,y,w-(b.door+2)*TILE]];}
 function visible(c,b,cam){return (b.x+b.w)*TILE>cam.x-100&&b.x*TILE<cam.x+c.canvas.width+100&&(b.y+b.h)*TILE>cam.y-100&&b.y*TILE<cam.y+c.canvas.height+150;}
 function side(c,x,y,h,camera){c.fillStyle=terrainPattern(c,5,camera)||'#484339';c.fillRect(x,y-55,18,h+55);box(c,'rgba(21,18,14,.26)',x,y-55,18,h+55);box(c,'#81735b',x,y-55,4,h+55);for(let j=0;j<h+55;j+=20)box(c,'#9e8d6e',x,y-55+j,10,2);}
 // Preserve the opening and opaque stone piers. Feather a small window in
@@ -314,12 +318,22 @@ export function drawOrrakaiWalls(c,world,cam,player){
  // fractional camera movement. Offscreen ground canvases keep their zero origin.
  cam={x:Math.round(cam.x),y:Math.round(cam.y)};
  for(const b of world.buildings){if(!visible(c,b,cam))continue;const x=b.x*TILE-cam.x,y=b.y*TILE-cam.y,w=b.w*TILE,h=b.h*TILE;
-  wall(c,x,y-48,w,74,b.id!=='shrine',cam);side(c,x,y,h-14,cam);side(c,x+w-18,y,h-14,cam);
+  wall(c,x,y-48,w,74,b.id!=='shrine',cam);
+  if(b.facing==='west'){
+   side(c,x,y,b.door*TILE,cam);
+   side(c,x,y+(b.door+2)*TILE+55,TILE-55,cam);
+  }else side(c,x,y,h-14,cam);
+  side(c,x+w-18,y,h-14,cam);
   if(b.id==='shrine')for(const dx of [56,144,280,384])civicSprite(c,5,x+dx,y-40,22,61);
   c.save();
   const face=insideHouse(b,player)?16:62;
   for(const [sx,sy,sw] of frontSegments(b))wall(c,sx-cam.x,sy-cam.y-face,sw,face+6,true,cam);
   const dx=(b.x+b.door)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
+  if(b.facing==='west'){
+   const gap=y+(b.door+1)*TILE;
+   for(const sy of [gap-37,gap+32])scenery(c,'oakDoors',x+6,sy,15,46);
+   c.save();c.font='bold 11px Georgia';c.textAlign='right';c.fillStyle='#f6ddac';c.fillText(b.name,x-10,gap-4);c.restore();
+  }else{
   civicSprite(c,4,dx-10,dy-64,84,72);
   if(b.doorId)drawHouseLeaf(c,b.doorX-cam.x,dy-1,!!houseDoor(world,b.doorId)?.opened,53);
   else if(!insideHouse(b,player)){
@@ -331,7 +345,9 @@ export function drawOrrakaiWalls(c,world,cam,player){
   }
   c.save();c.font='11px Georgia';c.textAlign='center';c.fillStyle='#d9c294';c.fillText(b.workshopName||b.name,dx+TILE,dy+19);
   if(b.workshopName){c.font='9px Georgia';c.fillStyle='#b4aa91';c.fillText(b.name,dx+TILE,dy+31);}
-  c.restore();c.restore();
+  c.restore();
+  }
+  c.restore();
   // Partition endpoints use the same rows as collision.
   const px=(b.x+b.partition)*TILE-cam.x;
   const [gapStart,gapEnd]=partitionGap(b);
@@ -359,6 +375,14 @@ export function drawOrrakaiOverhead(c,world,player,cam,actors=[]){
     c.restore();if(roofOverlap&&alpha>.2)obstructed=true;
   }
   // Warm threshold lamps and restrained pools of light identify open doorways.
+  if(b.facing==='west'){
+   const gap=y+(b.door+1)*TILE-cam.y;
+   for(const sy of [gap-33,gap+34]){
+    glow(c,x-cam.x-5,sy,79,.45);
+    scenery(c,'lamp',x-cam.x-6,sy+8,18,33);
+   }
+   continue;
+  }
   const dx=(b.x+b.door+1)*TILE-cam.x,dy=(b.y+b.h)*TILE-cam.y;
   c.save();
   glow(c,dx,dy-12,67,.19);

@@ -1,3 +1,4 @@
+import {expeditionHalls,shuffleRooms,carveExpeditionWings,freshDungeonSeed} from './dungeonRoutes.js';
 import {ZARYNTH_CAPITAL,isAct2Instance} from './act2CampaignData.js';
 import {ENCOUNTER_CACHE_SUPPLIES} from './bossRewardData.js';
 import {eastwatchBlocksEntry} from './eastwatchBorder.js';
@@ -233,13 +234,15 @@ export function enterDungeon(game, entrance, options = {}) {
   hostGame.player.worldMemory ||= {};
   const ledger=hostGame.player.worldMemory.dungeonRuns ||= {};
   const prior=ledger[dungeonOptions.dungeonId];
-  const now=Number(hostGame.player.worldMemory.elapsed)||0;
   const malakar=isMalakarDungeon(dungeonOptions);
   const canReset=prior?.cleared&&(malakar
     ? prior.malakar?.context==='guild'&&onMalakarStory(hostGame.player)
-    : !isAct2Instance(dungeonOptions.dungeonId)&&now>=Number(prior.resetAt||Infinity));
-  const dungeonState = prior&&!canReset ? prior : createDungeonRunState({...dungeonOptions,seed:`${dungeonOptions.seed}-cycle-${prior?Number(prior.populationCycle||0)+1:0}`});
-  if(!prior||canReset)dungeonState.populationCycle=prior?Number(prior.populationCycle||0)+1:0;
+    : !isAct2Instance(dungeonOptions.dungeonId)&&![LASTWATCH_CRYPTS_ID,BELLWADE_MILL].includes(dungeonOptions.dungeonId));
+  const cycle=prior?Number(prior.populationCycle||0)+1:0;
+  const dungeonState=prior&&!canReset?prior:createDungeonRunState({
+    ...dungeonOptions,seed:freshDungeonSeed(dungeonOptions.seed,cycle)
+  });
+  if(!prior||canReset)dungeonState.populationCycle=cycle;
   dungeonOptions.seed=dungeonState.seed;
   ledger[dungeonOptions.dungeonId]=dungeonState;
   dungeonState.surfaceReturnPoint={...hostGame.overworldState.returnPoint,regionId:hostGame.overworldState.regionId};
@@ -1019,6 +1022,7 @@ export function restoreDungeonFromSaveState(saveState) {
     tileSize: saveState.tileSize || TILE,
     seed: saveState.seed || null,
     floorSeed:saveState.floorSeed||null,
+    safeZone:saveState.dungeonId===ZARYNTH_CAPITAL&&(saveState.floor||1)===1,
     bossRoomCenter:saveState.bossRoomCenter||null,
     dungeonId: saveState.dungeonId || null,
     entranceId: saveState.entranceId || null,
@@ -1044,7 +1048,7 @@ export function restoreDungeonFromSaveState(saveState) {
   for(const e of world.enemies){if(!isActorPositionPassable(world,e.x,e.y,e.radius||12)){const p=findNearestActorPassablePoint(world,e.x,e.y,e.radius||12);e.x=p.x;e.y=p.y;}
    if(e.boss){e.boss.pendingSpecial=null;e.boss.recoveryUntil=0;e.boss.specialTimer=Math.max(2,e.boss.specialTimer||0);}e.bossTell=e.telegraph=null;e.eliteHealing=e.eliteGuardActive=false;e.eliteAttackPauseTimer=0;}
   for(const o of world.objects)if(o.pendingSpawnDelay!=null){o.pendingSpawnDelay=1.5;world.effects.push({kind:'bossTelegraph',x:o.x,y:o.y,radius:80,ttl:1.5,color:'#bd91d4'});}
-  if(isBellwadeMill(world))return installBellwadeDungeon(world);
+  if(isBellwadeMill(world))return carveExpeditionWings(installBellwadeDungeon(world));
   installLastwatchCrypts(world);
   installMalakarSanctum(world);
   dressMalakarApproach(world);
@@ -1052,6 +1056,7 @@ export function restoreDungeonFromSaveState(saveState) {
   installIronMire(world);
   installVeyreign(world);
   repairSeraphWorld(world);
+  carveExpeditionWings(world);
   initializeDungeonArena(world);
   syncDungeonCompletion(world);
   return world;
@@ -1074,6 +1079,7 @@ function createDungeonRunState(options = {}) {
   const dungeonId = options.dungeonId || options.poiId || options.entranceId || slugify(options.name || 'dungeon');
 
   return {
+    expeditionVersion: 1,
     id: `${dungeonId}-${Date.now()}`,
     dungeonId,
     entranceId: options.entranceId || dungeonId,
@@ -1182,7 +1188,7 @@ export function createDungeonWorld(options = {}) {
   const depth = Math.max(1, Math.floor(options.depth || 1));
   const tier = Math.max(1, Math.floor(options.tier || depth || 1));
   const name = lastwatch ? LASTWATCH_CRYPTS_NAME : options.name || getDungeonName(theme, depth);
-  const seed = String(options.seed || `${name}-${Date.now()}`);
+  const seed = String(options.dungeonState?.seed || options.seed || freshDungeonSeed(name,0));
   const dungeonId = options.dungeonId || options.poiId || options.entranceId || slugify(name);
   const classification = getDungeonClassification({
     dungeonId,
@@ -1212,11 +1218,12 @@ export function createDungeonWorld(options = {}) {
   dungeonState.currentFloor = floor;
   dungeonState.totalFloors = totalFloors;
   dungeonState.classification = dungeonState.classification || classification.id;
-  if(dungeonId===BELLWADE_MILL)return installBellwadeDungeon({mode:'dungeon',dungeonId,entranceId:options.entranceId,
-    dungeonState,seed,depth,tier,tileSize:TILE,objects:[],enemies:[],effects:[],combatEffects:[],drops:[],activeFloorOnly:true});
+  if(dungeonId===BELLWADE_MILL)return carveExpeditionWings(installBellwadeDungeon({mode:'dungeon',dungeonId,entranceId:options.entranceId,
+    dungeonState,seed,depth,tier,tileSize:TILE,objects:[],enemies:[],effects:[],combatEffects:[],drops:[],activeFloorOnly:true}));
   if(isAct2Instance(dungeonId)){
     dungeonState.coopPlayerCount=options.playerCount||dungeonState.coopPlayerCount||1;
     const world=buildAct2Instance({...options,dungeonId,depth,tier,seed},dungeonState,floor);
+    carveExpeditionWings(world);
     initializeDungeonArena(world);
     syncDungeonCompletion(world);
     return world;
@@ -1316,6 +1323,7 @@ export function createDungeonWorld(options = {}) {
   installIronMire(world);
   installVeyreign(world);
   installLastwatchCrypts(world);
+  carveExpeditionWings(world);
   initializeDungeonArena(world);
   syncDungeonCompletion(world);
   return world;
@@ -1416,10 +1424,12 @@ function createDungeonRooms(width, height, config) {
     profile.maxRooms
   );
 
+  const varied=config.dungeonState?.expeditionVersion;
+  const startY=varied ? .18+rng()*.59:.48;
   const rooms = [
     makeRoom(
       7,
-      clampInt(Math.floor(height * 0.48), 8, height - profile.roomMinH - 8),
+      clampInt(Math.floor(height * startY), 8, height - profile.roomMinH - 8),
       Math.max(16, profile.roomMinW + 3),
       Math.max(12, profile.roomMinH + 2),
       'entrance',
@@ -1429,7 +1439,7 @@ function createDungeonRooms(width, height, config) {
 
   // Reserve an arena before placing ordinary rooms, rather than enlarging a room into its neighbours.
   if(config.isFinalFloor){const aw=profile.id==='story'?36:profile.id==='major'?32:26,ah=profile.id==='story'?28:profile.id==='major'?26:22;
-    const arena=makeRoom(width-aw-7,Math.floor(height/2-ah/2),aw,ah,'boss',1);arena.arenaReserved=true;rooms.push(arena);}
+    const arena=makeRoom(width-aw-7,varied?randInt(rng,8,height-ah-8):Math.floor(height/2-ah/2),aw,ah,'boss',1);arena.arenaReserved=true;rooms.push(arena);}
   let attempts = 0;
   const maxAttempts = targetRooms * 150;
 
@@ -1485,6 +1495,12 @@ function createDungeonRooms(width, height, config) {
     'combat'
   ];
 
+  if(varied){
+    // Keep an early fight and distribute all other encounters through
+    // the floor, including puzzle, ambush, rest and reward rooms.
+    const deck=shuffleRooms(roleCycle.slice(1),rng);
+    roleCycle.splice(1,deck.length,...deck);
+  }
   return route.map((room, index) => {
     let role = room.role;
 
@@ -1571,6 +1587,7 @@ function addFallbackDungeonRooms(rooms, width, height, profile, targetRooms) {
 
 function connectRoomsWithHalls(rooms, config = {}) {
   const profile = config.scaleProfile || getDungeonScaleProfile(config);
+  if(config.dungeonState?.expeditionVersion)return expeditionHalls(rooms,config,profile);
   const halls = [];
   const connected = [rooms[0]];
 

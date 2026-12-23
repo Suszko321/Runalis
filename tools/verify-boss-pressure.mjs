@@ -64,7 +64,9 @@ for(const [name,extra] of families){
  assert(g.e.hp<hp,'Displacement immunity must retain ability damage');assert.equal(g.e.x,x);assert.equal(g.e.y,y);
  assert.equal(g.e.staggerTimer||0,0);assert.equal(g.e.slowTimer||0,0);
  const beforeHeavy=g.e.hp;
- g.p.stamina=1000;requestHeavyAttack(g.p,g.w,{combatAimX:1,combatAimY:0,hasAim:true},()=>{},now);
+ // Weapon actions wait for the preceding bash animation to finish.
+ now+=g.p.visualAction.duration+.01;
+ g.p.stamina=1000;assert(requestHeavyAttack(g.p,g.w,{combatAimX:1,combatAimY:0,hasAim:true},()=>{},now));
  for(let i=0;i<80;i++)updateWeaponCombat(g.p,g.w,{},1/60,now+i/60,()=>{});
  assert.equal(g.e.x,x,'Heavy weapon hits cannot displace a boss');assert.equal(g.e.y,y);
  assert(g.e.hp<beforeHeavy,'Heavy weapon immunity test must land actual damage');

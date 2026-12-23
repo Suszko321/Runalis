@@ -1,5 +1,14 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Dungeon runs, encounters and Lastwatch
+
+- Source review found that encounter detection used the combat viewport, including its margin. The new acquisition and pursuit bounds scale about each target by three. Sight, damage checks, attack reach and encounter gates remain separate. Veyreign bats use the same multiplier on their own approach radius.
+- New expeditions store the host's seed. A fresh visit after clearing a repeatable site can roll a new route immediately. Backtracking, saves, retries, legacy layouts and story-locked encounters retain continuity. Seeded halls, branches and optional rooms vary around protected objectives. One hundred sampled combat floors across eleven sites had distinct passability layouts within each site. The expedition test also compares the first run at each site with a save round trip. This sample does not prove infinite uniqueness.
+- The boss presentation test samples 66 basic and special attack sequences and checks recovery timing and world-space effect paths. Boss and vault staging uses clear floor inlays and overhead architecture. Browser samples covered the Foreman and Malakar. Visual review has not covered every enemy, phase and viewing angle.
+- Reproduced a missed crypt entrance on its own solid foundation and an offscreen reticle with a compressed camera. The perspective views now share the last displayed aim between prompts and actions, extend reach by 22 world units and trace to a solid target's near tile edge. Classic range stays at 50 before object radius. The first west-door route test with character contacts also found the Relief Sister in one lane. Moving her north cleared both lanes.
+- Passing contracts include reticle selection, enemy visibility and pursuit, solo and co-op boss rewards, retry and floor progression, camera stability, Root & Retort recovery, both gate collisions, vault reload and split-screen crypt entry. See [the art record](LASTWATCH_PIXEL_ART.md). The Iron Mire test now checks the gold wallet used by ash coin rewards.
+- Two historical fixtures were absent from this checkout. Separate local comparisons used the preceding revision's 63 protected Orrakai records and Malakar's stored pre-multiplier health. Both passed. The broad Act I flood fill still reports inaccessible objects including the gated fort and Steamhall on both revisions. That check starts with gates closed. The separate Lastwatch browser test opens the gates and traverses the crypts.
+
 ## Runalis 2D · Forest camera movement
 
 - Reproduced a separate shoulder camera problem after the combat and wall fixes. The shoulder, arm and corner probes still queried walking collision for Echoryn trunks, streamed pines and willows, and the impassable tiles between trees in dense woods. At 60 Hz an otherwise identical walk, strafe and orbit differed from open ground by up to 140.27 units of camera distance and 35.98 degrees of pitch.

@@ -1,3 +1,6 @@
+import {drawBossVolumes} from './bossSpectacle.js';
+import {buildFixture} from './thresholdArt.js';
+import {setInteractionSight} from './interactionRange.js';
 import {isFallen,rememberFall,worldFalls} from './actorReactions.js';
 import {bindActorView} from './creatureMotion.js';
 import {drawFirstPersonHands} from './firstPersonHands.js';
@@ -153,9 +156,12 @@ function populate(game,r,c,g,actor){
  for(const o of w.objects||[]){
   if(!o||o.depleted||o.presentationRetired||o.serviceMarkerOnly||o.house||o.kind==='houseDoor'||o.kind==='poiMarker'||o.kind==='majorPoiPiece'||
      ['castleVeyrOverworldEntrance','emberVeilLairEntrance'].includes(o.id)||
-     !g.visible(o.x,o.y,145)||plan?.replaced.has(o.id)||plan?.modeled?.has(o.id)||!isQuestObjectVisible(o,p))continue;
+     !g.visible(o.x,o.y,o.lastwatchArt==='gate'?400:145)||plan?.replaced.has(o.id)||plan?.modeled?.has(o.id)||!isQuestObjectVisible(o,p))continue;
   if(w.dungeonState?.veyreign&&!o.veyreignAuthored&&o.kind!=='npc'&&(o.decorative||o.id?.startsWith?.('room-')))continue;
   if(o.veyreignSeal||o.veyreignAuthored&&o.kind==='townProp'&&o.decorative)continue;
+  if(o.townStairs||o.kind==='dungeonStairs'||o.lastwatchArt==='burial'||o.lastwatchArt==='gate'||o.lastwatchArt==='winch'){
+   buildFixture(pass,g,w,o,z(o));continue;
+  }
   if(o.kind==='npc'){actors.push({o,type:'npc'});continue;}
   if(o.kind==='marketStall'&&w.mode==='capital'){g.stall(o);continue;}
   const type=o.steamhallArt||o.propType||o.kind;
@@ -229,6 +235,7 @@ function populate(game,r,c,g,actor){
   const giant=o.veyreignFeral||o.ironMireForeman;
   const size=giant?476:boss?312:tall||fall?208:near?124:96,foot=giant?342:boss?220:tall||fall?150:near?91:73;
   const h=z(o);
+  if(type==='enemy')drawBossVolumes(pass,o,h,g.light);
   if(type==='enemy'&&(near||game.orbit.lock===o))g.labels.push({x:o.x,y:o.y,h:h+(boss?113:71),enemy:o,text:o.name||o.kind});
   if(type==='npc'&&near)g.labels.push({x:o.x,y:o.y,h:h+(o.steamhallArt==='cat'?31:69),text:o.name,npc:true});
   if(o.steamhallArt==='cat'){
@@ -271,6 +278,14 @@ function populate(game,r,c,g,actor){
 function overlay(game,c,g){
  const {player:p,world:w,orbit:v,ctx}=game,{width:W,height:H}=ctx.canvas;
  const now=performance.now(),phone=W<850;
+ const reticle=c.firstPerson?{x:W/2,y:H/2}:c.project(p.x+Math.sin(c.yaw)*200,p.y-Math.cos(c.yaw)*200,floorHeight(w,p.x,p.y)+33);
+ // A compressed shoulder boom looks steeply down at the character.
+ // Keep the aiming point on the visible approach in tight interiors.
+ if(!c.firstPerson&&reticle.y<H*.25){
+  const near=c.project(p.x+c.sin*56,p.y-c.cos*56,floorHeight(w,p.x,p.y)+33);
+  reticle.x=near.x;reticle.y=Math.max(H*.25,near.y);
+ }
+ setInteractionSight(p,w,c,reticle);
  const near=selectInteractionTarget(w,p);
  ctx.save();
  const size=Math.round(Math.min(17,Math.max(12,W/88)));
@@ -283,9 +298,10 @@ function overlay(game,c,g){
  for(const o of g.labels){
   const s=c.project(o.x,o.y,o.h);
   const lock=o.enemy&&o.enemy===v.lock;
+  if(o.stairs&&s.depth>3&&s.y<46)s.y=46;
   if(c.firstPerson&&lock&&s.y<48){s.y=48;s.x=W/2+66;}
   if(!o.text||s.depth<3||s.x<0||s.x>W||s.y<18||s.y>H*.87)continue;
-  if(!lock&&(Math.hypot(o.x-p.x,o.y-p.y)>236||!hasCastPath(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
+  if(!lock&&(Math.hypot(o.x-p.x,o.y-p.y)>(o.stairs?400:236)||!hasCastPath(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
   if(placed.some(a=>Math.abs(a.x-s.x)<134&&Math.abs(a.y-s.y)<36)&&!lock)continue;
   placed.push(s);
   text(o.text,s.x,s.y,o.enemy?'#ffd3aa':'#f6e6c9');
@@ -339,7 +355,7 @@ function overlay(game,c,g){
    ctx.fillStyle=t>=1?'#fff2c7':'#daa55c';ctx.fillRect(x,y,Math.round(46*t),3);
   }
   if(!v.lock){
-   const s=c.firstPerson?{x:W/2,y:H/2}:c.project(p.x+Math.sin(c.yaw)*200,p.y-Math.cos(c.yaw)*200,floorHeight(w,p.x,p.y)+33);
+   const s=reticle;
    ctx.fillStyle='#1d1413';ctx.fillRect(s.x-2,s.y-2,5,5);
    ctx.fillStyle='#fff1c9';ctx.fillRect(s.x-1,s.y-1,3,3);
   }

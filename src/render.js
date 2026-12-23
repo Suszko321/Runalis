@@ -1,3 +1,5 @@
+import {drawCourtInlay} from './arenaArchitecture.js';
+import {stagedBoss,paintBossMotion} from './bossSpectacle.js';
 import {encounterTravel} from './creatureMotion.js';
 import {isFallen,rememberFall,worldFalls,observeLivingActor,vitalityPose,nativeFallDuration} from './actorReactions.js';
 import {drawFall} from './defeatArt.js';
@@ -242,6 +244,12 @@ export function drawEncounterEnemy(ctx,enemy,world,camera,options={}){
   if(!options.bodyOnly){
     observeLivingActor(enemy);
     const {hurt,recoil}=vitalityPose(enemy);
+    const beat=!hurt&&stagedBoss(enemy)&&sampleEnemyAttackPresentation(enemy);
+    if(beat){
+      const {x,y}=screen(enemy,camera);
+      paintBossMotion(ctx,enemy,camera,beat,x,y,()=>paintEncounterEnemy(ctx,enemy,world,camera,options));
+      return;
+    }
     // Cover poison, retaliation and bespoke encounter renderers that do
     // not pass through the ordinary weapon hit or sprite reaction paths.
     const custom=enemy.bellwadeBoss||enemy.seraphSprite||enemy.act2Boss||enemy.act2Heart;
@@ -272,6 +280,7 @@ function paintEncounterEnemy(ctx,enemy,world,camera,options){
 }
 
 export function drawEncounterGround(ctx,world,camera,player){
+  drawCourtInlay(ctx,world,camera);
   drawAct2Impacts(ctx,world,camera);
   drawBellwadeHazards(ctx,world,camera,true);
   drawBellwadeEndings(ctx,world,camera,player);

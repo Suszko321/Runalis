@@ -22,7 +22,7 @@ import {enemyAttackIdentity,beginBasicEnemyAttack,updateBasicEnemyAttack,getBasi
 import {enemyTelegraphGeometry,telegraphContainsPoint} from './enemyTelegraphGeometry.js';
 import { playSfx } from './audioSystem.js';
 import { SOUND_EVENT_KEYS } from './combatFeedbackProfiles.js';
-import {enemyWithinTargetView,ENEMY_PURSUIT_MARGIN} from './enemyVisibility.js';
+import {enemyWithinTargetView,withinEnemyDetection,DETECTION_SCALE,ENEMY_PURSUIT_MARGIN} from './enemyVisibility.js';
 import {updateEnemyTacticalMovement,mayEnemyKite,waitForAlliedMajorAttack} from './enemyTactics.js';
 import { applyDefensiveDamage, isDodgeInvulnerable } from './combatActions.js';
 import {
@@ -248,9 +248,8 @@ export function updateEnemyApproachOnly(enemy,player,world,dt,chosen=null){
   const reach=enemy.isBoss||enemy.worldBoss?Math.max(320,enemy.attackRange||0):Math.min(360,Math.max(ranged?230:250,enemy.attackRange||0));
   const persistent=isPersistentDungeonEnemy(enemy,world)&&hasPersistentDungeonAggro(enemy);
   const engaged=hasEnemyPursuitAggro(enemy);
-  const sight=canEnemyHitTarget(enemy,target,world);
-  const nearScreen=enemyWithinTargetView(enemy,target,world,engaged?ENEMY_PURSUIT_MARGIN:80);
-  if(!persistent&&(!nearScreen||!engaged&&!sight)){
+  const nearScreen=withinEnemyDetection(enemy,target,world,engaged?ENEMY_PURSUIT_MARGIN:80);
+  if(!persistent&&(!nearScreen||!engaged&&!canEnemyHitTarget(enemy,target,world))){
     disengageEnemy(enemy);return true;
   }
   if(isPersistentDungeonEnemy(enemy,world))markDungeonEnemyEngaged(enemy,info);
@@ -279,7 +278,7 @@ export function updateHomeGuardBehavior(enemy, player, world, dt) {
   const engaged=hasEnemyPursuitAggro(enemy);
   if(engaged||enemy.returningHome){
     const info=chooseEnemyTarget(enemy,player,world);
-    if(info && (engaged&&enemyWithinTargetView(enemy,info.target,world,ENEMY_PURSUIT_MARGIN) || enemy.returningHome&&enemyWithinTargetView(enemy,info.target,world,80)&&canEnemyHitTarget(enemy,info.target,world))){
+    if(info && (engaged&&withinEnemyDetection(enemy,info.target,world,ENEMY_PURSUIT_MARGIN) || enemy.returningHome&&withinEnemyDetection(enemy,info.target,world,80)&&canEnemyHitTarget(enemy,info.target,world))){
       markEnemyEngaged(enemy);return false;
     }
     if(engaged)disengageEnemy(enemy);
@@ -292,7 +291,7 @@ export function updateHomeGuardBehavior(enemy, player, world, dt) {
   const nearestPartyDistance = party.reduce((best, member) => {
     return Math.min(best, Math.hypot((member.x || 0) - enemy.x, (member.y || 0) - enemy.y));
   }, Infinity);
-  const leashRadius = Math.max(180, Number(enemy.leashRadius || 520));
+  const leashRadius = Math.max(180, Number(enemy.leashRadius || 520))*DETECTION_SCALE;
   const homeDistance = Math.hypot(enemy.homeX - enemy.x, enemy.homeY - enemy.y);
 
   if (!enemy.returningHome && nearestPartyDistance <= leashRadius && homeDistance <= leashRadius) return false;
@@ -783,7 +782,7 @@ function chooseEnemyTarget(enemy, player, world=null) {
   // Preserve threat ordering among targets still in pursuit range. One player
   // escaping must not make an enemy ignore another nearby party member.
   const targetInfo = (world&&!isPersistentDungeonEnemy(enemy,world)&&hasEnemyPursuitAggro(enemy)
-    ?exposed.find(info=>enemyWithinTargetView(enemy,info.target,world,ENEMY_PURSUIT_MARGIN)):null) || exposed[0] || null;
+    ?exposed.find(info=>withinEnemyDetection(enemy,info.target,world,ENEMY_PURSUIT_MARGIN)):null) || exposed[0] || null;
 
   enemy.combatTargetId = getEnemyTargetId(targetInfo?.target) || null;
   enemy.combatTargetKind = targetInfo?.kind || null;
@@ -829,7 +828,7 @@ function shouldRemainDormant(enemy, world, targetInfo, archetype) {
   if (persistentDungeonEnemy) {
     const alreadyEngaged = hasPersistentDungeonAggro(enemy);
 
-    if (!alreadyEngaged && ((!enemyWithinTargetView(enemy,targetInfo.target,world,80)) || !hasSight)) {
+    if (!alreadyEngaged && ((!withinEnemyDetection(enemy,targetInfo.target,world,80)) || !hasSight)) {
       enemy.telegraph = null;
       enemy.enemyState = 'idle';
       clearEnemyCombatTarget(enemy);
@@ -844,13 +843,13 @@ function shouldRemainDormant(enemy, world, targetInfo, archetype) {
     return false;
   }
 
-  if (!provoked && (!enemyWithinTargetView(enemy,targetInfo.target,world,80) || !hasSight)) {
+  if (!provoked && (!withinEnemyDetection(enemy,targetInfo.target,world,80) || !hasSight)) {
     enemy.telegraph = null;
     clearEnemyCombatTarget(enemy);
     return true;
   }
 
-  if (!hasEnemyPursuitAggro(enemy) && !enemy.isBoss && !enemy.worldBoss && targetInfo.distance > leashRange) {
+  if (!hasEnemyPursuitAggro(enemy) && !enemy.isBoss && !enemy.worldBoss && targetInfo.distance > leashRange*DETECTION_SCALE) {
     enemy.awakened = false;
     enemy.aggro = 0;
     enemy.alerted = false;

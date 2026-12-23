@@ -30,7 +30,7 @@ import {isClassAvailable,PRINCESS_CLASS_ID} from './classData.js';
 import {normalizeStartingSubclass} from './subclassData.js';
 import { openMarketShop } from './shopSystem.js';
 import {discoverStone,investigateSecret,regionalHarvest,rememberHarvest,localizeHarvestBonuses,soundWorldRelic} from './worldExploration.js';
-import {objectInInteractionRange,INTERACTION_RANGE} from './interactionRange.js';
+import {objectInInteractionRange} from './interactionRange.js';
 import {isCastleVeyrPoi,takesPriorityOverTrade,selectInteractionTarget} from './interactionTargets.js';
 // gameInteraction.js
 // Runalis interaction system.
@@ -533,7 +533,7 @@ export function interact(game) {
   }
 }
 
-export function nearestObject(game, range = INTERACTION_RANGE) {
+export function nearestObject(game, range) {
   return selectInteractionTarget(game.world, game.player, range);
 }
 

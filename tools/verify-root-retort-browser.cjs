@@ -23,13 +23,13 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=requ
   await page.waitForTimeout(400);await page.locator('#game').screenshot({path:out+'/upstairs.png'});
   const downstairs=await page.evaluate(async()=>{
    const g=rootRetortGame(),{interact,nearestObject}=await import('/src/gameInteraction.js'),{inBuilding,migrateOrrakaiPosition}=await import('/src/orrakaiLayout.js');
-   const stairs=g.world.objects.find(o=>o.id==='maraHouseDoor');Object.assign(g.player,{x:stairs.x,y:stairs.y-24,moveTarget:null});if(nearestObject(g)?.id!==stairs.id)throw Error('Down stairs not selected');interact(g);
+   const stairs=g.world.objects.find(o=>o.id==='maraHouseDoor');Object.assign(g.player,{x:stairs.x,y:stairs.y-24,moveTarget:null});g.orbit.yaw=Math.PI;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));if(nearestObject(g)?.id!==stairs.id)throw Error('Down stairs not selected');interact(g);
    if(migrateOrrakaiPosition(g.world,g.player))throw Error('Town migration displaced the shop arrival');return {mode:g.world.mode,inside:inBuilding(g.world.buildings.find(b=>b.id==='alchemist'),g.player.x,g.player.y),nearest:nearestObject(g)?.id,mara:g.world.objects.filter(o=>o.npcId==='maraVell').length};
   });assert.equal(downstairs.mode,'capital');assert(downstairs.inside);assert.equal(downstairs.nearest,'maraHomeEntrance');assert.equal(downstairs.mara,0);checks.push('Actual interaction descends into the shop without a duplicate Mara');
   await page.waitForTimeout(600);await page.locator('#game').screenshot({path:out+'/shop.png'});
   const service=await page.evaluate(async()=>{
    const g=rootRetortGame(),{interact}=await import('/src/gameInteraction.js'),{updateDialogue,chooseDialogueOption}=await import('/src/dialogueSystem.js'),{addItem,countItem}=await import('/src/player.js');
-   const alchemist=g.world.objects.find(o=>o.npcId==='orenFenwick');if(!alchemist)throw Error('Oren missing');Object.assign(g.player,{x:alchemist.x,y:alchemist.y+24,moveTarget:null});interact(g);updateDialogue(g.dialogue,100);
+   const alchemist=g.world.objects.find(o=>o.npcId==='orenFenwick');if(!alchemist)throw Error('Oren missing');Object.assign(g.player,{x:alchemist.x,y:alchemist.y+24,moveTarget:null});g.orbit.yaw=0;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));interact(g);updateDialogue(g.dialogue,100);
    const index=g.dialogue.options.findIndex(o=>o.id==='mara-restorative');if(index<0)throw Error('No Oren restorative option');addItem(g.player,'gravecap',1);addItem(g.player,'paleEssence',1);const before=countItem(g.player,'shrineTonic');
    if(!chooseDialogueOption(g.dialogue,g.player,g.world,index))throw Error('Cannot choose service');const action=g.dialogue.pendingAction?.type;if(!g.handlePendingDialogueAction())throw Error('Real dialogue action handler failed');return {action,tonics:countItem(g.player,'shrineTonic')-before};
   });assert.equal(service.action,'maraApothecary');assert.equal(service.tonics,1);checks.push('Oren dialogue dispatches the real restorative service');
@@ -41,8 +41,8 @@ const {chromium}=require(process.env.RUNALIS_NODE_MODULES+'/playwright'),fs=requ
     if(!found)throw Error('No physical route to '+end);const path=[];for(let step=end;step;step=parents.get(step))path.push(step.split(',').map(Number));path.reverse();
     for(const[a,b]of path){moveActorWithCollision(g.player,g.world,(a+.5)*32-g.player.x,(b+.5)*32-g.player.y,12);if(Math.hypot(g.player.x-(a+.5)*32,g.player.y-(b+.5)*32)>1)throw Error('Blocked at '+a+','+b);}return path.length;
    }
-   window.rootRetortFollow=follow;const steps=follow(49,43);g.camera.x=g.player.x-g.canvas.width/2;g.camera.y=g.player.y-g.canvas.height/2;return {steps,mode:g.world.mode};
-  });assert.equal(walk.mode,'capital');assert(walk.steps>=4);checks.push('Walk from the shop through its south door to the street');await page.waitForTimeout(600);await page.locator('#game').screenshot({path:out+'/street.png'});
+   window.rootRetortFollow=follow;const steps=follow(44,40);g.camera.x=g.player.x-g.canvas.width/2;g.camera.y=g.player.y-g.canvas.height/2;return {steps,mode:g.world.mode};
+  });assert.equal(walk.mode,'capital');assert(walk.steps>=4);checks.push('Walk from the shop through its west door to the street');await page.waitForTimeout(600);await page.locator('#game').screenshot({path:out+'/street.png'});
   const revisit=await page.evaluate(async()=>{
    const g=rootRetortGame(),{interact,nearestObject}=await import('/src/gameInteraction.js'),{createSaveState,applySaveToGame}=await import('/src/gameSave.js');
    rootRetortFollow(55,40);const groundStage=g.player.quests.active.mercy_in_orrakai.currentStageId;let save=JSON.parse(JSON.stringify(createSaveState(g)));if(!applySaveToGame(g,save))throw Error('Shop save/load failed');

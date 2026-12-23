@@ -1,7 +1,8 @@
+import {prepareContacts} from '../src/worldContacts.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {TILE} from '../src/data.js';
-import {createPlayer,addItem,countItem} from '../src/player.js';
+import {createPlayer,chooseClass,addItem,countItem} from '../src/player.js';
 import {createCapitalHubWorld,useMaraApothecary} from '../src/hubSystem.js';
 import {createMaraHouseWorld,enterMaraHouse,leaveMaraHouse,updateAct1Opening} from '../src/act1OpeningSystem.js';
 import {ROOT_RETORT,inBuilding,migrateOrrakaiPosition,ensureRootRetortAccess} from '../src/orrakaiLayout.js';
@@ -28,8 +29,19 @@ test('descending lands in the shop and does not get displaced by the town-layout
 test('stairs exist before any campaign update and remain usable on repeated visits',()=>{
  const g=fixture();for(let i=0;i<4;i++){assert(leaveMaraHouse(g));const stairs=g.world.objects.find(o=>o.id==='maraHomeEntrance');assert(stairs);assert.equal(g.world.objects.filter(o=>o.id===stairs.id).length,1);assert(handleCampaignInteraction(g,stairs));assert.equal(g.world.mode,'maraHouse');assert.match(g.player.currentZone,/Root & Retort/);assert.equal(g.world.opening.maraAddressDelay,Infinity);}
 });
-test('radius-aware walking connects the shop staircase, its south door, the street and Warden Mael',()=>{
- const g=fixture();leaveMaraHouse(g);updateAct1Campaign(g,.3);const stairs=g.world.objects.find(o=>o.id==='maraHomeEntrance'),street={x:49.5*TILE,y:43.5*TILE},mael=g.world.objects.find(o=>o.npcId==='wardenMael');
+test('both lanes out of the west door stay open with actor collisions enabled',()=>{
+ const world=createCapitalHubWorld(),p=createPlayer('West approach');chooseClass(p,'oathkeeper');
+ for(const row of [39.5,40.5]){
+  Object.assign(p,{x:55.5*TILE,y:40.5*TILE});
+  prepareContacts({player:p,world,input:{shoulderView:true},orbit:{yaw:0,zoom:180}});
+  for(const [x,y] of [[48.5,40.5],[48.5,row],[46.5,row],[44.5,row],[42.5,40.5],[36.5,40.5],[36.5,37.5]]){
+   moveActorWithCollision(p,world,x*TILE-p.x,y*TILE-p.y,12);
+   assert(Math.hypot(p.x-x*TILE,p.y-y*TILE)<1,'Obstructed near '+[x,y]);
+  }
+ }
+});
+test('radius-aware walking connects the shop staircase, its west door, the street and Warden Mael',()=>{
+ const g=fixture();leaveMaraHouse(g);updateAct1Campaign(g,.3);const stairs=g.world.objects.find(o=>o.id==='maraHomeEntrance'),street={x:44.5*TILE,y:40.5*TILE},mael=g.world.objects.find(o=>o.npcId==='wardenMael');
  for(const [from,to]of [[g.player,street],[street,stairs],[street,mael]]){
   const path=route(g.world,from,to);assert(path,`No route to ${to.name||'street'}`);const actor={x:(path[0][0]+.5)*TILE,y:(path[0][1]+.5)*TILE,r:12};
   for(const [x,y]of path.slice(1)){moveActorWithCollision(actor,g.world,(x+.5)*TILE-actor.x,(y+.5)*TILE-actor.y,12);assert(Math.hypot(actor.x-(x+.5)*TILE,actor.y-(y+.5)*TILE)<1);}

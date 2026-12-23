@@ -1,3 +1,4 @@
+import {hallsOfState,buildCourts} from './arenaArchitecture.js';
 import {courtTile,renderCourt} from './veyreignInterior.js';
 import {crossed} from './worldMesh.js';
 import {sceneProp,isTreeProp} from './sceneryModels.js';
@@ -46,7 +47,7 @@ function patch(w,p,c){
 
    const terrace=w.mode==='capital'&&w.terraces?.some(r=>j>=r.y&&j<r.y+r.h);
    const counter=counters.has(j*w.width+i);
-   const blocked=!(outside&&(rock||stronghold))&&!counter&&t.steamhallSurface!=='estateBackdrop'&&!t.furniture&&(t.biome==='wall'||t.biome==='blocked'||rock||
+   const blocked=!t.lastwatchGateClosed&&!(outside&&(rock||stronghold))&&!counter&&t.steamhallSurface!=='estateBackdrop'&&!t.furniture&&(t.biome==='wall'||t.biome==='blocked'||rock||
     (c.indoor&&t.passable===false&&!['water','deepWater'].includes(t.biome)&&!t.houseId)||
     (t.passable===false&&t.authoredBlocker&&!t.houseId&&t.biome!=='water'&&!t.bridge));
    const exterior=w.mode==='capital'&&(j<=5||j>=43||i<5||i>66);
@@ -62,6 +63,7 @@ export function sceneGeometry(renderer,c,game){
  const {world:w,player:p}=game,pass=renderer.pass;
  let m=renderer.patch;
  if(!m||m.w!==w||performance.now()>m.expires||Math.abs(p.x/TILE-m.x)>4||Math.abs(p.y/TILE-m.y)>4)m=renderer.patch=patch(w,p,c);
+ const halls=hallsOfState(w);
  const textures={},court=!!w.dungeonState?.veyreign;
  function texture(key){
   if(!(key in textures))textures[key]=pass.batch(['marble','slate','damask'].includes(key)?courtTile(key):material(key),true);
@@ -198,7 +200,8 @@ export function sceneGeometry(renderer,c,game){
     if((a+b)%64===0)prop('pine',a+15,b+15,z,116,214);
     continue;
    }
-   block(rock?'crag':stone,a,b,base,32,32,wall+Math.max(z,z1,z2,z3)-base,terrace ? .83 : 1,true,true);
+   const raised=c.indoor&&!court&&halls.some(r=>a>=r.x&&a<r.x+r.w&&b>=r.y&&b<r.y+r.h);
+   block(rock?'crag':stone,a,b,base,32,32,(raised?255:wall)+Math.max(z,z1,z2,z3)-base,terrace ? .83 : 1,true,true);
    if(leaves&&(exterior||terrace)&&((a/32+b/32)%3===0)&&c.y>b+32){
     const n=Math.abs(a/32-b/32)%3,top=base+wall+1;
     const low=top-(terrace?22:45);
@@ -216,13 +219,17 @@ export function sceneGeometry(renderer,c,game){
      panel(6,a+16,py,42,18,37,0,1.6);light(a+16,py+dir*12,71,1.5);
     }
    }
-  }else if(c.indoor)floor('crypt-stone',a,b,court?214:133,32,32,.55);
+  }else if(c.indoor){
+   const vault=halls.some(r=>a>=r.x&&a<r.x+r.w&&b>=r.y&&b<r.y+r.h);
+   floor('crypt-stone',a,b,court?214:vault?254:133,32,32,.55);
+  }
  }
  if(w.mode==='overworld'){
   const env={pass,block,texture,panel,prop,visible,light,stone,player:p,world:w};
   renderFortresses(env);
   for(const s of plan?.compounds||[])if(visible(s.x,s.y,270))renderCompound(s,env);
  }
+ buildCourts(halls,pass,{visible,light,face,court,indoor:c.indoor});
  if(court)renderCourt(w,pass,{visible,light,floor,player:p});
  // The interaction tiles still own travel. Extend the two sightlines
  // from each map edge at its own terrace elevation. A bend and conifers
@@ -274,6 +281,7 @@ export function sceneGeometry(renderer,c,game){
  const houses=[...(w.buildings||[]),...(w.objects||[]).filter(o=>o.house).map(o=>o.house)];
  for(const house of houses){
   const {x,y,w:cols,h:rows}=house,L=x*TILE,R=(x+cols)*TILE,B=y*TILE,F=(y+rows)*TILE;
+  const west=house.facing==='west',sideDoor=B+(house.door+1)*TILE;
   const mid=(L+R)/2,door=L+(house.door+1)*TILE;
   if(!visible(mid,(B+F)/2,Math.max(R-L,F-B)))continue;
   const z=floorHeight(w,L,B),eave=z+139,top=eave+Math.min(117,(R-L)*.32);
@@ -283,9 +291,12 @@ export function sceneGeometry(renderer,c,game){
   // cells. Never take space out of the walkable door or the stair landing.
   for(const edge of [L-3,R-5]){
    for(const end of [B-3,F-5])block(wall,edge,end,z,8,8,139,.84);
-   block(stone,edge,B,z,8,F-B,9,.91);
+   if(west&&edge===L-3){
+    block(stone,edge,B,z,8,sideDoor-B-32,9,.91);
+    block(stone,edge,sideDoor+32,z,8,F-sideDoor-32,9,.91);
+   }else block(stone,edge,B,z,8,F-B,9,.91);
   }
-  for(const [left,right] of [[L,door-32],[door+32,R]]){
+  for(const [left,right] of west?[[L,R]]:[[L,door-32],[door+32,R]]){
    if(right<=left)continue;
    block(stone,left,F-1,z,right-left,4,9,.92);
    block(wall,left,F-1,z+78,right-left,4,7,.75);
@@ -297,6 +308,17 @@ export function sceneGeometry(renderer,c,game){
     panel(4,x+10,F+11,z+54,23,65);
    }
   }
+  if(west){
+   block(stone,L,sideDoor-32,z+76,32,64,22);
+   panel(10,L-2,sideDoor,z,85,86,1);
+   for(const sign of [-1,1]){
+    const y=sideDoor+sign*38;
+    block(wall,L-6,y-4,z,10,8,90,1.08);
+    panel(7,L-8,y,z+41,17,29,1,1.35);
+    light(L-14,y,z+54,.84);
+   }
+   labels.push({x:L-7,y:sideDoor,h:z+92,text:house.name});
+  }else{
   const doorOpen=!house.doorId||houseDoor(w,house.doorId)?.opened;
   block(stone,door-32,F-32,z+70,64,32,28);
   panel(doorOpen?(hall?9:10):8,door,F+1,z,85,86);
@@ -306,6 +328,7 @@ export function sceneGeometry(renderer,c,game){
    light(door+sign*53,F+12,z+58,.83);
   }
   if(house.name)labels.push({x:door,y:F+4,h:z+91,text:house.name});
+  }
   block(wall,L,B,z+97,R-L,F-B,42,1,true,town);
   block(stone,L-4,B-4,z+92,R-L+8,F-B+8,7,1.14);
   block(stone,L-6,B-6,eave-4,R-L+12,F-B+12,5,.73);
@@ -313,7 +336,7 @@ export function sceneGeometry(renderer,c,game){
    if(leaves&&!hall&&Math.abs(k-door)>100&&k===L+37){
     leaves.face([L,F+2,z+93],[L+48,F+2,z+93],[L+48,F+2,z+36],[L,F+2,z+36],.01,.758,.24,.99,.93,-2);
    }
-   if(Math.abs(k-door)>72)panel(hall?1:0,k,F+1,z+24,42,54,0,1.27);
+   if(west||Math.abs(k-door)>72)panel(hall?1:0,k,F+1,z+24,42,54,0,1.27);
    panel(hall?1:2,k,F+2,z+104,28,26,0,1.29);
    panel(0,k,B-1,z+22,30,55,0,1.24);
   }
@@ -348,7 +371,7 @@ export function sceneGeometry(renderer,c,game){
     prop(house.layout==='workroom'?'desk':'cot',L+48,B+48,z,38,46);
     prop(house.layout==='workroom'?'cargo':'shelves',R-48,B+48,z,39,41);
    }
-   light(door,F-56,z+58,.67);
+   if(west)light(L+51,sideDoor,z+58,.67);else light(door,F-56,z+58,.67);
   }
  }
  if(town){

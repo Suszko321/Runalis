@@ -1,3 +1,4 @@
+import {setInteractionSight} from './interactionRange.js';
 import {flushBossRewardSaves} from './bossRewardSystem.js';
 import {fallAtCaravan} from './caravanAssault.js';
 import {
@@ -2040,6 +2041,7 @@ class RunalisGame {
 
   drawWorld() {
     const third=orbitActive(this);
+    setInteractionSight(this.player);
     if(document.pointerLockElement===this.canvas&&(!third||this.paused||this.dialogue?.active||isBlockingDomOverlayActive()||document.querySelector('.panel.open')))document.exitPointerLock();
     const climax=this.world?.dungeonState?.malakar;
     if(['ritual','introduction','handoff','dying'].includes(climax?.mode)){
