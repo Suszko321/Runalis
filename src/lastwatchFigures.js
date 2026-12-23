@@ -219,6 +219,5 @@ export function drawGarrisonDead(c,o,x,y,{friendly=false,castellan=false}={}){
   pixel(c,'#756855',22,-46,3,58);pixel(c,edge,20,-55,7,11);
   pixel(c,brass,19,-38,9,2);
  }
- if(o.eliteHealing){pixel(c,'#cdd8ab',-21,-44,3,7);pixel(c,'#a8b48c',20,-44,3,5);}
  c.restore();
 }

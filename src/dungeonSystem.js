@@ -656,7 +656,7 @@ export function activateDungeonPuzzle(game, puzzle = {}) {
 
   world.effects = world.effects || [];
   world.effects.push({
-    kind: 'eliteMarker',
+    kind: 'puzzlePulse',
     layer: 'front',
     x: puzzle.x,
     y: puzzle.y,

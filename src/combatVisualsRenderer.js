@@ -1469,8 +1469,8 @@ export function drawEffect(ctx, fx, camera) {
     return;
   }
 
-  if (fx.kind === 'eliteMarker') {
-    drawEliteMarkerEffect(ctx, x, y, fx, alpha, t);
+  if (fx.kind === 'puzzlePulse') {
+    drawPuzzlePulse(ctx, x, y, fx, alpha, t);
     return;
   }
 
@@ -2315,7 +2315,7 @@ function drawCombatStateFeedbackEffect(ctx, x, y, fx, alpha, t) {
   ctx.restore();
 }
 
-function drawEliteMarkerEffect(ctx, x, y, fx, alpha, t) {
+function drawPuzzlePulse(ctx, x, y, fx, alpha, t) {
   const radius = fx.radius || 32;
   const color = fx.color || '#d8bdff';
   const pulse = 1 + Math.sin(t * Math.PI * 2) * 0.08;

@@ -197,7 +197,6 @@ export function updateAdvancedEnemyBehavior(enemy, player, world, dt, now, log, 
 
   ensureAdvancedState(enemy, archetype, eliteModifier);
   updateAdvancedTimers(enemy, dt, attackCooldownHandled);
-  applyEliteAura(enemy, world, dt, now);
 
   const targetInfo = chooseEnemyTarget(enemy, player, world);
   if (!targetInfo?.target) {enemy.telegraph=null;cancelEnemyAttackPresentation(enemy);return true;}
@@ -1378,26 +1377,6 @@ function tryEliteBlink(enemy, targetInfo, world, now, log) {
   return true;
 }
 
-function applyEliteAura(enemy, world, dt, now) {
-  if (!enemy.eliteModifier || enemy.encounterStatsVersion) return;
-
-  enemy.eliteAuraTimer = (enemy.eliteAuraTimer || 0) - dt;
-  if (enemy.eliteAuraTimer > 0) return;
-
-  enemy.eliteAuraTimer = 0.55;
-  world.effects = world.effects || [];
-  world.effects.push({
-    kind: 'eliteMarker',
-    layer: 'front',
-    x: enemy.x,
-    y: enemy.y,
-    color: eliteColor(enemy.eliteModifier),
-    radius: (enemy.r || enemy.radius || 15) + 8,
-    ttl: 0.5,
-    age: 0
-  });
-}
-
 function tryStartChargeAttack(enemy, targetInfo, world, fallbackKind = 'chargeRush', options = {}) {
   if (!targetInfo?.target) return false;
   if (!options.force && !enemyCanUseCharge(enemy)) return false;
@@ -1705,20 +1684,6 @@ function eliteLabel(modifier) {
   if (modifier === 'poisoned') return 'Poisoned';
   if (modifier === 'fleeing') return 'Relic-Bearer';
   return 'Elite';
-}
-
-function eliteColor(modifier) {
-  if (modifier === 'burning') return '#ef6f6c';
-  if (modifier === 'frozen') return '#66f0ff';
-  if (modifier === 'vampiric') return '#b68cff';
-  if (modifier === 'armoured') return '#d9ad4f';
-  if (modifier === 'blink') return '#b68cff';
-  if (modifier === 'charger') return '#ffcc66';
-  if (modifier === 'summoner') return '#66f0ff';
-  if (modifier === 'swift') return '#73d18a';
-  if (modifier === 'poisoned') return '#6fae72';
-  if (modifier === 'fleeing') return '#ffcc66';
-  return '#ffcc66';
 }
 
 function randomRange(min, max) {

@@ -125,24 +125,3 @@ export function drawEliteLaunchArt(c,h,camera){
   for(let i=0;i<8;i++){const [px,py]=point(x,y,i*Math.PI/4,r*.45);fire(c,px,py-((1-t)*30),frame+i,1-t*.45);}
  }
 }
-export function drawEliteGuard(c,e,camera,charge=0){
- const x=e.x-camera.x,y=e.y-camera.y,a=Math.atan2(e.eliteGuardY,e.eliteGuardX),[px,py]=point(x,y,a,30);
- drawEliteSigil(c,'bulwark',px,py-14,2);
- for(let i=0;i<3;i++){box(c,'#121017',px-9+i*7,py+4,5,5);if(i<charge)box(c,'#f4dda0',px-8+i*7,py+5,3,3);}
-}
-export function drawEliteHealing(c,e,world,camera,progress){
- const x=e.x-camera.x,y=e.y-camera.y,frame=Math.floor(progress*18);
- drawEliteSigil(c,'regenerator',x,y-42,2);
- for(let i=0;i<8;i++){const a=i*Math.PI/4,[px,py]=point(x,y,a,32);box(c,'#172b20',px-3,py-3,6,6);if(i/8<progress)box(c,'#daf4ae',px-1,py-1,2,2);}
- // Show whom the chant supports; foliage links are bounded and do not resemble
- // damaging beams. Health values stay in the combat coordinator.
- for(const ally of (world.enemies||[]).filter(a=>a!==e&&a.hp>0&&a.hp<a.maxHp&&Math.hypot(a.x-e.x,a.y-e.y)<180).slice(0,4)){
-  const ax=ally.x-camera.x,ay=ally.y-camera.y;line(c,'#7aa46d',[[x,y-12],[(x+ax)/2,(y+ay)/2-18],[ax,ay-12]],1);
- }
- for(let i=0;i<5;i++){const a=i*2.4,[px,py]=point(x,y,a,22);box(c,'#99c980',px,py-12-frame%6*3,3,5);}
-}
-export function drawEliteHealingRelease(c,e,camera,progress){
- const x=e.x-camera.x,y=e.y-camera.y;c.save();c.globalAlpha=1-progress;
- for(let i=0;i<8;i++){const [px,py]=point(x,y-16,i*Math.PI/4,12+progress*32);box(c,'#1c3222',px-3,py-3-progress*14,7,5);box(c,'#c9eca0',px-2,py-2-progress*14,5,3);box(c,'#effbd0',px,py-2-progress*14,2,2);}
- c.restore();
-}

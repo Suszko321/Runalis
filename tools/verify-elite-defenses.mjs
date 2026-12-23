@@ -1,3 +1,4 @@
+import {getClassDefinition,isClassAvailable} from '../src/classData.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createPlayer,chooseClass} from '../src/player.js';
@@ -11,7 +12,12 @@ Object.defineProperty(globalThis,'performance',{value:{now:()=>clock*1000},confi
 const report={checks:[]};
 const test=(name,fn)=>{fn();report.checks.push(name);console.log('PASS '+name);};
 const world=mode=>({mode:mode||'dungeon',width:32,height:24,tiles:Array.from({length:24},()=>Array.from({length:32},()=>({passable:true,biome:'grass'}))),enemies:[],objects:[],effects:[],drops:[]});
-const player=(id='classless')=>{const p=createPlayer('Elite defense');chooseClass(p,id);Object.assign(p,{x:320,y:320,hp:1000,maxHp:1000,stamina:1000,maxStamina:1000});return p;};
+const player=(id='classless')=>{const p=createPlayer('Elite defense');if(!chooseClass(p,id)&&id!=='classless'){
+ // Retired classes can still be loaded from old profiles.
+ const legacy=getClassDefinition(id);assert(legacy&&!isClassAvailable(id));
+ Object.assign(p,{classId:id,className:legacy.name,classSkill:legacy.skill,spiritAwakened:true});
+}
+Object.assign(p,{x:320,y:320,hp:1000,maxHp:1000,stamina:1000,maxStamina:1000});return p;};
 const attacker={id:'hazard-source',x:300,y:320,hp:10000,maxHp:10000,damage:100};
 const hit=(p,amount=100,now=clock)=>applyTargetDamage(attacker,p,amount,world(),()=>{},{now,label:'Critical hazard'});
 

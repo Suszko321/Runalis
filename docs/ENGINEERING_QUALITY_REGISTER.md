@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Elite identification and attack visibility
+
+- Source review found an actor-space ring and two triangles driven by the primary modifier. Earlier enemies also emitted periodic circular markers. The new presentation reads up to three distinct modifier IDs from the live enemy, including legacy single-modifier records. The classic view projects the same moving forms. The existing dungeon puzzle pulse has a separate name.
+- The perspective ground painter used a derived world. Host encounter hazards are keyed by the original world, so the derived object could miss their state. Both perspective cameras now use that original world and the existing guest presentation. Raised shields follow the committed guard direction. Waller constructs use the surviving collision segments. Damage, warning clocks, guard, healing, cooldowns and drops remain simulation-owned.
+- The new geometry test checks all eight current and ten legacy effects for motion and depth, plus stacked IDs, cleanup, directional guard and gaps. The Edge check covers both views, identification at 530 world units, nearby elite packs and 24 simulated presentation phases including follow-up attacks. Deriving the visuals from the guest payload was tested locally. A separate live multiplayer session was not exercised.
+- The hazard and defense suites initially reproduced failures on the previous commit. Their fixtures assumed a fixed hotbar key and a newly selectable Lightbringer. Using the block input and a legacy character fixture restored those checks. Fifteen hazard and ten defense groups passed along with the hazard browser, classic visual cues, field guide, third-person and shoulder visibility checks. Combat areas still communicate the affected ground independently of the creature's visual identity.
+
 ## Runalis 2D · Dungeon runs, encounters and Lastwatch
 
 - Source review found that encounter detection used the combat viewport, including its margin. The new acquisition and pursuit bounds scale about each target by three. Sight, damage checks, attack reach and encounter gates remain separate. Veyreign bats use the same multiplier on their own approach radius.

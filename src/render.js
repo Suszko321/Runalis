@@ -15,7 +15,8 @@ import {drawMalakarGround,drawMalakarTelegraphs,drawMalakarActor} from './malaka
 import {drawUpstairsInterior} from './upstairsInteriorArt.js';
 import {drawLivingWorld} from './worldAtmosphereRenderer.js';
 import {sampleEnemyAttackPresentation} from './enemyAttackPresentation.js';
-import {ELITE_CUE_PROFILES} from './eliteHazardPresentation.js';
+import {drawEliteBody,modifierKinds} from './eliteAspects.js';
+import {classicBrush} from './eliteBrush.js';
 import {drawEchorynForest,drawEchorynDebug} from './echorynRenderer.js';
 import {drawOrrakaiWalls,drawOrrakaiOverhead,queueOrrakaiPerimeterLayers} from './orrakaiRenderer.js';
 import {drawLastDawnKeepGround,queueLastDawnKeepLayers,drawLastDawnKeepRoof} from './lastDawnKeepArt.js';
@@ -242,6 +243,11 @@ export function drawDefeatedActor(ctx,fall,a,world,camera){
 
 export function drawEncounterEnemy(ctx,enemy,world,camera,options={}){
   if(!options.bodyOnly){
+    if(!options.perspective&&!camera.perspective&&(enemy.eliteModifier||enemy.eliteModifiers?.length)){
+      ctx.save();
+      drawEliteBody(classicBrush(ctx,camera),enemy,modifierKinds(enemy),world,()=>0,performance.now()/1000);
+      ctx.restore();
+    }
     observeLivingActor(enemy);
     const {hurt,recoil}=vitalityPose(enemy);
     const beat=!hurt&&stagedBoss(enemy)&&sampleEnemyAttackPresentation(enemy);
@@ -1903,17 +1909,6 @@ function drawEnemyStatus(ctx, enemy, x, y) {
     drawExposedEnemyStatus(ctx, enemy, x, y, now, exposedUntil);
   }
 
-  if (enemy.eliteModifier) {
-    const color = getEliteColor(enemy.eliteModifier);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    const r = (enemy.r || enemy.radius || 15) + 10;
-    circleStroke(ctx, x, y - 10, r);
-    ctx.fillStyle = color;
-    triangle(ctx, x - r, y - 10, x - r - 6, y - 14, x - r - 6, y - 6);
-    triangle(ctx, x + r, y - 10, x + r + 6, y - 14, x + r + 6, y - 6);
-    diamond(ctx, x, y - 10 - r, 3);
-  }
 
   if (enemy.telegraph?.time > 0) {
     ctx.fillStyle = enemy.telegraph.color || '#ffcc66';
@@ -2035,19 +2030,6 @@ function getEnemyHpOffset(enemy,canvasHeight=800,canvasWidth=Infinity) {
   return 48;
 }
 
-function getEliteColor(modifier) {
-  if(ELITE_CUE_PROFILES[modifier])return ELITE_CUE_PROFILES[modifier].colors[1];
-  if (modifier === 'burning') return '#ef6f6c';
-  if (modifier === 'frozen') return '#66f0ff';
-  if (modifier === 'vampiric') return '#b68cff';
-  if (modifier === 'armoured') return '#9facbf';
-  if (modifier === 'blink') return '#b68cff';
-  if (modifier === 'charger') return '#ffcc66';
-  if (modifier === 'summoner') return '#66f0ff';
-  if (modifier === 'swift') return '#ffcc66';
-  if (modifier === 'poisoned') return '#73d18a';
-  return '#d8bdff';
-}
 
 // -----------------------------------------------------------------------------
 // CIRCULAR LOCAL MINIMAP

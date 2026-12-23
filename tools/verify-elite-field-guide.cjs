@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
  const browser=await chromium.launch({channel:'msedge',headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1360,height:950}}),errors=[],missing=[];page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.status()>=400)missing.push(r.url());});
-  await page.goto('http://127.0.0.1:8768/docs/elite-visual-cues/');await page.waitForFunction(()=>document.querySelectorAll('article').length===12);
+  await page.goto('http://127.0.0.1:8768/docs/elite-visual-cues/index.html');await page.waitForFunction(()=>document.querySelectorAll('article').length===12);
   const images=async()=>page.evaluate(async()=>{for(const i of document.images){i.loading='eager';await i.decode();}return [...document.images].map(i=>({source:i.getAttribute('src'),width:i.naturalWidth}));});
   const warnings=await images();assert.equal(warnings.length,12);assert(warnings.every(i=>i.width>=1120&&i.width<=1124),'Full-size captured effects must load, including the canvas border');
   const audio=await page.evaluate(async()=>Promise.all([...document.querySelectorAll('audio')].map(a=>new Promise((resolve,reject)=>{a.onloadedmetadata=()=>resolve({source:a.getAttribute('src'),duration:a.duration});a.onerror=()=>reject(Error(a.src));a.load();}))));assert.equal(audio.length,12);assert(audio.every(a=>Math.abs(a.duration-1)<.01));

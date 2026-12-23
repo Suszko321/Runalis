@@ -35,7 +35,7 @@ test('A: progressive chill, frozen movement, shatter punishment and recovery',()
  assert.deepEqual([...stages],['chilled','deep','frozen']);assert(c.hits.some(h=>h.kind==='Shatter'&&h.actual>100));assert(c.p.eliteFrostRecoveryUntil>=frozenAt+6.9);
  report.scenarios.push({scenario:'A exposure',stages:[...stages],hits:c.hits});
  const q=setup(['freezer']);wait(q,()=>q.p.eliteFrozenUntil>clock);const stamina=q.p.stamina;q.tick({dashPressed:true,moveY:1});assert.equal(q.p.eliteFrozenUntil,0);assert(q.p.stamina<stamina);assert(q.p.eliteFrostRecoveryUntil>clock+6.9);q.advance(2);assert(!q.p.eliteFrozenUntil);
- const guarded=setup(['freezer']);wait(guarded,()=>getEliteHazards(guarded.w).length);const h=getEliteHazards(guarded.w)[0];ensureActionState(guarded.p).blocking=true;for(let i=0;i<200;i++)guarded.tick({ability4Held:true});assert(!(guarded.p.eliteFrozenUntil>clock),'Guard must delay/prevent freeze');
+ const guarded=setup(['freezer']);wait(guarded,()=>getEliteHazards(guarded.w).length);const h=getEliteHazards(guarded.w)[0];ensureActionState(guarded.p).blocking=true;for(let i=0;i<200;i++)guarded.tick({blockHeld:true});assert(!(guarded.p.eliteFrozenUntil>clock),'Guard must delay/prevent freeze');
 });
 test('B: wall gap, radius collision, chamber strike, actor safety and terrain rejection',()=>{
  const c=setup(['waller']);wait(c,()=>c.w.encounterBarriers?.length);const h=getEliteHazards(c.w).find(h=>h.kind==='waller');assert(h&&h.segments.length===5);assert.equal(getWallerSegments(h).length,5);

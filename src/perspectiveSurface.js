@@ -32,7 +32,7 @@ precision highp float;
 ${sunlight}
 uniform sampler2D shadeMap;
 uniform sampler2D atlas;
-uniform bool pigment;
+uniform int pigment;
 uniform bool eyeEffects;
 uniform sampler2D trail;
 uniform sampler2D meadow;
@@ -55,7 +55,18 @@ void main(){
  float opacity=eyeEffects?smoothstep(9.,37.,distanceZ):1.;
  // Solid effect meshes carry RGB directly in the three material
  // channels. No image or transparency mask is projected onto them.
- if(pigment){
+ if(pigment==2){
+  // Snap grain and bevels to each moving facet, never to the screen.
+  float code=floor(tint.x+.5);
+  vec3 rgb=mod(floor(code/vec3(1024.,32.,1.)),32.)/31.;
+  vec2 cell=floor(tex*vec2(7.,10.));
+  float grain=fract((cell.x*13.+cell.y*31.+cell.x*cell.y*7.+mod(code,29.))/37.);
+  float bevel=(cell.x<1. || cell.y>8.) ? .57 : (cell.x>5. || cell.y<1.) ? 1.14 : .88;
+  vec3 ink=rgb*bevel*(grain<.24 ? .73 : grain>.84 ? 1.18 : 1.);
+  gl_FragColor=vec4(mix(ink,mist,smoothstep(155.,reach,distanceZ)),tint.y*opacity);
+  return;
+ }
+ if(pigment==1){
   gl_FragColor=vec4(mix(vec3(tex,tint.x),mist,smoothstep(130.,reach,distanceZ)),tint.y*opacity);
   return;
  }
@@ -270,7 +281,7 @@ export function createPerspectiveSurface(){
    gl.uniform1i(u.eyeEffects,c.firstPerson&&effects?1:0);
    for(const [source,b] of batches){
    if(!b.used||!!b.effects!==effects)continue;
-   gl.uniform1i(u.pigment,source.solidColors?1:0);
+   gl.uniform1i(u.pigment,source.eliteFacets?2:source.solidColors?1:0);
    gl.bindTexture(gl.TEXTURE_2D,b.texture);
    if((source===dynamic||b.livePoses)&&(!cast||depthOnly||effects))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
    gl.bufferData(gl.ARRAY_BUFFER,b.data.subarray(0,b.used),gl.DYNAMIC_DRAW);
