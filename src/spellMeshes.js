@@ -1,14 +1,13 @@
 // Spell geometry lives in simulation coordinates. The same camera, depth
 // buffer and terrain heights apply to every strike, ward and particle.
 import {strikeMotion} from './shoulderMotion.js';
-import {isPassable} from './world.js';
-import {fixtureAt} from './worldContacts.js';
-import {floorHeight} from './orbitCamera.js';
+import {isCastPassable} from './world.js';
+import {flightLevel,floorHeight} from './surfaceElevation.js';
 import {getSubclassCombatState} from './subclassCombat.js';
 import {gravecaller} from './gravecallerVolumes.js';
 import {channelVolumes} from './channelVolumes.js';
 import {skillArt} from './skillArtVolumes.js';
-import {onGround} from './perspectiveCombat.js';
+import {onGround,timedEffect} from './perspectiveCombat.js';
 import {getCombatTechniqueState} from './combatExpansion.js';
 import {getCombatProjectiles} from './combat.js';
 
@@ -91,19 +90,24 @@ function primitives(pass){
 export function spellMeshes(game,pass,scene){
  const {world:w,player:p}=game,now=performance.now()/1000;
  const tools=primitives(pass),{crystal,ray,hooped,shell}=tools;
- const floor=(x,y)=>floorHeight(w,x,y);
- const close=(x,y)=>Number.isFinite(x+y)&&(x-p.x)**2+(y-p.y)**2<650*650;
- const base=floor(p.x,p.y);
+ const floor=(x,y)=>flightLevel(w,x,y);
+ const close=(x,y)=>Number.isFinite(x+y)&&(x-p.x)**2+(y-p.y)**2<1150*1150;
+ const ground=(x,y)=>floorHeight(w,x,y);
+ const base=ground(p.x,p.y);
  function reach(x,y,dx,dy,range){
   for(let d=6;d<=range;d+=6){
    const u=x+dx*d,v=y+dy*d;
-   if(!isPassable(w,u,v)||fixtureAt(w,u,v))return d-6;
+   if(!isCastPassable(w,u,v))return d-6;
   }
   return range;
  }
  const technique=getCombatTechniqueState(p),sub=getSubclassCombatState(p);
- const art=skillArt(pass,floor,now),grave=gravecaller(pass,tools,floor,now);
+ const art=skillArt(pass,floor,now,ground),grave=gravecaller(pass,tools,floor,now);
  channelVolumes(p,tools,grave,floor,reach);
+ if(!game.dialogue?.active)art.body(p,p,'player');
+ const marked=new Set((technique?.marks||[]).map(m=>m.enemy));
+ for(const e of sub?.afflictions?.keys?.()||[])marked.add(e);
+ for(const e of marked)if(e?.hp>0&&close(e.x,e.y))art.body(p,e,'enemy');
  function paintShot(o,type){
   if(!o||o.alive===false||o.launchDelay>0||!close(o.x,o.y))return;
   if(o.profile==='host')grave.wraith(o,0,false);
@@ -130,7 +134,8 @@ export function spellMeshes(game,pass,scene){
  }
  for(const s of p.summons||[]){
   if(!s||s.alive===false||s.hp<=0||!close(s.x,s.y))continue;
-  const {x,y}=s,z=floor(x,y),r=limit(s.radius||s.r||12,9,21)+3;
+  art.body(p,s,'summon');
+  const {x,y}=s,z=ground(x,y),r=limit(s.radius||s.r||12,9,21)+3;
   const color=({wolf:6,demon:1,lich:8,skeleton:8,seaNymph:2,reefGolem:2,thornling:7,elderThornbeast:7,batBeast:5})[s.kind]??4;
   const a=now*1.64+(s.companionIndex||0)*1.4;
   for(let j=0;j<3;j++){
@@ -204,18 +209,54 @@ export function spellMeshes(game,pass,scene){
   }
   hooped(p.x,p.y,base+37,23,1,6,.56,angle-.68,1.36);
  }
- for(const k of ['bubbleWard','haloAegis','prismGuard','defense']){
+ for(const k of ['bubbleWard','haloAegis','prismGuard']){
   const buff=p.buffs?.[k];
   if(buff&&(buff.timer>0||buff.until>now)){shell(p.x,p.y,base,33,k==='bubbleWard'?2:0,now*.4,.71);break;}
  }
- for(const events of [w.effects,w.combatEffects])for(const fx of events||[]){
-  if(!fx||onGround(fx))continue;
+ for(const events of [w.effects,w.combatEffects])for(const event of events||[]){
+  if(!event||onGround(event))continue;
+  const fx=timedEffect(event);
   const centre=fx.stormVisual?.owner||fx.mantleVisual?.owner||fx;
   if(!close(centre.x,centre.y))continue;
   const {profile,kind,geometry,x,y,phase}=fx;
   const t=limit((fx.age||0)/(fx.ttl||.5),0,1);
   if(t>=1)continue;
   if(kind==='enemyProjectile'){paintShot(fx,'enemy');continue;}
+  if(kind==='dawncarverBeam'||kind==='dawncarverStart'||kind==='dawncarverEnd')continue;
+  // Respect the native path and timings of line skills. A narrow stroke
+  // would lose most of its width when sampling a long cast as a whole.
+  if(['thornbinderThornLash','vineWhip','waterTorrent','bloodLance','rayOfRebuke'].includes(kind)){
+   const vine=kind==='thornbinderThornLash'||kind==='vineWhip';
+   const water=kind==='waterTorrent',blood=kind==='bloodLance';
+   const y0=y+(blood||kind==='rayOfRebuke'?10:8);
+   const a=(fx.endX??fx.targetX??(x+fx.dirX*fx.range))-x;
+   const b=(fx.endY??fx.targetY??(y+fx.dirY*fx.range))-(blood?y0:y);
+   const range=Math.hypot(a,b);
+   if(!Number.isFinite(range)||!range){art.effect(fx);continue;}
+   const dx=a/range,dy=b/range;
+   const span=reach(x,y0,dx,dy,range)*(water||vine?Math.min(1,(1-(1-t)**3)*1.15):1);
+   const hue=vine?7:water?2:blood?4:0;
+   const n=Math.ceil(span/8);
+   for(const lane of water?[-1,0,1]:[0]){
+    let prev=[x+dx*10,y0+dy*10,ground(x,y0)+34];
+    for(let i=1;i<=n;i++){
+     const u=i/n,d=u*span,phase=d*.052-t*6;
+     const side=vine?Math.sin(phase)*(1-u)*13:lane*(fx.width||29)*(.3+u*.16);
+     const X=x+dx*d-dy*side,Y=y0+dy*d+dx*side;
+     const lift=vine?Math.sin(u*Math.PI)*17:water?Math.sin(phase+lane)*6:0;
+     const q=[X,Y,floor(X,Y)+34-6*u+lift];
+     const width=vine?3.4-1.9*u:lane?1.23:blood?2.2:2.7;
+     ray(prev,q,width,width*.95,hue,(1-t)*(lane?.62:.94),5);
+     if(vine&&i%3===0){
+      const k=i%2?1:-1;
+      ray(q,[X-dy*7*k-dx*4,Y+dx*7*k-dy*4,q[2]+5],2,0,7,1-t,4);
+     }
+     if(water&&i%3===0)ray([X-dx*5,Y-dy*5,q[2]+6],q,.85,1.1,2,.58*(1-t),4);
+     prev=q;
+    }
+   }
+   continue;
+  }
   // Continuous emitters and the thrown vessel already have live geometry.
   // Skip only the flat copy of the same event. Keep impacts and chain jumps.
   if(geometry==='spectralHost'||geometry==='beam'||profile==='mythicTorrent'||
@@ -258,5 +299,4 @@ export function spellMeshes(game,pass,scene){
   }
   art.effect(fx);
  }
- art.finish();
 }

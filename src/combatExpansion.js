@@ -8,8 +8,7 @@ import { getAbilityById } from './data.js';
 import { CLASS_COMBAT_PALETTES } from './combatExpansionData.js';
 import { startAbilityChannel, stopAbilityChannel, updateAbilityChannel } from './abilityChannelSystem.js';
 import { getMasteryBonuses, rewardMobilityMastery, rewardCombatPurpose } from './abilityMasterySystem.js';
-import {fixtureAt} from './worldContacts.js';
-import { hasLineOfSight, moveActorWithCollision, isPassable } from './world.js';
+import { hasCastPath, moveActorWithCollision, isCastPassable } from './world.js';
 import {presentClassMobility} from './classMovement.js';
 
 // Bounded encounter state deliberately stays out of player saves.
@@ -31,7 +30,7 @@ function state(p,world) {
   }
   return s;
 }
-function visible(w,x,y,e) { return !w.tiles?.length || hasLineOfSight(w,x,y,e.x,e.y,{startSkip:1,endSkip:1}); }
+function visible(w,x,y,e) { return !w.tiles?.length || hasCastPath(w,x,y,e.x,e.y,{startSkip:1,endSkip:1}); }
 function nearby(w,x,y,r,max=12) {
   const result=[];
   for (const e of w.enemies || []) if (valid(e) && Math.hypot(e.x-x,e.y-y) <= r+(e.radius||14) && visible(w,x,y,e)) result.push(e);
@@ -53,7 +52,7 @@ function point(w,p,aim,range) {
   let x=p.x,y=p.y;
   for (let d=8;d<=range;d+=8) {
     const nx=p.x+aim.x*d,ny=p.y+aim.y*d;
-    if (w.tiles?.length && !isPassable(w,nx,ny)) break;
+    if (w.tiles?.length && !isCastPassable(w,nx,ny)) break;
     x=nx;y=ny;
   }
   return {x,y};
@@ -307,7 +306,7 @@ function updateShots(p,w,s,dt,now,h) {
     const distance=Math.min(.1,dt)*shot.speed,steps=Math.max(1,Math.ceil(distance/6));
     for(let i=0;i<steps&&shot.until>now;i++) {
       shot.x+=shot.dirX*distance/steps;shot.y+=shot.dirY*distance/steps;shot.travelled+=distance/steps;
-      if(fixtureAt(w,shot.x,shot.y)||(w.tiles?.length&&!isPassable(w,shot.x,shot.y)) || shot.travelled>shot.range){shot.until=now;break;}
+      if((w.tiles?.length&&!isCastPassable(w,shot.x,shot.y)) || shot.travelled>shot.range){shot.until=now;break;}
       const e=(w.enemies||[]).find(e=>valid(e)&&!shot.hit.has(e)&&Math.hypot(e.x-shot.x,e.y-shot.y)<(e.radius||14)+6);
       if(!e)continue;
       shot.hit.add(e);const a=shot.ability||getAbilityById(shot.abilityId);hit(h,p,a,e,shot.damage,{projectile:true,ranged:true,quiet:false});
@@ -329,7 +328,7 @@ function updateSwarm(p,w,s,dt,now,h) {
     const dx=e.x-spirit.x,dy=e.y-spirit.y,d=Math.hypot(dx,dy)||1;
     if(d>18) {
       const move=Math.min(d,dt*210),nx=spirit.x+dx/d*move,ny=spirit.y+dy/d*move;
-      if(!w.tiles?.length || hasLineOfSight(w,spirit.x,spirit.y,nx,ny)) {spirit.x=nx;spirit.y=ny;}
+      if(!w.tiles?.length || hasCastPath(w,spirit.x,spirit.y,nx,ny)) {spirit.x=nx;spirit.y=ny;}
       else spirit.until=now;
     } else if(now>=spirit.nextHitAt) {
       spirit.nextHitAt=now+.7;spirit.hits++;const a=getAbilityById(spirit.abilityId);

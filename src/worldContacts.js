@@ -57,6 +57,8 @@ export function prepareContacts(game,visible){
   if(g.orbit&&o?.veyreignAuthored&&o.decorative&&o.kind==='townProp')continue;
   if(!live(o)||!nearby(o)||(visible&&!visible(o,p))||o.presentationRetired||o.house||o.serviceMarkerOnly||w.continentRuntime?.landmarks?.replaced.has(o.id))continue;
   if(o.kind==='npc'){register(g,o,o.steamhallArt==='cat'?6:10,'npc');continue;}
+  if(g.orbit&&w.continentRuntime?.landmarks?.modeled?.has(o.id)&&
+     (o.propType==='weaponRack'||o.propType==='banner'))continue;
   const type=o.steamhallArt||o.propType||o.kind;
   const height=wagonHeight(type),shape=fixtures[type];
   if(height)register(g,o,[height*.34,height*.44],'prop',wagonBearing);
@@ -93,12 +95,13 @@ function obstacle(g,actor,x,y,r,strict=false){
 }
 // Test solid cover for projectile sweeps without making other actors or
 // interaction points into navigation walls.
-export function fixtureAt(w,x,y){
+const lowCover=new Set(['bench','smallBoulder','crate','campfire','personalChest','bankChest','dungeonChest','worldCache']);
+export function fixtureAt(w,x,y,airborne=false){
  const g=grids.get(w);if(!g)return false;
  const k=key(x,y);
  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
   const cell=g.cells.get(k+i+j*65536);
-  if(cell)for(const b of cell)if(b.kind==='prop'&&live(b.a)&&distance(b,x,y)<0)return true;
+  if(cell)for(const b of cell)if(b.kind==='prop'&&live(b.a)&&(!airborne||!lowCover.has(b.a.propType||b.a.kind))&&distance(b,x,y)<0)return true;
  }
  return false;
 }

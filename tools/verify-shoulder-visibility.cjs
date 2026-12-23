@@ -29,27 +29,38 @@ const {chromium}=require(process.env.RUNALIS_PLAYWRIGHT_MODULE||'playwright');
    w.enemies=[foe];await prepareWorldArt(draw);w.enemies=[];
    const {spellMeshes}=await import('/src/spellMeshes.js');
    function measure(){
-    const result={ghost:0,clay:0,thorn:0,art:0,maxZ:0,minZ:Infinity};
+    const result={ghost:0,clay:0,thorn:0,art:0,maxReach:0,maxZ:0,minZ:Infinity};
     spellMeshes(g,{batch(canvas){return {face(a,b,c,d,u,v){
-     for(const [, ,z] of [a,b,c,d]){
+     for(const [,y,z] of [a,b,c,d]){
+      result.maxReach=Math.max(result.maxReach,p.y-y);
       if(!Number.isFinite(z))throw Error('Non-finite height');
       result.maxZ=Math.max(result.maxZ,z);result.minZ=Math.min(result.minZ,z);
      }
      if(canvas.width===8&&canvas.height===3){
       if(v<1/3)result.ghost++;else if(v<2/3)result.clay++;
      }else if(canvas.width===4&&Math.floor(v*canvas.height)===7)result.thorn++;
-     else if(canvas.width===1024)result.art++;
+     else if(canvas.solidColors){
+      // A six-faced body must have both depth and height. The material
+      // channels contain a single RGB value for each complete face.
+      if(!Number.isFinite(u+v)||arguments[6]!==u||arguments[7]!==v)throw Error('Textured skill fragment');
+      result.art++;
+     }
     }}}},{light(){}});
     return result;
    }
    p.activeChannel={profile:'host',range:220,dirX:0,dirY:-1,elapsed:.6,abilityId:'gravecallerMurmuringHost'};
    const host=measure();p.activeChannel=null;
    const urn={kind:'combatTechnique',abilityId:'gravecallerFuneralUrn',profile:'urn',x:p.x,y:p.y-12,
-    endX:p.x,endY:p.y-185,ttl:.65,age:.325};
+    endX:p.x,endY:p.y-185,ttl:.325,age:.325};
    w.effects=[urn];
    const flight=measure();
-   urn.age=.6;
+   urn.age=.6;urn.ttl=.05;
    const landing=measure();
+   for(const kind of ['waterTorrent','thornbinderThornLash']){
+    w.effects=[{kind,x:p.x,y:p.y-8,dirX:0,dirY:-1,range:192,width:28,age:.21,ttl:.08}];
+    const late=measure();
+    if(late.minZ<10||late.maxZ<32||late.maxReach<176)throw Error(kind+' fell short '+JSON.stringify(late));
+   }
    w.effects=[{kind:'abilityPresentation',abilityId:'thornbinderThornLash',subclassId:'petalknight',
     particleShape:'leaf',colors:['#eb8399','#ffc6a8','#974555'],x:p.x,y:p.y,age:.2,ttl:.55}];
    const petals=measure();

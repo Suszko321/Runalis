@@ -1,5 +1,6 @@
-import {hasLineOfSight,isPassable} from './world.js';
-import {orrakaiWalkLevel} from './orrakaiLayout.js';
+import {hasCastPath,isPassable} from './world.js';
+import {floorHeight,boomCeiling} from './surfaceElevation.js';
+export {floorHeight};
 import {resolveActorCombatAim,writeCombatAimToInput,applyCombatAimFacing} from './combatAim.js';
 
 const bound=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
@@ -13,20 +14,17 @@ export function orbitActive(game){
   !game.caravanCinema&&game.world?.mode!=='pvpArena'&&
   !game.player?.coop?.players?.some(p=>p.active!==false)&&!game.onlineSession?.role;
 }
-export function floorHeight(w,x,y){
- return w.mode==='capital'&&w.terraces?orrakaiWalkLevel(x,y)*35:0;
-}
 function viable(game,e,range){
  const p=game.player;
  return e&&!e.dead&&!e.remove&&!e.friendly&&!e.arenaDormant&&!e.invulnerable&&!e.dormant&&e.veyreignTransform==null&&e.disposition!=='friendly'&&e.alive!==false&&e.hp>0&&
-   Math.hypot(e.x-p.x,e.y-p.y)<range&&hasLineOfSight(game.world,p.x,p.y,e.x,e.y);
+   Math.hypot(e.x-p.x,e.y-p.y)<range&&hasCastPath(game.world,p.x,p.y,e.x,e.y);
 }
 export function toggleLock(game){
  const v=game.orbit,p=game.player;
  if(v.lock){v.lock=null;return;}
  let best=Infinity;
  for(const e of game.world.enemies||[]){
-  if(!viable(game,e,540))continue;
+  if(!viable(game,e,760))continue;
   const dx=e.x-p.x,dy=e.y-p.y;
   const angle=Math.abs(wrap(Math.atan2(dx,-dy)-v.yaw));
   if(angle>1.28&&Math.hypot(dx,dy)>96)continue;
@@ -49,7 +47,7 @@ export function localToWorld(yaw,x,y){
 function resetWorld(game){
  const v=game.orbit;
  if(v.world===game.world)return;
- v.world=game.world;v.lock=null;v.range=v.zoom;v.heroLook=null;
+ v.world=game.world;v.lock=null;v.crowd=undefined;v.range=v.zoom;v.heroLook=null;
  v.heading=null;v.focus=null;v.conversation=null;v.steps=null;v.fightPitch=0;v.last=null;
  if(game.world.mode==='act1Opening')v.yaw=Math.PI/2;
  if(game.world.mode==='capital')v.yaw=0;
@@ -71,7 +69,7 @@ function resetWorld(game){
 export function steerOrbit(game,primary,dt,dx,dy){
  resetWorld(game);
  const v=game.orbit,p=game.player,keys=game.keys;
- if(v.lock&&(!game.world.enemies?.includes(v.lock)||!viable(game,v.lock,650)))v.lock=null;
+ if(v.lock&&(!game.world.enemies?.includes(v.lock)||!viable(game,v.lock,860)))v.lock=null;
  const pad=primary?.rightStickActive&&!primary.mobile;
  const turn=pad?primary.rawRightStickX:Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
  const tilt=pad?primary.rawRightStickY:Number(keys.has('arrowdown'))-Number(keys.has('arrowup'));
@@ -115,7 +113,7 @@ export function cameraClearance(w,x,y,dx,dy){
    const a=u+i*7,b=v+j*7;
    const tile=w.tiles[Math.floor(b/32)]?.[Math.floor(a/32)];
    if(!tile)return false;
-   if(tile.biome==='water'||tile.biome==='deepWater')continue;
+   if(tile.biome==='water'||tile.biome==='deepWater'||tile.rift)continue;
    const masonry=tile.biome==='wall'||tile.biome==='blocked'||
     (tile.passable===false&&!tile.houseId&&!tile.steamhallSurface);
    if(masonry||!isPassable(w,a,b))return false;
@@ -172,14 +170,29 @@ export function cameraFrame(game){
  v.lift=(v.lift||0)+(tilt-(v.lift||0))*(1-Math.exp(-dt*9));
  const targetPitch=v.lock?.hp>0 ? .115 : 0;
  v.fightPitch+=(targetPitch-v.fightPitch)*(1-Math.exp(-dt*8));
- const normal=bound(v.pitch+v.fightPitch+v.lift,-.055,.61)*(1-blend)+.066*blend;
+ // Look over intervening bodies without dropping their sprites or
+ // turning the player's aim. Smooth the return as a pack runs past.
+ let obstruction=0;
+ const consider=o=>{
+  if(!o||o.alive===false||o.hp<=0||o.dead||o.remove)return;
+  const a=o.x-p.x,b=o.y-p.y,back=b*cos-a*sin;
+  if(back<9||back>desired)return;
+  const across=Math.abs(a*cos+b*sin-28*back/desired);
+  const radius=bound(o.radius||o.r||16,12,47)+22;
+  obstruction=Math.max(obstruction,bound((radius-across)*2/radius,0,1)*Math.min(1,(back-9)/13));
+ };
+ for(const o of w.enemies||[])consider(o);
+ for(const o of p.summons||[])consider(o);
+ const crowd=v.crowd??obstruction;
+ v.crowd=crowd+(obstruction-crowd)*(1-Math.exp(-dt*(obstruction>crowd?13:4)));
+ const normal=bound(v.pitch+v.fightPitch+v.lift+v.crowd*.43,-.055,.69)*(1-blend)+.066*blend;
  let f=Math.min(width*.79,height*.97);
  const target=shot?.npc||focus;
  const ax=focus.x+(target.x-focus.x)*blend,ay=focus.y+(target.y-focus.y)*blend;
  // A smoothed focus can lag through a corner or a newly shut door. Start
  // the sweep from the actual body and include that lag in the swept vector.
  const pivotX=p.x+(target.x-p.x)*blend,pivotY=p.y+(target.y-p.y)*blend;
- const length=desired*(1-blend)+104*blend;
+ const length=desired*(1-.12*v.crowd)*(1-blend)+104*blend;
  const side=Math.min(length*.18,v.lock?35:28)*(1-blend)+width*.16*length/f*blend;
  const dx=ax-pivotX-sin*length*Math.cos(normal)+cos*side;
  const dy=ay-pivotY+cos*length*Math.cos(normal)+sin*side;
@@ -190,14 +203,19 @@ export function cameraFrame(game){
  // In very tight spaces look down over the shoulder. Keep the eye below
  // the indoor ceiling and never force a minimum distance through masonry.
  const near=bound((112-dist)/104,0,1),tight=near*near*(3-2*near);
- const pitch=normal+(1.16-normal)*tight;
  f*=1-.17*tight;
- const cp=Math.cos(pitch),sp=Math.sin(pitch);
  const followZ=(focus.z+44)*(1-blend)+(floorHeight(w,target.x,target.y)+32)*blend;
  const indoor=['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode);
- const ceiling=indoor?(w.dungeonState?.veyreign?201:121):Infinity;
- const z=Math.min(ceiling,followZ+dist*Math.sin(normal)+tight*64);
- const c={x:pivotX+dx*ratio,y:pivotY+dy*ratio,z,
+ const ceiling=indoor?(w.dungeonState?.veyreign?201:121):w.mode==='overworld'?
+  boomCeiling(pivotX,pivotY,followZ+8,dx*ratio,dy*ratio):Infinity;
+ const eyeFloor=floorHeight(w,pivotX+dx*ratio,pivotY+dy*ratio);
+ const z=Math.min(ceiling,Math.max(eyeFloor+16,followZ+dist*Math.sin(normal)+tight*64));
+ // Keep looking at the same point as the eye ducks beneath an arch.
+ const lowered=!indoor&&z<followZ+dist*Math.sin(normal);
+ const angle=lowered?Math.atan2(z-followZ,Math.max(1,dist*Math.cos(normal))):normal;
+ const pitch=angle+(1.16-angle)*tight;
+ const cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const c={reach:w.mode==='overworld'?1810:1200,x:pivotX+dx*ratio,y:pivotY+dy*ratio,z,
   court:!!w.dungeonState?.veyreign,speaker:npc||null,blend,yaw,cos,sin,cp,sp,f,cut:dist-4,indoor};
  c.project=(x,y,h=0)=>{
   const a=x-c.x,b=y-c.y,d=a*sin-b*cos,up=h-z,depth=d*cp-up*sp;

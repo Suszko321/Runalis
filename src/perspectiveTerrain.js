@@ -2,14 +2,16 @@ import {courtTile,renderCourt} from './veyreignInterior.js';
 import {crossed} from './worldMesh.js';
 import {sceneProp} from './sceneryModels.js';
 import {TILE} from './data.js';
-import {floorHeight} from './orbitCamera.js';
+import {floorHeight,waterTile} from './surfaceElevation.js';
+import {fortressCell,renderFortresses} from './overworldForts.js';
+import {renderCompound} from './compoundModels.js';
 import {material,sceneryRects,estateRects} from './highlandArt.js';
 import {landmarkBuilding} from './landmarkModels.js';
 import {houseDoor} from './houseLayout.js';
 
 // The cached patch contains only terrain references and material choices.
 // Sampling is bounded even on the streamed 4,680-column continent.
-const span=32;
+const far=1840;
 function surface(t,inside){
  if(t.bridge||['hullDeck','deck','gangwayUpgrade'].includes(t.steamhallSurface))return 'oak-frame';
  if(t.biome==='water'||t.biome==='deepWater')return 'river';
@@ -18,7 +20,9 @@ function surface(t,inside){
  return /cliff|mountain|ash|waste|volcan|rock|cave/.test(t.biome)?'crag':'heath';
 }
 function patch(w,p,c){
- const x=Math.floor(p.x/TILE),y=Math.floor(p.y/TILE),cells=[],roads=new Uint8Array(64*64);
+ const x=Math.floor(p.x/TILE),y=Math.floor(p.y/TILE),cells=[],roads=new Uint8Array(128*128);
+ const outside=w.mode==='overworld',span=outside?64:32;
+ const footprints=new Set((w.continentStructures||[]).filter(s=>s.gaps).map(s=>s.id));
  const counters=new Set();
  if(w.mode==='capital')for(const o of w.objects||[]){
   if(o.kind!=='marketStall')continue;
@@ -36,20 +40,23 @@ function patch(w,p,c){
     cells.push({a,b,z:h,z1:h,t,ground:'road',wall:0});continue;
    }
    const z=floorHeight(w,a,b),z1=floorHeight(w,a,b+TILE);
+   const z2=outside?floorHeight(w,a+TILE,b):z,z3=outside?floorHeight(w,a+TILE,b+TILE):z1;
    const rock=t.biome==='mountain'||t.biome==='cliff';
+   const stronghold=outside&&(fortressCell(i,j)||t.structureId&&footprints.has(t.structureId));
+
    const terrace=w.mode==='capital'&&w.terraces?.some(r=>j>=r.y&&j<r.y+r.h);
    const counter=counters.has(j*w.width+i);
-   const blocked=!counter&&t.steamhallSurface!=='estateBackdrop'&&!t.furniture&&(t.biome==='wall'||t.biome==='blocked'||rock||
+   const blocked=!(outside&&(rock||stronghold))&&!counter&&t.steamhallSurface!=='estateBackdrop'&&!t.furniture&&(t.biome==='wall'||t.biome==='blocked'||rock||
     (c.indoor&&t.passable===false&&!['water','deepWater'].includes(t.biome)&&!t.houseId)||
     (t.passable===false&&t.authoredBlocker&&!t.houseId&&t.biome!=='water'&&!t.bridge));
    const exterior=w.mode==='capital'&&(j<=5||j>=43||i<5||i>66);
    const high=w.dungeonState?.veyreign?215:t.steamhallSurface==='foundation'?19:t.steamhallSurface==='curtain'?111:rock?42+Math.abs((i*7+j*3)%5)*13:c.indoor?134:exterior?147:terrace?23:t.biome==='wall'?98:26;
-   const ground=w.dungeonState?.veyreign?([2,3].includes(w.floor)?'slate':'marble'):counter?'road':w.mode==='capital'&&blocked&&!exterior&&!terrace?'slabs':surface(t,c.indoor);
-   roads[(j-y+span)*64+i-x+span]=ground==='road'?255:0;
-   cells.push({a,b,z,z1,t,ground,wall:blocked?high:0,rock,exterior,terrace});
+   const ground=stronghold&&!rock?'slabs':w.dungeonState?.veyreign?([2,3].includes(w.floor)?'slate':'marble'):counter?'road':w.mode==='capital'&&blocked&&!exterior&&!terrace?'slabs':surface(t,c.indoor);
+   roads[(j-y+64)*128+i-x+64]=ground==='road'?255:0;
+   cells.push({a,b,z,z1,z2,z3,t,ground,wall:blocked?high:0,rock,exterior,terrace});
   }
  }
- return {w,x,y,cells,roads,expires:performance.now()+850};
+ return {w,x,y,cells,roads,expires:performance.now()+(outside?5500:850)};
 }
 export function sceneGeometry(renderer,c,game){
  const {world:w,player:p}=game,pass=renderer.pass;
@@ -74,8 +81,8 @@ export function sceneGeometry(renderer,c,game){
   // At a steep pitch the near corners of the screen include floor
   // behind the eye's horizontal position. Use the farthest possible
   // projected depth of the whole cell, including the indoor ceiling.
-  const depth=d*c.cp+Math.max(c.z*c.sp,(c.z-220)*c.sp)+r;
-  return depth>3&&d<1120+r&&Math.abs(dx*c.cos+dy*c.sin)<depth*game.canvas.width/(2*c.f)+r;
+  const depth=d*c.cp+Math.max((c.z+190)*c.sp,(c.z-450)*c.sp)+r;
+  return depth>3&&d<(w.mode==='overworld'?far:1120)+r&&Math.abs(dx*c.cos+dy*c.sin)<depth*game.canvas.width/(2*c.f)+r;
  }
  function floor(key,x,y,z,l,b,lum=1,end=z,cover=1){
   const tile=key==='damask'?l:key==='marble'||key==='slate'?72:key==='heath'?202:key==='road'?178:key==='slabs'?152:134;
@@ -119,18 +126,18 @@ export function sceneGeometry(renderer,c,game){
  // Only scatter ground cover outside paths, furnished yards and foundations.
  const plan=w.continentRuntime?.landmarks;
  const courts=(plan?.sites||[]).filter(s=>visible(s.x,s.y,s.width));
- for(const {a,b,z,z1,t,ground,wall,rock,exterior,terrace} of m.cells){
+ for(const {a,b,z,z1,z2,z3,t,ground,wall,rock,exterior,terrace} of m.cells){
   if(!visible(a+16,b+16,32))continue;
   // Exposed road verges get sparse ground cover. Seed it in world space.
-  if(!wall&&ground==='heath'&&!town&&!t.structureId&&!t.steamhallSurface&&
-     !courts.some(s=>Math.abs(a+16-s.x)<s.court.half+18&&b+32>s.y+s.court.back&&b<s.y+s.court.front+6)){
+  if(!wall&&Math.abs(a-p.x)+Math.abs(b-p.y)<960&&ground==='heath'&&!town&&!t.structureId&&!t.steamhallSurface&&
+     !courts.some(s=>Math.abs(a+16-s.x)<s.court.half+18&&b+32>s.y+s.court.back-s.depth&&b<s.y+s.court.front+6)){
    let seed=(Math.imul(a/32,73856093)^Math.imul(b/32,19349663))>>>0;
    seed=Math.imul(seed^(seed>>>13),1274126177)>>>0;
    const index=seed%12,ox=(seed>>>7)%28,oy=(seed>>>12)%27;
    if(verge&&seed%5<2){
     const size=13+(seed>>>19)%15;
     const rect=[index%4*76+3,Math.floor(index/4)*76+2,70,70];
-    crossed(pass,verge,rect,a+ox,b+oy,z-1,size,size*(index===0 ? .61 : .85),seed%10,.96);
+    crossed(pass,verge,rect,a+ox,b+oy,floorHeight(w,a+ox,b+oy)-1,size,size*(index===0 ? .61 : .85),seed%10,.96);
    }
   }
   if(t.connector&&town){
@@ -140,7 +147,30 @@ export function sceneGeometry(renderer,c,game){
     face(stone,a,b+k*8+8,a+32,b+k*8+8,up-3.1,3.1,.65,1);
    }
   }else{
-   if(natural&&(ground==='heath'||ground==='road'))floor('road',a,b,z,32,32,-1,z1);
+   if(w.mode==='overworld'){
+    // Split along the same diagonal as floorHeight. Vary the rock lighting
+    // with the actual slope, and continue the texture down the bank.
+    const slope=Math.max(z,z1,z2,z3)-Math.min(z,z1,z2,z3);
+    const wet=ground==='river',deck=t.bridge||t.ford;
+    const rockFace=!deck&&!wet&&(slope>=22||rock||t.rift);
+    const land=natural&&!rockFace&&(ground==='heath'||ground==='road');
+    const key=rockFace?'crag':land?'road':ground;
+    const size=key==='oak-frame'?90:rockFace?118:172;
+    const riftFloor=t.rift&&Math.max(z,z1,z2,z3)<-90;
+    const light=riftFloor?.31:land?-1:wet?.93:rockFace?Math.min(1.08,.92+(z-z1+z2-z3)*.002):1;
+    const A=[a,b,z],B=[a+32,b,z2],C=[a+32,b+32,z3],D=[a,b+32,z1];
+    const uSpan=32+Math.max(Math.abs(z-z2),Math.abs(z1-z3))*.76;
+    const vSpan=32+Math.max(Math.abs(z-z1),Math.abs(z2-z3))*.76;
+    texture(key)?.face(A,B,C,D,a/size,b/size,(a+uSpan)/size,(b+vSpan)/size,light);
+    if(deck){
+     const i=a/32,j=b/32;
+     for(const [di,dj,F,G] of [[0,-1,A,B],[1,0,B,C],[0,1,D,C],[-1,0,A,D]]){
+      if(!waterTile(w.tiles[j+dj]?.[i+di]))continue;
+      face('oak-frame',F[0],F[1],G[0],G[1],z-13,13,.8,1);
+      if((i+j)%2===0)block('oak-frame',(F[0]+G[0])/2-4,(F[1]+G[1])/2-4,z-30,8,8,31,.83,true,true);
+     }
+    }
+   }else if(natural&&(ground==='heath'||ground==='road'))floor('road',a,b,z,32,32,-1,z1);
    else floor(ground,a,b,z,32,32,ground==='river' ? .95 : 1,z1);
   }
   if(wall){
@@ -149,12 +179,12 @@ export function sceneGeometry(renderer,c,game){
    const behind=(a+16-p.x)*c.sin-(b+16-p.y)*c.cos;
    const foregroundWall=town&&Math.abs((a+16-p.x)*c.cos+(b+16-p.y)*c.sin)<112;
    if(!c.indoor&&(foregroundWall||exterior||t.steamhallSurface==='curtain')&&behind< -20)continue;
-   const base=Math.min(z,z1)-.6;
+   const base=Math.min(z,z1,z2,z3)-.6;
    if(w.mode==='act1Opening'){
     if((a+b)%64===0)prop('pine',a+15,b+15,z,116,214);
     continue;
    }
-   block(rock?'crag':stone,a,b,base,32,32,wall+Math.abs(z1-z),terrace ? .83 : 1,true,true);
+   block(rock?'crag':stone,a,b,base,32,32,wall+Math.max(z,z1,z2,z3)-base,terrace ? .83 : 1,true,true);
    if(leaves&&(exterior||terrace)&&((a/32+b/32)%3===0)&&c.y>b+32){
     const n=Math.abs(a/32-b/32)%3,top=base+wall+1;
     const low=top-(terrace?22:45);
@@ -173,6 +203,11 @@ export function sceneGeometry(renderer,c,game){
     }
    }
   }else if(c.indoor)floor('crypt-stone',a,b,court?214:133,32,32,.55);
+ }
+ if(w.mode==='overworld'){
+  const env={pass,block,texture,panel,prop,visible,light,stone,player:p,world:w};
+  renderFortresses(env);
+  for(const s of plan?.compounds||[])if(visible(s.x,s.y,270))renderCompound(s,env);
  }
  if(court)renderCourt(w,pass,{visible,light,floor,player:p});
  // The interaction tiles still own travel. Extend the two sightlines
@@ -316,28 +351,28 @@ export function sceneGeometry(renderer,c,game){
   }
  }
  for(const s of courts){
-  const {half,front,back}=s.court;
+  const {half,front,back}=s.court,z=floorHeight(w,s.x,s.y);
   const inside=Math.abs(p.x-s.x)<half&&p.y<s.y+front&&p.y>s.y+back;
-  if(s.id!=='severedCausewayShrine')floor('slabs',s.x-half,s.y+back,.4,2*half,front-back);
+  if(s.id!=='severedCausewayShrine')floor('slabs',s.x-half,s.y+back,z+.4,2*half,front-back);
   const timber=/barn|lodge|pavilion|tavern|mill|fishery/.test(s.type);
   for(const part of s.wings){
    const h=part.edge==='front'?26:part.edge==='rear'?5:50;
-   block(timber?'oak-frame':stone,part.cx-part.rx,part.cy-part.ry,0,part.rx*2,part.ry*2,h);
+   block(timber?'oak-frame':stone,part.cx-part.rx,part.cy-part.ry,z,part.rx*2,part.ry*2,h);
   }
-  landmarkBuilding(pass,s,{panel,texture,block,stone});
+  landmarkBuilding(pass,s,{panel,texture,block,stone,z,light});
   if(!s.entrance&&inside){
-   prop(timber?'desk':'votive',s.x-half*.55,s.y-53,0,40,47);
-   prop(timber?'cargo':'coffer',s.x+half*.55,s.y-54,0,45,37);
+   prop(timber?'desk':'votive',s.x-half*.55,s.y-53,z,40,47);
+   prop(timber?'cargo':'coffer',s.x+half*.55,s.y-54,z,45,37);
   }
   for(const dx of [-half,half]){
-   block(stone,s.x+dx-10,s.y+front-10,0,20,20,23,.86);
-   block(stone,s.x+dx-12,s.y+front-12,21,24,24,5,1.16);
-   prop('fire',s.x+dx,s.y+front,25,19,40,1.4);
-   light(s.x+dx,s.y+front,55,.84);
+   block(stone,s.x+dx-10,s.y+front-10,z,20,20,23,.86);
+   block(stone,s.x+dx-12,s.y+front-12,z+21,24,24,5,1.16);
+   prop('fire',s.x+dx,s.y+front,z+25,19,40,1.4);
+   light(s.x+dx,s.y+front,z+55,.84);
   }
  }
- for(let j=Math.floor((p.y-980)/512);j<=Math.floor((p.y+980)/512);j++)
-  for(let i=Math.floor((p.x-980)/512);i<=Math.floor((p.x+980)/512);i++)
+ for(let j=Math.floor((p.y-1610)/512);j<=Math.floor((p.y+1610)/512);j++)
+  for(let i=Math.floor((p.x-1610)/512);i<=Math.floor((p.x+1610)/512);i++)
    for(const t of w.echorynTreeBuckets?.get(`${i},${j}`)||[]){
     if(!visible(t.x,t.y,110))continue;
     const z=floorHeight(w,t.x,t.y);

@@ -1,5 +1,6 @@
 // Decals and warnings share the terrain depth test. Their transparent
 // margins must never enter the actor atlas or write to the depth buffer.
+import {terrainEffects} from './solidEffects.js';
 import {floorHeight} from './orbitCamera.js';
 import {drawEncounterGround,drawEncounterTells} from './render.js';
 import {getCombatTechniqueState} from './combatExpansion.js';
@@ -7,6 +8,12 @@ import {getSubclassCombatState} from './subclassCombat.js';
 import {drawSubclassEntities} from './subclassArt.js';
 import {drawTechniqueEntities,drawWorldEffects} from './combatVisualsRenderer.js';
 import {GROUND_EFFECT_ROWS} from './persistentGroundArt.js';
+
+// The world clock increments age and counts ttl down. The painters and
+// trajectory functions use a duration. Keep this conversion view-local.
+export function timedEffect(fx){
+ return fx.age>0&&Number.isFinite(fx.ttl)?{...fx,ttl:fx.age+fx.ttl}:fx;
+}
 
 export function onGround(fx){
  if(!fx)return false;
@@ -19,30 +26,26 @@ export function onGround(fx){
 
 export function paintCombat(game,r){
  const {world:w,player:p}=game;
- const radius=416,cam={x:p.x-radius,y:p.y-radius,perspective:true};
+ const radius=416,resolution=256,cam={x:p.x-radius,y:p.y-radius,perspective:true};
  const ground=Object.create(w);
- for(const key of ['effects','combatEffects'])ground[key]=(w[key]||[]).filter(onGround);
+ for(const key of ['effects','combatEffects'])ground[key]=(w[key]||[]).filter(onGround).map(timedEffect);
  if(!r.ground){
-  const surface=document.createElement('canvas');surface.width=surface.height=512;
-  r.ground=surface.getContext('2d');r.ground.imageSmoothingEnabled=false;
+  // Painters cull in world pixels before scaling. Read back only the
+  // small occupied corner of this logical viewport.
+  const surface=document.createElement('canvas');surface.width=surface.height=radius*2;
+  r.ground=surface.getContext('2d',{willReadFrequently:true});r.ground.imageSmoothingEnabled=false;
  }
+ if(!ground.effects.length&&!ground.combatEffects.length&&!(w.enemies||[]).some(e=>
+   e.telegraph||e.boss||e.isBoss||e.veyreignAttack||e.batAttack)&&!w.dungeonState)return;
  const ctx=r.ground;
- ctx.clearRect(0,0,512,512);ctx.save();ctx.scale(256/radius,256/radius);
+ ctx.clearRect(0,0,resolution,resolution);ctx.save();ctx.scale(resolution/(2*radius),resolution/(2*radius));
  drawWorldEffects(ctx,ground,cam,'behind');drawEncounterGround(ctx,w,cam,p);
  drawWorldEffects(ctx,ground,cam,'front');drawEncounterTells(ctx,w,cam);
  ctx.restore();
- const batch=r.pass.batch(ctx.canvas);
- batch.effects=true;
- const {x,y}=p,step=32,span=2*radius;
- for(let j=-radius;j<radius;j+=step){
-  const a=floorHeight(w,x,y+j)+1.4,b=floorHeight(w,x,y+j+step)+1.4;
-  batch.face([x-radius,y+j,a],[x+radius,y+j,a],[x+radius,y+j+step,b],[x-radius,y+j+step,b],
-   0,(j+radius)/span,1,(j+radius+step)/span,1.46,.89);
- }
+ terrainEffects(r.pass,w,ctx,p,radius,floorHeight,resolution);
 }
 
-// Status pips, marks and afflictions belong to their specific actor, never
-// to the terrain. Restrict each draw to the actor's clipped atlas cell.
+// Isolate each actor's marks and afflictions before building their volumes.
 export function drawAttachedEffects(ctx,p,cam,enemy=null){
  const technique=getCombatTechniqueState(p),sub=getSubclassCombatState(p);
  if(technique){

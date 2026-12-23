@@ -6,6 +6,8 @@ import {ACT1_WORLD_MAP} from '../src/worldMapData.js';
 import {isActorPositionPassable} from '../src/world.js';
 import {CONTINENT_ROADS} from '../src/continentDefinition.js';
 import {routeDistance} from '../src/echorynGeography.js';
+import {fortGates,boomCeiling} from '../src/surfaceElevation.js';
+import {fortressCell} from '../src/overworldForts.js';
 import {TILE} from '../src/data.js';
 
 const player=createPlayer('Survey');
@@ -15,7 +17,24 @@ const {allObjects:objects,landmarks,activate}=world.continentRuntime;
 const {sites,covered,blocksAt,replaced}=landmarks;
 const portals=objects.filter(o=>['sideZoneEntrance','dungeonEntrance'].includes(o.kind));
 const markers=objects.filter(o=>o.kind==='poiMarker');
-for(const o of [...portals,...markers])assert(covered.has(o.id),'Missing structure at '+o.id);
+const models=[...sites,...landmarks.compounds];
+for(const o of [...portals,...markers]){
+ assert(covered.has(o.id),'Missing structure at '+o.id);
+ const fort=['castleVeyrOverworldEntrance','veyreign-black-ascent','emberVeilLairEntrance','lastDawnKeepApproach'].includes(o.id);
+ const prefix=o.id.startsWith('continent-')&&o.id.endsWith('-marker')&&o.id.slice(0,-6);
+ assert(fort||models.some(s=>s.id===o.id||prefix&&s.id.startsWith(prefix)),'Missing physical model at '+o.id);
+ if(fort&&portals.includes(o))assert(fortressCell(Math.floor(o.x/TILE),Math.floor(o.y/TILE)),o.id);
+}
+for(const [anchor,u,v,width,h,z] of fortGates){
+ const x=(anchor[0]+u)*32,y=(anchor[1]+v)*32;
+ for(const offset of [0,width/2-12])for(const dir of [-1,1]){
+  const eye=boomCeiling(x+offset,y+dir*150,z+52,0,-dir*150);
+  assert(eye<z+h-(offset?30:0)&&eye>z+52,'Camera clearance at '+[x,y]);
+ }
+}
+for(const lot of world.continentStructures.filter(h=>h.gaps)){
+ assert(landmarks.compounds.some(s=>s.structure===lot),'Unmodelled building '+lot.id);
+}
 for(const o of objects.filter(o=>replaced.has(o.id)&&!portals.includes(o))){
  assert(o.decorative&&!o.interactable&&!o.blocksMovement&&!o.house,'Hidden interaction '+o.id);
 }
@@ -64,4 +83,4 @@ for(const p of portals){
  assert([0,16,32,48].some(d=>isActorPositionPassable(world,p.x,p.y+d,12)),p.id+' inaccessible');
 }
 console.log('PASS',portals.length,'portals,',markers.length,'discoveries,',world.authoredLocations.length,
- 'locations,',sites.length,'structures,',sites.flatMap(s=>s.wings).length,'wall sections');
+ 'locations,',sites.length,'structures,',landmarks.compounds.length,'compound models,',sites.flatMap(s=>s.wings).length,'wall sections');

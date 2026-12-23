@@ -105,8 +105,31 @@ const offsets={
  'continent-wick-house-marker':[0,-6],'continent-still-air-array-marker':[4,-2],'ridge-quarry':[3,0]
 };
 
+// Special locations already have authored walls or props. Place the large
+// pieces at those exact anchors rather than adding a second travel object.
+const compoundTypes={
+ 'bellwade-mill-entrance':'mill','orrakaiWaysideGraves-discovery':'memorial',
+ 'bellwade-discovery':'bell','bellwade-west-discovery':'arch',
+ 'pilgrim-crossing-discovery':'arch','lastwatch-discovery':'watch',
+ 'steamhall-landing-discovery':'landing','steamhall-reed-discovery':'landing',
+ 'steamhall-fen-discovery':'landing','lanternMarsh-discovery':'landing',
+ 'site-orchard-infirmary':'shelter','site-veyr-barracks':'camp',
+ 'site-seal-vigil':'watch','poi-red-seal-ritual':'memorial',
+ 'continent-saint-orvane-marker':'arch','continent-clean-hands-marker':'shelter',
+ 'continent-amberfields-marker':'barn','continent-blackfen-sluice-marker':'sluice',
+ 'continent-parallax-shelf-marker':'orrery','continent-copper-tide-marker':'landing',
+ 'continent-sunmeal-mill-marker':'mill','continent-rushlight-ferry-marker':'landing',
+ 'eastwatch-gate':'border'
+};
+const continentalPieces={
+ continentAqueduct:'aqueduct',continentSpire:'obelisk',continentCausewayPier:'pier',
+ continentSailMill:'windmill',continentSluice:'sluice',continentRuin:'ruin',
+ continentBellFrame:'bell',continentStarInstrument:'orrery',continentWaterwheel:'wheel',
+ continentTower:'watch',continentBell:'bell',continentMarket:'shelter'
+};
+
 export function planLandmarks(world,objects,enemies){
- const sites=[],covered=new Set(),replaced=new Set(),walls=new Map(),stumps=new Set();
+ const modeled=new Set(),compounds=[],sites=[],covered=new Set(),replaced=new Set(),walls=new Map(),stumps=new Set();
  // Keep both arrival points and quest actors accessible even at paired sites.
  const protectedPoints=[world.spawn,...objects.filter(o=>!o.decorative||o.interactable||o.house),
   ...objects.map(o=>o.surfaceReturn).filter(Boolean),...enemies].filter(Boolean);
@@ -114,7 +137,23 @@ export function planLandmarks(world,objects,enemies){
  const yards=objects.filter(o=>o.kind==='poiMarker'||shrines[o.id]);
  const other=(world.authoredLocations||[]).filter(o=>o.id==='ridge-quarry');
  const extras=[...other,{id:'frontierRoad',x:138.5*TILE,y:48.5*TILE}];
- for(const o of objects)if(grounds.has(o.id))covered.add(o.id);
+ const structures=new Map((world.continentStructures||[]).map(o=>[o.id,o]));
+ for(const o of [...objects,...(world.authoredLocations||[]).filter(l=>l.id==='eastwatch-gate')]){
+  if(grounds.has(o.id))covered.add(o.id);
+  // These old dressing pieces sit in the middle of the Last Dawn road.
+  // Keep the signed stone and both quest interactions at their anchors.
+  if(o.decorative&&!o.interactable&&['echoryn-discovery-poi-red-seal-ritual-4','echoryn-discovery-poi-red-seal-ritual-6'].includes(o.id))modeled.add(o.id);
+  const structure=structures.get(o.id);
+  let type=compoundTypes[o.id]||continentalPieces[o.propType];
+  if(structure?.gaps)type=o.propType==='continentAbbey'?'chapel':o.propType==='continentGranary'?'barn':'house';
+  if(!type)continue;
+  const width=structure?structure.w*TILE:o.artWidth||160;
+  const depth=structure?structure.h*TILE:64;
+  compounds.push({id:o.id,type,x:o.x,y:o.y,width,depth,structure});
+  if(o.decorative&&!o.interactable&&!o.blocksMovement&&o.kind==='worldDressing')modeled.add(o.id);
+  if(o.id==='bellwade-mill-entrance')modeled.add(o.id);
+  if(o.id==='eastwatch-gate')covered.add(o.id);
+ }
  for(const o of [...doorways,...yards,...extras]){
   if(covered.has(o.id))continue;
   const entrance=!!doors[o.id],shrine=!!shrines[o.id];
@@ -150,6 +189,7 @@ export function planLandmarks(world,objects,enemies){
   // punches a passage through that section without losing the whole wall.
   const half=Math.round(width*.405),back=-76,front=entrance?44:14;
   site.court={half,back,front};
+  site.depth=Math.max(34,width*.23);
   for(const side of [-1,1]){
    for(let top=back;top<front;top+=30)wall(side*half,top+15,11,15,'side');
    // Flank the open southern threshold with two low returns.
@@ -157,6 +197,18 @@ export function planLandmarks(world,objects,enemies){
   }
   const bays=Math.ceil(half/16),span=2*half/bays;
   for(let i=0;i<bays;i++)wall(-half+span*(i+.5),back,span/2,10,'rear');
+
+  // The court's north wall is only the threshold of the model. Keep
+  // the camera and walkers out of its closed rear volume too. Apply the
+  // same route, water, quest actor and spawn exclusions to each bay.
+  if(!['pavilion','sanctuary','fishery'].includes(type)){
+   const depth=['mine','cavern','hollow'].includes(type)?24:site.depth;
+   const rows=Math.ceil(depth/24),step=depth/rows;
+   const radius=half*.93,section=radius*2/bays;
+   for(let j=0;j<rows;j++)for(let i=0;i<bays;i++){
+    wall(-radius+section*(i+.5),back-step*(j+.5),section/2,step/2,'foundation');
+   }
+  }
 
   function wall(dx,dy,rx,ry,edge){
    const cx=x+dx,cy=y+dy;
@@ -169,7 +221,7 @@ export function planLandmarks(world,objects,enemies){
    if(CONTINENT_ROADS.some(r=>routeDistance(cx/TILE-.5,cy/TILE-.5,r)<clearance))return;
    if(protectedPoints.some(a=>Math.abs(a.x-cx)<rx+31&&Math.abs(a.y-cy)<ry+31))return;
    const wing={cx,cy,rx,ry,edge};
-   site.wings.push(wing);
+   if(edge!=='foundation')site.wings.push(wing);
    for(let i=Math.floor((cx-rx)/TILE);i<=Math.floor((cx+rx)/TILE);i++)
     for(let j=Math.floor((cy-ry)/TILE);j<=Math.floor((cy+ry)/TILE);j++){
      const k=key(i*TILE,j*TILE);
@@ -178,5 +230,5 @@ export function planLandmarks(world,objects,enemies){
     }
   }
  }
- return {sites,covered,replaced,stumps,blocksAt:(x,y)=>walls.get(key(x,y))?.some(w=>Math.abs(x-w.cx)<w.rx&&Math.abs(y-w.cy)<w.ry)??false};
+ return {sites,compounds,modeled,covered,replaced,stumps,blocksAt:(x,y)=>walls.get(key(x,y))?.some(w=>Math.abs(x-w.cx)<w.rx&&Math.abs(y-w.cy)<w.ry)??false};
 }

@@ -1,6 +1,6 @@
 import {isVampire,royalActive,vampirePerk,vampireHealthCost} from './vampireRules.js';
 import {startAbilityChannel,updateAbilityChannel,stopAbilityChannel} from './abilityChannelSystem.js';
-import {hasLineOfSight,moveActorWithCollision} from './world.js';
+import {hasCastPath,moveActorWithCollision} from './world.js';
 import {registerBleedPool,isBleeding,consumeBleeding,extendBleeding} from './bleedingSystem.js';
 import {addFloatingText} from './floatingText.js';
 import {classMeleeReach,classMeleeTargets} from './classMelee.js';
@@ -18,7 +18,7 @@ function state(p,w){let s=states.get(p);if(s?.world!==w){
  }return s;}
 export function prepareVampireCombat(p,w){if(isVampire(p))state(p,w);}
 export function vampireActionCommitted(p){return !!states.get(p)?.pending;}
-const visible=(w,p,e)=>!w.tiles?.length||hasLineOfSight(w,p.x,p.y,e.x,e.y,{startSkip:1,endSkip:1});
+const visible=(w,p,e)=>!w.tiles?.length||hasCastPath(w,p.x,p.y,e.x,e.y,{startSkip:1,endSkip:1});
 const targets=(p,w,r)=>w.enemies.filter(e=>alive(e)&&Math.hypot(e.x-p.x,e.y-p.y)<=r+(e.r||12)&&visible(w,p,e));
 function aimed(p,w,aim,r,width=24){return targets(p,w,r).filter(e=>{const dx=e.x-p.x,dy=e.y-p.y;return dx*aim.x+dy*aim.y>=0&&Math.abs(dx*aim.y-dy*aim.x)<=width+(e.r||12);}).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));}
 function effect(h,p,profile,extra={}){h.effect({kind:'vampire',profile,x:p.x,y:p.y-8,royal:royalActive(p),ttl:.45,layer:'front',...extra});}

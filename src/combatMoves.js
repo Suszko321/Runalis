@@ -1,4 +1,3 @@
-import {hitsCover} from './worldContacts.js';
 import {vampireOutsideHealing} from './vampireRules.js';
 import {isBossEnemy} from './enemyControl.js';
 import {onVampireMelee} from './vampireSystem.js';
@@ -60,8 +59,7 @@ import {
 } from './audioSystem.js';
 
 import {
-  isPassable,
-  hasLineOfSight,
+  hasCastPath,
   moveActorWithCollision
 } from './world.js';
 
@@ -1551,7 +1549,7 @@ function updateProjectiles(player, world, dt, log) {
     projectile.x += projectile.dirX * projectile.speed * dt;
     projectile.y += projectile.dirY * projectile.speed * dt;
 
-    if (world?.tiles?.length && (!isPassable(world, projectile.x, projectile.y)||hitsCover(world,previousX,previousY,projectile.x,projectile.y)||!hasLineOfSight(world,previousX,previousY,projectile.x,projectile.y))) {
+    if (world?.tiles?.length && !hasCastPath(world,previousX,previousY,projectile.x,projectile.y)) {
       projectile.alive = false;
       spawnWorldEffect(world, {
         kind: 'projectileDissipate',
@@ -1725,7 +1723,7 @@ function applyEnemyDamage(player, world, enemy, damagePacket, move, state, log) 
   if(move.mythicalAsh && state.mythicalAshAttackId!==state.attackId){
     state.mythicalAshAttackId=state.attackId;
     spawnWorldEffect(world,{kind:'slash',x:enemy.x,y:enemy.y-6,radius:72,ttl:.35,color:'#f49b58',dirX:state.attackDirX,dirY:state.attackDirY});
-    for(const foe of (world.enemies||[]).filter(e=>e.hp>0&&!e.dead&&!e.friendly&&Math.hypot(e.x-enemy.x,e.y-enemy.y)<72&&hasLineOfSight(world,enemy.x,enemy.y,e.x,e.y)).slice(0,8)){
+    for(const foe of (world.enemies||[]).filter(e=>e.hp>0&&!e.dead&&!e.friendly&&Math.hypot(e.x-enemy.x,e.y-enemy.y)<72&&hasCastPath(world,enemy.x,enemy.y,e.x,e.y)).slice(0,8)){
       if(foe.arenaDormant)continue;const aftershock=applyEnemyHealthDamage(foe,Math.ceil(damage*.25));
       recordEnemyCombatContribution(foe,player,damagePacket.skillId,aftershock,{source:'weapon',comboType:'heavy',weaponType:damagePacket.weaponType});
       if(foe.hp<=0)foe.dead=true;foe.hitFlash=.12;

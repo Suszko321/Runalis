@@ -1,4 +1,4 @@
-import {hitsCover,fixtureAt,companionSlot} from './worldContacts.js';
+import {companionSlot} from './worldContacts.js';
 import {recordCaravanKill} from './caravanAssault.js';
 import {WAVERIDER_SUMMONS,waveriderSummonSlots} from './waveriderSummonData.js';
 import {configureWaveriderSummon,splitDefeatedReefs,supportSeaNymph,onWaveriderSummonHit} from './waveriderSummonCombat.js';
@@ -188,7 +188,7 @@ import {
 } from './audioSystem.js';
 
 import {
-  hasLineOfSight,
+  hasLineOfSight,hasCastPath,isCastPassable,
   isPassable,
   moveActorWithCollision
 } from './world.js';
@@ -4225,7 +4225,7 @@ function getDawncarverBeamReach(world, originX, originY, dirX, dirY, range) {
   for (let distance = DAWNCARVER_BEAM_STEP; distance <= safeRange; distance += DAWNCARVER_BEAM_STEP) {
     const x = originX + dirX * distance;
     const y = originY + dirY * distance;
-    if (!isPassable(world, x, y)||fixtureAt(world,x,y)) return Math.max(0, lastPassable);
+    if (!isCastPassable(world,x,y)) return Math.max(0, lastPassable);
     lastPassable = distance;
   }
 
@@ -4423,7 +4423,7 @@ function useLightbringerFirstSunrise(player, world, ability, log, now) {
 
 function canRadiantLineHit(world, x1, y1, x2, y2) {
   if (!world?.tiles?.length) return true;
-  return hasLineOfSight(world, x1, y1, x2, y2, {
+  return hasCastPath(world, x1, y1, x2, y2, {
     startSkip: 1,
     endSkip: 1
   });
@@ -4774,7 +4774,7 @@ function updateAbilityProjectiles(player, world, dt, now, log) {
     projectile.y += projectile.dirY * move;
     projectile.travelled = (projectile.travelled || 0) + move;
 
-    if (world?.tiles?.length && (!isPassable(world, projectile.x, projectile.y)||hitsCover(world,previousX,previousY,projectile.x,projectile.y)||!hasLineOfSight(world,previousX,previousY,projectile.x,projectile.y))) {
+    if (world?.tiles?.length && !hasCastPath(world,previousX,previousY,projectile.x,projectile.y)) {
       projectile.alive = false;
       spawnWorldEffect(world, {
         kind: projectile.kind === 'gleamBolt' ? 'gleamImpact' : 'necroticFade',
@@ -6823,6 +6823,7 @@ function findTargetInDirection(player, world, range, input = null) {
     const dot = nx * aim.x + ny * aim.y;
 
     if (dot < 0.45) continue;
+    if (world.tiles?.length && !hasCastPath(world,player.x,player.y,enemy.x,enemy.y)) continue;
 
     const score = dist - dot * 40;
 
@@ -6858,6 +6859,7 @@ function findEnemiesInCone(player, world, aim, range, width, maxHits = 6) {
     const allowedWidth = width * (0.45 + forward / Math.max(1, range) * 0.65);
 
     if (perpendicular > allowedWidth) continue;
+    if (world.tiles?.length && !hasCastPath(world,player.x,player.y,enemy.x,enemy.y)) continue;
 
     candidates.push({
       enemy,

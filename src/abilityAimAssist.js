@@ -1,5 +1,5 @@
 import {canChargeAbility} from './chargeSystem.js';
-import {hasLineOfSight} from './world.js';
+import {hasCastPath} from './world.js';
 
 const directionalEffects = new Set([
   'chain','tether','mandate','ricochet','deadfall','urn','seed','echo','bloom',
@@ -42,7 +42,7 @@ export function assistAbilityAim(actor, world, aim, range) {
     const score = distance + Math.abs(offset) / MAX_ANGLE * 24;
     const directlyAimed = Math.abs(offset) <= DIRECT_AIM_ANGLE;
     if ((!directlyAimed && score >= bestScore) || (world.tiles?.length &&
-        !hasLineOfSight(world,actor.x,actor.y,enemy.x,enemy.y))) continue;
+        !hasCastPath(world,actor.x,actor.y,enemy.x,enemy.y))) continue;
     if (directlyAimed) return aim;
     bestScore = score;
     correction = offset;

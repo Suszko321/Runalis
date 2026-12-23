@@ -1,4 +1,5 @@
-import {clearStep,notePosition} from './worldContacts.js';
+import {flightLevel,waterTile} from './surfaceElevation.js';
+import {clearStep,notePosition,fixtureAt} from './worldContacts.js';
 import {dressWorld} from './worldAuthorship.js';
 import {createContinentalWorld} from './continentWorld.js';
 import {bellwadeGateBlocks} from './bellwadeQuestData.js';
@@ -152,6 +153,20 @@ export function isActorPositionPassable(world, worldX, worldY, radius = 10) {
   return points.every(([x, y]) => isPassable(world, x, y));
 }
 
+// A movement barrier can be open air at chest height. Keep this opt-in
+// so navigation, melee, interactions and quest sight retain their rules.
+export function isCastPassable(world,x,y){
+ const t=world.tiles?.[Math.floor(y/TILE)]?.[Math.floor(x/TILE)];
+ if(!t||fixtureAt(world,x,y,true))return false;
+ if(!(waterTile(t)||t.rift))return isPassable(world,x,y);
+ return !t.authoredBlocker&&!t.structureId&&!world.continentRuntime?.blocksAt?.(x,y)&&
+  !bellwadeGateBlocks(world,x,y)&&!pointInsideEncounterBarrier(world.encounterBarriers,x,y)&&
+  !pointInsideEncounterBarrier(world.arenaBarriers,x,y);
+}
+export function hasCastPath(world,x,y,u,v,options={}){
+ return hasLineOfSight(world,x,y,u,v,{...options,airborne:true});
+}
+
 export function hasLineOfSight(world, fromX, fromY, toX, toY, options = {}) {
   if (!world?.tiles?.length) return false;
 
@@ -162,10 +177,10 @@ export function hasLineOfSight(world, fromX, fromY, toX, toY, options = {}) {
   const distance = Math.hypot(endX - startX, endY - startY);
 
   if (!Number.isFinite(distance)) return false;
-  if (distance <= Math.max(2, Number(options.nearDistance || 6))&&!world.encounterBarriers?.length&&!world.arenaBarriers?.length) return true;
+  if (!options.airborne&&distance <= Math.max(2, Number(options.nearDistance || 6))&&!world.encounterBarriers?.length&&!world.arenaBarriers?.length) return true;
 
   const step = Math.max(6, Math.min(TILE / 2, Number(options.step || TILE / 3)));
-  const steps = Math.max(1, Math.ceil(distance / step));
+  const steps = Math.max(1, Math.ceil(distance / (options.airborne?5:step)));
   const startSkip = Math.max(0, Math.floor(Number(options.startSkip || 0)));
   const endSkip = Math.max(0, Math.floor(Number(options.endSkip || 0)));
 
@@ -180,12 +195,16 @@ export function hasLineOfSight(world, fromX, fromY, toX, toY, options = {}) {
     if(low<=high&&high>=0&&low<=1)return false;
   }
 
+  const test=options.airborne?isCastPassable:isPassable;
+  const terrain=options.airborne&&world.mode==='overworld'&&distance>32;
+  const begin=terrain?flightLevel(world,startX,startY):0,end=terrain?flightLevel(world,endX,endY):0;
   for (let i = startSkip; i <= steps - endSkip; i++) {
     const t = i / steps;
     const x = startX + (endX - startX) * t;
     const y = startY + (endY - startY) * t;
 
-    if (!isPassable(world, x, y)) return false;
+    if (!test(world,x,y))return false;
+    if(terrain&&flightLevel(world,x,y)>begin+(end-begin)*t+29)return false;
   }
 
   return true;

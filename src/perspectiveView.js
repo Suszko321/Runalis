@@ -12,13 +12,11 @@ import {drawEncounterEnemy,drawSummons} from './render.js';
 import {drawHumanActor} from './humanRenderer.js';
 import {drawObjects,drawWorldDrops} from './objectRenderer.js';
 import {paintCombat} from './perspectiveCombat.js';
-import {drawAttachedEffects} from './perspectiveCombat.js';
-import {drawActionStateVisuals} from './combatVisualsRenderer.js';
 import {sampleEquipmentStance} from './weaponStance.js';
 import {drawFloatingTexts} from './floatingText.js';
 import {selectInteractionTarget} from './interactionTargets.js';
 import {isQuestObjectVisible} from './questInteractables.js';
-import {hasLineOfSight} from './world.js';
+import {hasCastPath} from './world.js';
 import {applyPixelArtContext} from './visualStyle.js';
 
 const dressing={
@@ -142,8 +140,6 @@ function populate(game,r,c,g){
   const {ready,...stance}=sampleEquipmentStance(p,w);
   const pose={x:cam.x,y:cam.y+18,perspective:true};
   drawHumanActor(ctx,hero,pose,{...stance,isPlayer:true,scale:1,classId:p.classId});
-  drawActionStateVisuals(ctx,hero,pose);
-  drawAttachedEffects(ctx,p,pose);
  });
  paintCombat(game,r);
  spellMeshes(game,pass,g);
@@ -151,8 +147,9 @@ function populate(game,r,c,g){
  const d=o=>(o.x-p.x)**2+(o.y-p.y)**2;
  const objects=[],actors=[],plan=w.continentRuntime?.landmarks;
  for(const o of w.objects||[]){
-  if(!o||o.depleted||o.presentationRetired||o.serviceMarkerOnly||o.house||o.kind==='houseDoor'||o.kind==='poiMarker'||
-     !g.visible(o.x,o.y,145)||plan?.replaced.has(o.id)||!isQuestObjectVisible(o,p))continue;
+  if(!o||o.depleted||o.presentationRetired||o.serviceMarkerOnly||o.house||o.kind==='houseDoor'||o.kind==='poiMarker'||o.kind==='majorPoiPiece'||
+     ['castleVeyrOverworldEntrance','emberVeilLairEntrance'].includes(o.id)||
+     !g.visible(o.x,o.y,145)||plan?.replaced.has(o.id)||plan?.modeled?.has(o.id)||!isQuestObjectVisible(o,p))continue;
   if(w.dungeonState?.veyreign&&!o.veyreignAuthored&&o.kind!=='npc'&&(o.decorative||o.id?.startsWith?.('room-')))continue;
   if(o.veyreignSeal||o.veyreignAuthored&&o.kind==='townProp'&&o.decorative)continue;
   if(o.kind==='npc'){actors.push({o,type:'npc'});continue;}
@@ -227,7 +224,6 @@ function populate(game,r,c,g){
    if(type==='enemy'){
     const human=isHumanoidEnemy(o)?turnActor(getHumanoidEnemyActor(o),c):null;
     drawEncounterEnemy(ctx,unit,w,pose,{hideNameplate:true,perspective:true,human});
-    drawAttachedEffects(ctx,p,pose,o);
    }
    else if(type==='summon')drawSummons(ctx,p,pose,[unit]);
    else{
@@ -269,7 +265,7 @@ function overlay(game,c,g){
   const s=c.project(o.x,o.y,o.h);
   const lock=o.enemy&&o.enemy===v.lock;
   if(!o.text||s.depth<3||s.x<0||s.x>W||s.y<18||s.y>H*.87)continue;
-  if(!lock&&(Math.hypot(o.x-p.x,o.y-p.y)>236||!hasLineOfSight(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
+  if(!lock&&(Math.hypot(o.x-p.x,o.y-p.y)>236||!hasCastPath(w,p.x,p.y,o.x,o.y,{endSkip:1})))continue;
   if(placed.some(a=>Math.abs(a.x-s.x)<134&&Math.abs(a.y-s.y)<36)&&!lock)continue;
   placed.push(s);
   text(o.text,s.x,s.y,o.enemy?'#ffd3aa':'#f6e6c9');
@@ -290,7 +286,7 @@ function overlay(game,c,g){
    const pos=c.project(enemy.x,enemy.y,floorHeight(w,enemy.x,enemy.y)+28);
    if(pos.depth>=3&&pos.x>=0&&pos.x<W&&pos.y>=0&&pos.y<H)continue;
    const side=dx*c.cos+dy*c.sin<0?-1:1;
-   if(sides.has(side)||!hasLineOfSight(w,p.x,p.y,enemy.x,enemy.y))continue;
+   if(sides.has(side)||!hasCastPath(w,p.x,p.y,enemy.x,enemy.y))continue;
    sides.add(side);text(side<0?'◀':'▶',side<0?23:W-23,H*.56,'#f27855');
   }
  }
@@ -335,7 +331,7 @@ export function drawThirdPerson(game){
  const c=cameraFrame(game);
  const g=sceneGeometry(r,c,game);
  populate(game,r,c,g);
- r.pass.finish(game.ctx,c,r.lights,r.sheet,material('horizon'),r.ground?.canvas);
+ r.pass.finish(game.ctx,c,r.lights,r.sheet,material('horizon'));
  v.dialogueShot=!!c.speaker;
  if(!c.speaker)overlay(game,c,g);
  return true;

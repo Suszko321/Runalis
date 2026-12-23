@@ -23,7 +23,7 @@ void main(){
  vec3 d=point-eye;
  float across=dot(d.xy,turn.xy), forward=dot(d.xy,vec2(turn.y,-turn.x));
  float depth=turn.z*forward-turn.w*d.z;
- gl_Position=vec4(across*lens.x,(turn.z*d.z+turn.w*forward)*lens.y,depth*1.004-6.02,depth);
+ gl_Position=vec4(across*lens.x,(turn.z*d.z+turn.w*forward)*lens.y,depth*1.002-6.006,depth);
  if(sunPass==1)gl_Position=vec4(lightPlane(point),-point.z/512.,1.);
  tex=uv;place=point;tint=paint;distanceZ=depth;
 }`;
@@ -32,6 +32,7 @@ precision highp float;
 ${sunlight}
 uniform sampler2D shadeMap;
 uniform sampler2D atlas;
+uniform bool pigment;
 uniform sampler2D trail;
 uniform sampler2D meadow;
 uniform vec2 origin;
@@ -49,6 +50,12 @@ varying vec3 place;
 varying vec2 tint;
 varying float distanceZ;
 void main(){
+ // Solid effect meshes carry RGB directly in the three material
+ // channels. No image or transparency mask is projected onto them.
+ if(pigment){
+  gl_FragColor=vec4(mix(vec3(tex,tint.x),mist,smoothstep(130.,reach,distanceZ)),tint.y);
+  return;
+ }
  vec4 px=texture2D(atlas,tex);
  if(px.a<.12)discard;
  if(sunPass==1){
@@ -68,7 +75,7 @@ void main(){
  if(tint.x<0.){
   vec2 p=floor(place.xy);
   vec3 turf=texture2D(meadow,p/202.).rgb;
-  float amount=texture2D(trail,(p-origin)/2048.).r;
+  float amount=texture2D(trail,(p-origin)/4096.).r;
   float wear=amount+.29*(turf.g-.23)+.22*(px.r-.38);
   float track=smoothstep(.23,.72,wear);
   px.rgb=mix(turf,px.rgb,track)*(.84+.16*abs(2.*track-1.));
@@ -117,7 +124,7 @@ function pipeline(gl){
   gl.enableVertexAttribArray(idx);
  }
  const uniforms={};
- for(const name of ['eye','turn','lens','mist','lights[0]','gloom','reach','cut','foreground','dialogue','centre','sunPass','shadeMap','trail','meadow','origin'])uniforms[name]=gl.getUniformLocation(program,name);
+ for(const name of ['eye','turn','lens','mist','lights[0]','gloom','reach','cut','foreground','dialogue','centre','sunPass','pigment','shadeMap','trail','meadow','origin'])uniforms[name]=gl.getUniformLocation(program,name);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  return uniforms;
@@ -133,7 +140,10 @@ class Batch{
   const wrap=tile?gl.REPEAT:gl.CLAMP_TO_EDGE;
   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,wrap);
   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+  if(image.solidColors){
+   this.effects=true;
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+  }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
   this.data=new Float32Array(42*32);
   this.used=0;
  }
@@ -184,8 +194,8 @@ export function createPerspectiveSurface(){
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,trail);
   for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,64,64,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,m.roads);
-  gl.uniform2f(uniforms.origin,m.x*32-1024,m.y*32-1024);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,128,128,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,m.roads);
+  gl.uniform2f(uniforms.origin,m.x*32-2048,m.y*32-2048);
   gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,grass.texture);gl.activeTexture(gl.TEXTURE0);
  }
  let lost=false;
@@ -202,7 +212,7 @@ export function createPerspectiveSurface(){
   }
   return batches.get(image);
  }
- function finish(ctx,camera,lights,dynamic,sky,ground){
+ function finish(ctx,camera,lights,dynamic,sky){
   const {width:w,height:h}=ctx.canvas;
   const bw=Math.min(w,Math.max(520,Math.min(1440,Math.round(840*w/h)))),bh=Math.round(bw*h/w);
   if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
@@ -215,7 +225,7 @@ export function createPerspectiveSurface(){
   else if(c.indoor)gl.uniform3f(u.mist,.055,.061,.092);
   else gl.uniform3f(u.mist,.43,.465,.55);
   gl.uniform1f(u.gloom,c.indoor ? .85 : .13);
-  gl.uniform1f(u.reach,c.court?1010:c.indoor?630:1230);
+  gl.uniform1f(u.reach,c.court?1010:c.indoor?775:c.reach||1800);
   gl.uniform1f(u.dialogue,c.blend||0);
   gl.uniform1f(u.cut,c.cut);gl.uniform1f(u.foreground,c.foreground);
   gl.uniform4fv(u['lights[0]'],lights);
@@ -246,8 +256,9 @@ export function createPerspectiveSurface(){
   function paint(depthOnly,effects=false){
    for(const [source,b] of batches){
    if(!b.used||!!b.effects!==effects)continue;
+   gl.uniform1i(u.pigment,source.solidColors?1:0);
    gl.bindTexture(gl.TEXTURE_2D,b.texture);
-   if((source===dynamic||source===ground||b.livePoses)&&(!cast||depthOnly||effects))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
+   if((source===dynamic||b.livePoses)&&(!cast||depthOnly||effects))gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
    gl.bufferData(gl.ARRAY_BUFFER,b.data.subarray(0,b.used),gl.DYNAMIC_DRAW);
    gl.drawArrays(gl.TRIANGLES,0,b.used/7);
    if(!depthOnly)b.used=0;

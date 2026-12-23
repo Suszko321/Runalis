@@ -9,7 +9,7 @@ import {SUBCLASSES,SUBCLASS_CLASS_TREES} from './subclassData.js';
 import {getAbilityEffectiveness} from './skillExpertiseSystem.js';
 import {getSelectedAbilityMorph,hasSinfulLoadout} from './abilityMorphSystem.js';
 import {startAbilityChannel,stopAbilityChannel,updateAbilityChannel} from './abilityChannelSystem.js';
-import {hasLineOfSight,isPassable,moveActorWithCollision} from './world.js';
+import {hasCastPath,isCastPassable,isPassable,moveActorWithCollision} from './world.js';
 import {presentClassMobility} from './classMovement.js';
 import {resolveSummonMovementSpeed} from './summonMovementSpeed.js';
 import {rewardMobilityMastery,rewardCombatPurpose,registerAbilitySupport,rewardAbilitySupport} from './abilityMasterySystem.js';
@@ -103,7 +103,7 @@ function state(p,w){
   }
   return s;
 }
-function sight(w,x,y,e){return !w.tiles?.length||hasLineOfSight(w,x,y,e.x,e.y,{startSkip:1,endSkip:1});}
+function sight(w,x,y,e){return !w.tiles?.length||hasCastPath(w,x,y,e.x,e.y,{startSkip:1,endSkip:1});}
 function nearby(w,x,y,r,max=8){return (w.enemies||[]).filter(e=>alive(e)&&Math.hypot(e.x-x,e.y-y)<=r+(e.r||e.radius||14)&&sight(w,x,y,e)).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,max);}
 function lineDistance(e,x,y,aim,range,width){
   const dx=e.x-x,dy=e.y-y,along=dx*aim.x+dy*aim.y;
@@ -113,7 +113,7 @@ function line(w,x,y,aim,range,width,max=8){return (w.enemies||[]).filter(e=>{
   return alive(e)&&lineDistance(e,x,y,aim,range,width)<Infinity&&sight(w,x,y,e);
 }).sort((a,b)=>((a.x-x)*aim.x+(a.y-y)*aim.y)-((b.x-x)*aim.x+(b.y-y)*aim.y)).slice(0,max);}
 const frostBeamTarget=e=>alive(e)&&!e.arenaDormant&&!e.invulnerable&&e.veyreignTransform==null;
-const frostBeamSight=(w,p,x,y)=>!w.tiles?.length||hasLineOfSight(w,p.x,p.y,x,y,{startSkip:0,endSkip:0});
+const frostBeamSight=(w,p,x,y)=>!w.tiles?.length||hasCastPath(w,p.x,p.y,x,y,{startSkip:0,endSkip:0});
 function frostBeamPathLength(p,w,aim,range){
   if(frostBeamSight(w,p,p.x+aim.x*range,p.y+aim.y*range))return range;
   let low=0,high=range;
@@ -175,7 +175,7 @@ function butterflyContact(w,x,y,aim,range,target){
 function point(p,w,aim,range){
   let x=p.x,y=p.y;
   for(let d=Math.min(8,range);d>0;d=Math.min(range,d+8)){
-    const nx=p.x+aim.x*d,ny=p.y+aim.y*d;if(w.tiles?.length&&!isPassable(w,nx,ny))break;
+    const nx=p.x+aim.x*d,ny=p.y+aim.y*d;if(w.tiles?.length&&!isCastPassable(w,nx,ny))break;
     x=nx;y=ny;if(d>=range)break;
   }
   return {x,y};
@@ -872,7 +872,7 @@ export function updateSubclassCombat(p,w,input,dt,now,h){
       const end=point(start,w,shot.aim,distance);shot.x=end.x;shot.y=end.y;
       // Point samples can step over a thin temporary wall. Check the swept
       // segment before allowing a hunter or frost projectile past it.
-      if((shot.a.hellSkill||shot.a.hunterMorph||shot.a.cryoSkill||shot.a.oathMorph)&&w.tiles?.length&&!hasLineOfSight(w,start.x,start.y,end.x,end.y)){shot.until=now;break;}
+      if((shot.a.hellSkill||shot.a.hunterMorph||shot.a.cryoSkill||shot.a.oathMorph)&&w.tiles?.length&&!hasCastPath(w,start.x,start.y,end.x,end.y)){shot.until=now;break;}
       const travelled=Math.hypot(end.x-start.x,end.y-start.y);shot.travelled+=travelled;
       if(shot.channelTick&&shot.travelled>=shot.nextTrailAt){shot.nextTrailAt=shot.travelled+12;shot.trail.push({x:shot.x,y:shot.y});if(shot.trail.length>8)shot.trail.shift();}
       // A locked butterfly can slip past a different foe to reach its own target.
