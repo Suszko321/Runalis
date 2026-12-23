@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Travel formation and Orrakai access · 2026-12-23
+
+- The shoulder formation previously placed the first pair slightly ahead of the player. Unengaged companions now trail the camera in two files, closing to a single file where walls restrict the route. Aggro or a target lock brings the group back to close support. Individual attack, support and healing behavior still takes priority. No actor visibility toggle or save field was added.
+- Root & Retort had one open row between the shop and the south wall. Moving its frontage back a tile and moving the wagon and cargo to the east yard opens two rows. The stairs, downstairs arrival and alchemist are unchanged. Browser review facing west showed a cutaway through the shop. Keeping the town's solid side walls in the camera pass fixed that view.
+- Mael stands at the east edge of the South Gate approach except during his scheduled story scenes. Mara, the town watch, the journal and the tracked objective have matching directions. The South Gate approach and the two paved routes from the shop were traversed with actor and prop contacts enabled.
+- Passing checks cover summon positioning, recovery, movement, combat response and regrouping, the shop and upstairs transitions, gate and street rendering, story NPC conversations, saved positions and the Mercy quest flow with 43 save/load checkpoints. The historical verify-orrakai.mjs check cannot start without docs/orrakai-reconstruction/content-before.json. A separate comparison against 1e93e40 found the same 126 object identities and the same reachable set with the workshop door closed.
+
 ## Runalis 2D · Overworld relief, strongholds and spell geometry · 2026-12-23
 
 - Source review found walking collision in ranged targeting, projectiles and channel traces. The ranged path now allows water, ravines and low fixtures while retaining tall cover, terrain and barriers. Skill ranges, costs, movement rules for water and travel IDs are unchanged. The river test checks target lock and actual damage with Grave Spark, Murmuring Host, Thorn Lash and Water Torrent against water and wall controls. Riverbank screenshots showed sharp bends at the shoreline when the flight path used a fixed water height. Interpolating across both banks removed the bends. The regression checks continuity at each pixel and distinguishes a bench or crate from tall cover.

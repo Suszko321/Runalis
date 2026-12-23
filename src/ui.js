@@ -2999,14 +2999,14 @@ function renderTrackedQuestHud(player,game) {
       getStoryFlag(player.questOwner || player,'mercy.guardReportHeard');
     const title = {
       speakWithMara: 'Speak with Mara upstairs',
-      findWardenMael: 'Find Mael by the infirmary',
+      findWardenMael: 'Find Mael by the South Gate',
       aidPlagueTents: 'Help Orrakai',
       reportToWardenMael: 'Return to Mael',
       speakWithCaelen: 'Speak with Cardinal Callworth',
       investigateOldWell: 'Investigate the Old Well'
     }[orrakaiStage];
     const hints = {
-      findWardenMael: 'Leave by the shop’s south door and turn west.',
+      findWardenMael: 'Leave the shop and head west to the square.',
       speakWithCaelen: 'Find him near the upper-ward chapel.',
       investigateOldWell: game.world?.mode === 'capital'
         ? 'Take the South Gate and follow the Old Well signs.'

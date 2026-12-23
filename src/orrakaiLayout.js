@@ -2,7 +2,7 @@
 import {TILE} from './data.js';
 import {houseCell} from './houseLayout.js';
 
-export const ORRAKAI_REVISION = 6;
+export const ORRAKAI_REVISION = 7;
 export const ORRAKAI_SOUTH_WALL_ROW = 44;
 export const GUILD_STAIRS = {x:40,y:13};
 export const ROOT_RETORT = Object.freeze({stairs:{x:55,y:39},arrival:{x:55,y:40},counter:{x:49,y:39}});
@@ -20,7 +20,7 @@ export const ORRAKAI_BUILDINGS = [
   {id:'bank',name:'Counting House',x:17,y:22,w:12,h:9,door:3,roof:3,partition:6,rooms:['Counting room','Strongroom']},
   {id:'smith',name:'Aren’s Forge',x:47,y:22,w:15,h:9,door:6,roof:1,partition:10,rooms:['Forge','Tool store']},
   {id:'infirmary',name:'Covenant Infirmary',x:16,y:36,w:14,h:7,door:6,roof:2,partition:9,rooms:['Receiving room','Recovery ward']},
-  {id:'alchemist',name:'The Root & Retort',x:46,y:36,w:12,h:7,door:3,roof:1,partition:6,partitionGap:[2,6],rooms:['Apothecary','Herb store']},
+  {id:'alchemist',name:'The Root & Retort',x:46,y:36,w:12,h:6,door:3,roof:1,partition:6,partitionGap:[2,6],rooms:['Apothecary','Herb store']},
   {id:'tailor',name:'The Quiet Stitch',x:6,y:36,w:5,h:7,door:2,roof:3,rooms:['Tailor shop']},
   {id:'home',name:'Corin’s Workshop',workshopName:'Corin’s Workshop',x:7,y:23,w:8,h:8,door:1,roof:3,partition:4,rooms:['Workshop','Living quarters']}
 ];
@@ -29,7 +29,7 @@ export const ORRAKAI_TERRACES = [
   {id:'middle',y:32,h:3,level:1,stairs:[[36,42],[10,14]],name:'Market Steps'}
 ];
 const placements = {
- orrakaiSouthGate:[36,44],orrakaiEastGate:[66,28],orrakaiFrontierRoadGate:[36,6],orrakaiGuildClerk:[33,12],warden:[45,43],
+ orrakaiSouthGate:[36,44],orrakaiEastGate:[66,28],orrakaiFrontierRoadGate:[36,6],orrakaiGuildClerk:[33,12],warden:[38,37],
  orrakaiNoticeBoard:[40,26],orrakaiFrontierRoadBoard:[46,7],frontierRoadQuartermaster:[43,6],frontierRoadWatch:[7,6],
  orrakaiMarket:[33,25],orrakaiFoodStall:[40,23],orrakaiMarketVendor:[32,26],orrakaiBank:[20,26],orrakaiBanker:[21,25],
  orrakaiBlacksmith:[50,26],smith:[52,27],orrakaiAlchemist:[49,39],orrakaiAlchemistApprentice:[50,38],
@@ -42,7 +42,7 @@ const placements = {
  covenantPhysician:[24,38],covenantReliefSister:[44,39],covenantPeacekeeper:[15,40],maskedOrrakaiChild:[18,40],
  orrakaiGraveTender:[9,13],covenantTeacher:[23,12],covenantHistorian:[21,12],covenantEnvoy:[21,14],
  orrakaiCaravanMemorial:[8,16],orrakaiBurnedLedger:[41,14],orrakaiGuildRunner:[38,24],orrakaiRoadPorter:[44,36],
- orrakaiBreadCarrier:[34,30],orrakaiLampTender:[45,30],orrakaiNorthSign:[32,6],orrakaiSouthSign:[41,43],
+ orrakaiBreadCarrier:[34,30],orrakaiLampTender:[45,30],orrakaiNorthSign:[32,6],orrakaiSouthSign:[33,42],
  'auth-orrakai-workyard-resource':[60,28],'auth-orrakai-garden-resource':[60,41],'auth-orrakai-refuge-hearth':[13,39]
 };
 const fixtures = ['capitalExit','travelRouteGate','guildClerk','marketStall','bankService','blacksmithService','alchemistService','classTrainerService','arenaGate','shrine'];
@@ -133,7 +133,9 @@ export function reconstructOrrakai(world){
  ['smith-sign','workshopSign',55,31,{service:'blacksmith'}],['craft-sign','workshopSign',10,31,{service:'craftsman'}],
  ['well','well',31,27],['stall-sacks','sacks',32,23],['stall-barrels','barrels',41,21],
  ['market-bench','bench',41,29],['market-crates','crateStack',42,23],['notice','noticePapers',40,27],
- ['caravan','supplyWagon',44,40],['relief-cart','sickWagon',10,38],['caravan-crates','crateStack',43,42],
+ // Unload in the east yard. The two rows outside the shop stay open
+ // all the way around its west corner to the Market Steps.
+ ['caravan','supplyWagon',63,37],['relief-cart','sickWagon',10,38],['caravan-crates','crateStack',65,40],
  ['relief-supply','medicineCrates',12,40],['relief-banner','banner',15,37,{color:'#e9dcbd'}],
  ['dummy-a','practiceDummy',51,9],['dummy-b','practiceDummy',55,8],['training-rack','weaponRack',60,9],
  ['memorial','memorialStone',7,14],['grave-a','freshGrave',7,10],['grave-b','freshGrave',9,10]
@@ -145,13 +147,13 @@ export function reconstructOrrakai(world){
    return [left-margin,right+1+margin,upper?y-.5:y+h+.5];
  };
  // Use the open landing where lower roofs or stalls would conceal a post.
- const lampPairs=[[31.5,41.5,42.5],landingPair(middle,0),landingPair(upper,0,{upper:true}),
+ const lampPairs=[[31.5,40.5,42.5],landingPair(middle,0),landingPair(upper,0,{upper:true}),
    landingPair(upper,1,{upper:true}),landingPair(middle,1,{upper:true,margin:2.5}),[31.5,41.5,6.5]];
  for(const [i,[left,right,y]] of lampPairs.entries()){
    prop('light-'+(i*2),'lantern',left-.5,y-.5,{lanternFacing:1,scale:1.15});
    prop('light-'+(i*2+1),'lantern',right-.5,y-.5,{lanternFacing:-1,scale:1.15});
  }
- for(const [i,[x,y]] of [[30,43],[42,43],[29,18],[45,18]].entries())prop('banner-'+i,'banner',x,y,{color:'#793e3b',accent:'#c2a36c'});
+ for(const [i,[x,y]] of [[30,43],[40,43],[29,18],[45,18]].entries())prop('banner-'+i,'banner',x,y,{color:'#793e3b',accent:'#c2a36c'});
  // Large furnishings have physical footprints. Service anchors remain on the open customer side.
  const solidProps=new Set(['forge','anvil','weaponRack','crateStack','bankChest','contractTable','mapTable','alchemyTable','infirmaryCot','well','supplyWagon','sickWagon']);
  for(const o of world.objects.filter(o=>o.id.startsWith('orrakai-kit-')&&solidProps.has(o.propType))){
@@ -173,11 +175,11 @@ export function reconstructOrrakai(world){
 export function ensureOrrakaiStoryNpcPositions(world){
  if(world?.mode!=='capital')return world;
  ensureOrrakaiWatchPosts(world);
- // The square's eastern approach is in direct view from the apothecary door.
+ // Mael stands just east of the South Gate approach, off the arrival lane.
  // The Cardinal receives visitors on the sanctuary's quiet front terrace.
- for(const [id,x,y,dirX] of [['warden',45,43,1],['lightwardenCaelenObject',13,17,1]]){
+ for(const [id,dirX] of [['warden',-1],['lightwardenCaelenObject',1]]){
   const npc=world.objects.find(o=>o.id===id);if(!npc)continue;
-  Object.assign(npc,{...point(x,y),stationary:true,ambientWander:false,forceLabel:true,hideLabel:false,labelPriority:20,dirX,dirY:0});
+  Object.assign(npc,{...point(...placements[id]),stationary:true,ambientWander:false,forceLabel:true,hideLabel:false,labelPriority:20,dirX,dirY:0});
   delete npc.wanderTargetX;delete npc.wanderTargetY;
  }
  return world;

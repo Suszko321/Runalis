@@ -27,9 +27,9 @@ export const STORY_QUESTS = {
         objectives: [{ type: 'talk', npcId: 'maraVell', required: 1, label: 'Speak with Mara Vell' }]
       },
       {
-        id: 'findWardenMael', title: 'The Covenant Infirmary',
+        id: 'findWardenMael', title: 'The South Gate',
         text: 'Find the warden responsible for Orrakai\'s defenses.',
-        objectives: [{ type: 'talk', npcId: 'wardenMael', required: 1, label: 'Find Warden Mael near the Covenant infirmary' }]
+        objectives: [{ type: 'talk', npcId: 'wardenMael', required: 1, label: 'Find Warden Mael just inside the South Gate' }]
       },
       {
         id: 'aidPlagueTents', title: 'Aid the Plague Tents',

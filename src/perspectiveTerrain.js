@@ -174,11 +174,9 @@ export function sceneGeometry(renderer,c,game){
    else floor(ground,a,b,z,32,32,ground==='river' ? .95 : 1,z1);
   }
   if(wall){
-   // Cull complete perimeter blocks between the boom and its anchor. A
-   // fragment cut through the parapet would leave spurs in the foreground.
-   const behind=(a+16-p.x)*c.sin-(b+16-p.y)*c.cos;
-   const foregroundWall=town&&Math.abs((a+16-p.x)*c.cos+(b+16-p.y)*c.sin)<112;
-   if(!c.indoor&&(foregroundWall||exterior||t.steamhallSurface==='curtain')&&behind< -20)continue;
+   // Orrakai's camera already stops at solid tiles. Keep the shop and
+   // curtain walls alongside the shoulder continuous when looking west.
+   if(t.steamhallSurface==='curtain'&&!c.indoor&&(a+16-p.x)*c.sin-(b+16-p.y)*c.cos< -20)continue;
    const base=Math.min(z,z1,z2,z3)-.6;
    if(w.mode==='act1Opening'){
     if((a+b)%64===0)prop('pine',a+15,b+15,z,116,214);
@@ -292,7 +290,7 @@ export function sceneGeometry(renderer,c,game){
    light(door+sign*53,F+12,z+58,.83);
   }
   if(house.name)labels.push({x:door,y:F+4,h:z+91,text:house.name});
-  block(wall,L,B,z+97,R-L,F-B,42,1);
+  block(wall,L,B,z+97,R-L,F-B,42,1,true,town);
   block(stone,L-4,B-4,z+92,R-L+8,F-B+8,7,1.14);
   block(stone,L-6,B-6,eave-4,R-L+12,F-B+12,5,.73);
   for(let k=L+37;k<R-25;k+=72){

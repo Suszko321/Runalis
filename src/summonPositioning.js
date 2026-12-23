@@ -121,6 +121,16 @@ export function findCompanionRoom(s,p,w,desired,now,anchor=p){
   return crowd===0;
  };
  if(inspect(desired.x,desired.y))return best;
+ // At a doorway, file in along the open path behind the player before
+ // considering the flanks. Never choose a slot on the far side of a wall.
+ if(desired.trail&&anchor===p){
+  const {dx,dy,back,across}=desired.trail;
+  for(let d=back;d>=36;d-=28){
+   for(const lateral of [across,across*.45,0]){
+    if(inspect(p.x-dx*d-dy*lateral,p.y-dy*d+dx*lateral))return best;
+   }
+  }
+ }
  // Look for genuinely empty nearby floor; narrow passages can use a fallback
  // with some crowding, rather than choosing inaccessible slots beyond a wall.
  for(const radius of [20,40,64,96])for(let i=0;i<12;i++){

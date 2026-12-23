@@ -6270,6 +6270,9 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
   assignCompanionFormation(player,now);
   if(player.summons.some(s=>s?.faeSpiritRole&&s.alive!==false&&s.hp>0))updateFaeFollowFormation(player,world,dt);
 
+  // Close ranks when the owner draws aggro even if the target is still
+  // out of the trailing companions' personal detection range.
+  const engaged=player.summons.length>0&&world?.enemies?.length>0&&getHostileCombatEnemies(player,world).length>0;
   const graveMotion = new Map();
   const petalMotion = new Map();
   for (const summon of player.summons) {
@@ -6283,7 +6286,7 @@ export function updateSummons(dt, player, world, log, now = performance.now() / 
 
     if (summon.expiresAt && summon.expiresAt <= now) { summon.alive=false; continue; }
     if(summon.kind==='wolf' && (summon.mythicalSetPieces||0)!==(getMythicalSetCounts(player).beastSovereign||0)){summon.alive=false;summon.dismissed=true;continue;}
-    updateSummon(summon, player, world, dt, now, log);
+    updateSummon(summon, player, world, dt, now, log, engaged);
     if(summon.alive!==false){
       finishWaveriderMotion(summon,waveriderBefore,dt);
       // Sample navigation before formation separation so a planted summon
@@ -6336,7 +6339,7 @@ function startEndedSummonGroupCooldowns(player, log, now) {
   }
 }
 
-function updateSummon(summon, player, world, dt, now, log) {
+function updateSummon(summon, player, world, dt, now, log, engaged) {
   summonOwners.set(summon,player);
   summon.kindTag = 'summon';
   if(!updateFaeSpiritWard(summon,now)&&summon.buffs?.defense?.timer>0)summon.buffs.defense.timer=Math.max(0,summon.buffs.defense.timer-dt);
@@ -6368,7 +6371,8 @@ function updateSummon(summon, player, world, dt, now, log) {
   updateElderThornbeastPresence(summon, player, world, dt, now);
 
   if (Math.hypot(summon.x-player.x,summon.y-player.y)>650) {
-    const point=findCompanionRoom(summon,player,world,companionFollowPoint(summon,player),now);
+    const slot=companionSlot(world,player,summon,engaged)??companionFollowPoint(summon,player);
+    const point=findCompanionRoom(summon,player,world,slot,now);
     summon.x=point.x;summon.y=point.y;summon.targetEnemyId=null;
   }
   if(summon.kind==='seaNymph'){
@@ -6413,7 +6417,7 @@ function updateSummon(summon, player, world, dt, now, log) {
   }
 
   summon.targetEnemyId = null;
-  followPlayer(summon, player, world, dt, now);
+  followPlayer(summon, player, world, dt, now, engaged);
 }
 
 function applyThornbeastPassiveHeal(summon, player, world, dt, now, log) {
@@ -6499,8 +6503,8 @@ function moveSummonToward(summon,player,world,dx,dy,dt,remaining=Infinity) {
   }
 }
 
-function followPlayer(summon, player, world, dt, now) {
-  const slot=companionSlot(world,player,summon)??companionFollowPoint(summon,player);
+function followPlayer(summon, player, world, dt, now, engaged) {
+  const slot=companionSlot(world,player,summon,engaged)??companionFollowPoint(summon,player);
   const room=findCompanionRoom(summon,player,world,slot,now);
   const point=companionNavigationPoint(summon,world,room,now);
   const desiredX=point.x,desiredY=point.y;

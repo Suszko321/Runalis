@@ -88,7 +88,9 @@ const origin = 'http://orrakai.test';
       const southDoors = world.buildings.filter(b => b.y === 36).map(b => {
         const x = (b.x + b.door + 1) * TILE;
         const y = (b.y + b.h) * TILE + 16;
-        return canCross(x, y, -52) && !canWalk(x, y + TILE);
+        const width = b.id === 'alchemist' ? 2 : 1;
+        return canCross(x, y, -52) && canWalk(x, y + (width - 1) * TILE) &&
+          !canWalk(x, y + width * TILE);
       });
       const stairs = world.terraces.flatMap(t => t.stairs.map(([left, right]) =>
         [left + .5, right + .5].every(x => canCross(x * TILE, (t.y - .5) * TILE, (t.h + 1) * TILE))));

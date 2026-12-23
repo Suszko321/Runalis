@@ -595,7 +595,7 @@ export function talk(game, npc) {
 export function talkWarden(game) {
   const warden=(game.world?.objects||[]).find(o=>o.npcId==='wardenMael'||o.id==='warden');
   if(warden)openDialogue(game.dialogue,warden,game.player,game.world);
-  else game.log('Warden Mael: "Bring what you witnessed to the infirmary. I will compare it with the patrol reports."');
+  else game.log('Warden Mael: "Meet me just inside the South Gate. I will compare it with the patrol reports."');
 }
 
 export function talkSmith(game) {

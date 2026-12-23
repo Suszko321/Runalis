@@ -39,7 +39,7 @@ export function prepareContacts(game,visible){
  if(game.developerModeOptions||game.onlineSession?.role||w.mode==='pvpArena'||game.caravanCinema){
   grids.delete(w);return;
  }
- const g={cells:new Map(),actors:new Map(),owner:p,orbit:!!game.input?.shoulderView};
+ const g={cells:new Map(),actors:new Map(),owner:p,orbit:!!game.input?.shoulderView,view:game.orbit};
  grids.set(w,g);
  const nearby=o=>Math.abs(o.x-p.x)<1150&&Math.abs(o.y-p.y)<1150;
  const party=[p,...(p.coop?.players||[])];
@@ -65,10 +65,19 @@ export function prepareContacts(game,visible){
   else if(shape)register(g,o,shape,'prop');
  }
 }
-export function companionSlot(w,p,s){
+export function companionSlot(w,p,s,engaged=false){
  const g=grids.get(w);
  if(!g?.orbit||g.owner!==p)return null;
  const i=s.companionIndex||0,row=Math.floor(i/2),side=i%2?1:-1;
+ // Travel in two files just behind the camera. Use its heading even
+ // when the player strafes or looks around independently of movement.
+ if(!engaged&&!g.view?.lock){
+  const yaw=g.view?.yaw??Math.atan2(p.dirX||0,-(p.dirY??1));
+  const dx=Math.sin(yaw),dy=-Math.cos(yaw);
+  const back=(g.view?.zoom||180)+12+row*78;
+  const across=18+side*(55+rad(s));
+  return {x:p.x-dx*back-dy*across,y:p.y-dy*back+dx*across,trail:{dx,dy,back,across}};
+ }
  const lateral=side*(58+Math.min(30,rad(s))+(row%2)*16),ahead=8-row*35;
  const len=Math.hypot(p.dirX,p.dirY)||1;
  return {x:p.x+(p.dirX*ahead-p.dirY*lateral)/len,y:p.y+(p.dirY*ahead+p.dirX*lateral)/len};
