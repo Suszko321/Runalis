@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {createOrbit,cameraFrame,steerOrbit,toggleView,turnOrbit,cameraClearance} from '../src/orbitCamera.js';
+import {isPassable,isActorPositionPassable,hasCastPath} from '../src/world.js';
+import {createContinentalRuntime} from '../src/continentStreaming.js';
 
 let time=1000;
 Object.defineProperty(globalThis,'performance',{value:{now:()=>time},configurable:true});
@@ -21,6 +23,54 @@ const span=a=>Math.max(...a)-Math.min(...a);
 const delta=a=>Math.max(...a.slice(1).map((x,i)=>Math.abs(x-a[i])));
 const column=(arr,key)=>arr.map(row=>row[key]);
 const round=x=>Math.round(x*100)/100;
+// Passing a trunk must produce the same shot as the identical open path.
+// Include both tree indexes and a real wall beyond the trees.
+function forestRoute(hz,source,wallBehind=false){
+ const g=room('overworld'),w=g.world,p=g.player,frames=[];
+ const trees=[{x:665,y:680,size:1.3},{x:694,y:619,size:1},{x:786,y:630,size:1.1}];
+ if(source==='echoryn')w.echorynTreeBuckets=new Map([['1,1',trees]]);
+ if(source==='continent'){
+  const objects=trees.map((tree,i)=>({...tree,id:'tree-'+i,decorative:true,
+   propType:i===1?'continentWillow':'continentPine',artWidth:tree.size*100}));
+  w.continentRuntime=createContinentalRuntime(w,{objects,enemies:[]});
+ }
+ if(source)for(const t of trees){
+  assert(!isPassable(w,t.x,t.y)&&!isActorPositionPassable(w,t.x,t.y),'walked through a trunk');
+  assert(!hasCastPath(w,t.x-30,t.y,t.x+30,t.y),'cast through a trunk');
+ }
+ if(wallBehind)w.tiles[22]=Array(48).fill(wall);
+ for(let i=0;i<=hz*5;i++){
+  const t=i/hz;
+  p.y=wallBehind?560:Math.max(560,790-115*t);
+  p.x=640+Math.max(0,Math.min(2,t-2))*120;
+  g.orbit.yaw=Math.max(0,t-4)*Math.PI*2;
+  assert(isActorPositionPassable(w,p.x,p.y),'blocked test route');
+  frames.push(tick(g,hz));
+ }
+ return frames;
+}
+for(const hz of [30,60,120])for(const wallBehind of [false,true]){
+ const open=forestRoute(hz,null,wallBehind);
+ if(wallBehind)assert(open[0][5]<170,'wall behind tree missed');
+ for(const source of ['echoryn','continent']){
+  const path=forestRoute(hz,source,wallBehind);
+  const error=i=>Math.max(...path.map((frame,j)=>Math.abs(frame[i]-open[j][i])));
+  console.log({hz,source,wallBehind,rangeError:round(error(5)),pitchError:round(error(3)),sideError:round(error(0))});
+  assert(path.every((frame,j)=>frame.every((n,i)=>Math.abs(n-open[j][i])<1e-6)),'tree changed the camera');
+ }
+}
+
+// A forest edge is impassable underfoot even between its trunks.
+const edge=room('overworld'),cell={...ground,passable:false,forestWall:'grove'};
+edge.world.tiles[20][20]=cell;
+assert(!isPassable(edge.world,656,656));
+assert(!hasCastPath(edge.world,656,600,656,706));
+assert.equal(tick(edge)[5],180,'dense forest edge caught the camera');
+for(const obstacle of [{authoredBlocker:true},{structureId:'gate'},{biome:'cliff'},{biome:'wall'}]){
+ edge.world.tiles[20][20]={...cell,...obstacle};
+ assert(cameraClearance(edge.world,656,592,0,180)<.3,'grove bypassed a solid obstacle');
+}
+
 const metrics=[];
 for(const hz of [30,60,120]){
  const g=room(),p=g.player;

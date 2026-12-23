@@ -90,10 +90,11 @@ function lantern(m){
  tube(1,24,0,43,6,9,4,6);
  for(const dx of [-5,5])for(const dy of [-5,5])box(1,24+dx,dy,45,1.5,1.5,19);
 }
-function tree(pass,image,name,x,y,z,w,h,seed,near){
+export const isTreeProp=name=>name==='pine'||name==='oak'||name==='snag';
+function tree(pass,image,name,x,y,z,w,h,seed,near,cover){
  // Faceted trunks, buttress roots and splayed boughs carry fixed, folded
  // leaf clusters. Seed every bearing from the tree location, never yaw.
- const m=model(pass,x,y,z,seed,h/210);
+ const m=model(pass,x,y,z,seed,h/210,false,cover);
  const pine=name==='pine',barren=name==='snag',rect=sceneryRects[name];
  const r=pine?8:13;
  m.tube(4,0,0,-2,r*1.45,r,24,6);
@@ -221,10 +222,10 @@ function structure(m,name,sheet,rect,w,h){
  return true;
 }
 
-export function sceneProp(pass,name,x,y,z,w,h,lum,near){
+export function sceneProp(pass,name,x,y,z,w,h,lum,near,cover){
  const estate=estateRects[name],sheet=material(estate?'estate':'scenery');
  const bearing=((Math.floor(x)*37+Math.floor(y)*17)%71)*.087;
- if(['pine','oak','snag'].includes(name))return tree(pass,sheet,name,x,y,z,w,h,bearing,near);
+ if(isTreeProp(name))return tree(pass,sheet,name,x,y,z,w,h,bearing,near,cover);
  if(name==='cart')return wagon(model(pass,x,y,z,wagonBearing,h/110),near);
  if(['waypost','postings','standard'].includes(name))return signpost(model(pass,x,y,z,name==='standard'?0:.08,h/73),name);
  if(name==='lamp')return lantern(model(pass,x-10,y,z,0,h/90));

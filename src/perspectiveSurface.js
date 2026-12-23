@@ -59,14 +59,24 @@ void main(){
   gl_FragColor=vec4(mix(vec3(tex,tint.x),mist,smoothstep(130.,reach,distanceZ)),tint.y*opacity);
   return;
  }
+ // Tree coverage is encoded as 2..3. Keep the shadow intact and use
+ // one fixed 4x4 pixel mask across all faces. Overlapping leaves cannot
+ // fill the gaps or write depth over the player through a faded trunk.
+ if(tint.y>1.5 && tint.y<3. && sunPass!=1){
+  if(tint.y<2.03)discard;
+  vec2 p=mod(floor(gl_FragCoord.xy),4.);
+  vec2 lo=mod(p,2.),hi=floor(p*.5);
+  float a=mod(lo.x+lo.y,2.)*2.+lo.y;
+  float b=mod(hi.x+hi.y,2.)*2.+hi.y;
+  if((tint.y-2.)*16.<4.*a+b+.5)discard;
+ }
  vec4 px=texture2D(atlas,tex);
  if(px.a<.12)discard;
  if(sunPass==1){
   if(px.a<.65||abs(tint.y)<.9)discard;
   gl_FragColor=vec4(1.);return;
  }
- // Billboard centres share one horizontal depth. Remove an intervening
- // tree or vendor as a whole so its feet never remain after its crown.
+ // Billboard centres share one horizontal depth.
  if(dialogue>.5 && tint.y<0. && dot(place.xy-eye.xy,vec2(turn.y,-turn.x))<foreground)discard;
  if(tint.y< -1.1){
   if(dot(place.xy-eye.xy,vec2(turn.y,-turn.x))<foreground)discard;

@@ -129,13 +129,34 @@ export function getBiomeAtWorld(world, worldX, worldY) {
 // -----------------------------------------------------------------------------
 
 export function isPassable(world, worldX, worldY) {
+  return passableAt(world, worldX, worldY, false);
+}
+
+// The shoulder camera can hide foreground trees. Actors and spells still
+// collide with both the Echoryn forest and streamed continental trunks.
+export function isCameraPassable(world, worldX, worldY) {
+  return passableAt(world, worldX, worldY, true);
+}
+
+function passableAt(world, worldX, worldY, camera) {
   if (!world?.tiles?.length) return false;
 
-  const tileX = worldToTile(worldX);
-  const tileY = worldToTile(worldY);
+  const tile = getTileAtWorld(world, worldX, worldY);
+  if (!tile) return false;
+  // Dense groves have a movement boundary in addition to individual
+  // trunks. Only that boundary can be ignored, never an overlapping wall.
+  const grove = camera && world.mode==='overworld' && tile.forestWall && !isHardBlockedBiomeId(tile.biome) &&
+    !tile.authoredBlocker && !tile.structureId && !tile.houseId && !tile.steamhallSurface;
+  if (camera) {
+    if (tile.biome==='water'||tile.biome==='deepWater'||tile.rift) return true;
+    if (tile.biome==='wall'||tile.biome==='blocked'||
+      (tile.passable===false&&!tile.houseId&&!tile.steamhallSurface&&!grove)) return false;
+  }
   if(bellwadeGateBlocks(world,worldX,worldY)||pointInsideEncounterBarrier(world.encounterBarriers,worldX,worldY)||pointInsideEncounterBarrier(world.arenaBarriers,worldX,worldY))return false;
 
-  return isTilePassable(world, tileX, tileY,worldX,worldY)&&!nearbyEchorynTrees(world,worldX,worldY).some(t=>Math.hypot(worldX-t.x,worldY-t.y)<9*t.size)&&!world.continentRuntime?.blocksAt?.(worldX,worldY);
+  return tileAllowsPassage(world, tile, worldX, worldY, grove)
+    && (camera || !nearbyEchorynTrees(world,worldX,worldY).some(t=>Math.hypot(worldX-t.x,worldY-t.y)<9*t.size))
+    && !world.continentRuntime?.blocksAt?.(worldX, worldY, camera);
 }
 
 export function isActorPositionPassable(world, worldX, worldY, radius = 10) {
@@ -271,8 +292,10 @@ function moveActorCollisionStep(actor, world, deltaX, deltaY, safeRadius) {
 
 function pointInsideEncounterBarrier(barriers,x,y){if(!barriers)return false;for(const b of barriers)if(x>=b.x&&y>=b.y&&x<=b.x+b.w&&y<=b.y+b.h)return true;return false;}
 export function isTilePassable(world, tileX, tileY, worldX=(tileX+.5)*TILE,worldY=(tileY+.5)*TILE) {
-  const tile = getTile(world, tileX, tileY);
+  return tileAllowsPassage(world, getTile(world, tileX, tileY), worldX, worldY, false);
+}
 
+function tileAllowsPassage(world, tile, worldX, worldY, grove) {
   if (!tile) return false;
   if(steamhallGateBlocks(world,worldX,worldY))return false;
   if(tile.steamhallSurface==='hullDeck')return true;
@@ -290,7 +313,7 @@ export function isTilePassable(world, tileX, tileY, worldX=(tileX+.5)*TILE,world
 
   if (biome.passable === false) return false;
 
-  if (tile.passable === false) return false;
+  if (tile.passable === false && !grove) return false;
 
   return true;
 }

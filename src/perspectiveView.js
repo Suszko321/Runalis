@@ -44,7 +44,7 @@ const dressing={
  marketStall:['trade',126,98],noticeBoard:['postings',77,64],signpost:['waypost',41,69],
  smallBoulder:['slate',54,34],brokenWall:['rubble',78,55],ruinPillar:['pier',29,72],
  continentTower:['tower',152,245],pine:['pine',100,165],oak:['oak',147,174],willow:['oak',125,147],
- continentWillow:['oak',148,170],forestKit:['pine',110,187],deadRoot:['snag',128,141],
+ continentPine:['pine',112,180],continentWillow:['oak',148,170],forestKit:['pine',110,187],deadRoot:['snag',128,141],
  capitalExit:['arch',157,172],travelRouteGate:['gatehouse',159,185],
  dungeonChest:['coffer',49,38],dungeonStairs:['vault',95,110],dungeonExit:['arch',113,124],
  dungeonDoor:['oakDoors',62,83],dungeonEntrance:['vault',154,179],sideZoneEntrance:['arch',141,163],
@@ -167,7 +167,9 @@ function populate(game,r,c,g,actor){
   if(type==='dungeonDoor'&&(o.opened||o.open))continue;
   const item=dressing[type];
   if(item){
-   const [name,width,height]=item;
+   const [name,baseWidth,baseHeight]=item;
+   const width=type==='continentPine'?o.artWidth||baseWidth:baseWidth;
+   const height=type==='continentPine'?o.artHeight||baseHeight:baseHeight;
    if(o.kind==='capitalExit'||o.kind==='travelRouteGate'){
     // Leave the actual road opening clear between the gate posts.
     gateDepth(pass,o.x,o.y,z(o),179,143);

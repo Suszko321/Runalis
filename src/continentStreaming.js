@@ -183,13 +183,14 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   timer-=dt;if(timer<=0){timer=.5;collectInjected();captureContinentalState(game);retireTransient(party);activate(party,game.player);}
   updateRegion(game);
  }
- function blocksAt(x,y){
+ function blocksAt(x,y,ignoreTrees=false){
   if(landmarks.blocksAt(x,y))return true;
   const open=world.networkGuest?world.eastwatchOpen:hasEastwatchPassage(playerRef);
   if(!open){
    if(playerRef||world.networkGuest){if(!insideActOne(x,y))return true;}
    else if(eastwatchTile(Math.floor(x/TILE),Math.floor(y/TILE))==='gate')return true;
   }
+  if(ignoreTrees)return false;
   const cx=Math.floor(x/ENTITY_CHUNK_SIZE),cy=Math.floor(y/ENTITY_CHUNK_SIZE);
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const key=`${cx+dx},${cy+dy}`,c=chunks.get(key);if(c?.treeColliders.some(o=>!o.remove&&treeBlocks(o,x,y))||decoration.get(key)?.some(o=>treeBlocks(o,x,y)))return true;}
   return false;

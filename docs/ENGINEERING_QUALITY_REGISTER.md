@@ -1,5 +1,11 @@
 # RUNALIS engineering quality register
 
+## Runalis 2D · Forest camera movement
+
+- Reproduced a separate shoulder camera problem after the combat and wall fixes. The shoulder, arm and corner probes still queried walking collision for Echoryn trunks, streamed pines and willows, and the impassable tiles between trees in dense woods. At 60 Hz an otherwise identical walk, strafe and orbit differed from open ground by up to 140.27 units of camera distance and 35.98 degrees of pitch.
+- Camera clearance now ignores those trees and woodland boundaries. Terrain, buildings, doors, the continental border and encounter barriers keep their collision checks. Walking and spell paths still use the original tree rules. The view fades a tree as a unit using a fixed pixel pattern across trunk, roots and canopy. The shadow pass keeps the tree. Streamed continental pines now have a visible model at their collision location.
+- In tools/verify-camera-stability.mjs the wooded and open routes now give matching camera frames at 30, 60 and 120 Hz, including a wall behind trees. Separate checks cover forest edges, overlapping obstacles, movement and spell blocking. The browser visibility test measured 8,800 changed pixels ahead, 4,403 alongside and 5 behind in an 8,800-pixel sample. Six rendered views around an oak in Hollow Bell Thicket held distance at 180 and pitch at 0.239 radians. These checks do not establish comfort on every path. A solid wall can still require a quick camera adjustment.
+
 ## Runalis 2D · Third-person camera stability
 
 - Reproduced camera motion with a stationary player on 30730e6. A passing summon or opponent could add 0.43 radians of pitch and shorten camera distance by 12%. The camera also changed zoom during hit stop, tilted during heavy charge, and shifted its framing on acquiring or losing a lock. These automatic changes are removed. Lock rotation has a speed limit in third person, while targeting still uses the opponent's current coordinates.

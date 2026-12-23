@@ -1,6 +1,6 @@
 import {courtTile,renderCourt} from './veyreignInterior.js';
 import {crossed} from './worldMesh.js';
-import {sceneProp} from './sceneryModels.js';
+import {sceneProp,isTreeProp} from './sceneryModels.js';
 import {TILE} from './data.js';
 import {floorHeight,waterTile} from './surfaceElevation.js';
 import {fortressCell,renderFortresses} from './overworldForts.js';
@@ -115,11 +115,27 @@ export function sceneGeometry(renderer,c,game){
   pass.batch(image).face([x-dx,y-dy,z+height],[x+dx,y+dy,z+height],[x+dx,y+dy,z],[x-dx,y-dy,z],
    u/image.width,v/image.height,(u+s)/image.width,(v+t)/image.height,lum,opacity);
  }
+ // Fade a whole tree over the last few steps past its trunk, including
+ // its branches and roots. Measure from the actual eye-to-hero line so
+ // orbiting and backing up don't leave a canopy in front of the lens.
+ function treeCover(x,y,width){
+  const ahead=(x-p.x)*c.sin-(y-p.y)*c.cos;
+  const depth=(p.x-c.x)*c.sin-(p.y-c.y)*c.cos;
+  const t=Math.min(1,Math.max(0,-ahead/Math.max(1,depth)));
+  const side=Math.abs((x-p.x+(p.x-c.x)*t)*c.cos+(y-p.y+(p.y-c.y)*t)*c.sin);
+  // The upper boughs are wider at eye height than at the player's feet.
+  const margin=width*(.32+.18*t)+6+10*t;
+  const fade=Math.max((ahead+14)/46,(side-margin)/42);
+  const k=Math.min(1,Math.max(0,fade));
+  return 2+k*k*(3-2*k);
+ }
  function prop(name,x,y,z,width,height,lum=1){
   const dx=x-p.x,dy=y-p.y;
   if(c.speaker&&((x-c.speaker.x)*c.sin-(y-c.speaker.y)*c.cos)< -8&&Math.abs((x-c.speaker.x)*c.cos+(y-c.speaker.y)*c.sin)<width*.56+28)return;
-  if(dx*c.sin-dy*c.cos< -9&&Math.abs(dx*c.cos+dy*c.sin)<width*.51+38)return;
-  if(sceneProp(pass,name,x,y,z,width,height,lum,dx*dx+dy*dy<390*390)!==false)return;
+  const fadeTree=!c.firstPerson&&isTreeProp(name);
+  if(!fadeTree&&dx*c.sin-dy*c.cos< -9&&Math.abs(dx*c.cos+dy*c.sin)<width*.51+38)return;
+  const cover=fadeTree?treeCover(x,y,width):undefined;
+  if(sceneProp(pass,name,x,y,z,width,height,lum,dx*dx+dy*dy<390*390,cover)!==false)return;
   const estate=estateRects[name];
   crossed(pass,material(estate?'estate':'scenery'),estate||sceneryRects[name],x,y,z,width,height,0,lum);
  }

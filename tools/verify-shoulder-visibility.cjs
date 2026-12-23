@@ -108,13 +108,39 @@ const {chromium}=require(process.env.RUNALIS_PLAYWRIGHT_MODULE||'playwright');
    p.abilityCharge={active:true,progress:.9,level:2,aimX:0,aimY:-1,abilityId:'graveSpark'};
    draw();const casting=hand(),unoccupied=centre();
    w.enemies=[{...foe,x:p.x,y:p.y-72}];draw();
-   return {seen:changed(empty,occupied),fallback,seenCharging,counts,
+   const results={seen:changed(empty,occupied),fallback,seenCharging,counts,
     firstPersonEnemy:changed(unoccupied,centre()),firstPersonHand:changed(exploring,casting)};
+
+   // Compare the same strip of sky through a pine in front of, alongside
+   // and behind the player. A foreground tree must leave the view clear.
+   g.orbit.firstPerson=false;p.abilityCharge=null;
+   const forest=g.world={...w,mode:'overworld',enemies:[],
+    tiles:w.tiles.map(row=>row.map(()=>({passable:true,biome:'grass'})))};
+   const tree={kind:'pine',x:p.x+26,y:p.y-46,size:1.15};
+   const strip=()=>ctx.getImageData(345,36,110,80).data;
+   await prepareWorldArt(draw);
+   const clear=strip();
+   forest.echorynTreeBuckets=new Map([['0,0',[tree]]]);
+   await prepareWorldArt(draw);
+   const ahead=changed(clear,strip());
+   tree.y=p.y-9;draw();
+   const beside=changed(clear,strip());
+   tree.y=p.y+150;draw();
+   const behind=changed(clear,strip());
+   if(g.orbit.range!==180)throw Error('tree shortened camera distance');
+   forest.echorynTreeBuckets.clear();
+   forest.objects=[{...tree,kind:'worldDressing',propType:'continentPine',
+    id:'forest-pine',y:p.y-46,decorative:true,interactable:false,artWidth:125,artHeight:190}];
+   draw();const pine=changed(clear,strip());
+   forest.objects[0].y=p.y+150;draw();
+   return {...results,ahead,beside,behind,pine,nearPine:changed(clear,strip())};
   });
   assert.deepEqual(errors,[]);
   assert(report.seen>40&&report.fallback>40&&report.seenCharging>40,JSON.stringify(report));
   assert(report.counts.length>=2&&report.counts.every(x=>x>100),JSON.stringify(report));
   assert(report.firstPersonEnemy>100&&report.firstPersonHand>100,JSON.stringify(report));
-  console.log('PASS host, urn, petals, foreground enemy, charge visibility and crowd overflow',report);
+  assert(report.ahead>1000&&report.beside>report.ahead*.12&&report.beside<report.ahead*.88,JSON.stringify(report));
+  assert(report.pine>1000&&report.behind<10&&report.nearPine<10,JSON.stringify(report));
+  console.log('PASS forest visibility, host, urn, petals, foreground enemy, charge visibility and crowd overflow',report);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

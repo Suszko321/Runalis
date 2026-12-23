@@ -37,10 +37,10 @@ function materials(){
  }
  return swatches=sheet;
 }
-export function model(pass,x,y,z,angle=0,scale=1,solid=false){
+export function model(pass,x,y,z,angle=0,scale=1,solid=false,cover){
  const s=Math.sin(angle)*scale,c=Math.cos(angle)*scale,b=pass.batch(materials());
  function pos(a,h,k){return [x+a*c-h*s,y+a*s+h*c,z+k*scale];}
- function face(i,A,B,C,D,light=1,alpha=solid?1:-1){
+ function face(i,A,B,C,D,light=1,alpha=cover??(solid?1:-1)){
   if(i===5){
    const w=Math.hypot(B[0]-A[0],B[1]-A[1],B[2]-A[2]),h=Math.hypot(D[0]-A[0],D[1]-A[1],D[2]-A[2]);
    if(Math.max(w,h)>37){
@@ -71,7 +71,7 @@ export function model(pass,x,y,z,angle=0,scale=1,solid=false){
    prev=top;last=bot;
   }
  }
- function image(sheet,rect,A,B,C,D,light=1,alpha=-1){
+ function image(sheet,rect,A,B,C,D,light=1,alpha=cover??-1){
   if(!sheet||!rect)return;
   const [u,v,w,h]=rect;
   pass.batch(sheet).face(A,B,C,D,(u+.5)/sheet.width,(v+.5)/sheet.height,(u+w-.5)/sheet.width,(v+h-.5)/sheet.height,light,alpha);

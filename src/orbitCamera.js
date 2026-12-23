@@ -1,5 +1,5 @@
 import {vitalityPose} from './actorReactions.js';
-import {hasCastPath,isPassable} from './world.js';
+import {hasCastPath,isPassable,isCameraPassable} from './world.js';
 import {floorHeight,boomCeiling} from './surfaceElevation.js';
 export {floorHeight};
 import {resolveActorCombatAim,writeCombatAimToInput,applyCombatAimFacing} from './combatAim.js';
@@ -136,13 +136,7 @@ export function cameraClearance(w,x,y,dx,dy){
  function clear(t){
   const u=x+t*dx,v=y+t*dy;
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-   const a=u+i*7,b=v+j*7;
-   const tile=w.tiles[Math.floor(b/32)]?.[Math.floor(a/32)];
-   if(!tile)return false;
-   if(tile.biome==='water'||tile.biome==='deepWater'||tile.rift)continue;
-   const masonry=tile.biome==='wall'||tile.biome==='blocked'||
-    (tile.passable===false&&!tile.houseId&&!tile.steamhallSurface);
-   if(masonry||!isPassable(w,a,b))return false;
+   if(!isCameraPassable(w,u+i*7,v+j*7))return false;
   }
   return true;
  }
