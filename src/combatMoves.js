@@ -21,6 +21,7 @@ import {weaponSpiritRecoveryAmount} from './weaponSpiritRecovery.js';
 import {assistAbilityAim} from './abilityAimAssist.js';
 import {activeFaeWings,FAE_WINGS} from './faeTuning.js';
 import { getMeleeLightCombo } from './meleeLightCombos.js';
+import {prepareFirstPersonMelee,steerFirstPersonMelee,firstPersonStep} from './shoulderCombat.js';
 // combatMoves.js
 // Runalis weapon moves, combos, aim direction, melee hitboxes, bow projectiles,
 // weapon kill attribution, hit feedback, knockback, and stagger.
@@ -60,6 +61,7 @@ import {
 
 import {
   hasCastPath,
+  hasLineOfSight,
   moveActorWithCollision
 } from './world.js';
 
@@ -800,6 +802,7 @@ function requestWeaponAttack(player, world, input, log, now, options = {}) {
   state.comboTimer=COMBO_RESET_TIME;
 
   const aim = getAimDirection(player, input);
+  if(input?.firstPersonView&&move.kind!=='projectile')prepareFirstPersonMelee(move,aim,input);
   const shotAim = move.kind === 'projectile' && (weaponType === 'grimoire' || weaponType === 'spiritFocus')
     ? assistAbilityAim(player, world, aim, move.projectileRange)
     : aim;
@@ -857,6 +860,7 @@ export function updateWeaponCombat(player, world, input, dt, now, log) {
   const move = state.attackMove;
 
   const previousElapsed = state.attackElapsed;
+  if(move.firstPersonMelee)steerFirstPersonMelee(state,move,input,dt);
   state.attackElapsed += dt;
   state.attackTimer -= dt;
 
@@ -1110,7 +1114,7 @@ function canQueueCombo(state) {
   if (!move) return false;
   if (move.lightCombo && move.finisher) return false;
 
-  const queueStart = move.lightCombo ? move.activeStart : Math.max(0,move.activeStart - .06);
+  const queueStart = move.lightCombo&&!move.firstPersonMelee ? move.activeStart : Math.max(0,move.activeStart - .06);
   const queueEnd = move.duration;
 
   return state.attackElapsed >= queueStart && state.attackElapsed <= queueEnd;
@@ -1352,13 +1356,18 @@ function updateAttackLunge(player, world, move, state, dt) {
   const remaining = Math.max(0, Number(state.attackLungeRemaining || 0));
   if (!move || remaining <= 0) return;
 
-  const lungeStart = Math.max(0, Number(move.lungeStart || 0));
-  const lungeEnd = Math.max(lungeStart + 0.06, Number(move.activeEnd || move.activeStart || move.duration || 0.3));
-  if (state.attackElapsed < lungeStart || state.attackElapsed > lungeEnd) return;
-
-  const lungeWindow = Math.max(0.06, lungeEnd - lungeStart);
-  const speed = Math.max(0, Number(move.lungeDistance || 0)) / lungeWindow;
-  const step = Math.min(remaining, speed * Math.max(0, Number(dt || 0)));
+  let travel;
+  if (move.firstPersonMelee) {
+    travel = firstPersonStep(move,state.attackElapsed,dt);
+  } else {
+    const lungeStart = Math.max(0, Number(move.lungeStart || 0));
+    const lungeEnd = Math.max(lungeStart + 0.06, Number(move.activeEnd || move.activeStart || move.duration || 0.3));
+    if (state.attackElapsed < lungeStart || state.attackElapsed > lungeEnd) return;
+    const lungeWindow = Math.max(0.06, lungeEnd - lungeStart);
+    const speed = Math.max(0, Number(move.lungeDistance || 0)) / lungeWindow;
+    travel = speed * Math.max(0, Number(dt || 0));
+  }
+  const step = Math.min(remaining,travel);
   if (step <= 0) return;
 
   const dirX = Number(state.attackDirX || 0);
@@ -1394,11 +1403,15 @@ function resolveMeleeHitbox(player, world, move, state, log) {
 
   for (const enemy of enemies) {
     if (!enemy || enemy.hp <= 0 || enemy.veyreignTransform!=null) continue;
+    if (move.firstPersonMelee && (enemy.dead || enemy.remove || enemy.alive===false || enemy.friendly ||
+        enemy.disposition==='friendly' || enemy.arenaDormant || enemy.invulnerable)) continue;
 
     const enemyId = getEnemyId(enemy);
     if (state.hitEnemyIds.includes(enemyId)) continue;
 
     if (!enemyInHitbox(player, enemy, move, state)) continue;
+    if(move.firstPersonMelee&&world.tiles?.length&&
+       !hasLineOfSight(world,player.x,player.y,enemy.x,enemy.y,{step:6}))continue;
 
     const damagePacket = calculateMoveDamage(player, move);
     applyEnemyDamage(player, world, enemy, damagePacket, move, state, log);
@@ -1412,32 +1425,40 @@ function enemyInHitbox(player, enemy, move, state) {
   const dy = enemy.y - player.y;
   const distance = Math.hypot(dx, dy);
   const enemyRadius = enemy.radius || enemy.r || 14;
-  move={...move,range:(move.range||46)*vampireMeleeReach(player)};
+  const range=(move.range||46)*vampireMeleeReach(player);
 
   if (move.kind === 'circle') {
-    const radius = move.radius || move.range || 40;
+    const radius = move.radius || range || 40;
     return distance <= radius + enemyRadius;
   }
 
+  if(move.firstPersonMelee&&(dx*state.attackDirX+dy*state.attackDirY<0||distance>range+enemyRadius))return false;
   if (move.kind === 'line') {
     return pointInDirectionalCapsule(
       dx,
       dy,
       state.attackDirX,
       state.attackDirY,
-      move.range || 56,
+      range || 56,
       move.width || 24,
       enemyRadius
     );
   }
 
+  // Catch a glancing cut on the near edge of a body without turning a
+  // forward strike into a hit on an opponent behind the player.
+  let arc=move.arcDegrees||70;
+  if(move.firstPersonMelee){
+    const edge=Math.asin(Math.min(1,enemyRadius/Math.max(1,distance)));
+    arc=Math.min(180,arc+2*Math.min(10,edge*180/Math.PI));
+  }
   return pointInArc(
     dx,
     dy,
     state.attackDirX,
     state.attackDirY,
-    move.range || 46,
-    move.arcDegrees || 70,
+    range || 46,
+    arc,
     enemyRadius
   );
 }
@@ -1737,6 +1758,7 @@ function applyEnemyDamage(player, world, enemy, damagePacket, move, state, log) 
   // Both melee swings and weapon projectiles reach this once per target hit.
   // Ability, summon and damage-over-time hits use separate damage paths.
   if (contributionDamage > 0) {
+    if(move.firstPersonMelee)move.firstPersonMelee.contactAt??=state.attackElapsed;
     player.spirit = Math.min(Math.max(0, player.maxSpirit || 0),
       Math.max(0, player.spirit || 0) + weaponSpiritRecoveryAmount(player,damagePacket.weaponType));
     if(move.kind!=='projectile')onOathkeeperMeleeContact(player,enemy,world,performance.now()/1000);

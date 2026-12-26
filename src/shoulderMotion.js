@@ -1,6 +1,7 @@
 // One timeline drives the wrist, torso, weapon and depth-tested trail.
 // Release coincides with the simulation's first active frame, even in hit stop.
 const unit=x=>Math.max(0,Math.min(1,x));
+export const STRIKE_CONTACT=.57;
 function ease(t){t=unit(t);return t*t*(3-2*t);}
 export function strikeMotion(move,elapsed,charged=false){
  const duration=move.duration||.5,start=move.activeStart??duration*.32;
@@ -10,7 +11,8 @@ export function strikeMotion(move,elapsed,charged=false){
  const launch=start*(heavy ? .68 : .53);
  const draw=charged?1:ease(elapsed/Math.max(.001,launch));
  const drive=unit((elapsed-launch)/Math.max(.001,start-launch));
- const swing=elapsed<start ? .57*drive*drive : .57+.43*(1-(1-unit((elapsed-start)/(end-start)))**2);
+ const swing=elapsed<start ? STRIKE_CONTACT*drive*drive :
+  STRIKE_CONTACT+(1-STRIKE_CONTACT)*(1-(1-unit((elapsed-start)/(end-start)))**2);
  const recovery=unit((elapsed-end)/Math.max(.01,duration-end));
  const rest=1-ease((recovery-(heavy ? .29 : .08))/(heavy ? .71 : .92));
  const load=draw*(1-swing)*rest,follow=swing*rest;

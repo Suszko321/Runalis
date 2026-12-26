@@ -1,6 +1,6 @@
 // Spell geometry lives in simulation coordinates. The same camera, depth
 // buffer and terrain heights apply to every strike, ward and particle.
-import {strikeMotion} from './shoulderMotion.js';
+import {strikeMotion,STRIKE_CONTACT} from './shoulderMotion.js';
 import {isCastPassable} from './world.js';
 import {flightLevel,floorHeight} from './surfaceElevation.js';
 import {getSubclassCombatState} from './subclassCombat.js';
@@ -184,22 +184,29 @@ export function spellMeshes(game,pass,scene){
   if(t>0&&t<1){
    const dir=Math.atan2(state.attackDirY,state.attackDirX);
    const r=limit(move.range||50,24,132),sweep=move.kind==='circle'?tau:(move.arcDegrees||90)*Math.PI/180;
+   const eye=game.orbit?.firstPerson&&move.firstPersonMelee;
+   // The first-person glove starts on the right for a positive stroke.
+   // Cross the reticle when the weapon becomes active, then follow through.
+   const direction=eye?-sign:sign;
    const color=heavy?0:6;
    if(heavy&&move.kind==='arc'){
     // A descending arc with a tapered tail high over the shoulder.
-    const stroke=u=>point(p.x,p.y,base+7+56*Math.cos(u*1.51),r*(.32+.66*Math.sin(u*1.7)),dir+sign*(u-.69)*.71);
+    const stroke=u=>point(p.x,p.y,base+7+56*Math.cos(u*1.51),r*(.32+.66*Math.sin(u*1.7)),
+     dir+direction*(u-(eye?STRIKE_CONTACT:.69))*.71);
     for(let j=0;j<6;j++){
      const hi=t*(1-j*.103),lo=hi-t*.103;
      ray(stroke(lo),stroke(hi),3-j*.49,3.5-j*.49,color,.81-j*.1,4);
     }
     crystal(...stroke(t),3,5,color,.86);
    }else if(move.kind==='line'){
-    const end=point(p.x,p.y,base+31,r*t,dir);
-    ray([p.x,p.y,base+31],end,2,1,color,.73);
+    const extension=eye?Math.min(1,t/STRIKE_CONTACT):t;
+    const end=point(p.x,p.y,base+31,r*extension,dir);
+    ray(point(p.x,p.y,base+31,eye?r*extension*.55:0,dir),end,eye?1.2:2,1,color,.73);
     crystal(...end,2,4,color,.84);
    }else{
-    const angle=dir+sign*sweep*(t-.5),trail=Math.min(.92,t*sweep);
-    hooped(p.x,p.y,base+37-18*t,r,3.6,color,.81,angle-(sign>0?trail:0),trail,9);
+    const phase=eye?(t<STRIKE_CONTACT?t/STRIKE_CONTACT/2:.5+(t-STRIKE_CONTACT)/(2*(1-STRIKE_CONTACT))):t;
+    const angle=dir+direction*sweep*(phase-.5),trail=Math.min(.92,phase*sweep);
+    hooped(p.x,p.y,base+37-18*t,r,eye?2:3.6,color,eye ? .63 : .81,angle-(direction>0?trail:0),trail,9);
     const end=point(p.x,p.y,base+40-18*t,r,angle);
     crystal(...end,2,5,color,.87);
    }

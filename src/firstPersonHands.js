@@ -49,7 +49,8 @@ export function drawFirstPersonHands(game,actor){
  const profile=id&&getGearVisualProfile(id,ITEMS[id]||{},p.classId);
  const type=profile?.weaponType;
  const ranged=['bow','crossbow','spiritFocus','grimoire','eldritch'].includes(type);
- const swing=s?.attacking&&s.attackMove;
+ const defending=p.actionState?.blocking||p.actionState?.dashing;
+ const swing=s?.attacking&&!defending&&s.attackMove;
  const skill=action&&['melee','ranged'].includes(a.animationFamily);
  const walk=actor.isMoving?Math.sin(actor.walkTime):0;
  let x=.78+.013*walk,y=.94+.017*walk*walk+.006*Math.sin(now*2.8);
@@ -60,7 +61,33 @@ export function drawFirstPersonHands(game,actor){
   const heavy=s?.heavyChargeActive||m.heavy;
   const load=s?.heavyChargeActive?Math.min(1,(s.heavyChargeTime||0)/(s.heavyChargeThreshold||.45)):m.load;
   const {hit,follow,sign}=m;
-  if(ranged||type==='spear'||move.kind==='thrust'){
+  if(swing?.firstPersonMelee||s?.heavyChargeActive&&!ranged){
+   // At first contact the grip passes just under the sightline. Keep the
+   // follow-through visible until recovery, including thrusts and jabs.
+   const thrust=move.kind==='line'||!swing&&type==='spear';
+   if(thrust){
+    x+=.03*load-.16*hit-.15*follow;
+    y+=.035*load-(id ? .14 : .265)*hit-.035*follow;
+    angle+=.18*load-.09*hit-.21*follow;
+   }else if(heavy){
+    x-=.1*load+.135*hit+.185*follow;
+    y-=.245*load+.105*hit-.045*follow;
+    angle+=.51*load-.15*hit-.72*follow;
+   }else{
+    const reverse=sign<0;
+    x-=.38*(reverse?load:follow)+.045*hit;
+    y-=.12*load+.135*hit+.025*follow;
+    angle+=reverse?-.96*load+.62*follow:.55*load-.92*follow;
+   }
+   // A brief wrist deflection on confirmed damage shares the simulation's
+   // hit stop. A miss keeps its full arc, and the camera stays steady.
+   const contact=move.firstPersonMelee?.contactAt;
+   if(contact!=null){
+    const kick=Math.max(0,1-(s.attackElapsed-contact)/(heavy ? .17 : .115))**2;
+    angle+=sign*kick*(heavy ? .19 : .125);
+    x+=sign*kick*.022;y+=kick*(heavy ? .038 : .023);
+   }
+  }else if(ranged||type==='spear'||move.kind==='thrust'){
    x-=.18*hit+.09*load;y-=.17*hit+.06*load;
    angle+=.2*load-.26*hit;
   }else if(heavy){

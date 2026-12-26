@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis · First-person weapon reach and commitment
+
+- On 632a462 the first-person sword missed a centered radius-14 target at 89 world pixels and the spear missed at 111. In the same Edge scene both attacks connected after the change. The first sword cut now reaches 67 pixels before footwork and target radius, up from 48. The spear jab reaches 95, up from 68.
+- Solo first-person melee uses 1.4 times the weapon's reach rounded to the nearest pixel. The attack owns its reach through view changes. Aim can turn during wind-up within a smaller angle for heavy strikes and finishers. The active swing holds its direction. Contact checks include the near edge of the target, forward direction and world sight. Holding back removes the automatic step. Other views, projectiles, skill range, costs, attack windows, damage and saves retain their existing rules.
+- First-person combo taps can queue up to 60 ms before the active window. Guard during recovery and buffered dodges take priority over the next cut. A neutral backstep retains the direction chosen at input. The glove reacts to confirmed damage, and the slash and thrust trails cross the reticle with the first active frame.
+- verify-first-person-melee.mjs covers light and heavy attacks, moving targets, switching views, walls, gates, guard, backstep, friendly and dormant targets, and steps at 20, 30, 60 and 120 updates per second. Edge exercised F7, lock-on, strafing, an actual attack and the return to shoulder view. Visual sampling covered sword, spear and maul. The combo suite passed for 73 weapons and 219 heavy baselines. Also passed the production build, 16 engineering checks, orbit, combat foundation, aim, weapon stance, melee rig, staff and weapon Spirit recovery checks. Physical gamepads and touch hardware were not tested.
+
 ## Runalis · Sea Nymph cropping in perspective
 
 - Reproduced on 4096aa7. The perspective renderer packed Sea Nymphs into ordinary 124-pixel cells nearby and 96-pixel cells farther away. At mastery 50 an idle Sunken Nymph retained 3,416 of 4,038 visible pixels nearby and 2,596 at a distance. All three forms lost part of their heads. This occurred when packing the character, independently of spell rendering.

@@ -2563,6 +2563,7 @@ class RunalisGame {
   updateInputMovement(dt=1/60) {
     const third=orbitActive(this);
     this.input.shoulderView=third;
+    this.input.firstPersonView=third&&this.orbit.firstPerson;
     const primary = this.getPrimaryControllerInput();
     let dx = 0;
     let dy = 0;

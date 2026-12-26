@@ -57,13 +57,15 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
   await page.keyboard.down('F7');
   await page.keyboard.down('F7'); // key repeat must not bounce out
   await page.keyboard.up('F7');
-  await wait(()=>reviewGame().orbit.firstPerson&&reviewGame().orbit.lock);
+  await wait(()=>reviewGame().orbit.firstPerson&&reviewGame().orbit.lock&&reviewGame().input.firstPersonView);
   await page.mouse.wheel(0,120);
   await page.keyboard.down('a');
   await wait(()=>Math.abs(reviewGame().input.moveY)>.45);
   await page.keyboard.up('a');
+  await page.evaluate(()=>{reviewGame().player.equipment.weapon='orvaneBellblade';});
   await page.mouse.down();await page.waitForTimeout(70);await page.mouse.up();
-  await wait(()=>reviewGame().player.combatState.attackId>0);
+  await wait(()=>reviewGame().player.combatState.attackId>0&&reviewGame().player.combatState.attackMove?.firstPersonMelee);
+  assert.equal(await page.evaluate(()=>reviewGame().player.combatState.attackMove.range),67);
   await page.waitForTimeout(800);
   assert(await page.evaluate(()=>!reviewGame().orbit.unavailable));
   assert.equal(await page.evaluate(()=>reviewGame().orbit.zoom),zoom);
@@ -83,7 +85,7 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8768';
   await wait(()=>reviewGame().orbit.eyePitch<-.12);
   await page.keyboard.up('ArrowUp');
   await page.keyboard.press('F7');
-  await wait(()=>!reviewGame().orbit.classic&&!reviewGame().orbit.firstPerson&&reviewGame().orbit.focus);
+  await wait(()=>!reviewGame().orbit.classic&&!reviewGame().orbit.firstPerson&&!reviewGame().input.firstPersonView&&reviewGame().orbit.focus);
   assert.deepEqual(errors,[]);
   console.log('PASS open-world streaming, lock release, assets and WebGL');
  }finally{await browser.close();}
