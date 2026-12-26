@@ -19,7 +19,7 @@ export function packAuthoredTiles(tiles){
  return {width,height,bytes:biome.byteLength+region.byteLength+elevation.byteLength+flags.byteLength+variant.byteLength,get(x,y){if(x<0||y<0||x>=width||y>=height)return null;const i=y*width+x,f=flags[i];return {biome:biomes[biome[i]],region:regions[region[i]],elevation:elevation[i],variant:variant[i],...(f&3?{passable:!!(f&1)}:{}),...(f&4?{bridge:true}:{}),...(f&8?{echorynClearing:true}:{}),...extra.get(i)};}};
 }
 export function createContinentalTiles(authored,{structures=[],clearings=[]}={}){
- const cache=new Map(),overrides=new Map(),rowCache=new Map();let generated=0,lastCX=-1,lastCY=-1,lastChunk=null;
+ const cache=new Map(),overrides=new Map(),rowCache=new Map();let revision=0,generated=0,lastCX=-1,lastCY=-1,lastChunk=null;
  const bucket=24,index=new Map();
  for(const r of [...CONTINENT_ROADS,...CONTINENT_RIVERS]){
   for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],pad=r.width/2+2;for(let y=Math.floor((Math.min(a[1],b[1])-pad)/bucket);y<=Math.floor((Math.max(a[1],b[1])+pad)/bucket);y++)for(let x=Math.floor((Math.min(a[0],b[0])-pad)/bucket);x<=Math.floor((Math.max(a[0],b[0])+pad)/bucket);x++){const k=`${x},${y}`,arr=index.get(k)||[];if(!arr.includes(r))arr.push(r);index.set(k,arr);}}
@@ -74,6 +74,14 @@ export function createContinentalTiles(authored,{structures=[],clearings=[]}={})
   if(y<2&&!t.roadId){t.biome='cliff';t.passable=false;}
   return t;
  }
+ // A horizon sample must not load or evict a collision chunk, or move
+ // the LRU cursor used by nearby actors. Still honor authored overrides.
+ function sample(x,y){
+  if(x<0||y<0||x>=CONTINENT_WIDTH||y>=CONTINENT_HEIGHT)return null;
+  const override=overrides.get(y*CONTINENT_WIDTH+x);if(override)return override;
+  const n=TERRAIN_CHUNK_TILES,chunk=cache.get(`${Math.floor(x/n)},${Math.floor(y/n)}`);
+  return chunk?.[(y%n)*n+x%n]||generate(x,y);
+ }
  function get(x,y){
   if(x<0||y<0||x>=CONTINENT_WIDTH||y>=CONTINENT_HEIGHT)return null;
   const override=overrides.get(y*CONTINENT_WIDTH+x);if(override)return override;
@@ -85,7 +93,7 @@ export function createContinentalTiles(authored,{structures=[],clearings=[]}={})
   }
   const i=(y%TERRAIN_CHUNK_TILES)*TERRAIN_CHUNK_TILES+x%TERRAIN_CHUNK_TILES;return chunk[i]||(chunk[i]=generate(x,y));
  }
- const row=y=>{if(rowCache.has(y))return rowCache.get(y);const a=new Array(CONTINENT_WIDTH),r=new Proxy(a,{get(target,k){if(integer(k))return get(Number(k),y);if(k==='toJSON')return ()=>null;return Reflect.get(target,k);},has(target,k){return integer(k)?Number(k)<CONTINENT_WIDTH:Reflect.has(target,k);},set(target,k,v){if(integer(k)){overrides.set(y*CONTINENT_WIDTH+Number(k),v);return true;}return Reflect.set(target,k,v);}});rowCache.set(y,r);return r;};
+ const row=y=>{if(rowCache.has(y))return rowCache.get(y);const a=new Array(CONTINENT_WIDTH),r=new Proxy(a,{get(target,k){if(integer(k))return get(Number(k),y);if(k==='toJSON')return ()=>null;return Reflect.get(target,k);},has(target,k){return integer(k)?Number(k)<CONTINENT_WIDTH:Reflect.has(target,k);},set(target,k,v){if(integer(k)){revision++;overrides.set(y*CONTINENT_WIDTH+Number(k),v);return true;}return Reflect.set(target,k,v);}});rowCache.set(y,r);return r;};
  const tiles=new Proxy(new Array(CONTINENT_HEIGHT),{get(target,k){if(integer(k)){const y=Number(k);return y<CONTINENT_HEIGHT?row(y):undefined;}if(k==='toJSON')return ()=>null;return Reflect.get(target,k);},has(target,k){return integer(k)?Number(k)<CONTINENT_HEIGHT:Reflect.has(target,k);}});
- return {tiles,get,set(x,y,t){overrides.set(y*CONTINENT_WIDTH+x,t);},stats(){return {residentChunks:cache.size,maxChunks:MAX_COLLISION_CHUNKS,generatedChunks:generated,packedBytes:authored.bytes,overrideCells:overrides.size,virtualTiles:CONTINENT_WIDTH*CONTINENT_HEIGHT};},clear(){cache.clear();lastChunk=null;lastCX=lastCY=-1;}};
+ return {tiles,get,sample,get revision(){return revision;},set(x,y,t){revision++;overrides.set(y*CONTINENT_WIDTH+x,t);},stats(){return {residentChunks:cache.size,maxChunks:MAX_COLLISION_CHUNKS,generatedChunks:generated,packedBytes:authored.bytes,overrideCells:overrides.size,virtualTiles:CONTINENT_WIDTH*CONTINENT_HEIGHT};},clear(){cache.clear();lastChunk=null;lastCX=lastCY=-1;}};
 }

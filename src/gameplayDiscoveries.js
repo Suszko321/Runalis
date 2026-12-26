@@ -4,6 +4,7 @@ import {isActorPositionPassable,hasLineOfSight} from './world.js';
 import {MYTHICAL_SETS} from './mythicalEquipmentData.js';
 import {addQuestText} from './floatingText.js';
 import {playSfx} from './audioSystem.js';
+import {overlooks} from './overlookData.js';
 
 const materials=new Set(['blackironOre','arcaneDust','graveSilver','thornsilkFiber','spiritwoodSplinter','lumenQuartz','tideglassCrystal','oathsteelShard','towerFragment']);
 const mythical=new Map(Object.values(MYTHICAL_SETS).flatMap(set=>set.pieces.map(id=>[id,set.name])));
@@ -47,7 +48,9 @@ export const GAMEPLAY_DISCOVERIES=Object.freeze([
  {id:'roadless-supply-roll',anchor:'poi-bandit-road-camp',name:'Oilcloth Supply Roll',rewards:[['ironScrap',3],['sturdyHardwood',2]],guardRadius:250,scrollChance:.12,journal:'Tool-quality hardwood and salvaged iron: useful for strengthening equipment without replacing it.'},
  {id:'grave-mason-recess',anchor:'poi-grave-mound',name:'Grave-Mason’s Recess',rewards:[['paleEssence',1],['gravecap',2]],guardRadius:180,clue:'poi-old-hollow-den',journal:'The mason recorded a path toward the old blighted den. Burial remnants bear the sign of the Veil of the Blighted Star: seek its weapon, helm and talisman together.'},
  {id:'mire-blackiron-seam',anchor:'poi-mire-watchpost',name:'Blue-veined Blackiron',kind:'ore',itemId:'blackironOre',requiredLevel:10,respawnTime:1200},
- {id:'ritual-surveyor-case',anchor:'poi-red-seal-ritual',name:'Ritual Surveyor’s Case',rewards:[['arcaneDust',2],['oathsteelShard',1]],guardRadius:280,rare:true,journal:'Last Dawn records sketch the Ashen Executioner’s weapon, cuirass and greaves. Each carries the same insignia; their greater power awakens when the three are assembled.'}
+ {id:'ritual-surveyor-case',anchor:'poi-red-seal-ritual',name:'Ritual Surveyor’s Case',rewards:[['arcaneDust',2],['oathsteelShard',1]],guardRadius:280,rare:true,journal:'Last Dawn records sketch the Ashen Executioner’s weapon, cuirass and greaves. Each carries the same insignia; their greater power awakens when the three are assembled.'},
+ ...overlooks.map(o=>({id:o.id+'-cache',anchor:'continent-'+o.id+'-marker',name:o.cache,
+  rewards:o.rewards,journal:o.journal,clue:o.clue,offsets:[[1,-1],[-1,-1]]})),
 ]);
 export function composeGameplayDiscoveries(world){
  const objects=world.objects||[];
@@ -55,7 +58,7 @@ export function composeGameplayDiscoveries(world){
   const id=`discovery-${spec.id}`;if(objects.some(o=>o.id===id))continue;
   const anchor=objects.find(o=>o.id===spec.anchor);if(!anchor)continue;
   let point=null;
-  for(const [dx,dy] of [[2,2],[-2,2],[3,-1],[-3,-1],[0,3],[1,1],[-1,0]]){
+  for(const [dx,dy] of spec.offsets||[[2,2],[-2,2],[3,-1],[-3,-1],[0,3],[1,1],[-1,0]]){
    const x=anchor.x+dx*32,y=anchor.y+dy*32;
    if(isActorPositionPassable(world,x,y,13)&&hasLineOfSight(world,anchor.x,anchor.y,x,y)&&!objects.some(o=>o.interactable!==false&&o.kind!=='poiMarker'&&Math.hypot(o.x-x,o.y-y)<30)){point={x,y};break;}
   }

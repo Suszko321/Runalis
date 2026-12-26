@@ -3,15 +3,26 @@ import {setInteractionSight} from './interactionRange.js';
 import {vitalityPose} from './actorReactions.js';
 import {hasCastPath,isPassable,isCameraPassable} from './world.js';
 import {floorHeight,boomCeiling} from './surfaceElevation.js';
+import {horizonReach} from './continentalHorizon.js';
 export {floorHeight};
 import {resolveActorCombatAim,writeCombatAimToInput,applyCombatAimFacing} from './combatAim.js';
 
-const EYE_PITCH=.09;
+const EYE_PITCH=.058;
+// A horizontal minimum for portrait play, vertical minimum for landscape.
+// Preserve the original conversation lens and ease into it with the shot.
+function lens({width,height},eye,blend){
+ const travel=Math.max(width*.31,Math.min(width*(eye?.59:.63),height*(eye?.67:.78)));
+ const close=eye?Math.min(width*.72,height*.76)*1.12:Math.min(width*.79,height*.97);
+ return travel+(close-travel)*blend;
+}
+function viewReach(w){
+ return w.continentRuntime?.terrain?.sample?horizonReach:w.mode==='overworld'?1810:1200;
+}
 const bound=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export function createOrbit(){
  const mode=preferredPerspective();
- return {yaw:0,pitch:.239,zoom:180,range:180,classic:mode==='Topdown',firstPerson:mode==='First Person',eyePitch:EYE_PITCH,lock:null,world:null};
+ return {yaw:0,pitch:.17,zoom:180,range:180,classic:mode==='Topdown',firstPerson:mode==='First Person',eyePitch:EYE_PITCH,lock:null,world:null};
 }
 export function orbitActive(game){
  return perspectiveAvailable(game)&&!game.orbit.classic;
@@ -90,7 +101,7 @@ export function turnOrbit(v,dx,dy){
  if(v.firstPerson){
   if(!v.lock)v.eyePitch=bound(v.eyePitch+dy,-.86,1.18);
  }
- else v.pitch=bound(v.pitch+dy,-.065,.59);
+ else v.pitch=bound(v.pitch+dy,-.23,.72);
 }
 export function localToWorld(yaw,x,y){
  return {x:x*Math.cos(yaw)-y*Math.sin(yaw),y:x*Math.sin(yaw)+y*Math.cos(yaw)};
@@ -211,10 +222,10 @@ function eyeFrame(game,shot,blend,npc){
   yaw+=wrap(bearing+.23-yaw)*blend;
   pitch+=(.075-pitch)*blend;
  }
- const f=Math.min(canvas.width*.72,canvas.height*.76)*(1+.12*blend);
+ const f=lens(canvas,true,blend);
  return projectFrame({firstPerson:true,x,y,z,yaw,cos:Math.cos(yaw),sin:Math.sin(yaw),
   cp:Math.cos(pitch),sp:Math.sin(pitch),f,cut:0,foreground:0,blend,speaker:npc||null,
-  reach:w.mode==='overworld'?1810:1200,court:!!w.dungeonState?.veyreign,
+  reach:viewReach(w),court:!!w.dungeonState?.veyreign,
   indoor:['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode)},canvas);
 }
 
@@ -260,11 +271,11 @@ export function cameraFrame(game){
  followAxis(focus,'x','leadX',p.x,follow,dt);
  followAxis(focus,'y','leadY',p.y,follow,dt);
  followAxis(focus,'z','leadZ',heightAt,10.5,dt);
- const width=game.canvas.width,height=game.canvas.height;
+ const width=game.canvas.width;
  // Hold the player's chosen shot through impacts, charge-ups, lock changes
  // and passing characters. Only solid scenery can push in the camera.
- const normal=bound(v.pitch,-.055,.59)*(1-blend)+.066*blend;
- const f=Math.min(width*.79,height*.97);
+ const normal=bound(v.pitch,-.23,.72)*(1-blend)+.066*blend;
+ const f=lens(game.canvas,false,blend);
  const target=shot?.npc||focus;
  const ax=focus.x+(target.x-focus.x)*blend,ay=focus.y+(target.y-focus.y)*blend;
  // A smoothed focus can lag through a corner or a newly shut door. Start
@@ -315,7 +326,10 @@ export function cameraFrame(game){
  const ratio=focus.arm,dist=length*ratio;
  v.range=span*ratio;
  const near=bound((112-dist)/96,0,1),tight=near*near*(3-2*near);
- const followZ=(focus.z+44)*(1-blend)+(floorHeight(w,target.x,target.y)+32)*blend;
+ // Keep the road ahead of the hero visible below the horizon. Return to
+ // the usual head pivot as the arm tucks under a doorway or against a wall.
+ const pivotHeight=44+(w.mode==='overworld'?16*(1-tight):0);
+ const followZ=(focus.z+pivotHeight)*(1-blend)+(floorHeight(w,target.x,target.y)+32)*blend;
  const indoor=['dungeon','interior','adventurersLounge','maraHouse'].includes(w.mode);
  const ceiling=indoor?(w.dungeonState?.veyreign?201:121):w.mode==='overworld'?
   boomCeiling(pivotX,pivotY,followZ+8,dx*ratio,dy*ratio):Infinity;
@@ -332,9 +346,13 @@ export function cameraFrame(game){
  const roof=Math.min(ceiling,followZ+180);
  focus.roof=Math.min(roof,roof+((focus.roof??roof)-roof)*decay);
  const z=Math.min(ceiling,Math.max(floor,Math.min(focus.roof,Math.max(focus.floor,wanted))));
- const pitch=Math.min(1.12,Math.atan2(z-followZ-Math.min(rise,16*tight),Math.max(1,dist*Math.cos(normal))));
+ const aim=Math.min(1.12,Math.atan2(z-followZ-Math.min(rise,16*tight),Math.max(1,dist*Math.cos(normal))));
+ // On a backslope the floor can lift the eye above its orbit. Let the
+ // player look up independently without pushing the eye into the ground.
+ const freeLook=bound(-normal/.18,0,1)*(1-tight);
+ const pitch=aim+(Math.min(aim,normal)-aim)*freeLook;
  const cp=Math.cos(pitch),sp=Math.sin(pitch);
- const c={reach:w.mode==='overworld'?1810:1200,x:pivotX+dx*ratio,y:pivotY+dy*ratio,z,
+ const c={reach:viewReach(w),x:pivotX+dx*ratio,y:pivotY+dy*ratio,z,
   court:!!w.dungeonState?.veyreign,speaker:npc||null,blend,yaw,cos,sin,cp,sp,f,cut:dist-4,indoor};
  projectFrame(c,game.canvas);
  c.cut=c.project(ax,ay,heightAt+28).depth-9;

@@ -10,11 +10,31 @@ import {packAuthoredTiles,createContinentalTiles} from './continentTiles.js';
 import {createContinentalRuntime} from './continentStreaming.js';
 import {enemyXPForLevel} from './enemyProgression.js';
 import {routeDistance} from './echorynGeography.js';
+import {overlooks,overlookTrails} from './overlookData.js';
 import {spaceNavStoneNetwork} from './navStoneNetwork.js';
 import {composeGameplayDiscoveries} from './gameplayDiscoveries.js';
 import {identifySurfaceHouses,houseCell,installHouse} from './houseLayout.js';
 import {createEastwatchResidents,EASTWATCH_LANDMARK,EASTWATCH_ROADS} from './eastwatchBorder.js';
 import {CONTINENT_VERSION,CONTINENT_WIDTH,CONTINENT_HEIGHT,CONTINENT_REGIONS,CONTINENT_ROADS,CONTINENT_RIVERS,CONTINENT_LAKES,CONTINENT_ESCARPMENTS,CONTINENT_SPAWNS,migrateContinentalPosition,continentEcologyAt} from './continentDefinition.js';
+// Windows through the forest connect specific bends in the roads to a
+// roofline or a saddle. Remove both trunk and collider before bucketing.
+const views=[
+ [[12,11],[25,43],[30,60]],[[21,21],[46,31],[68,36]],
+ [[34,42],[60,37]],[[54,56],[71,69],[106,88]],
+ [[130,92],[170,79]],[[190,93],[228,100],[251,102]],
+ [[261,100],[313,80]],[[448,84],[488,85],[558,86]],
+ [[473,93],[510,96],[560,90]],[[501,103],[553,101]],
+ [[525,114],[566,108]],[[438,350],[461,342]],
+ [[457,354],[499,359],[550,387]],[[502,363],[560,391]],
+ [[531,374],[560,382]],[[520,199],[511,177]]
+].map(points=>({points}));
+function keepWoodland(t){
+ const x=t.x/TILE,y=t.y/TILE;
+ if(views.some(line=>routeDistance(x,y,line)<4.2))return false;
+ // Break up close rows along through roads. Keep the deep woods intact.
+ if((Math.imul(Math.floor(t.x),31)^Math.floor(t.y))%3===0)return true;
+ return !CONTINENT_ROADS.some(r=>r.points[0][0]<640&&routeDistance(x,y,r)<r.width/2+4);
+}
 let blueprint=null;
 const copy=value=>JSON.parse(JSON.stringify(value));
 const critical=o=>o.npcId||o.questId||o.poiId||o.majorPoiId||o.kind?.endsWith('Entrance')||['capitalGate','navStone','campfire','shrine','worldSecret','worldCache','worldRelic','poiInvestigation'].includes(o.kind);
@@ -60,9 +80,10 @@ function buildBlueprint(){
  const houseIds=new Set(houses.map(o=>o.id));
  const structures=allStructures.filter(s=>!houseIds.has(s.id));
  const packed=packAuthoredTiles(echoryn.tiles);
- const echorynRoadIds=['orrakai-south-approach',...EASTWATCH_ROADS];
+ const echorynRoadIds=['orrakai-south-approach',...EASTWATCH_ROADS,...overlookTrails.filter(r=>r.points[0][0]<640).map(r=>r.id)];
  const newRoads=CONTINENT_ROADS.filter(r=>echorynRoadIds.includes(r.id));
- const trees=echoryn.echorynTrees.filter(t=>!newRoads.some(r=>routeDistance(t.x/TILE,t.y/TILE,r)<r.width/2+2)&&!navStones.some(s=>Math.hypot(t.x-s.x,t.y-s.y)<(['nav-hearthmereFrontier-ashenOrchard','nav-hearthmereFrontier-demonCultLair','nav-hearthmereFrontier-castleVeyr'].includes(s.id)?6:3)*TILE)&&
+ const trees=echoryn.echorynTrees.filter(t=>keepWoodland(t)&&!newRoads.some(r=>routeDistance(t.x/TILE,t.y/TILE,r)<r.width/2+2)&&!navStones.some(s=>Math.hypot(t.x-s.x,t.y-s.y)<(['nav-hearthmereFrontier-ashenOrchard','nav-hearthmereFrontier-demonCultLair','nav-hearthmereFrontier-castleVeyr'].includes(s.id)?6:3)*TILE)&&
+  !overlooks.some(o=>Math.hypot(t.x/TILE-o.x,t.y/TILE-o.y)<8)&&
   !houses.some(o=>houseCell(o.house,Math.floor(t.x/TILE),Math.floor(t.y/TILE))||
    Math.abs(t.x-o.house.doorX)<TILE&&Math.abs(t.y-(o.house.y+o.house.h)*TILE)<TILE));
  const treeBuckets=new Map();for(const t of trees)for(let by=Math.floor((t.y-20)/512);by<=Math.floor((t.y+20)/512);by++)for(let bx=Math.floor((t.x-20)/512);bx<=Math.floor((t.x+20)/512);bx++){const key=`${bx},${by}`,bucket=treeBuckets.get(key)||[];bucket.push(t);treeBuckets.set(key,bucket);}

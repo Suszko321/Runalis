@@ -5,6 +5,7 @@ import {TILE} from './data.js';
 import {makeEnemy} from './overworldUtils.js';
 import {configureEncounterEnemy,geographicEncounterProfile} from './encounterData.js';
 import {dressEasternRoads} from './easternRoads.js';
+import {overlooks} from './overlookData.js';
 import {dressAct2Overworld} from './act2Overworld.js';
 
 const SCENE_VERSION=1;
@@ -311,5 +312,6 @@ export function createContinentalScenes(){
 
 
  dressEasternRoads({site,art,resource,interactive,sign,enemies,stone,hearth});
+ for(const o of overlooks)site(o.id,o.name,o.x,o.y+2,o.region||'hearthmereFrontier',o.lore,7);
  return {version:SCENE_VERSION,objects,enemies,locations,navStones,encounterAreas,structures,clearings};
 }

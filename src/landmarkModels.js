@@ -69,7 +69,8 @@ export function landmarkBuilding(pass,s,scene){
  }
  if(orchard)orchardGable(m,{r,d,eave,peak});
  m.box(1,0,-d*.5,peak-1,8,d+28,6);
- if(type==='chapel'||type==='spire'||type==='watchtower'){
+ if(s.crown)roofLandmark(m,s.crown,-d/2,peak);
+ else if(type==='chapel'||type==='spire'||type==='watchtower'){
   m.tube(5,0,-d*.55,peak-25,r*.38,r*.33,w*.28,8);
   m.tube(1,0,-d*.55,peak-25+w*.28,r*.45,0,w*(type==='spire'?.49:.28),8);
  }else if(type==='observatory'){
@@ -84,4 +85,63 @@ export function landmarkBuilding(pass,s,scene){
   box(-r*.6,-d*.73,h,20,21,peak-h+18,.82);
  }
  light(x,y+14,z+45,.73);
+}
+
+// The long-distance identifier is part of the roof structure. Its bearing,
+// base and height are identical from the trail and from inside the yard.
+function roofLandmark(m,kind,y,peak){
+ const stone=5,iron=1,brass=6,glass=7;
+ const tube=(mat,x,z,r,R,h,light=1)=>m.tube(mat,x,y,peak+z,r,R,h,8,light);
+ const finial=(x,z,h)=>{
+  tube(iron,x,z,23,12,h*.32,1.15);
+  tube(iron,x,z+h*.32,13,1,h*.68);
+  tube(brass,x,z+h-3,3,1,15);
+ };
+ if(kind==='choir'){
+  for(const side of [-1,1]){
+   const x=side*44,h=side<0?95:142;
+   tube(stone,x,-58,21,15,h+58);
+   tube(brass,x,h-8,17,19,9);
+   finial(x,h,82);
+  }
+  return;
+ }
+ tube(stone,0,-39,39,28,84);
+ tube(iron,0,40,30,38,9);
+ tube(brass,0,49,37,34,4);
+ if(kind==='dial'){
+  for(const angle of [0,Math.PI*.5]){
+   const at=(theta,r)=>m.pos(Math.cos(angle)*Math.cos(theta)*r,y+Math.sin(angle)*Math.cos(theta)*r,peak+112+Math.sin(theta)*r);
+   for(let j=0;j<24;j++){
+    const a=j*Math.PI/12,b=a+Math.PI/12;
+    m.face(brass,at(a,60),at(b,60),at(b,54),at(a,54),1.3);
+   }
+  }
+  tube(brass,0,51,6,3,133);
+  tube(glass,0,95,7,19,17,1.55);
+  tube(glass,0,112,19,7,17,1.6);
+ }else if(kind==='crown'){
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4,x=28*Math.sin(a),v=y+28*Math.cos(a);
+   m.tube(iron,x,v,peak+50,12,1,88+31*Math.sin(i*3.8),5,1,x*.54,(v-y)*.54);
+  }
+  tube(glass,0,53,14,5,61,1.46);
+ }else if(kind==='needle'){
+  tube(stone,0,53,33,22,93);
+  tube(brass,0,146,22,30,11);
+  tube(glass,0,157,19,10,44,1.4);
+  finial(0,201,132);
+ }else{
+  const bell=kind==='bell';
+  for(const dx of [-25,25])for(const dy of [-20,20])m.box(iron,dx,y+dy,peak+51,8,8,80);
+  tube(iron,0,129,41,37,7);
+  if(bell){
+   tube(brass,0,72,29,19,14);tube(brass,0,86,18,13,30);
+   tube(brass,0,116,13,6,13);tube(iron,0,62,5,4,25);
+   tube(iron,0,136,48,13,46);tube(brass,0,182,9,2,25);
+  }else{
+   tube(glass,0,54,16,19,75,1.65);
+   tube(brass,0,136,37,21,13);finial(0,149,76);
+  }
+ }
 }

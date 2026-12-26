@@ -23,7 +23,9 @@ void main(){
  vec3 d=point-eye;
  float across=dot(d.xy,turn.xy), forward=dot(d.xy,vec2(turn.y,-turn.x));
  float depth=turn.z*forward-turn.w*d.z;
- gl_Position=vec4(across*lens.x,(turn.z*d.z+turn.w*forward)*lens.y,depth*1.002-6.006,depth);
+ // Three-pixel near plane, 12,003-pixel far plane. Include the corners
+ // of the terrain patch in a diagonal view, even at maximum arm length.
+ gl_Position=vec4(across*lens.x,(turn.z*d.z+turn.w*forward)*lens.y,depth*1.0005-6.0015,depth);
  if(sunPass==1)gl_Position=vec4(lightPlane(point),-point.z/512.,1.);
  tex=uv;place=point;tint=paint;distanceZ=depth;
 }`;
@@ -109,7 +111,14 @@ void main(){
   float track=smoothstep(.23,.72,wear);
   px.rgb=mix(turf,px.rgb,track)*(.84+.16*abs(2.*track-1.));
  }
+ // Light aerial perspective across the detailed foreground, then a
+ // slower falloff for ridgelines. Use ground range so turning the camera
+ // doesn't pull the same landmark in and out of mist at the screen edge.
  float fog=smoothstep(130.,reach,distanceZ);
+ if(reach>2000.){
+  float range=length(place.xy-eye.xy);
+  fog=.30*smoothstep(240.,2130.,range)+.70*smoothstep(1550.,reach,range);
+ }
  float pool=0.;
  for(int i=0;i<5;i++){
   vec3 delta=place-lights[i].xyz;
@@ -208,7 +217,25 @@ function createSunMap(gl){
  return {target,map};
 }
 
+// Wrap the painted panorama in its original direction. Crossfade a short
+// overlap once so cloud banks and birds aren't mirrored at east and west.
+function skyBand(image){
+ const overlap=Math.round(image.width*.12);
+ const strip=document.createElement('canvas');
+ strip.width=image.width-overlap;strip.height=image.height;
+ const ctx=strip.getContext('2d');
+ ctx.drawImage(image,-strip.width,0);
+ const fade=ctx.createLinearGradient(0,0,overlap,0);
+ fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
+ ctx.globalCompositeOperation='destination-in';
+ ctx.fillStyle=fade;ctx.fillRect(0,0,strip.width,strip.height);
+ ctx.globalCompositeOperation='destination-over';
+ ctx.drawImage(image,0,0);
+ return strip;
+}
+
 export function createPerspectiveSurface(){
+ let painting,skyline;
  const canvas=document.createElement('canvas');
  const gl=canvas.getContext('webgl',{alpha:true,antialias:false,depth:true,premultipliedAlpha:true});
  if(!gl)return null;
@@ -300,8 +327,9 @@ export function createPerspectiveSurface(){
    const horizon=h*.5-c.f*c.sp/c.cp;
    // A wider upward look can reveal the edge of the short sky panorama.
    // Keep the skyline on the horizon and its horizontal bearing fixed.
-   const band=Math.round(.84*c.f),sw=band*3;
-   const sh=c.firstPerson?Math.max(band,Math.ceil(horizon/.92)):band;
+   if(painting!==sky){skyline=skyBand(sky);painting=sky;}
+   const band=Math.round(.84*c.f),sw=Math.round(Math.PI*c.f);
+   const sh=Math.max(band,Math.ceil(horizon/.92));
    const y=Math.round(horizon-sh*.92);
    // Extend the lower treeline under distant edges and outside the map.
    // A perspective floor approaches this horizon at infinite distance.
@@ -310,8 +338,7 @@ export function createPerspectiveSurface(){
    ctx.fillStyle=lower;ctx.fillRect(0,y+sh-1,w,h);
    const x=Math.round(w/2-(c.yaw/Math.PI+.5)*sw);
    for(let i=Math.floor(-x/sw);i*sw+x<w;i++){
-    ctx.save();ctx.translate(x+i*sw+(i%2?sw:0),y);
-    ctx.scale(i%2?-1:1,1);ctx.drawImage(sky,0,0,sw,sh);ctx.restore();
+    ctx.drawImage(skyline,x+i*sw,y,sw,sh);
    }
   }
   ctx.drawImage(canvas,0,0,w,h);ctx.restore();

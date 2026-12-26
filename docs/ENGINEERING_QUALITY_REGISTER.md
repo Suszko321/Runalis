@@ -1,5 +1,12 @@
 # RUNALIS engineering quality register
 
+## Runalis · Continental sightlines and elevated trails
+
+- On dc883d6 the outdoor fog reached its limit at 1,810 pixels. Terrain visibility stopped at 1,840 pixels plus the object radius, and the projection clipped at roughly 3,003 pixels. In Edge at 804 × 450 the horizontal fields of view measured 85° over the shoulder and 99° at eye level. The portrait eye view measured 70° at 400 × 760.
+- The continental view now uses a 192-tile landscape range with an eight-tile outer mesh joined to the detailed ground. Actors and collisions keep their existing residency. Scenery sampling reads terrain overrides without generating collision chunks. Nearby terrain cells are reused across movement and refreshed on tile writes. The two landscape lenses measured 98° and 106° in the same captures. The portrait eye view measured 81°.
+- Eight optional trails lead to named overlooks with level courts, physical buildings, world caches and clues. They reuse the discovery and save systems. Black Pine Orrery and Vesper Lantern still require Eastwatch passage. The original Black Pine test placement produced a 67-pixel drop in half a tile at Pinewater. The final site is inland.
+- Passing contracts in verify-overlooks.mjs cover framing, uphill look, trail junctions, grades, actor clearance, foundations, caches, 512 shared mesh vertices, tree placement and stable chunk counts. The continental road, access, discovery, landmark, orbit, stability, reticle, melee, summon travel and river casting checks passed. Edge captures verified Wayfire Tor from the Blighted Road, Veyreign from Glass Vigil and the Last Dawn entrance. These observations cover selected bearings, without a device performance guarantee.
+
 ## Runalis · First-person weapon reach and commitment
 
 - On 632a462 the first-person sword missed a centered radius-14 target at 89 world pixels and the spear missed at 111. In the same Edge scene both attacks connected after the change. The first sword cut now reaches 67 pixels before footwork and target radius, up from 48. The spear jab reaches 95, up from 68.

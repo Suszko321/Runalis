@@ -46,14 +46,18 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   }
   return chunk;
  }
- function decorations(chunk){
-  if(decoration.has(chunk.id)){const value=decoration.get(chunk.id);decoration.delete(chunk.id);decoration.set(chunk.id,value);return value;}
-  const out=[];totalLoads++;
+ function decorations(chunk,woodsOnly=false){
+  if(!woodsOnly&&decoration.has(chunk.id)){const value=decoration.get(chunk.id);decoration.delete(chunk.id);decoration.set(chunk.id,value);return value;}
+  const out=[],read=woodsOnly?terrain.sample:terrain.get;
+  if(!woodsOnly)totalLoads++;
   for(let y=chunk.cy*ENTITY_CHUNK_TILES+3;y<(chunk.cy+1)*ENTITY_CHUNK_TILES;y+=7)for(let x=chunk.cx*ENTITY_CHUNK_TILES+3;x<(chunk.cx+1)*ENTITY_CHUNK_TILES;x+=7){
    if(x<640&&y<480)continue;
-   const seed=hash(x,y),px=x+(seed-.5)*3,py=y+(hash(y,x)-.5)*3,t=terrain.get(Math.floor(px),Math.floor(py));
-   if(!t||t.rift||t.scorch!=null||t.ford||t.passable===false||t.houseId||t.continentClearing||t.roadId||t.bridge||t.terraceStyle||t.terraceApproach||world.continentClearings.some(c=>Math.hypot(px-c.x,py-c.y)<c.r+2))continue;
-   const eco=continentEcologyAt(px,py),road=continentRoadAt(px,py);if(road)continue;
+   const seed=hash(x,y),px=x+(seed-.5)*3,py=y+(hash(y,x)-.5)*3;
+   const eco=continentEcologyAt(px,py);
+   if(woodsOnly&&['marsh','aureate','ascension'].includes(eco))continue;
+   const t=read(Math.floor(px),Math.floor(py));
+   if(!t||t.rift||t.scorch!=null||t.ford||t.passable===false||t.houseId||t.continentClearing||t.roadId||t.bridge||t.terraceStyle||t.terraceApproach||world.continentClearings.some(c=>Math.abs(px-c.x)<c.r+2&&Math.hypot(px-c.x,py-c.y)<c.r+2))continue;
+   if(continentRoadAt(px,py))continue;
    let propType=eco==='highland'?'continentPine':eco==='marsh'?'continentReedBed':eco==='aureate'?'continentFarm':eco==='ascension'?'continentRuin':'continentPine';
    // Broad bands give each valley a recognizable plant community as the road crosses it.
    // Limit the kit to a handful of native sizes so adjacent views reuse the same art.
@@ -94,7 +98,21 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
    // lean toward the broken network. Background variation is deterministic.
    out.push({id:`terrain-detail-${x}-${y}`,kind:'worldDressing',propType,x:Math.round(px*TILE),y:Math.round(py*TILE),artWidth:kitSize?.[0]??(eco==='marsh'?95:100+seed*55),artHeight:kitSize?.[1]??(eco==='marsh'?74:130+seed*80),fadeBehind:!!kitSize,variant:Math.floor(seed*4),style:eco==='highland'||t.grove?'pass':eco==='marsh'?'fen':eco==='ascension'?'cosmic':region.id==='imperialHeartlands'?'imperial':'aureate',decorative:true,interactable:false,hideLabel:true,drawRadius:280});
   }
+  if(woodsOnly)return out.filter(o=>o.propType==='continentPine');
   decoration.set(chunk.id,out);if(decoration.size>MAX_DECORATION_CHUNKS)decoration.delete(decoration.keys().next().value);return out;
+ }
+ // Vista foliage never enters the live chunks or their tree collider
+ // lists. Reuse only the overlap with the immediately preceding view.
+ function horizonWoods(x,y,previous){
+  const woods=new Map(),radius=112,n=ENTITY_CHUNK_TILES;
+  if(x+radius<640&&y+radius<480)return woods;
+  for(let cy=Math.floor((y-radius)/n);cy<=Math.floor((y+radius)/n);cy++)
+   for(let cx=Math.floor((x-radius)/n);cx<=Math.floor((x+radius)/n);cx++){
+    if(cx<0||cy<0||cx*n>=world.width||cy*n>=world.height)continue;
+    const id=cx+','+cy;
+    woods.set(id,previous?.get(id)??decorations({id,cx,cy},true));
+   }
+  return woods;
  }
  function collectInjected(){
   for(const e of world.enemies||[])if(!e.bellwadeCullMember&&!e.lastwatchTransient&&!byId.has(e.id)){register(e,'enemies');if(!e.dynamicEncounter)allEnemies.push(e);}
@@ -198,6 +216,6 @@ export function createContinentalRuntime(world,{objects,enemies,terrain}){
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const key=`${cx+dx},${cy+dy}`,c=chunks.get(key);if(c?.treeColliders.some(o=>!o.remove&&treeBlocks(o,x,y))||decoration.get(key)?.some(o=>treeBlocks(o,x,y)))return true;}
   return false;
  }
- return {chunks,allObjects,allEnemies,landmarks,terrain,activate,previewAt,refresh,update,blocksAt,findObject:id=>byId.get(id),register,stats:()=>({activeEntityChunks:activeKeys.size,logicalChunks:chunks.size,registeredEntities:byId.size,decorationChunks:decoration.size,maxDecorationChunks:MAX_DECORATION_CHUNKS,activeObjects:world.objects.length,activeEnemies:world.enemies.length,totalAuthoredObjects:allObjects.length,totalAuthoredEnemies:allEnemies.length,detailLoads:totalLoads,...terrain.stats()})};
+ return {chunks,allObjects,allEnemies,landmarks,terrain,horizonWoods,activate,previewAt,refresh,update,blocksAt,findObject:id=>byId.get(id),register,stats:()=>({activeEntityChunks:activeKeys.size,logicalChunks:chunks.size,registeredEntities:byId.size,decorationChunks:decoration.size,maxDecorationChunks:MAX_DECORATION_CHUNKS,activeObjects:world.objects.length,activeEnemies:world.enemies.length,totalAuthoredObjects:allObjects.length,totalAuthoredEnemies:allEnemies.length,detailLoads:totalLoads,...terrain.stats()})};
 }
 export function updateContinentalWorld(game,dt=0){game?.world?.continentRuntime?.update(game,dt);}

@@ -3,6 +3,7 @@
 import {TILE} from './data.js';
 import {routeDistance} from './echorynGeography.js';
 import {CONTINENT_ROADS} from './continentDefinition.js';
+import {overlooks} from './overlookData.js';
 
 const doors={
  oldHollowDungeonEntrance:'crypt',thornrootDungeonEntrance:'crypt',
@@ -157,9 +158,10 @@ export function planLandmarks(world,objects,enemies){
  for(const o of [...doorways,...yards,...extras]){
   if(covered.has(o.id))continue;
   const entrance=!!doors[o.id],shrine=!!shrines[o.id];
-  const type=doors[o.id]||shrines[o.id]||markerType(o.id)||({frontierRoad:'watchtower','ridge-quarry':'mine'})[o.id];
+  const overlook=overlooks.find(s=>o.locationId==='continent-'+s.id);
+  const type=overlook?.type||doors[o.id]||shrines[o.id]||markerType(o.id)||({frontierRoad:'watchtower','ridge-quarry':'mine'})[o.id];
   if(!type)continue;
-  const width=entrance?(narrow[o.id]||sizes[type]||240):shrine?166:type==='pavilion'?154:179;
+  const width=overlook?232:entrance?(narrow[o.id]||sizes[type]||240):shrine?166:type==='pavilion'?154:179;
   const nearby=objects.filter(a=>Math.abs(a.x-o.x)<425&&Math.abs(a.y-o.y)<425);
   const [dx,dy]=offsets[o.id]||[0,-2];
   const x=entrance||shrine?o.x:o.x+dx*TILE;
@@ -167,6 +169,7 @@ export function planLandmarks(world,objects,enemies){
   const burial=o.lastwatchArt==='burial';
   const y=entrance?o.y+5:shrine?o.y-28:o.y+dy*TILE;
   const site={id:o.id,type,x,y,width,entrance,shrine,wings:[]};
+  if(overlook)site.crown=overlook.crown;
   if(burial)site.burialStair=o;
   sites.push(site);
   covered.add(o.id);
@@ -233,5 +236,6 @@ export function planLandmarks(world,objects,enemies){
     }
   }
  }
- return {sites,compounds,modeled,covered,replaced,stumps,blocksAt:(x,y)=>walls.get(key(x,y))?.some(w=>Math.abs(x-w.cx)<w.rx&&Math.abs(y-w.cy)<w.ry)??false};
+ const houses=objects.filter(o=>o.house).map(o=>o.house);
+ return {sites,compounds,houses,modeled,covered,replaced,stumps,blocksAt:(x,y)=>walls.get(key(x,y))?.some(w=>Math.abs(x-w.cx)<w.rx&&Math.abs(y-w.cy)<w.ry)??false};
 }

@@ -1,6 +1,7 @@
 // Heights in world pixels. Both the collision ray and the view interpolate
 // the same two triangles (NW to SE) in each simulation tile.
 import {ACT1_LANDMARKS} from './overworldUtils.js';
+import {overlooks} from './overlookData.js';
 import {orrakaiWalkLevel} from './orrakaiLayout.js';
 
 const castle=ACT1_LANDMARKS.castleVeyr,keep=ACT1_LANDMARKS.demonCultLair,chapel=ACT1_LANDMARKS.brokenChapel;
@@ -35,6 +36,45 @@ const fields=new WeakMap();
 export const waterTile=t=>t&&!t.bridge&&(t.biome==='water'||t.biome==='deepWater');
 const clamp=x=>Math.max(0,Math.min(1,x));
 const rolling=(x,y)=>9*Math.sin(x*.098+y*.043)+7*Math.cos(y*.109-x*.036)+5*Math.sin(x*.031-y*.082);
+// Broad shoulders, high saddles and the headlands behind the forts. The
+// paired radii run along the contours. Keep the stone tables, fords and
+// old return points on their authored levels.
+const ridges=[
+ [17,26,23,16,42],[85,19,35,21,135],[143,28,38,19,112],
+ [205,76,24,17,-32],[284,44,24,38,166],[372,108,41,27,97],
+ [412,39,32,24,173],[514,53,27,33,196],[567,34,46,22,245],
+ [36,145,20,36,107],[134,211,30,22,142],[139,298,38,39,121],
+ [363,207,46,31,177],[469,152,30,22,103],[508,181,29,19,121],
+ [441,281,28,48,171],[503,315,34,40,112],[559,444,49,28,211],
+ [673,125,28,36,128],[778,129,31,24,207],[893,109,53,32,183],
+ [1075,193,52,32,110],[1204,114,40,62,181],[1386,128,40,30,165],
+ [1480,316,60,38,171],[1670,174,63,46,211],[1770,363,52,31,167]
+];
+const bands=new Map();
+for(const ridge of ridges){
+ const [x,,radius]=ridge;
+ for(let i=Math.floor((x-radius)/32);i<=Math.floor((x+radius)/32);i++){
+  if(!bands.has(i))bands.set(i,[]);
+  bands.get(i).push(ridge);
+ }
+}
+function highlands(i,j,z,foundation){
+ // The level summit includes the whole building, yard and chest. Blend
+ // the approach into the existing ground, retaining its local variations.
+ for(const s of overlooks){
+  const dx=i-s.x-.5,dy=j-s.y+.5;
+  if(Math.abs(dx)>26||Math.abs(dy)>26)continue;
+  const t=clamp((Math.hypot(dx,dy)-6.5)/18);
+  if(t<1)return s.rise+(z-s.rise)*t*t*(3-2*t);
+ }
+ if(foundation)return z;
+ const nearby=bands.get(Math.floor(i/32));
+ if(nearby)for(const [x,y,rx,ry,h] of nearby){
+  const t=1-((i-x)/rx)**2-((j-y)/ry)**2;
+  if(t>0)z+=t*t*h;
+ }
+ return z;
+}
 function field(world){
  const pads=new Map(),vertices=new Map();
  function pad(x,y,w,h,level){
@@ -70,14 +110,16 @@ function field(world){
  }
  return {pads,vertices,air:new Map()};
 }
-export function terrainVertex(w,i,j,flying=false){
+export function terrainVertex(w,i,j,flying=false,sample=null){
  let data=fields.get(w);
  if(!data)fields.set(w,data=field(w));
  const {pads}=data,vertices=flying?data.air:data.vertices,key=j*65536+i;
  if(vertices.has(key))return vertices.get(key);
- const row=w.tiles[j],prev=w.tiles[j-1];
+ const row=sample?null:w.tiles[j],prev=sample?null:w.tiles[j-1];
  let count=0,height=0,water=0,bridge=false,rock=0,rift=0,mesa=false,stairs=false;
- for(const t of [row?.[i],row?.[i-1],prev?.[i],prev?.[i-1]]){
+ const cells=sample?[sample(i,j),sample(i-1,j),sample(i,j-1),sample(i-1,j-1)]:
+  [row?.[i],row?.[i-1],prev?.[i],prev?.[i-1]];
+ for(const t of cells){
   if(!t)continue;
   count++;
   if(t.veyreignSurface==='stairs')stairs=true;
@@ -94,21 +136,25 @@ export function terrainVertex(w,i,j,flying=false){
  else if(rift&&!flying)z=rift===4?-162+16*Math.sin(i*2+j*.42):Math.max(8,z)+Math.sin(i*.91+j*1.12)*6;
  else if(bridge)z=2;
  else if(water&&!flying)z=-23;
- else if(pads.has(key))z=pads.get(key);
- else if(rock)z+=rock===4?68+Math.sin(i*.73-j*.23)*9:rock*4;
+ else {
+  const pad=pads.get(key);
+  if(pad!=null)z=pad;
+  else if(rock)z+=rock===4?68+Math.sin(i*.73-j*.23)*9:rock*4;
+  if(w.continentId==='runalis')z=highlands(i,j,z,pad!=null);
+ }
  if(vertices.size>=64000)vertices.clear();
  vertices.set(key,z);
  return z;
 }
-export function floorHeight(w,x,y,flying=false){
+export function floorHeight(w,x,y,flying=false,sample=null){
  if(w.mode==='capital'&&w.terraces)return orrakaiWalkLevel(x,y)*35;
  if(w.mode!=='overworld'||!w.tiles?.length)return 0;
  const X=x/32,Y=y/32,i=Math.floor(X),j=Math.floor(Y),u=X-i,v=Y-j;
- const a=terrainVertex(w,i,j,flying);
+ const a=terrainVertex(w,i,j,flying,sample);
  if(!u&&!v)return a;
- const d=terrainVertex(w,i+1,j+1,flying);
- return u>v?a*(1-u)+terrainVertex(w,i+1,j,flying)*(u-v)+d*v:
-  a*(1-v)+terrainVertex(w,i,j+1,flying)*(v-u)+d*u;
+ const d=terrainVertex(w,i+1,j+1,flying,sample);
+ return u>v?a*(1-u)+terrainVertex(w,i+1,j,flying,sample)*(u-v)+d*v:
+  a*(1-v)+terrainVertex(w,i,j+1,flying,sample)*(v-u)+d*u;
 }
 // Maintain the height of a shot from one bank to the next. The stream bed
 // and rift floor are irrelevant to a flying arrow or a sustained beam.

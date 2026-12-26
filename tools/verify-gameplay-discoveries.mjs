@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {insideActOne} from '../src/eastwatchBorder.js';
 import {createWorld,isActorPositionPassable} from '../src/world.js';
 import {createPlayer,chooseClass,addItem} from '../src/player.js';
 import {GAMEPLAY_DISCOVERIES,rollGameplayEnemyLoot,canDiscoverScroll,lootDiscoveryProfile} from '../src/gameplayDiscoveries.js';
@@ -16,13 +17,21 @@ const count=(id)=>p.inventory.filter(e=>e.id===id).reduce((n,e)=>n+e.qty,0);
 const sites=w.continentRuntime.allObjects.filter(o=>o.id.startsWith('discovery-'));
 assert.equal(sites.length,GAMEPLAY_DISCOVERIES.length);
 assert(regionalSetPool(sites.find(s=>s.discoveryId==='ritual-surveyor-case'),w).every(id=>id.startsWith('ashenExecutioner')),'ritual cache lost its faction’s mythical identity');
+const veteran=createPlayer('Roads beyond Eastwatch');
+veteran.completedBossFirstKills={malakar:true};
 for(const site of sites){
- p.x=site.x;p.y=site.y;w.continentRuntime.activate([p],p,true);
+ const local=insideActOne(site.x,site.y);
+ if(!local){
+  w.continentRuntime.activate([p],p,true);
+  assert(!isActorPositionPassable(w,site.x,site.y,12),'early access past Eastwatch');
+ }
+ const actor=local?p:veteran;
+ actor.x=site.x;actor.y=site.y;w.continentRuntime.activate([actor],actor,true);
  assert(w.objects.includes(site));assert(isActorPositionPassable(w,site.x,site.y,12),site.name+' is unreachable');
  if(site.discoveryClueId)assert(w.continentRuntime.findObject(site.discoveryClueId),'clue points at nonexistent content');
  assert(!w.authoredLocations.some(o=>o.id===site.id),'discovery added an automatic waypoint');
 }
-console.log('PASS five real, streamed, reachable discoveries and valid unmarked clue destinations');
+console.log('PASS real, streamed, reachable discoveries and valid unmarked clue destinations');
 const cache=sites.find(o=>o.discoveryId==='roadless-supply-roll');p.x=cache.x;p.y=cache.y;w.continentRuntime.activate([p],p,true);
 w.enemies=[{id:'guard',x:cache.x+50,y:cache.y,hp:30,maxHp:30}];const before=count('ironScrap');
 assert.equal(claimWorldCache(g,cache),false);assert.equal(count('ironScrap'),before);w.enemies=[];

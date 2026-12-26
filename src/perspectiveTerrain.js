@@ -10,6 +10,7 @@ import {renderCompound} from './compoundModels.js';
 import {material,sceneryRects,estateRects} from './highlandArt.js';
 import {landmarkBuilding} from './landmarkModels.js';
 import {houseDoor} from './houseLayout.js';
+import {horizonPatch,horizonStep,nearRadius,drawHorizon} from './continentalHorizon.js';
 
 // The cached patch contains only terrain references and material choices.
 // Sampling is bounded even on the streamed 4,680-column continent.
@@ -21,9 +22,13 @@ function surface(t,inside){
  if(t.biome==='path'||t.biome==='road'||t.roadId||t.biome==='town')return 'road';
  return /cliff|mountain|ash|waste|volcan|rock|cave/.test(t.biome)?'crag':'heath';
 }
-function patch(w,p,c){
- const x=Math.floor(p.x/TILE),y=Math.floor(p.y/TILE),cells=[],roads=new Uint8Array(128*128);
- const outside=w.mode==='overworld',span=outside?64:32;
+function patch(w,p,c,previous){
+ const continent=w.continentRuntime?.terrain?.sample,center=v=>continent?Math.round(v/TILE/horizonStep)*horizonStep:Math.floor(v/TILE);
+ const x=center(p.x),y=center(p.y),cells=[],roads=new Uint8Array(128*128);
+ const outside=w.mode==='overworld',span=outside?nearRadius:32;
+ const revision=w.continentRuntime?.terrain?.revision;
+ const reuse=continent&&previous?.w===w&&previous.revision===revision;
+ const grid=continent?new Array(128*128):null;
  const footprints=new Set((w.continentStructures||[]).filter(s=>s.gaps).map(s=>s.id));
  const counters=new Set();
  if(w.mode==='capital')for(const o of w.objects||[]){
@@ -33,6 +38,14 @@ function patch(w,p,c){
  for(let j=Math.max(0,y-span);j<Math.min(y+span,w.height);j++){
   const row=w.tiles[j];
   for(let i=Math.max(0,x-span);i<Math.min(x+span,w.width);i++){
+   const index=(j-y+64)*128+i-x+64;
+   if(reuse&&Math.abs(i-previous.x+.5)<64&&Math.abs(j-previous.y+.5)<64){
+    const old=previous.grid[(j-previous.y+64)*128+i-previous.x+64];
+    if(old){
+     grid[index]=old;cells.push(old);roads[index]=old.ground==='road'?255:0;
+     continue;
+    }
+   }
    const t=row?.[i];if(!t)continue;
    const a=i*TILE,b=j*TILE;
    // Beyond each town threshold the path continues visually to the
@@ -54,16 +67,25 @@ function patch(w,p,c){
    const exterior=w.mode==='capital'&&(j<=5||j>=43||i<5||i>66);
    const high=w.dungeonState?.veyreign?215:t.steamhallSurface==='foundation'?19:t.steamhallSurface==='curtain'?111:rock?42+Math.abs((i*7+j*3)%5)*13:c.indoor?134:exterior?147:terrace?23:t.biome==='wall'?98:26;
    const ground=stronghold&&!rock?'slabs':w.dungeonState?.veyreign?([2,3].includes(w.floor)?'slate':'marble'):counter?'road':w.mode==='capital'&&blocked&&!exterior&&!terrace?'slabs':surface(t,c.indoor);
-   roads[(j-y+64)*128+i-x+64]=ground==='road'?255:0;
-   cells.push({a,b,z,z1,z2,z3,t,ground,wall:blocked?high:0,rock,exterior,terrace});
+   roads[index]=ground==='road'?255:0;
+   const cell={a,b,z,z1,z2,z3,t,ground,wall:blocked?high:0,rock,exterior,terrace};
+   cells.push(cell);
+   if(grid)grid[index]=cell;
   }
  }
- return {w,x,y,cells,roads,expires:performance.now()+(outside?5500:850)};
+ const horizon=continent?horizonPatch(w,x,y):null;
+ const pines=continent?w.continentRuntime.horizonWoods(x,y,reuse?previous.pines:null):null;
+ // A tree can occur in up to four collision buckets. Keep one copy per
+ // trunk in the view and use a light canopy mesh beyond the foreground.
+ const woodland=w.echorynTrees?.filter(t=>Math.abs(t.x-x*TILE)<4700&&Math.abs(t.y-y*TILE)<4700);
+ return {w,x,y,cells,grid,roads,horizon,woodland,pines,revision,
+  expires:revision!=null?Infinity:performance.now()+(outside?5500:850)};
 }
 export function sceneGeometry(renderer,c,game){
  const {world:w,player:p}=game,pass=renderer.pass;
  let m=renderer.patch;
- if(!m||m.w!==w||performance.now()>m.expires||Math.abs(p.x/TILE-m.x)>4||Math.abs(p.y/TILE-m.y)>4)m=renderer.patch=patch(w,p,c);
+ const margin=w.continentRuntime?6:4;
+ if(!m||m.w!==w||w.continentRuntime?.terrain?.revision!==m.revision||performance.now()>m.expires||Math.abs(p.x/TILE-m.x)>margin||Math.abs(p.y/TILE-m.y)>margin)m=renderer.patch=patch(w,p,c,m);
  const halls=hallsOfState(w);
  const textures={},court=!!w.dungeonState?.veyreign;
  function ceilingAt(x,y){
@@ -84,14 +106,16 @@ export function sceneGeometry(renderer,c,game){
  function light(x,y,z,intensity=1){
   bulbs.push({x,y,z,intensity,d:(x-p.x)**2+(y-p.y)**2});
  }
- function visible(x,y,r=48){
+ function visible(x,y,r=48,limit=w.mode==='overworld'?far:1120){
   const dx=x-c.x,dy=y-c.y,d=dx*c.sin-dy*c.cos;
   // At a steep pitch the near corners of the screen include floor
   // behind the eye's horizontal position. Use the farthest possible
   // projected depth of the whole cell, including the indoor ceiling.
-  const depth=d*c.cp+Math.max((c.z+190)*c.sp,(c.z-450)*c.sp)+r;
-  return depth>3&&d<(w.mode==='overworld'?far:1120)+r&&Math.abs(dx*c.cos+dy*c.sin)<depth*game.canvas.width/(2*c.f)+r;
+  const depth=d*c.cp+Math.max((c.z+190)*c.sp,(c.z-720)*c.sp)+r;
+  return depth>3&&d<limit+r&&Math.abs(dx*c.cos+dy*c.sin)<depth*game.canvas.width/(2*c.f)+r;
  }
+ const landscape=m.horizon?(x,y,r)=>visible(x,y,r,c.reach):visible;
+ if(m.horizon)drawHorizon(m.horizon,landscape,texture);
  function floor(key,x,y,z,l,b,lum=1,end=z,cover=1){
   const tile=key==='damask'?l:key==='marble'||key==='slate'?72:key==='heath'?202:key==='road'?178:key==='slabs'?152:134;
   if(key==='damask'){texture(key)?.face([x,y,z],[x+l,y,z],[x+l,y+b,end],[x,y+b,end],0,0,1,b/l,lum);return;}
@@ -149,9 +173,9 @@ export function sceneGeometry(renderer,c,game){
  }
  // Only scatter ground cover outside paths, furnished yards and foundations.
  const plan=w.continentRuntime?.landmarks;
- const courts=(plan?.sites||[]).filter(s=>visible(s.x,s.y,s.width));
+ const courts=(plan?.sites||[]).filter(s=>landscape(s.x,s.y,s.width));
  for(const {a,b,z,z1,z2,z3,t,ground,wall,rock,exterior,terrace} of m.cells){
-  if(!visible(a+16,b+16,32))continue;
+  if(!landscape(a+16,b+16,32))continue;
   // Exposed road verges get sparse ground cover. Seed it in world space.
   if(!wall&&Math.abs(a-p.x)+Math.abs(b-p.y)<960&&ground==='heath'&&!town&&!t.structureId&&!t.steamhallSurface&&
      !courts.some(s=>Math.abs(a+16-s.x)<s.court.half+18&&b+32>s.y+s.court.back-s.depth&&b<s.y+s.court.front+6)){
@@ -238,9 +262,9 @@ export function sceneGeometry(renderer,c,game){
   }
  }
  if(w.mode==='overworld'){
-  const env={pass,block,texture,panel,prop,visible,light,stone,player:p,world:w};
+  const env={pass,block,floor,texture,panel,prop,visible:landscape,light,stone,player:p,world:w,reach:c.reach};
   renderFortresses(env);
-  for(const s of plan?.compounds||[])if(visible(s.x,s.y,270))renderCompound(s,env);
+  for(const s of plan?.compounds||[])if(landscape(s.x,s.y,270))renderCompound(s,env);
  }
  buildCourts(halls,pass,{visible,light,face,court,indoor:c.indoor});
  if(court)renderCourt(w,pass,{visible,light,floor,player:p});
@@ -291,14 +315,19 @@ export function sceneGeometry(renderer,c,game){
   }
  }
  // Wall and doorway coordinates come from the existing walkable interiors.
- const houses=[...(w.buildings||[]),...(w.objects||[]).filter(o=>o.house).map(o=>o.house)];
+ const houses=[...(w.buildings||[]),...(plan?.houses||(w.objects||[]).filter(o=>o.house).map(o=>o.house))];
  for(const house of houses){
   const {x,y,w:cols,h:rows}=house,L=x*TILE,R=(x+cols)*TILE,B=y*TILE,F=(y+rows)*TILE;
   const west=house.facing==='west',sideDoor=B+(house.door+1)*TILE;
   const mid=(L+R)/2,door=L+(house.door+1)*TILE;
-  if(!visible(mid,(B+F)/2,Math.max(R-L,F-B)))continue;
+  if(!landscape(mid,(B+F)/2,Math.max(R-L,F-B)))continue;
   const z=floorHeight(w,L,B),eave=z+139,top=eave+Math.min(117,(R-L)*.32);
   const hall=house.id==='shrine'||house.id==='guild'||house.name==='Steamhall',wall=hall?stone:'oak-frame';
+  // Distant houses are outside the live tile patch. Give the roof its
+  // load-bearing walls until individual collision tiles take over.
+  if(m.horizon&&(L<(m.x-64)*TILE||R>(m.x+64)*TILE||B<(m.y-64)*TILE||F>(m.y+64)*TILE)){
+   block(wall,L,B,z-48,R-L,F-B,187,.97,true,true);
+  }
   const occupied=p.x>L&&p.x<R&&p.y>B&&p.y<F;
   // A timber sill and tied uprights wrap the same footprint as the wall
   // cells. Never take space out of the walkable door or the stair landing.
@@ -409,6 +438,11 @@ export function sceneGeometry(renderer,c,game){
    const h=part.edge==='front'?26:part.edge==='rear'?5:50;
    block(timber?'oak-frame':stone,part.cx-part.rx,part.cy-part.ry,z,part.rx*2,part.ry*2,h);
   }
+  if(s.crown){
+   // Extend the paving to the trailhead and leave the centre clear.
+   floor('slabs',s.x-half,s.y+front,z+.38,2*half,85-front,.91);
+   for(const side of [-1,1])floor('keep-stone',s.x+side*(half-10)-4,s.y+front,z+.65,8,85-front,1.19);
+  }
   landmarkBuilding(pass,s,{panel,texture,block,stone,z,light});
   if(s.burialStair){
    const stair=s.burialStair,arch=s.y+back;
@@ -423,7 +457,7 @@ export function sceneGeometry(renderer,c,game){
    if(stair.lastwatchSecured)for(const h of [15,35])block('oak-frame',s.x-29,arch+8,z+h,58,5,7);
    labels.push({x:stair.x,y:stair.y,h:z+76,stairs:true,text:'▼  '+stair.name+(stair.lastwatchSecured?' · Sealed':'')});
   }
-  if(!s.entrance&&inside){
+  if(!s.entrance&&!s.crown&&inside){
    prop(timber?'desk':'votive',s.x-half*.55,s.y-53,z,40,47);
    prop(timber?'cargo':'coffer',s.x+half*.55,s.y-54,z,45,37);
   }
@@ -434,14 +468,33 @@ export function sceneGeometry(renderer,c,game){
    light(s.x+dx,s.y+front,z+55,.84);
   }
  }
- for(let j=Math.floor((p.y-1610)/512);j<=Math.floor((p.y+1610)/512);j++)
-  for(let i=Math.floor((p.x-1610)/512);i<=Math.floor((p.x+1610)/512);i++)
-   for(const t of w.echorynTreeBuckets?.get(`${i},${j}`)||[]){
-    if(!visible(t.x,t.y,110))continue;
-    const z=floorHeight(w,t.x,t.y);
-    if(plan?.stumps.has(t)){prop('log',t.x,t.y,z,25,19);continue;}
-    prop(t.kind==='pine'?'pine':t.kind==='dead'?'snag':'oak',t.x,t.y,z,(t.kind==='pine'?128:189)*t.size,218*t.size,.94);
-   }
+ const canopy=material('scenery');
+ const woodland=m.woodland??new Set(Array.from(w.echorynTreeBuckets?.values()||[]).flat());
+ for(const t of woodland){
+  const range=(t.x-p.x)**2+(t.y-p.y)**2;
+  if(range>4400**2||!landscape(t.x,t.y,116))continue;
+  const name=t.kind==='pine'?'pine':t.kind==='dead'?'snag':'oak';
+  const width=(name==='pine'?117:159)*t.size,height=202*t.size;
+  if(plan?.stumps.has(t)){
+   if(range<900**2)prop('log',t.x,t.y,floorHeight(w,t.x,t.y),25,19);
+   continue;
+  }
+  if(range>930**2){
+   const z=floorHeight(w,t.x,t.y,false,w.continentRuntime?.terrain?.sample);
+   const size=Math.min(1,(4400-Math.sqrt(range))/1000);
+   crossed(pass,canopy,sceneryRects[name],t.x,t.y,z-7,width*size,height*size+7,t.x*.17,.92,1);
+  }else prop(name,t.x,t.y,floorHeight(w,t.x,t.y),width,height,.94);
+ }
+ // Beyond Echoryn use the very same tree seeds and widths as the
+ // streamed groves. Nearby trunks are drawn by the live object pass.
+ const pineRange=1200;
+ if(m.pines)for(const trees of m.pines.values())for(const t of trees){
+  const range=(t.x-p.x)**2+(t.y-p.y)**2;
+  if(range<=pineRange**2||range>3250**2||!landscape(t.x,t.y,95))continue;
+  const z=floorHeight(w,t.x,t.y,false,w.continentRuntime.terrain.sample);
+  const size=Math.min(1,(3250-Math.sqrt(range))/640);
+  crossed(pass,canopy,sceneryRects.pine,t.x,t.y,z-6,t.artWidth*size,t.artHeight*size+6,t.x*.17,.92,1);
+ }
  function stall(o){
   // The interactive point sits on the customer side of a three-cell
   // collision strip. Align the frontage, counter, posts and canopy to it.
@@ -458,7 +511,7 @@ export function sceneGeometry(renderer,c,game){
   }
   light(x-27,y+26,z+48,.63);
  }
- return {visible,cutout,prop,light,labels,bulbs,panel,block,stall,ceilingAt};
+ return {visible,pineRange:m.pines?pineRange:Infinity,cutout,prop,light,labels,bulbs,panel,block,stall,ceilingAt};
 }
 
 const facadeRects=Array.from({length:16},(_,i)=>[2+i%4*80,2+Math.floor(i/4)*80,76,76]);

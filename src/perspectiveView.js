@@ -175,6 +175,7 @@ function populate(game,r,c,g,actor){
   if(o.kind==='npc'){actors.push({o,type:'npc'});continue;}
   if(o.kind==='marketStall'&&w.mode==='capital'){g.stall(o);continue;}
   const type=o.steamhallArt||o.propType||o.kind;
+  if(type==='continentPine'&&o.id?.startsWith('terrain-detail-')&&d(o)>g.pineRange**2)continue;
   if(type==='ship'){
    if(!!w.steamhallView?.atLanding!==!!o.landingShip)continue;
    ferry(pass,o,z(o));

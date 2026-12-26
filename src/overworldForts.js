@@ -21,12 +21,12 @@ export function renderFortresses(scene){
  const {visible,player:p}=scene;
  for(const [anchor,centre,radius,level] of [[castle,-18,1120,84],[keep,10,712,14],[chapel,-5,590,5]]){
   const x=anchor[0]*32,y=anchor[1]*32;
-  if(Math.hypot(p.x-x,p.y-y-centre*32)>radius+1990||!visible(x,y+centre*32,radius))continue;
+  if(Math.hypot(p.x-x,p.y-y-centre*32)>radius+(scene.reach||1810)+260||!visible(x,y+centre*32,radius))continue;
   build(scene,x,y,level,anchor);
  }
 }
 function build(scene,X,Y,Z,anchor){
- const {block,pass,visible,panel,texture,light,prop}=scene;
+ const {block,floor,pass,visible,panel,texture,light,prop}=scene;
  const dawn=anchor===keep;
  const stone=dawn?'keep-stone':'crypt-stone';
  const start=(u,v)=>[X+32*u,Y+32*v];
@@ -122,6 +122,24 @@ function build(scene,X,Y,Z,anchor){
  }
  for(const [site,u,v,width,h] of fortGates)if(anchor===site)entrance(u,v,width,h);
  if(anchor===castle){
+  // A pale processional walk ties the garden gate, forecourt and the
+  // entrance together. Match the stair pitch exactly at both landings.
+  for(const offset of [-75,0,75]){
+   const width=offset?9:120,lum=offset?1.3:1.05;
+   floor(stone,X+16+offset-width/2,Y-24*32,Z+.65,width,20*32,lum);
+   floor(stone,X+16+offset-width/2,Y-4*32,Z+.65,width,9*32,lum,.65);
+  }
+  for(const side of [-1,1]){
+   const walk=X+16+side*236;
+   floor(stone,walk-160,Y-15*32+32,Z+.6,320,60,1.09);
+   for(const [u,v] of VEYREIGN_GARDEN_STONES){
+    if(Math.sign(u)!==side)continue;
+    const [x,y]=start(u,v);
+    const m=model(pass,x+12,y+12,Z,0,1,true);
+    m.tube(5,0,0,25,13,11,51,6);m.tube(6,0,0,75,11,16,8,6);
+    flame(x+12,y+12,83);
+   }
+  }
   for(const {rect:[u,v,w,d],shaft,spire,type} of VEYREIGN_BUILDINGS){
    const [x,y]=start(u,v);
    if(!visible(x+w*16,y+d*16,Math.max(w,d)*16+96))continue;
@@ -158,10 +176,31 @@ function build(scene,X,Y,Z,anchor){
   }
   descent(VEYREIGN_DESCENT);
  }else if(dawn){
+  // A central ash walk and two side aisles lead back to the hall.
+  // Carry the red and brass of the gate standards into the paving.
+  floor('crypt-stone',X-49,Y,Z+.6,130,14*32,.87);
+  for(const side of [-1,1]){
+   floor('crypt-stone',X+16+side*185-28,Y+3*32,Z+.65,56,7*32,1.12);
+   floor('crypt-stone',X+16+(side<0?-319:66),Y+5*32,Z+.71,253,48);
+   const m=model(pass,X+16+side*52,Y,Z,0,1,true);
+   for(let i=0;i<14;i++){
+    m.box(3,0,i*32+16,.79,12,31,.25);
+    if(i%2===0)m.box(6,0,i*32+16,1.06,6,6,.17);
+   }
+  }
   for(const r of KEEP_CURTAIN)wall(r,85);
   for(const r of KEEP_HALL_WALLS)wall(r,122);
   for(const [u,v] of [[-9,0],[8,0],[-14,4],[14,4],[-11,17],[12,16],[-9,19],[9,19]]){
-   const [x,y]=start(u,v);tower(x,y,57,54,130,0);
+   const [x,y]=start(u,v);
+   // Two fire watchtowers frame the northern entry. Step the side
+   // ramparts down before the taller pair at the back of the citadel.
+   const h=v===0?212:v===19?283:v>=16?183:125;
+   tower(x,y,57,54,h,v===19?120:0);
+   if(v===0){
+    const m=model(pass,x+28,y+27,Z+h,0,1,true);
+    m.tube(1,0,0,1,16,28,25,8);m.tube(6,0,0,22,29,29,5,8);
+    prop('fire',x+28,y+27,Z+h+26,48,93,1.5);
+   }
   }
   const [x,y]=start(-4,8);
   roof(x,y,288,288,140,91);
@@ -185,6 +224,12 @@ function build(scene,X,Y,Z,anchor){
   descent(KEEP_DESCENT);
  }else{
   for(const r of ruins)wall(r,77,true);
+  // Only the western steeple survived. Seat both remnants on the
+  // existing corner masonry, leaving the broken nave open to the sky.
+  for(const side of [-1,1]){
+   const [x,y]=start(side<0?-12:9,-15);
+   tower(x,y,96,96,side<0?231:128,side<0?141:0);
+  }
   for(const s of [-1,1])for(const v of [-9,-2]){
    const [x,y]=start(.5+s*7,v+.5),m=model(pass,x,y,Z,0,1,true);
    m.tube(5,0,0,0,18,11,101,8);m.tube(5,0,0,100,12,19,11,8);
