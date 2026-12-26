@@ -141,7 +141,9 @@ class RunalisAudioSystem {
       this.musicGain.gain.value = MUSIC_VOLUME;
 
       this.sfxGain.connect(this.master);
-      this.musicGain.connect(this.master);
+      this.musicDuck = this.ctx.createGain();
+      this.musicGain.connect(this.musicDuck);
+      this.musicDuck.connect(this.master);
       this.master.connect(this.ctx.destination);
       this.noiseBuffer = createNoiseBuffer(this.ctx);
     }
@@ -419,6 +421,13 @@ class RunalisAudioSystem {
       this.musicStep += 1;
       this.nextMusicAt += getMusicData(mode).stepDuration / (mode==='boss'?1+Math.max(0,Math.min(2,(state.bossPhase||1)-1))*.08:1);
     }
+  }
+
+  duckDialogue(active) {
+    if (!this.musicDuck) return;
+    const now = this.ctx.currentTime;
+    this.musicDuck.gain.cancelScheduledValues(now);
+    this.musicDuck.gain.setTargetAtTime(active ? .44 : 1, now, active ? .055 : .19);
   }
 
   stop() {

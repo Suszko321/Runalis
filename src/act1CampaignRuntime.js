@@ -1,3 +1,5 @@
+import {healingBeats,healingSpeakers} from './encounterDialogue.js';
+import {playVoice} from './dialogueVoice.js';
 import {TILE} from './data.js';
 import {assignAtlasHouse,installHouse} from './houseLayout.js';
 import {ensureOrrakaiStoryNpcPositions} from './orrakaiLayout.js';
@@ -149,8 +151,13 @@ function updateRite(game,dt){
   if(game.dialogue?.active)return;
   const center=pxy(18,15);if(Math.hypot(p.x-center.x,p.y-center.y)>TILE*8)return;
   p.healingRite ||= {elapsed:0,beat:0};const s=p.healingRite;s.elapsed+=dt;
-  const beats=[[0,'Callworth: “There is food for those who have not eaten. We will stay until everyone has been seen.”'],[5,'Neria places her hand on the child’s forehead. The coughing gradually subsides.'],[10,'The elderly man draws an easier breath. “I can speak again.” His wife begins to cry.'],[15,'The marked villager whispers: “The gate opens where the light falls.” Mael opens his notebook.']];
-  if(s.beat<beats.length&&s.elapsed>=beats[s.beat][0]){game.log?.(beats[s.beat][1]);s.beat++;w.effects ||= [];w.effects.push({kind:'enemyPulse',layer:'front',...center,color:'#f5d78a',radius:110,ttl:2,age:0});}
+  const beats=healingBeats;
+  if(s.beat<beats.length&&s.elapsed>=beats[s.beat][0]){
+    const line=beats[s.beat][1],speaker=healingSpeakers[s.beat];
+    game.log?.(line);
+    if(speaker)playVoice(w,speaker,speaker,line);
+    s.beat++;
+    w.effects ||= [];w.effects.push({kind:'enemyPulse',layer:'front',...center,color:'#f5d78a',radius:110,ttl:2,age:0});}
   for(const id of ['act1RiteChild','act1RiteElder']){const actor=w.objects.find(o=>o.id===id);if(actor&&s.elapsed>10){actor.shirt='#d8be78';actor.name=id==='act1RiteChild'?'Recovering Child':'Relieved Elder';}}
   if(s.elapsed>=17){setStoryFlag(p,'mercy.riteFinished');if(!getStoryFlag(p,'mercy.markedHeard')){const actor=w.objects.find(o=>o.id==='act1MarkedVillager');openDialogue(game.dialogue,actor,p,w);}else setStoryFlag(p,'mercy.riteWitnessed');}
 }

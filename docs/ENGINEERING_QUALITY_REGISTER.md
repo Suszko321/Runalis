@@ -1,5 +1,14 @@
 # RUNALIS engineering quality register
 
+## Runalis · NPC dialogue audio
+
+- The conversation runtime previously emitted optional typewriter ticks. It now plays Kokoro recordings for authored dialogue and uses installed English speech voices for dynamic text. One foreground voice owns playback. Player answers, stage directions, and completed restored lines stay silent. See [NPC dialogue audio](NPC_VOICES.md) for recording and testing.
+- The script covers 832 distinct takes with 193 voice profiles. This count includes alternate states and older dialogue definitions. It is not a count of NPCs or reachable quest branches. All MP3s decoded as non-silent mono speech at 24 kHz. Selected performances were auditioned. The full script has not received a line-by-line listening review.
+- Rendering exposed four multi-speaker or narrated captions that lost their outer quotes during export. The script now keeps quoted passages separate, and the regression suite checks the Ash Marshal exchange, all three Malakar responses and Mael’s confrontation with Callworth.
+- The focused Node suite checked asset coverage, obsolete and missing keys, late decoding, muted voices, failed downloads, offline-only voice selection and host ownership. Isolated Edge desktop and mobile profiles measured audio at the game mixer and checked the opening, player answer, first reply, cancellation, restore, mute, music recovery and zero menu audio downloads. Real installed voice quality depends on the device. The network presentation and protocol suites passed. Live two-device speech was not tested.
+- Campaign and dungeon dialogue, prefix, Act I and II, caravan leveling and adventurer mind checks passed. Edge passed the settings, campaign dialogue, free chat and dungeon entry suites. The castle browser fixture faced east after moving south of Edrik. The test now aims at the NPC and checks successful audio retrieval on keyboard and touch.
+- The Malakar suite references a missing `docs/malakar-climax/baseline.json`. A temporary run checked the multiplier against the saved pre-multiplier health and passed the encounter, skip, save, combat and party assertions. That run does not establish agreement with a historical health baseline.
+
 ## Runalis · Continental sightlines and elevated trails
 
 - On dc883d6 the outdoor fog reached its limit at 1,810 pixels. Terrain visibility stopped at 1,840 pixels plus the object radius, and the projection clipped at roughly 3,003 pixels. In Edge at 804 × 450 the horizontal fields of view measured 85° over the shoulder and 99° at eye level. The portrait eye view measured 70° at 400 × 760.

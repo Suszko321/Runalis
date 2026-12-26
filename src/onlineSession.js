@@ -4,6 +4,7 @@ import {isRetiredTowerMode} from './retiredTowers.js';
 import {createSaveState,applySaveToGame,upsertProfile} from './gameSave.js';
 import {migratePlayer,getClassDefinition} from './player.js';
 import {joinOnlineCoopPlayer,leaveCouchCoopPlayer} from './couchCoop.js';
+import {voiceDialogue} from './dialogueVoice.js';
 import {updateDialogueInput,closeDialogue} from './dialogueSystem.js';
 import {GUILD_HUNT_BY_ID} from './guildHuntData.js';
 import {ensureBossRewardCharacterId,normalizeBossRewardRecords} from './bossRewardSystem.js';
@@ -452,7 +453,13 @@ class OnlineSession {
   g.world.networkPresentation={eliteEncounters:packet.eliteEncounters||{hazards:[],actors:[],states:[]}};
   hydratePresentation(g,packet.self,this.partyActors);
   const old=!!g.dialogue.active;
-  if(packet.dialogue)Object.assign(g.dialogue,packet.dialogue,{actor:g.player,world:g.world,ownerSlot:1});
+  if(packet.dialogue){
+   const d=g.dialogue,next=packet.dialogue;
+   const changed=!old||next.sequence!==d.sequence||next.currentNodeId!==d.currentNodeId||
+     next.npcObjectId!==d.npcObjectId||next.fullText!==d.fullText;
+   Object.assign(d,next,{actor:g.player,world:g.world,ownerSlot:1});
+   if(changed||d.phase==='CLOSING')voiceDialogue(d);
+  }
   else if(old)closeDialogue(g.dialogue,{immediate:true});
   if(this.hostPaused!==packet.paused||this.hostPartyWipe!==packet.partyWipe||this.memberCount!==packet.party.length){
    this.hostPaused=packet.paused;this.hostPartyWipe=packet.partyWipe;this.memberCount=packet.party.length;this.menu.render();

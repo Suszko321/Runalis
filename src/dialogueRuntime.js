@@ -214,7 +214,7 @@ export function updateDialogueRuntime(dialogueState, dt, hooks = {}) {
 
   if (
     dialogueState.phase === DIALOGUE_PHASES.AWAITING_CONTINUE &&
-    dialogueState.settings?.autoAdvance &&
+    dialogueState.settings?.autoAdvance && !hooks.speaking?.() &&
     !dialogueState.historyOpen
   ) {
     dialogueState.autoAdvanceTimer += elapsed;

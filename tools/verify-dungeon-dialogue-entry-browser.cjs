@@ -14,9 +14,16 @@ const base=process.env.RUNALIS_URL||'http://127.0.0.1:8775';
     Object.assign(g.player,g.world.spawn);g.player.moveTarget=null;g.player.invulnerableUntil=performance.now()/1000+100;g.camera={x:g.player.x-g.canvas.width/2,y:g.player.y-g.canvas.height/2};g.renderOwnedUI();
    },type);
    await p.waitForTimeout(500);assert(!await p.evaluate(()=>entryGame().dialogue.active),'Arrival remains quiet');
-   await p.evaluate(type=>{const g=entryGame(),npc=g.world.objects.find(o=>type==='grove'?o.groveSkull:type==='orchard'?o.npcId==='orchardTamsin':o.veyreignChapter===1);Object.assign(g.player,{x:npc.x,y:npc.y+24});g.player.moveTarget=null;},type);
+   await p.evaluate(type=>{const g=entryGame(),npc=g.world.objects.find(o=>type==='grove'?o.groveSkull:type==='orchard'?o.npcId==='orchardTamsin':o.veyreignChapter===1);// The castle can spawn facing east. Aim north from the same position for every test.
+    Object.assign(g.player,{x:npc.x,y:npc.y+24});g.player.moveTarget=null;g.orbit.yaw=0;},type);
+   await p.waitForFunction(async()=>{
+    const g=entryGame(),{selectInteractionTarget}=await import('/src/interactionTargets.js');
+    return selectInteractionTarget(g.world,g.player)?.kind==='npc'&&g.orbit.yaw===0;
+   });
+   const clip=p.waitForResponse(r=>r.url().includes('/assets/voices/')&&r.status()===200);
    if(mobile)await p.locator('[data-hold="interact"]').tap();else await p.keyboard.press('e');
    await p.waitForFunction(()=>entryGame().dialogue.active);
+   await clip;
    assert.match(await p.evaluate(()=>entryGame().dialogue.speakerName),type==='grove'?/Edda/:type==='orchard'?/Tamsin/:/Edrik/);
    console.log('PASS '+(mobile?'touch':'keyboard')+' '+type+': explore first, interact to talk');
   }

@@ -1,3 +1,4 @@
+import {playVoice,stopVoice} from './dialogueVoice.js';
 import {ITEMS} from './data.js';
 import {hudPortraitUrl} from './hudPortrait.js';
 import {canManageAdventurer} from './livingAdventurers.js';
@@ -47,10 +48,15 @@ export function openAdventurerChat(game,npc,owner) {
     }
   }
   for(const turn of mind.turns){line('You',turn.text);line(npc.name,turn.reply);}
-  if(!mind.turns.length)line(npc.name,'What’s on your mind?');
+  function answer(reply){
+    line(npc.name,reply);
+    playVoice(dialog,npc.id,npc.name,reply,npc);
+  }
+  if(!mind.turns.length)answer('What’s on your mind?');
   refreshJournal();
   find('[data-close]').onclick=()=>dialog.close();
   dialog.onclose=()=>{
+    stopVoice(dialog);
     lifetime.abort();
     dialog.remove();
     if(previous?.isConnected)previous.focus({preventScroll:true});
@@ -62,6 +68,7 @@ export function openAdventurerChat(game,npc,owner) {
     const text=prepareAdventurerExchange(mind,input.value);
     if(!text)return;
     input.value='';
+    stopVoice(dialog);
     line('You',text);
     const context={name:npc.name,className:npc.className||npc.classId,level:npc.skillState?.combat?.level||1,
       place:world.name||'the road',hp:Math.round(npc.hp),maxHp:Math.round(npc.maxHp),hired:npc.hiredAdventurer,
@@ -79,7 +86,7 @@ export function openAdventurerChat(game,npc,owner) {
     if(!valid()){status.textContent='Your companion is no longer ready to talk.';return;}
     reply ||= localAdventurerReply(mind,text,context);
     commitAdventurerExchange(mind,text,reply);
-    line(npc.name,reply);
+    answer(reply);
     refreshJournal();
     status.textContent='';
     input.focus();

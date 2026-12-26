@@ -1,3 +1,4 @@
+import {dialogueVolume,setDialogueVolume} from './dialogueVoice.js';
 import {bindingsFor,controls,controlName,bindControl,resetControls} from './controlBindings.js';
 import {getGuardBinding,guardBindingOptions} from './abilityBindings.js';
 import {cameraPreference,COOP_CAMERA_KEY} from './coopCamera.js';
@@ -42,6 +43,15 @@ export function showSettings(root,game,close){
    <button type="button" id="coopCameraToggle"></button>
   </div>
   ${game&&!perspectiveAvailable(game)?'<p>Topdown is active in this session. Your choice applies when the solo camera is available.</p>':''}
+  <div class="view-options">
+   <h3>Dialogue volume</h3>
+   <div role="group" aria-label="Dialogue volume">
+    <button type="button" data-voice="0">Off</button>
+    <button type="button" data-voice="0.4">Low</button>
+    <button type="button" data-voice="0.7">Medium</button>
+    <button type="button" data-voice="1">Full</button>
+   </div>
+  </div>
   <div class="controls-heading"><h3>Controls</h3>
    <button type="button" data-device="keyboard">Keyboard &amp; mouse</button>
    <button type="button" data-device="controller">Controller</button>
@@ -53,6 +63,10 @@ export function showSettings(root,game,close){
  const status=root.querySelector('[role="status"]'),list=root.querySelector('.control-list');
  const coop=root.querySelector('#coopCameraToggle');
  const help=()=>device==='keyboard'?'Select an action and press a key. Occupied keys swap actions.':'Select an action and press a button. Occupied buttons swap actions.';
+ function refreshVoices(){
+  for(const button of root.querySelectorAll('[data-voice]'))button.setAttribute('aria-pressed',String(Number(button.dataset.voice)===dialogueVolume()));
+ }
+ refreshVoices();
  function refreshCamera(){
   for(const button of root.querySelectorAll('[data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===perspectiveName(game)));
   coop.textContent='Co-op Camera: '+(cameraPreference()==='forced'?'Forced Splitscreen':'Join When Close');
@@ -102,7 +116,11 @@ export function showSettings(root,game,close){
   if(same)return;
   const data=button.dataset;
   if('done' in data){close();return;}
-  if(data.view){
+  if('voice' in data){
+   const stored=setDialogueVolume(data.voice);
+   refreshVoices();
+   status.textContent=stored?'Changing lines use an English voice installed on this device.':'Volume applies for this session.';
+  }else if(data.view){
    const stored=setPerspective(game,data.view);refreshCamera();
    status.textContent=stored?help():'Camera preference could not be saved on this device.';
   }else if(button===coop){

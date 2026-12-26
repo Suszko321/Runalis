@@ -1,3 +1,4 @@
+import {voiceDialogue,isSpeaking,stopVoice} from './dialogueVoice.js';
 import {guildDialoguePage} from './adventurersGuildContracts.js';
 import {bellwadeDialogue} from './bellwadeDialogue.js';
 import {resolveBellwadeChoice} from './bellwadeQuest.js';
@@ -176,6 +177,7 @@ export function openDialogue(dialogueState, npcObject, player, world, guildPage=
 
 export function closeDialogue(dialogueState, options = {}) {
   if (!dialogueState) return;
+  stopVoice(dialogueState);
   if (options.immediate) {
     finalizeDialogueClose(dialogueState);
     return;
@@ -186,9 +188,11 @@ export function closeDialogue(dialogueState, options = {}) {
 export function updateDialogue(dialogueState, dt) {
   if (!dialogueState || !dialogueState.active) return;
   updateDialogueRuntime(dialogueState, dt, {
+    speaking: () => isSpeaking(dialogueState),
     advance: () => advanceDialogue(dialogueState, dialogueState.actor, dialogueState.world),
     finishClose: () => finalizeDialogueClose(dialogueState),
     onSpeechToken: () => {
+      if (isSpeaking(dialogueState)) return;
       const volume = Number(dialogueState.settings?.speechTickVolume || 0);
       if (volume > 0) playSfx('dialogueTick', {
         volume,
@@ -319,7 +323,7 @@ export function restoreDialogueState(dialogueState, snapshot, player, world) {
     return false;
   }
 
-  applyDialogueNode(dialogueState, node, player, nodeId, { opening: false });
+  applyDialogueNode(dialogueState, node, player, nodeId, { opening: false, silent: snapshot.lineComplete });
   dialogueState.selectedIndex = Number(snapshot.selectedIndex || 0);
   dialogueState.choiceScrollOffset = Number(snapshot.choiceScrollOffset || 0);
 
@@ -375,6 +379,7 @@ function resetDialogueForOpening(dialogueState, player, world, savedSettings = n
 
 function finalizeDialogueClose(dialogueState) {
   if (!dialogueState) return;
+  stopVoice(dialogueState);
   finishDialogueClosing(dialogueState);
   dialogueState.npcObjectId = null;
   dialogueState.npcId = null;
@@ -847,6 +852,8 @@ function applyDialogueNode(dialogueState, dialogueNode, player = null, nodeId = 
     opening: runtimeOptions.opening,
     confirmHeld: runtimeOptions.confirmHeld
   });
+  if (runtimeOptions.silent) stopVoice(dialogueState);
+  else voiceDialogue(dialogueState);
   clampDialogueSelection(dialogueState);
   return true;
 }

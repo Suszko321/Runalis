@@ -1,3 +1,4 @@
+import {playVoice} from './dialogueVoice.js';
 import {createSaintOrvane,orvaneExteriorArrival} from './saintOrvane.js';
 import {eastwatchBlocksEntry} from './eastwatchBorder.js';
 import {createWorld} from './world.js';
@@ -541,6 +542,11 @@ export function nearestObject(game, range) {
 // NPC TALK / CLASS CHOICE
 // -----------------------------------------------------------------------------
 
+function spokenLog(game,npc,text){
+  game.log(text);
+  if(!game.player?.networkRemote)playVoice(game,npc.npcId||npc.id,npc.name,text,npc);
+}
+
 export function talk(game, npc) {
   const actor = game.player;
   const host=game.hostGame||game;
@@ -589,17 +595,18 @@ export function talk(game, npc) {
     return;
   }
 
-  game.log(npc.talk || `${npc.name} has nothing to say.`);
+  if(npc.talk)spokenLog(game,npc,npc.talk);
+  else game.log(`${npc.name} has nothing to say.`);
 }
 
 export function talkWarden(game) {
   const warden=(game.world?.objects||[]).find(o=>o.npcId==='wardenMael'||o.id==='warden');
   if(warden)openDialogue(game.dialogue,warden,game.player,game.world);
-  else game.log('Warden Mael: "Meet me just inside the South Gate. I will compare it with the patrol reports."');
+  else spokenLog(game,{name:'Warden Mael'},'Warden Mael: "Meet me just inside the South Gate. I will compare it with the patrol reports."');
 }
 
 export function talkSmith(game) {
-  game.log('Aren the Smith: "Bring your gear, materials and coin to my forge in Orrakai."');
+  spokenLog(game,{name:'Aren the Smith'},'Aren the Smith: "Bring your gear, materials and coin to my forge in Orrakai."');
 
   addStatusText(game.player, 'Smith', {
     color: '#d9ad4f'

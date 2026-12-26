@@ -1,3 +1,5 @@
+import {assaultCalls} from './encounterDialogue.js';
+import {playVoice} from './dialogueVoice.js';
 import { TILE } from './data.js';
 import { makeEnemy } from './overworldUtils.js';
 import { xpRequired, XP_CURVES } from './progressionMath.js';
@@ -80,10 +82,10 @@ export function fallAtCaravan(game) {
 }
 
 const cues = {
-  crossing: ['Verran rings the baggage bell. “This way! The lower road is still open!”','caravanBell'],
+  crossing: [assaultCalls.crossing[1],'caravanBell'],
   shieldLine: ['A bowstring snaps. Two Last Dawn soldiers close on the escape route.','attack'],
   reliquary: ['The baggage line breaks through. A second bell answers from inside the sealed wagon.','reliquaryToll'],
-  sealGuard: ['“Cut the last chain!” The cantor raises the captain’s standard beside the reliquary.','boss'],
+  sealGuard: [assaultCalls.sealGuard[1],'boss'],
   breach: ['The last chain falls. For a moment every flame on the road bends toward the seal.','bossWindup'],
   apparition: ['Something wearing a crown of broken light steps out of the reliquary.','bossImpact'],
   lastToll: ['The echo opens its wings. The shadow of every wagon vanishes.','reliquaryToll']
@@ -122,6 +124,8 @@ export function updateCaravanAssault(game, dt) {
     if (cues[stage]) {
       const [line,sound] = cues[stage];
       game.log?.(line);
+      const speaker=assaultCalls[stage]?.[0];
+      if(speaker)playVoice(world,speaker,speaker,line);
       playSfx(sound,{volume:.68});
     }
     if (stage === 'breach' || stage === 'apparition') game.shake?.(5,.25);

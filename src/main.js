@@ -25,6 +25,7 @@ import {bindingsFor} from './controlBindings.js';
 import {openTitleSettings} from './settingsPanel.js';
 import { getKeyboardAbilitySlot,getGuardBinding } from './abilityBindings.js';
 import {handleGuildContract,joinGuild} from './adventurersGuildContracts.js';
+import {stopVoice} from './dialogueVoice.js';
 import {openAdventurerChat} from './adventurerChatUi.js';
 import {openAdventurerInventory} from './adventurerGearUi.js';
 import {updateLivingAdventurers,changeAdventurerContract,hireGuildAdventurer} from './livingAdventurers.js';
@@ -1060,6 +1061,7 @@ class RunalisGame {
     removeEventListener('dblclick', this.doubleclick);
 
     clearGameUiDom();
+    stopVoice();
     stopAudio();
   }
 

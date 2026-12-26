@@ -1,4 +1,6 @@
 // The Act I encounter owns staging and consent; combat owns all damage geometry.
+import {ritualTimes,ritualLines,malakarIntro,malakarReplies,malakarHandoff,malakarLastWords} from './encounterDialogue.js';
+import {playVoice} from './dialogueVoice.js';
 import {TILE} from './data.js';
 import {playSfx} from './audioSystem.js';
 import {cancelEnemyAttackPresentation} from './enemyAttackPresentation.js';
@@ -81,7 +83,7 @@ export function beginMalakarArrival(game,context){
 }
 export function chooseMalakarIntroduction(game,choice){
  const s=encounterState(game.world);if(!s||s.mode!=='introduction')return;
- s.answer=choice;s.reply={defy:'You stopped their wagons and broke their road cells. Good. Stand by what you have done.',ritual:'They offered their lives knowingly. They mistook a price paid for a debt owed.',relic:'A key cut to fit a prison. Your caravan carried it; their hands turned it. Now it is broken.'}[choice]||'Then let your actions answer.';
+ s.answer=choice;s.reply=malakarReplies[choice]||'Then let your actions answer.';
  s.mode='handoff';s.elapsed=0;showEncounterPanel(game);playSfx('bossRoar',{volume:.5});
 }
 export function skipMalakarRitual(game){const s=encounterState(game.world);if(!s||s.mode!=='ritual')return;s.elapsed=18;finishRitual(game);}
@@ -161,13 +163,21 @@ function showEncounterPanel(game){
  let text='',buttons=[];
  if(r){text=`Player ${r.initiator} proposes descending into the Ritual Sanctum. Prepare first: the whole party enters together.`;buttons=partyMembers(game.player).flatMap((p,i)=>r.answers.has(p)?[['Player '+(i+1)+' ready',()=>{}]]:[['Player '+(i+1)+': Yes',()=>answerMalakarReady(game,i,true)],['Player '+(i+1)+': Not yet',()=>answerMalakarReady(game,i,false)]]);}
  else if(s?.mode==='ritual'){
- const lines=['Seal-Keeper: “The caravan key is seated. The prison answers.”','First Cantor: “Then keep your places. We promised our lives, not another offering.”','Ash Marshal: “The survivor! Shall I—”  First Cantor: “No. The seal is drinking. There is no stopping now.”','Last Cantor: “Let the witness remember who opened the way.”','The leaders burn. Their bodies collapse; four streams of fire converge above the royal dais.','Malakar: “Four lives to turn a key. And they thought that purchased a sovereign.”'];text=lines[Math.min(5,Math.floor(s.elapsed/3))];buttons=[['Skip ritual (Esc / Back)',()=>skipMalakarRitual(game)]];
- }else if(s?.mode==='introduction'){text='Malakar: “You followed the stolen cargo from Orrakai, through the poisoned fields and the ruined chapel. You have undone their work at every turn. Will you finish it here?”';buttons=[['You will hurt no one else.',()=>chooseMalakarIntroduction(game,'defy')],['They died to summon you?',()=>chooseMalakarIntroduction(game,'ritual')],['What was in the caravan?',()=>chooseMalakarIntroduction(game,'relic')]];}
- else if(s?.mode==='handoff')text='Malakar: “'+s.reply+'”  His mantle opens. “Show me what your conviction is worth.”';
- else if(s?.mode==='dying')text='Malakar’s mantle splits. The royal seal fractures, and the chamber’s fire bows inward. “Stay. There is something you must hear.”';
+ // Time the captions to the exchange without extending the 18-second ritual.
+ const index=Math.min(ritualLines.length-1,ritualTimes.findIndex(t=>t>s.elapsed)-1);
+ if(index<0)return;
+ text=ritualLines[index];buttons=[['Skip ritual (Esc / Back)',()=>skipMalakarRitual(game)]];
+ }else if(s?.mode==='introduction'){text=malakarIntro;buttons=[['You will hurt no one else.',()=>chooseMalakarIntroduction(game,'defy')],['They died to summon you?',()=>chooseMalakarIntroduction(game,'ritual')],['What was in the caravan?',()=>chooseMalakarIntroduction(game,'relic')]];}
+ else if(s?.mode==='handoff')text=malakarHandoff(s.reply);
+ else if(s?.mode==='dying')text=malakarLastWords;
  else return;
  const signature=text+buttons.map(b=>b[0]).join('|')+(s?.choice||0);let el=document.getElementById('malakarEncounterPanel');if(el?.dataset.signature===signature)return;
  if(!el){el=document.createElement('section');el.id='malakarEncounterPanel';el.style.cssText='position:fixed;bottom:5%;left:12%;right:12%;z-index:1900;padding:20px;background:#151018ed;border:2px solid #b78955;color:#f6e7d0;font:19px/1.5 Georgia;text-align:center';document.body.append(el);}
+ if(!r&&text.includes('“')&&el.dataset.spoken!==text){
+  el.dataset.spoken=text;
+  const speaker=s.mode==='ritual'?text.split(':')[0]:'Malakar';
+  playVoice(game.world,speaker,speaker,text);
+ }
  el.dataset.signature=signature;el.replaceChildren();const p=document.createElement('p');p.textContent=text;el.append(p);
  for(const [index,[label,fn]]of buttons.entries()){const b=document.createElement('button');b.textContent=label;b.style.cssText='margin:5px;padding:9px 14px;color:#f4e7d3;background:#3d2530;border:1px solid #b78955';if(s?.mode==='introduction'&&index===(s.choice||0)){b.style.outline='2px solid #ffe1a3';b.setAttribute('aria-current','true');}b.onclick=fn;el.append(b);}
 }
